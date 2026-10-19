@@ -1,0 +1,5 @@
+import os
+os.environ['LW'] = '20'; os.environ['MEAS'] = 'level'; os.environ['RESTART'] = '250'; os.environ['MAXR'] = '3'
+import twopropF as TF, twoprop as TP
+print(f'мир 20, мера — уровень времени (λ среднее {TP.lam_ev.mean():.3f}), рестарт 250', flush=True)
+print('(1, 1) нечётный: ' + TF.fmt(TF.run(1.0, 1.0, -1, 'odd', 0.08)) + '   | Солпитер 0.425; мера 2δρ: 0.422 (мир 20)', flush=True)

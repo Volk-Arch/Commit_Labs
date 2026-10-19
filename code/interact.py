@@ -17,7 +17,7 @@ from momentum import poisson_world, mink
 sys.argv = _a
 
 class Rule:
-    def __init__(self, X, m0, mu, tol=1e-14):
+    def __init__(self, X, m0, mu, tol=1e-14, mass=0.0, kind='излом', hop=0.0):
         n = len(X); self.X = X; self.n = n
         d = X[None, :, :] - X[:, None, :]; R = d[..., 0] > np.abs(d[..., 1]) + 1e-12
         Rf = R.astype(np.float32); L = R & ~((Rf @ Rf) > 0)
@@ -25,6 +25,7 @@ class Rule:
         self.rap = np.arctanh(self.dv[:, 1] / self.dv[:, 0])
         ein = [[] for _ in range(n)]; eout = [[] for _ in range(n)]
         for e in range(self.E): eout[I[e]].append(e); ein[J[e]].append(e)
+        tauE = np.sqrt(np.maximum(mink(self.dv, self.dv), 0)); self.leg = np.exp(-1j * mass * tauE - 1j * hop)   # действие свободной частицы e^{−i m τ}; hop — фаза за шаг (часы по числу звеньев)
         self.eout = eout; self.order = np.argsort(X[:, 0], kind='stable'); self.legs = []
         tau = lambda v: np.sqrt(np.maximum(mink(v, v), 0))
         for k in range(n):
@@ -32,7 +33,10 @@ class Rule:
             if len(li) and len(lo):
                 so = self.dv[lo][:, None, :] + self.dv[li][None, :, :]
                 kap = tau(so) - tau(self.dv[lo])[:, None] - tau(self.dv[li])[None, :]
-                K = np.exp(-kap / m0) * np.exp(1j * mu * np.sign(self.rap[lo][:, None] - self.rap[li][None, :]))
+                if kind == 'действие':       # чисто фазовое ядро: излом «съедает» собственное время κ ⇒ фаза e^{+i m κ}
+                    K = np.exp(1j * mass * kap) * (np.exp(-kap / m0) if m0 else 1.0)
+                else:
+                    K = np.exp(-kap / m0) * np.exp(1j * mu * np.sign(self.rap[lo][:, None] - self.rap[li][None, :]))
                 U, s, Vt = np.linalg.svd(K, full_matrices=False); keep = s > tol * s.max(); V = U[:, keep] @ Vt[keep]
             else: V = np.zeros((len(lo), len(li)), complex)
             self.legs.append((li, lo, V))
@@ -42,10 +46,10 @@ class Rule:
         for k in self.order:
             li, lo, V = self.legs[k]
             vin = amp[li]; vout = V @ vin if len(li) and len(lo) else np.zeros(len(lo), complex)
-            res += (np.abs(vin) ** 2).sum() - (np.abs(vout) ** 2).sum(); amp[lo] = vout
+            res += (np.abs(vin) ** 2).sum() - (np.abs(vout) ** 2).sum(); amp[lo] = vout * self.leg[lo]
             if k == src:
-                if e0 is None: amp[lo] += 1 / math.sqrt(len(lo))
-                else: amp[e0] += 1.0
+                if e0 is None: amp[lo] += self.leg[lo] / math.sqrt(len(lo))
+                else: amp[e0] += self.leg[e0]
         return amp, res
 
 def inertia(W, srcs, dts=(2.0, 4.0, 8.0), eta=0.8):
