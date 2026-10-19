@@ -20,6 +20,11 @@ lv, inv = np.unique(np.round(t, 9), return_inverse=True); dtl = np.gradient(lv);
 ts = -L + 6; src = np.abs(t - ts) < 0.45
 print('мир ρ=%g L=%g: %d событий, m = %.3f, обмен μ = %g, g² = %g (барьер g²/2μ = %.3f)   %.0f с' % (rho, L, n, m, mu, g2, g2 / (2 * mu), time.time() - T0), flush=True)
 Vy = lambda r: g2 * np.exp(-mu * np.abs(r)) / (2 * mu)
+RET = bool(os.environ.get('RET'))
+if RET:   # запаздывающий обмен: сумма цепочек массы μ между событиями двух частиц, ½(запазд. + опережающий), по всем сравнимым парам (статический предел — Юкава)
+    Kmu = solve_triangular(np.eye(n) + (mu * mu / rho) * Phi, Phi, lower=False, unit_diagonal=True); Gs = 0.5 * (Kmu + Kmu.T); del Kmu
+    Wx = 4 * m * m * g2 * Gs / rho ** 2; del Gs
+    print('   обмен — запаздывающий (сумма цепочек массы μ по сравнимым парам)', flush=True)
 for p in PS:
     res = {}
     for on in (0, 1):
@@ -27,7 +32,9 @@ for p in PS:
         A = np.zeros((n, n), complex); H = np.zeros((n, n), complex); TT = []
         for j, Zl in enumerate(layers):
             A[Zl] = Kp[:, Zl].T @ H; G = np.outer(f1[Zl], f2)
-            if on and lv[j] > ts + 0.5:
+            if on and RET and lv[j] > ts + 0.5:
+                G = G - 1j * Wx[Zl] * A[Zl]
+            elif on and lv[j] > ts + 0.5:
                 cc = 4 * m * m * Vy(x[Zl][:, None] - x[Zl][None, :]) / (rho * rho * dtl[j]); Ms = -1j * Wp[np.ix_(Zl, Zl)]; rhs = A[Zl][:, Zl].copy(); sh = rhs.shape
                 op = lambda v: (v.reshape(sh) - 0.5 * (Ms.T @ (-1j * cc * v.reshape(sh)) @ Ms)).ravel()
                 sol, info = gmres(LinearOperator((rhs.size, rhs.size), matvec=op, dtype=complex), rhs.ravel(), rtol=1e-9, restart=80, maxiter=300)

@@ -9,6 +9,7 @@
 
 > С 15 октября проект собран в пакет **goldlab** (архив кода `goldlab-*.tar.gz`; начать с `goldlab/СТАРТ.md`):
 > `python -m goldlab.selftest` воспроизводит ключевые числа, `python -m goldlab.server` — пульт в браузере.
+> С 19 окт. пакет самостоятелен: сценарии опытов, на которые ссылаются документы как `code/algebra/<файл>.py`, скопированы в `goldlab/goldlab/scripts/` (пути относительные); оригиналы остаются в архиве кода. Старые планы (`plan-*.md`, `onepass-*.md`) — в `архив/`.
 >
 > ВАЖНО: сводная опись всех результатов со статусами — в `00-ИНВЕНТАРЬ.md`.
 > Там же разобрано противоречие в законе дефицита и четыре найденных
@@ -144,8 +145,8 @@
   `antimatter-doc.md`, `masstest-doc.md`
 - **литература и постановка**: `lit-doc.md`, `sorkin-doc.md`,
   `theory-doc.md`, `lambda-argument.md`, `no-dynamics-doc.md`
-- **планы и однопроходные разборы**: `plan-step5.md`, `plan-oct5.md`,
-  `onepass-oct5.md`, `onepass-oct5-evening.md`
+- **планы и однопроходные разборы**: `архив/plan-step5.md`, `архив/plan-oct5.md`,
+  `архив/onepass-oct5.md`, `архив/onepass-oct5-evening.md`
 
 ## Метод
 

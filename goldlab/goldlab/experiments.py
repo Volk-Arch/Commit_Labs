@@ -7,6 +7,11 @@ import math, time
 TAU_G = (1 + 5 ** 0.5) / 2
 import numpy as np
 from . import worlds as Wd, causal as Cs, propagate as Pr, fields as Fl, observe as Ob
+import os as _os_
+_SCRIPTS = _os_.path.join(_os_.path.dirname(_os_.path.abspath(__file__)), 'scripts')   # сценарии опытов (самостоятельные)
+_WORK = _os_.environ.get('GOLDLAB_WORK', _os_.path.join(_os_.path.dirname(_os_.path.dirname(_os_.path.abspath(__file__))), 'work'))   # куда сценарии пишут свои файлы
+_os_.makedirs(_WORK, exist_ok=True)
+def _S(name): return _os_.path.join(_SCRIPTS, name)
 
 REG = {}
 def experiment(**meta):
@@ -1164,7 +1169,7 @@ def exp_atomorder31(p, region=None):
     ref='dirac-doc §37 (H = 17: излом — корреляция 0.98–0.995, ошибка ±0.05–0.14; поворот Вигнера — 0.973, ±0.033 рад)', cost='~1 мин')
 def exp_chaingeom31(p, region=None):
     import importlib.util, sys as _s, io, contextlib
-    spec = importlib.util.spec_from_file_location('cg', '/home/claude/code/goldlab_checks/chain_geometry.py'); m = importlib.util.module_from_spec(spec)
+    spec = importlib.util.spec_from_file_location('cg', _S('chain_geometry.py')); m = importlib.util.module_from_spec(spec)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf): spec.loader.exec_module(m)
     R_ = m.R_; c_w = float(np.corrcoef(R_[:, 0], R_[:, 1])[0, 1]); e_w = float((R_[:, 1] - R_[:, 0]).std())
@@ -1326,7 +1331,7 @@ def exp_spinflip31(p, region=None):
     ref='dirac-doc §43 (совпадение поля «вниз» с Паули 0.21 / 0.34 при M = 0.618 / 1, нормы 0.47–0.49 — механизм не тот)', cost='~2 мин')
 def exp_cornerspin31(p, region=None):
     import subprocess, sys as _s, re
-    out = subprocess.run([_s.executable, '/home/claude/code/algebra/corner_flip.py', str(p['M'])], capture_output=True, text=True).stdout
+    out = subprocess.run([_s.executable, _S('corner_flip.py'), str(p['M'])], capture_output=True, text=True, cwd=_WORK).stdout
     m = re.findall(r'совпадение\| ([0-9.]+), фаза [-+0-9.]+ рад, отношение норм ([0-9.]+)', out)
     ov, nr = (float(m[0][0]), float(m[0][1])) if m else (np.nan, np.nan)
     return {'numbers': [num('ov', 'совпадение поля «вниз»: уголки против Паули', ov, 1.0, 0.1), num('nr', 'отношение норм', nr, fmt='{:.3f}')], 'series': [],
@@ -1357,7 +1362,7 @@ def exp_moving31(p, region=None):
 def exp_twobody31(p, region=None):
     import subprocess, sys as _s, re, os
     env = dict(os.environ, ALPHA='0.6', DTB='0.5'); spec = f"{p['m']}:{p['m']}"
-    out = subprocess.run([_s.executable, '/home/claude/code/algebra/two_body_wc.py', spec], capture_output=True, text=True, env=env).stdout
+    out = subprocess.run([_s.executable, _S('two_body_wc.py'), spec], capture_output=True, text=True, cwd=_WORK, env=env).stdout
     m = re.search(r'одна частица μ: B = ([0-9.nan]+).*?пара: B = ([0-9.nan]+)', out)
     Bs, Bp = (float(m.group(1)), float(m.group(2))) if m else (np.nan, np.nan)
     return {'numbers': [num('Bs', 'энергия связи одной частицы приведённой массы', Bs, fmt='{:.4f}'), num('Bp', 'энергия связи пары (две частицы, обмен светом по связям)', Bp, Bs, 0.1, rel=True)],
@@ -1373,7 +1378,7 @@ def exp_twobody31(p, region=None):
     ref='dirac-doc §46 (Φ = 0, π/2, π, 3π/2, 2π: 1.000 / 0.511 / 0.010 / 0.483 / 0.994; у симметричных пар при π — 0.001)', cost='~1 мин')
 def exp_abcorner11(p, region=None):
     import subprocess, sys as _s, re
-    out = subprocess.run([_s.executable, '/home/claude/code/algebra/ab_corner.py'], capture_output=True, text=True).stdout
+    out = subprocess.run([_s.executable, _S('ab_corner.py')], capture_output=True, text=True, cwd=_WORK).stdout
     v = [float(x) for x in re.findall(r'среднее ([0-9.]+)', out)]
     v += [np.nan] * (5 - len(v))
     return {'numbers': [num('t0', 'Φ = 0', v[0], 1.0, 0.02), num('t1', 'Φ = π/2 (ожидание 0.5)', v[1], 0.5, 0.1), num('t2', 'Φ = π (ожидание 0)', v[2], fmt='{:.3f}'),
@@ -1390,7 +1395,7 @@ def exp_abcorner11(p, region=None):
 def exp_helium31(p, region=None):
     import subprocess, sys as _s, re, os
     env = dict(os.environ, AE=str(p['ae']), HW='18')
-    out = subprocess.run([_s.executable, '/home/claude/code/algebra/he_pole.py'], capture_output=True, text=True, env=env).stdout
+    out = subprocess.run([_s.executable, _S('he_pole.py')], capture_output=True, text=True, cwd=_WORK, env=env).stdout
     m = re.search(r'сдвиг от отталкивания ([+-][0-9.]+).*?J\(связи\) = ([+-][0-9.]+)', out)
     dE, J = (float(m.group(1)), float(m.group(2))) if m else (np.nan, np.nan)
     return {'numbers': [num('J', 'первый порядок J по правилу 5', J, fmt='{:.4f}'), num('dE', 'сдвиг от отталкивания (все порядки, относительно контроля без вершины)', dE, fmt='{:+.4f}'),
@@ -1408,7 +1413,7 @@ def exp_helium31(p, region=None):
 def exp_gauge31(p, region=None):
     import subprocess, sys as _s, re, os
     env = dict(os.environ, M='1.0', AE='0.3', HW='18', RC=str(p['rc']), RHO='1')
-    out = subprocess.run([_s.executable, '/home/claude/code/algebra/he_single4.py'], capture_output=True, text=True, env=env, cwd='/home/claude/code/algebra').stdout
+    out = subprocess.run([_s.executable, _S('he_single4.py')], capture_output=True, text=True, env=env, cwd=_WORK).stdout
     v = {float(a): float(b) for a, b in re.findall(r'δU=([+-][0-9.]+): dE/dδU = ([0-9.]+)', out)}
     return {'numbers': [num('g05', 'dE/dδU при δU = −0.05 (обязано быть 1)', v.get(-0.05, np.nan), 1.0, 0.1, rel=True),
                         num('g10', 'dE/dδU при δU = −0.10', v.get(-0.1, np.nan), fmt='{:.3f}')], 'series': [],
@@ -1424,7 +1429,7 @@ def exp_gauge31(p, region=None):
 def exp_phasonmass11(p, region=None):
     import subprocess, sys as _s, re, os
     env = dict(os.environ, KAP=str(p['kap']), KMIN='1', KMAX='4', KD='1', RHO='4', TT='40', XH='20')
-    out = subprocess.run([_s.executable, '/home/claude/code/algebra/phason_mass.py'], capture_output=True, text=True, env=env, cwd='/home/claude/code/algebra').stdout
+    out = subprocess.run([_s.executable, _S('phason_mass.py')], capture_output=True, text=True, env=env, cwd=_WORK).stdout
     rows = re.findall(r'k = (\d): .*?предсказание √\(κρ_k\) = ([0-9.]+); частота покоя ([0-9.]+)', out)
     nums = [num(f'm{k}', f'масса k = {k} (предсказание {float(pr):.4f})', float(w), float(pr), 0.08, rel=True) for k, pr, w in rows]
     if len(rows) >= 2:
@@ -1432,7 +1437,7 @@ def exp_phasonmass11(p, region=None):
     return {'numbers': nums, 'series': [], 'notes': ['Масса = вес остановки × плотность событий, на которых частица «останавливается»; глубина в окне тени (k) задаёт тип частицы.',
                                                     'Случайная выборка той же плотности даёт моду грязнее и сдвиг больше (+8…13 %): важна гипероднородность под-кристалла.']}
 
-def _run_script(path, env_extra, cwd='/home/claude/code/algebra'):
+def _run_script(path, env_extra, cwd=_WORK):
     import subprocess, sys as _s, os
     env = dict(os.environ, **env_extra)
     return subprocess.run([_s.executable, path], capture_output=True, text=True, env=env, cwd=cwd).stdout
@@ -1444,7 +1449,7 @@ def _run_script(path, env_extra, cwd='/home/claude/code/algebra'):
     ref='dirac-doc §50.1 (КГ 1.4476 против 1.4191 у обычной массы; спиновый сдвиг 0.0338 против 0.0391, непр. 0.0377)', cost='~6 мин')
 def exp_geomatom11(p, region=None):
     import re
-    out = _run_script('/home/claude/code/algebra/phason_atom.py', {'KK': str(int(p['k']))})
+    out = _run_script(_S('phason_atom.py'), {'KK': str(int(p['k']))})
     r = {nm: tuple(map(float, re.search(nm + r'\s+КГ ([0-9.]+), Дирак ([0-9.]+) / ([0-9.]+), спиновый сдвиг ([+-][0-9.]+)', out).groups())) for nm in ('обычная масса \\(все события\\)', 'масса из глубоких событий')} if 'глубоких событий' in out else {}
     vals = list(r.values())
     if len(vals) < 2: return {'numbers': [], 'series': [], 'notes': ['прогон не дал чисел']}
@@ -1460,7 +1465,7 @@ def exp_geomatom11(p, region=None):
     ref='dirac-doc §50.2 (амплитуда пары с притяжением ×400 к свободной; отдача ядра — после модели Швингера)', cost='~1 мин')
 def exp_pairgeo11(p, region=None):
     import re
-    out = _run_script('/home/claude/code/algebra/pair_geo11.py', {'FF': str(p['F'])})
+    out = _run_script(_S('pair_geo11.py'), {'FF': str(p['F'])})
     am = [float(v) for v in re.findall(r'амплитуда ([0-9.e+]+)\)', out)]
     return {'numbers': [num('grow', 'амплитуда пары с притяжением / без (рост)', am[1] / am[0] if len(am) > 1 else np.nan, fmt='{:.1f}')], 'series': [],
             'notes': ['Отрицательный результат: двухчастичная постановка без поля в 1+1 несамосогласованна; для химии — Борн — Оппенгеймер.']}
@@ -1472,7 +1477,7 @@ def exp_pairgeo11(p, region=None):
     ref='dirac-doc §51.2 (0.84 / 0.56 / 0.54 / 0.42 при R = 1 / 2 / 4 / 6)', cost='~2 мин')
 def exp_h2vertex11(p, region=None):
     import re
-    out = _run_script('/home/claude/code/algebra/h2_first.py', {'RF': '1,%g' % p['R']})
+    out = _run_script(_S('h2_first.py'), {'RF': '1,%g' % p['R']})
     rr = [float(v) for v in re.findall(r'отношение ([0-9.]+)', out)]
     return {'numbers': [num('r1', 'первый порядок / непрерывный при R = 1', rr[0] if rr else np.nan, 0.84, 0.15, rel=True),
                         num('rR', f'то же при R = {p["R"]:g} (падение — потеря дальней части)', rr[1] if len(rr) > 1 else np.nan, fmt='{:.3f}')], 'series': [],
@@ -1486,7 +1491,7 @@ def exp_h2vertex11(p, region=None):
     ref='dirac-doc §51.4 (резонансный прибор: гелий 2.396 / 2.626 против 2.405 / 2.582; литий 3.945 / 4.394 против 3.896 / 4.246; H₂ R = 2: синглет −0.073 против −0.043, триплет +0.113 против +0.084)', cost='~3 мин')
 def exp_h2phase11(p, region=None):
     import re
-    out = _run_script('/home/claude/code/algebra/crystal_ci4.py', {'RF': '%g' % p['R'], 'NIT': '3', 'TD': '12', 'NPER': '3'})
+    out = _run_script(_S('crystal_ci4.py'), {'RF': '%g' % p['R'], 'NIT': '3', 'TD': '12', 'NPER': '3'})
     he = re.search(r'Z = 2, N = 2:.*?со спином: кристалл ([0-9.]+), непр. ([0-9.]+) \| бесспиновые: кристалл ([0-9.]+), непр. ([0-9.]+)', out)
     h2 = re.search(r'H₂ R = [0-9.]+:.*?синглет кристалл ([+-][0-9.]+) \(непр. ([+-][0-9.]+)\); триплет/бесспиновые кристалл ([+-][0-9.]+) \(непр. ([+-][0-9.]+)\)', out)
     nums = []
@@ -1508,14 +1513,14 @@ def exp_h2phase11(p, region=None):
     ref='dirac-doc §53 (μ(0) = 1.0000; m/g = 0.25: 1.8075 против DMRG 1.8064; счёт моря 1.036 при L = 16)', cost='~2 мин')
 def exp_schwinger11(p, region=None):
     import re
-    out = _run_script('/home/claude/code/algebra/schwinger_lf.py', {})
+    out = _run_script(_S('schwinger_lf.py'), {})
     m0 = re.search(r'm = 0\.00 .*?μ² = ([0-9.]+) \(μ = ([0-9.]+)\).*?т’Хоофт\) μ² = ([0-9.-]+)', out)
-    sys_path = '/home/claude/code/algebra'
+    sys_path = _SCRIPTS
     import sys as _s
     if sys_path not in _s.path: _s.path.insert(0, sys_path)
     from schwinger_lf import solve
     mu = float(np.sqrt(solve(0.25 * np.sqrt(np.pi), 14, 400)[0][0]))
-    out2 = _run_script('/home/claude/code/algebra/sea_free.py', {'RL': '4:%g' % p['L']})
+    out2 = _run_script(_S('sea_free.py'), {'RL': '4:%g' % p['L']})
     sc = re.search(r'все моды ([0-9.]+)', out2)
     nums = []
     if m0: nums += [num('mu0', 'μ при m = 0 с аннигиляцией (единицы e/√π)', float(m0.group(2)), 1.0, 0.001, rel=True), num('th0', 'μ² при m = 0 без аннигиляции (т’Хоофт)', float(m0.group(3)), 0.0, 0.01, fmt='{:.4f}')]
@@ -1534,9 +1539,9 @@ def exp_nopair11(p, region=None):
     import re, subprocess
     env = {'WORDER': '1', 'OA': '1', 'OCOORD': '1', 'OKFORM': '1', 'SMTH': '1', 'VF': '1j', 'LL': '20'}
     rx = r'одна мода e\^\{\+iΩt\} \+ const: [0-9.]+ \(([+-][0-9.]+)\)'
-    g = re.findall(rx, _run_script('/home/claude/code/algebra/pair_nopair11.py', dict(env, VTX='const', V0='0.05')))
-    sh = re.findall(rx, _run_script('/home/claude/code/algebra/pair_nopair11.py', dict(env, VTX='eqt', FF='%g' % p['F'], ONS='1')))
-    em = subprocess.run(['python', '/home/claude/code/algebra/pair_emulate.py', '1.0', '0.382', '%g' % p['F'], '20', '192'], capture_output=True, text=True, env=dict(__import__('os').environ, CLEAN='1'), cwd='/home/claude/code/algebra').stdout
+    g = re.findall(rx, _run_script(_S('pair_nopair11.py'), dict(env, VTX='const', V0='0.05')))
+    sh = re.findall(rx, _run_script(_S('pair_nopair11.py'), dict(env, VTX='eqt', FF='%g' % p['F'], ONS='1')))
+    em = subprocess.run(['python', _S('pair_emulate.py'), '1.0', '0.382', '%g' % p['F'], '20', '192'], capture_output=True, text=True, env=dict(__import__('os').environ, CLEAN='1'), cwd=_WORK).stdout
     e = re.search(r'свободная пара ([+-][0-9.]+), пара с F ([+-][0-9.]+); истинный уровень \(Солпитер\) ([+-][0-9.]+)', em)
     nums = []
     if len(g) >= 2: nums.append(num('ward', 'Уорд на вакууме из порядка (без поправки): сдвиг от V0 / V0', (float(g[1]) - float(g[0])) / 0.05, 1.0, 0.1, rel=True, fmt='{:.3f}'))
@@ -1554,16 +1559,16 @@ def exp_color11(p, region=None):
     import re, subprocess, os as _o
     env = {'RHO': '8', 'LL': '16', 'KE': '0', 'VF': '1j', 'WORDER': '1', 'OA': '1', 'OCOORD': '1', 'OKFORM': '1', 'SMTH': '1'}; sig = math.pi / 2 * p['g'] ** 2
     rx = r'одна мода e\^\{\+iΩt\} \+ const: [0-9.]+ \(([+-][0-9.]+)\)'
-    g = re.findall(rx, _run_script('/home/claude/code/algebra/pair_nopair11.py', dict(env, VTX='const', V0='0.05')))
+    g = re.findall(rx, _run_script(_S('pair_nopair11.py'), dict(env, VTX='const', V0='0.05')))
     if len(g) < 2: return {'numbers': [], 'series': [], 'notes': ['калибровочный прогон не прочитан']}
     f0 = float(g[0]); rw = (float(g[1]) - f0) / 0.05
-    s1 = re.findall(rx, _run_script('/home/claude/code/algebra/pair_nopair11.py', dict(env, VTX='eqt', FF='%g' % sig, ONS='1')))
-    s8 = re.findall(rx, _run_script('/home/claude/code/algebra/pair_nopair11.py', dict(env, VTX='eqt', FF='%g' % (-sig / 8), ONS='1')))
+    s1 = re.findall(rx, _run_script(_S('pair_nopair11.py'), dict(env, VTX='eqt', FF='%g' % sig, ONS='1')))
+    s8 = re.findall(rx, _run_script(_S('pair_nopair11.py'), dict(env, VTX='eqt', FF='%g' % (-sig / 8), ONS='1')))
     m = math.sqrt(0.25 * 8)
-    em = subprocess.run(['python', '/home/claude/code/algebra/pair_emulate.py', '%g' % m, '%g' % m, '%g' % sig, '16', '192'], capture_output=True, text=True, env=dict(_o.environ, CLEAN='1'), cwd='/home/claude/code/algebra').stdout
+    em = subprocess.run(['python', _S('pair_emulate.py'), '%g' % m, '%g' % m, '%g' % sig, '16', '192'], capture_output=True, text=True, env=dict(_o.environ, CLEAN='1'), cwd=_WORK).stdout
     e = re.search(r'свободная пара ([+-][0-9.]+), пара с F ([+-][0-9.]+); истинный уровень \(Солпитер\) ([+-][0-9.]+)', em)
     import sys as _s
-    if '/home/claude/code/algebra' not in _s.path: _s.path.insert(0, '/home/claude/code/algebra')
+    if _SCRIPTS not in _s.path: _s.path.insert(0, _SCRIPTS)
     from thooft_ref import thooft
     mg = m / p['g']; th = (thooft(math.sqrt(mg * mg + 1))[0] - 2 * mg) * p['g']
     nums = [num('ward', 'Уорд на этом мире: сдвиг от постоянного V0 / V0', rw, 1.0, 0.1, rel=True, fmt='{:.3f}')]
@@ -1581,10 +1586,10 @@ def exp_color11(p, region=None):
 def exp_baryon11(p, region=None):
     import re
     env = {'RHO': '8', 'LL': '16', 'XW': '16', 'PH': '1', 'G': '%g' % p['g']}
-    rd = lambda v: float(re.search(r'над 3m = ([+-][0-9.]+)', _run_script('/home/claude/code/algebra/baryon11.py', dict(env, VTX=v))).group(1))
+    rd = lambda v: float(re.search(r'над 3m = ([+-][0-9.]+)', _run_script(_S('baryon11.py'), dict(env, VTX=v))).group(1))
     f0, c, b, mz = rd('free'), rd('const'), rd('baryon'), rd('meson2')
     import subprocess
-    em = subprocess.run(['python', '/home/claude/code/algebra/baryon_emulate.py', '%g' % math.sqrt(2.0), '%g' % p['g'], '16', '64', '40'], capture_output=True, text=True, cwd='/home/claude/code/algebra').stdout
+    em = subprocess.run(['python', _S('baryon_emulate.py'), '%g' % math.sqrt(2.0), '%g' % p['g'], '16', '64', '40'], capture_output=True, text=True, cwd=_WORK).stdout
     e = re.search(r'барион ([+-][0-9.]+), мезон\+свободный ([+-][0-9.]+)', em)
     nums = [num('ward', 'Уорд трёх тел: сдвиг от постоянного V0 / V0', (c - f0) / 0.05, 1.0, 0.1, rel=True, fmt='{:.3f}')]
     if e:
@@ -1601,10 +1606,10 @@ def exp_baryon11(p, region=None):
 def exp_vacuum11(p, region=None):
     import re, subprocess
     env = {'RHO': '8', 'LL': '16', 'XW': '16', 'PH': '1', 'G': '%g' % p['g'], 'WFRAME': '1', 'TRAP': '1'}
-    rd = lambda v: float(re.search(r'над 3m = ([+-][0-9.]+)', _run_script('/home/claude/code/algebra/baryon11.py', dict(env, VTX=v))).group(1))
+    rd = lambda v: float(re.search(r'над 3m = ([+-][0-9.]+)', _run_script(_S('baryon11.py'), dict(env, VTX=v))).group(1))
     f0, c, b, mz = rd('free'), rd('const'), rd('baryon'), rd('meson2')
     env.pop('WFRAME'); env.update(WORDER='1', OA='1', OCOORD='1', OKFORM='1', SMTH='1'); o0, oc, ob, om_ = rd('free'), rd('const'), rd('baryon'), rd('meson2')
-    em = subprocess.run(['python', '/home/claude/code/algebra/baryon_emulate.py', '%g' % math.sqrt(2.0), '%g' % p['g'], '16', '64', '40'], capture_output=True, text=True, cwd='/home/claude/code/algebra').stdout
+    em = subprocess.run(['python', _S('baryon_emulate.py'), '%g' % math.sqrt(2.0), '%g' % p['g'], '16', '64', '40'], capture_output=True, text=True, cwd=_WORK).stdout
     e = re.search(r'свободная ([+-][0-9.]+) над 3m; барион ([+-][0-9.]+), мезон\+свободный ([+-][0-9.]+)', em)
     nums = [num('ward', 'Уорд трёх тел (постоянный V0)', (c - f0) / 0.05, 1.0, 0.1, rel=True, fmt='{:.3f}')]
     nums.append(num('oward', 'вакуум ИЗ ПОРЯДКА: Уорд трёх тел', (oc - o0) / 0.05, 1.0, 0.05, rel=True, fmt='{:.3f}'))
@@ -1622,25 +1627,117 @@ def exp_vacuum11(p, region=None):
          'потенциал Юкавы 1+1 g²e^{−μ|r|}/2μ. Вакуум частиц — из порядка, вершина — на срезе с трапецией. Читается доля прошедших T (x₁ > x₂) после встречи; '
          'эталон — та же пара в непрерывной среде тем же источником и чтением.',
     params=[P('p', 'импульс', 0.9, 0.5, 1.4, 0.1)], presets={'как в документе': {'p': 0.9}},
-    ref='dirac-doc §58 (p = 0.5 / 0.7 / 0.9 / 1.1 / 1.4: T = 0.305 / 0.468 / 0.635 / 0.779 / 0.915 против 0.286 / 0.458 / 0.638 / 0.789 / 0.928)', cost='~2 мин')
+    ref='dirac-doc §58, §60 (p = 0.5 / 0.9 / 1.4: мгновенный 0.305 / 0.635 / 0.915, запаздывающий 0.274 / 0.615 / 0.916, непрерывная 0.286 / 0.638 / 0.928)', cost='~3 мин')
 def exp_scatter11(p, region=None):
     import re, subprocess
-    out = _run_script('/home/claude/code/algebra/scatter11.py', {'PS': '%g' % p['p'], 'D0': '3'})
+    out = _run_script(_S('scatter11.py'), {'PS': '%g' % p['p'], 'D0': '3'})
     c = re.search(r'прошедших T \(поздние слои\) = ([0-9.]+); без взаимодействия ([0-9.]+)', out)
-    em = subprocess.run(['python', '/home/claude/code/algebra/scatter_emulate.py', '1.4142', '1.0', '0.8', '3', '16', '%g' % p['p']], capture_output=True, text=True, cwd='/home/claude/code/algebra').stdout
+    em = subprocess.run(['python', _S('scatter_emulate.py'), '1.4142', '1.0', '0.8', '3', '16', '%g' % p['p']], capture_output=True, text=True, cwd=_WORK).stdout
     e = re.search(r'прошедших T = ([0-9.]+); без взаимодействия ([0-9.]+)', em)
     nums = []
     if c and e:
         nums = [num('T', 'доля прошедших T против непрерывной тем же чтением', float(c.group(1)), float(e.group(1)), 0.05, fmt='{:.3f}'),
                 num('T0', 'то же без взаимодействия (проверка движения пакетов)', float(c.group(2)), float(e.group(2)), 0.05, fmt='{:.3f}')]
-    return {'numbers': nums, 'series': [], 'notes': ['Обмен — в статическом пределе (Юкава на срезе): для тяжёлых медленных частиц; запаздывание обмена — открыто.']}
+    r = re.search(r'прошедших T \(поздние слои\) = ([0-9.]+)', _run_script(_S('scatter11.py'), {'PS': '%g' % p['p'], 'D0': '3', 'RET': '1'}))
+    if r and e: nums.append(num('Tret', 'обмен ЗАПАЗДЫВАЮЩИЙ (сумма цепочек массы μ по сравнимым парам): T против непрерывной (мгновенной)', float(r.group(1)), float(e.group(1)), 0.05, fmt='{:.3f}'))
+    return {'numbers': nums, 'series': [], 'notes': ['Обмен двумя способами: мгновенная Юкава на срезе и запаздывающий — сумма цепочек массы μ между событиями двух частиц (½(запазд. + опер.)); различие ≤ 0.03 (§60).']}
+
+@experiment(id='disp11', block='Фермионы и атомы', title='Прибор дисперсии и инерция дефекта (А3): ω(k) из усреднённого пропагатора',
+    what='Без источников и пакетов: запаздывающий пропагатор (сумма цепочек) усредняется по всем парам событий с данным (Δt, Δx) — миллионы пар, — затем Фурье по Δx; '
+         'в непрерывной теории g_k(Δt) = sin(ω_k Δt)/ω_k. Частота ω_k — одной синусоидой. Сверка: безмассовый (ω = k), равномерная масса и дефект (остановки только '
+         'на глубоких событиях): если ω² − k² не зависит от k — у дефекта релятивистская инерция.',
+    params=[P('k', 'глубина окна дефекта', 2, 2, 4, 2)], presets={'как в документе': {'k': 2}},
+    ref='dirac-doc §59 (k = 2: ω² − k² = 0.156 ± 0.007 у дефекта, 0.151 ± 0.006 у равномерной; безмассовый ω/k = 1.000 ± 0.005)', cost='~3 мин')
+def exp_disp11(p, region=None):
+    import re
+    out = _run_script(_S('disp11.py'), {'KE': '%d' % p['k']})
+    v = re.findall(r'ω² − k²: среднее ([0-9.-]+), разброс ([0-9.]+)', out); mg = re.search(r'масса дефекта ([0-9.]+)', out)
+    w9 = re.findall(r'k = 0\.90: ω = ([0-9.]+)', out)
+    nums = []
+    if len(v) >= 3 and mg:
+        m2 = float(mg.group(1)) ** 2
+        nums = [num('uni', 'равномерная масса: ω² − k² (среднее по k; эталон m²)', float(v[0][0]), m2, 0.1, rel=True, fmt='{:.4f}'),
+                num('def', 'дефект: ω² − k² (среднее по k; эталон m²)', float(v[1][0]), m2, 0.1, rel=True, fmt='{:.4f}'),
+                num('defs', 'дефект: разброс ω² − k² по k (0 — релятивистская инерция)', float(v[1][1]), 0.0, 0.015, fmt='{:.4f}')]
+    if len(w9) >= 3: nums.append(num('ml', 'безмассовый: ω при k = 0.9', float(w9[2]), 0.9, 0.01, rel=True, fmt='{:.4f}'))
+    return {'numbers': nums, 'series': [], 'notes': ['Масса-дефект движется как обычная масса: дисперсия та же, что у остановок на всех событиях (k = 4: 0.0232 против 0.0240). Вывод κ из порядка — открыто.']}
+
+@experiment(id='kappa11', block='Фермионы и атомы', title='Вес остановки κ: выводится ли из порядка (тождество под-кристалла, устойчивость, Мёбиус)',
+    what='Частица-дефект (остановки с весом κ только на глубоких событиях) между глубокими событиями — ровно Джонстон с b = κ на под-кристалле глубоких событий '
+         '(тождество алгебры). Под-кристалл — снова золотой кристалл, поэтому поведение зависит только от κ = m²/ρ_k: свободное движение κ не фиксирует. '
+         'Скан κ прибором дисперсии и ростом огибающей: при κ ≲ 0.22 частица устойчива и релятивистская, выше — растёт; κ = 2 (частица = функция Мёбиуса '
+         'порядка, K = ½(I − μ), «ни одного числа») взрывается. Итог: κ — безразмерная константа связи («остановок на ячейку Комптона»), не вывод.',
+    params=[], presets={'как в документе': {}},
+    ref='dirac-doc §61 (тождество 1e−15; m²/κρ = 1.04 при κ ≤ 0.25 — сдвиг прибора; рост γ/m: −0.06 при κ = 0.125, +0.006 при 0.25, +0.28 при κ = 2)', cost='~2 мин')
+def exp_kappa11(p, region=None):
+    import re
+    out = _run_script(_S('kappa11.py'), {})
+    idt = re.search(r'тождество k=2 κ=0.25:.*?= ([0-9.e+-]+) \(max', out); mob = re.search(r'½\(I − μ\)\| вне диагонали = ([0-9.e+-]+)', out)
+    sc = {float(a): (float(b), float(c)) for a, b, c in re.findall(r'κ = ([0-9.]+)\s+\(m².*?/κρ = ([0-9.-]+);.*?γ/m = ([+-][0-9.]+)\)', out)}
+    nums = []
+    if idt: nums.append(num('id', 'тождество: max|K_DD − Джонстон на под-кристалле (b = κ)|', float(idt.group(1)), 0.0, 1e-10, fmt='{:.1e}'))
+    if mob: nums.append(num('mob', 'κ = 2: max|K − ½(I − μ)| (частица = функция Мёбиуса)', float(mob.group(1)), 0.0, 1e-10, fmt='{:.1e}'))
+    if 0.125 in sc: nums.append(num('m2', 'κ = 0.125: m²(прибор)/κρ (сдвиг прибора +4 %, §50)', sc[0.125][0], 1.04, 0.03, rel=True, fmt='{:.3f}'))
+    if 0.25 in sc: nums.append(num('g25', 'κ = 0.25: рост огибающей γ/m (порог устойчивости)', sc[0.25][1], 0.006, 0.02, fmt='{:+.3f}'))
+    if 2.0 in sc: nums.append(num('g2', 'κ = 2 (Мёбиус): рост γ/m — взрыв', sc[2.0][1], 0.275, 0.05, rel=True, fmt='{:+.3f}'))
+    return {'numbers': nums, 'series': [], 'notes': ['κ из свободного движения не выводится (самоподобие под-кристалла); κ = 2 — функция Мёбиуса — неустойчива; '
+            'устойчиво при κ ≲ 0.22. κ — одна безразмерная константа, как α; отношения масс (лестница ×τ) от неё не зависят.']}
+
+@experiment(id='lightq11', block='Фермионы и атомы', title='Лёгкие кварки, эталон на срезе времени: что нужно паре сверх «без пар» (Барс — Грин, КХД₂)',
+    what='Непрерывная КХД₂ при большом N в той же равновременной форме, что наши машины пар: (1) вакуум — киральный угол из уравнения щели (конденсат); '
+         '(2) мезон с прямой φ₊ и обратной φ₋ амплитудой. Сверка с т’Хоофтом и аналитикой (безмассовый пион, наклон M² = (2π/√3)mg, конденсат −N/√6). '
+         'Разбор вкладов: «без пар» (свободный вакуум, φ₋ = 0) — наша нынешняя машина; одетый вакуум без φ₋; полное.',
+    params=[], presets={'как в документе': {}},
+    ref='dirac-doc §62 (m/g = 0.5: т’Хоофт 1.6454, полное 1.6446, одетый вакуум без φ₋ 1.669 (+1.5 %), «без пар» 1.463 (−11 %); m = 0: M = 0, конденсат −0.405)', cost='~2 мин')
+def exp_lightq11(p, region=None):
+    import re
+    out = _run_script(_S('bars_green.py'), {'PMAX': '30', 'H': '0.06', 'MS': '0,0.01,0.5'})
+    rows = {}
+    for l in out.splitlines():
+        f = [x.strip() for x in l.split('|')]
+        if len(f) >= 9 and re.match(r'^[0-9.]+$', f[0]): rows[float(f[0])] = f
+    nums = []
+    if 0.0 in rows:
+        nums.append(num('pi0', 'киральный предел m = 0: масса пиона (голдстоун)', abs(float(rows[0.0][2])), 0.0, 0.01, fmt='{:.4f}'))
+        nums.append(num('cond', 'конденсат ⟨ψ̄ψ⟩/N при m = 0 (Житницкий: −1/√6)', float(rows[0.0][7]), -1 / math.sqrt(6), 0.02, rel=True, fmt='{:+.4f}'))
+    if 0.01 in rows: nums.append(num('slope', 'наклон пиона M²/(m g) при m/g = 0.01 (аналитика 2π/√3)', float(rows[0.01][8].split()[0]), 2 * math.pi / math.sqrt(3), 0.01, rel=True, fmt='{:.3f}'))
+    if 0.5 in rows:
+        f = rows[0.5]
+        nums.append(num('full', 'm/g = 0.5: полное (вакуум + φ₋) против т’Хоофта', float(f[2]), float(f[1]), 0.01, rel=True, fmt='{:.4f}'))
+        nums.append(num('noback', 'm/g = 0.5: одетый вакуум без φ₋ (без пар в мезоне)', float(f[3]), 1.669, 0.01, rel=True, fmt='{:.4f}'))
+        nums.append(num('nopair', 'm/g = 0.5: «без пар» (свободный вакуум, φ₋ = 0) — нынешняя машина', float(f[5]), 1.463, 0.01, rel=True, fmt='{:.4f}'))
+    return {'numbers': nums, 'series': [], 'notes': ['Главное у лёгких кварков — одетый вакуум (конденсат): без него −11 % при m/g = 0.5; обратная амплитуда φ₋ нужна только '
+            'у кирального предела (безмассовый пион). Галёркинский решатель т’Хоофта (thooft_ref) у m/g < 0.25 неточен — эталон для лёгких теперь этот.']}
 
 # ---------- статусы опытов 3+1 (чистка 18 окт.): канон / история / тупик — чтобы новое не терялось рядом со старым ----------
 STATUS31 = {'spin31': 'история', 'ens31': 'история', 'pauli31': 'история', 'grow31': 'история', 'fuzzy31': 'история', 'ladder31': 'история',
             'lightatom31': 'история', 'energyatom31': 'история', 'hinvatom31': 'история', 'massive31': 'история',
-            'ordercone31': 'тупик', 'boxorder31': 'тупик', 'rules31': 'канон', 'atomorder31': 'канон', 'chaingeom31': 'канон', 'observers31': 'канон', 'algebra31': 'канон', 'domain31': 'канон', 'localrule31': 'тупик', 'density31': 'канон', 'phase31': 'канон', 'spinflip31': 'канон', 'cornerspin31': 'тупик', 'moving31': 'канон', 'twobody31': 'канон', 'abcorner11': 'канон', 'helium31': 'история', 'gauge31': 'канон', 'phasonmass11': 'канон', 'geomatom11': 'канон', 'pairgeo11': 'тупик', 'h2vertex11': 'канон', 'h2phase11': 'канон', 'schwinger11': 'канон', 'nopair11': 'канон', 'color11': 'канон', 'baryon11': 'история', 'vacuum11': 'канон', 'scatter11': 'канон'}
+            'ordercone31': 'тупик', 'boxorder31': 'тупик', 'rules31': 'канон', 'atomorder31': 'канон', 'chaingeom31': 'канон', 'observers31': 'канон', 'algebra31': 'канон', 'domain31': 'канон', 'localrule31': 'тупик', 'density31': 'канон', 'phase31': 'канон', 'spinflip31': 'канон', 'cornerspin31': 'тупик', 'moving31': 'канон', 'twobody31': 'канон', 'abcorner11': 'канон', 'helium31': 'история', 'gauge31': 'канон', 'phasonmass11': 'канон', 'geomatom11': 'канон', 'pairgeo11': 'тупик', 'h2vertex11': 'канон', 'h2phase11': 'канон', 'schwinger11': 'канон', 'nopair11': 'канон', 'color11': 'канон', 'baryon11': 'история', 'vacuum11': 'канон', 'scatter11': 'канон', 'disp11': 'канон', 'kappa11': 'канон', 'lightq11': 'канон'}
 for _k, _v in STATUS31.items():
     if _k in REG and not REG[_k]['title'].startswith('['): REG[_k]['status'] = _v; REG[_k]['title'] = f'[{_v}] ' + REG[_k]['title']
+
+# ---------- гигиена 19 окт.: блоки по смыслу, архив отдельно (история и тупики не удаляются — на них ссылаются документы) ----------
+for _k, _v in {'lithium_scf': 'история', 'lithiumnew': 'история', 'helium_field': 'история', 'baryon11': 'история'}.items():
+    if _k in REG and not REG[_k]['title'].startswith('['): REG[_k]['status'] = _v; REG[_k]['title'] = f'[{_v}] ' + REG[_k]['title']
+BLOCK_OF = {
+    'Мир, свет, масса': ['world', 'clock', 'dispersion', 'whytau', 'nonull', 'light31'],
+    'Поле и атом 1+1': ['field11', 'charge_force', 'atom11', 'hydrogen11', 'geom_charge', 'abcorner11'],
+    'Фермионы 1+1: спин, Паули, обмен': ['dirac_walk', 'lightspin', 'orderatom', 'pauli_atom', 'onebody_long', 'onerule', 'heliumorder', 'pairexchange', 'pairnorm', 'vectorvertex', 'pairensemble'],
+    'Трек 1+1: масса-дефект, химия, Швингер, цвет, вакуум': ['phasonmass11', 'kappa11', 'geomatom11', 'disp11', 'h2vertex11', 'h2phase11', 'schwinger11', 'vacuum11', 'nopair11', 'color11', 'scatter11', 'lightq11'],
+    'Пары и Белл': ['light_point', 'bell', 'pair'],
+    'Атом 3+1 (задел; канон)': ['coulomb31', 'hydrogen31', 'rules31', 'atomorder31', 'chaingeom31', 'observers31', 'algebra31', 'domain31', 'density31', 'phase31', 'spinflip31', 'moving31', 'twobody31', 'gauge31'],
+    'Гравитация среза, цвет, космология': ['slice_rt', 'nonabelian', 'color', 'eos'],
+}
+_ARCH = 'Архив: история и тупики'
+_order = []
+for _b, _ids in BLOCK_OF.items():
+    for _k in _ids:
+        if _k in REG and REG[_k].get('status') not in ('история', 'тупик'): REG[_k]['block'] = _b; _order.append(_k)
+for _k, _v in REG.items():
+    if _k not in _order and _v.get('status') not in ('история', 'тупик'): _order.append(_k)       # не разнесённые — в конец своих блоков
+for _k, _v in REG.items():
+    if _v.get('status') in ('история', 'тупик'): _v['block'] = _ARCH; _order.append(_k)
+REG = {_k: REG[_k] for _k in _order}
 
 # ======================= ВЗЯТО РУКАМИ =======================
 # Всё, что опыт берёт не из ядра (core.py: тень в шаре + порядок). Плотность ρ и размер области — масштаб и окно обзора, не физика;
@@ -1650,7 +1747,10 @@ HAND = {
     'geomatom11': ['масса — остановки на глубоких событиях (k = 1), κ = m²/ρ_k (масса задана)', 'поле ядра — трубка событий'],
     'pairgeo11': ['вершина (F/2)·[несравнимы]·4m₁m₂/ρ² (массы в вершине — статика)', 'прибор — подгонка с известными частотами'],
     'h2vertex11': ['ядра неподвижны (Борн — Оппенгеймер)', 'вершина (Ē − U)·[несравнимы] — «полюсное» приближение'],
-    'scatter11': ['обмен массивным бозоном — статический предел (Юкава на срезе)', 'g², μ, p — условия опыта'],
+    'disp11': ['κ (вес остановки) задан'],
+    'lightq11': ['непрерывная КХД₂ (эталон, не кристалл): кулоновская калибровка, большое N'],
+    'kappa11': ['закон Джонстона (½ за шаг, −κ за остановку); κ сканируется — это и есть вопрос'],
+    'scatter11': ['g², μ, p — условия опыта'],
     'vacuum11': ['вакуум частиц — функция Минковского W₊(s²) из непрерывной теории (контроль; цель — вакуум из порядка)', 'цвет — метка на вершине (σ/2 на пару)'],
     'baryon11': ['цвет — метка на вершине: ε_abc → σ/2 на пару', 'вакуум заполнен: только тяжёлые кварки', 'норма вершины трёх тел — тест Уорда'],
     'color11': ['цвет — метка на вершине (в 1+1 обмен мгновенный, глюонов нет)', 'вакуум заполнен: только тяжёлые кварки'],
