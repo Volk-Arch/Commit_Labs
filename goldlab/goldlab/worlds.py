@@ -44,8 +44,14 @@ def gold31(rho=1.0, shape='diamond', H=10.0, Rc=7.0, Rs=3.0, shift=None):
         raise ValueError(shape)
     return World(P, 'gold31', rho, {'shape': shape, 'H': H, 'Rc': Rc, 'Rs': Rs, 'shift': shift})
 
+def poisson31(rho=1.0, H=10.0, seed=3):
+    """контроль 3+1: посыпка Пуассона в ромбе |t| + |x| ≤ H/2 (не кристалл)."""
+    rs = np.random.default_rng(seed); hh = H / 2; N = rs.poisson(rho * (2 * hh) ** 4 * 1.0)
+    P = rs.uniform(-hh, hh, (N, 4)); P = P[np.abs(P[:, 0]) + np.linalg.norm(P[:, 1:], axis=1) <= hh]
+    return World(P, 'poisson31', rho, {'H': H, 'seed': seed})
+
 def make(kind='gold11', **kw):
-    return {'gold11': gold11, 'poisson11': poisson11, 'gold31': gold31}[kind](**kw)
+    return {'gold11': gold11, 'poisson11': poisson11, 'gold31': gold31, 'poisson31': poisson31}[kind](**kw)
 
 # ---------- то же правило с другим числом вместо τ (опыт «почему золотое сечение») ----------
 def unit_crystal(th, thc, rho=4.0, L=12.0):
