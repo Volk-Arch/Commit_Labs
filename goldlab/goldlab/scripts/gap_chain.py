@@ -12,7 +12,7 @@ import os as _os, sys as _sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]
 import os, math, time, numpy as np
-TAU = (1 + 5 ** 0.5) / 2; SG = float(os.environ.get("SG", "-1"))
+TAU = (1 + 5 ** 0.5) / 2; SG = float(os.environ.get("SG", "-1")); OMIN = float(os.environ.get('OMIN', '0.25'))
 
 def chain(kind, n, a):
     if kind == 'UNI': return np.arange(n) * a
@@ -88,7 +88,7 @@ def vlin_dof(xd, xs):
     """vlin для степеней свободы: позиции xd (каждая — одна из точек xs), центрирование по точкам."""
     Vs = vlin(xs); idx = np.searchsorted(xs, xd); return Vs[np.ix_(idx, idx)]
 
-def gap_h(H0, D, sig, Pi0, it=800, mix=0.5, tol=1e-7):
+def gap_h(H0, D, sig, Pi0, it=2000, mix=0.5, tol=1e-8):
     Pi = Pi0; res = 1.0
     for k in range(it):
         H = H0 + SG * 0.5 * sig * D * Pi; Pn, e = sign_h(H); res = np.abs(Pn - Pi).max(); Pi = mix * Pn + (1 - mix) * Pi
@@ -148,10 +148,14 @@ def condensate2(Pi, xs, mid=None):
     loc = -0.5 * np.real(np.diag(Pi[:n, n:]) + np.diag(Pi[n:, :n]))          # ⟨ψ̄ψ⟩ на ячейку: ψ̄ψ = ψ†σ_xψ (киральный базис), ⟨…⟩ = −½tr(σ_x Π)
     return loc[mid].sum() / w[mid].sum()
 
-def tdhf2(H0, D, sig, Pi, xs, T=40.0, dt=0.02, eps=1e-4):
+def tdhf2(H0, D, sig, Pi, xs, T=40.0, dt=0.02, eps=1e-4, kick='ps', P=0.0):
     """Псевдоскалярный толчок и чтение ⟨ψ̄iγ5ψ⟩(t): частоты = массы мезонов (низшая сильная — основной мезон)."""
     n = len(xs); mid = np.zeros(n); mid[n // 4:3 * n // 4] = 1
-    Gk = np.block([[np.zeros((n, n)), -1j * np.diag(mid)], [1j * np.diag(mid), np.zeros((n, n))]])      # псевдоскаляр ψ†σ_yψ
+    if P != 0.0:                                           # мезон с импульсом: профиль толчка — гаусс на cos(Px) (стоячая волна ±P)
+        xc_ = 0.5 * (xs[0] + xs[-1]); wd = 0.25 * (xs[-1] - xs[0]); mid = np.exp(-((xs - xc_) / wd) ** 2) * np.cos(P * (xs - xc_))
+    z = np.zeros((n, n))
+    Gk = (np.block([[z, -1j * np.diag(mid)], [1j * np.diag(mid), z]]) if kick == 'ps'          # псевдоскаляр ψ†σ_yψ
+          else np.block([[z, np.diag(mid)], [np.diag(mid), z]]))                                  # скаляр ψ̄ψ = ψ†σ_xψ
     ee, VV = np.linalg.eigh(Gk); U = (VV * np.exp(1j * eps * ee)) @ VV.conj().T; P = U @ Pi @ U.conj().T
     Hf = lambda P_: H0 + SG * 0.5 * sig * D * P_
     def step(P_, h, tau):
@@ -159,21 +163,21 @@ def tdhf2(H0, D, sig, Pi, xs, T=40.0, dt=0.02, eps=1e-4):
     ts, sg = [], []
     for s in range(int(T / dt)):
         ts.append(s * dt); sg.append(np.real(np.trace(Gk @ P))); Pm = step(P, Hf(P), dt / 2); P = step(P, Hf(Pm), dt)
-    ts = np.array(ts); sg = np.array(sg) - np.mean(sg); om = np.linspace(0.02, 8, 8000)
+    ts = np.array(ts); sg = np.array(sg); sg = sg - np.polyval(np.polyfit(ts, sg, 1), ts); om = np.linspace(OMIN, 8, 8000)   # медленный дрейф (недосошедшаяся щель) — вычесть
     S = np.abs(np.exp(-1j * np.outer(om, ts)) @ (sg * np.hanning(len(ts)))); S /= S.max()
     pk = [(om[i], S[i]) for i in range(1, len(om) - 1) if S[i] > S[i - 1] and S[i] > S[i + 1] and S[i] > 0.1]
     return sorted(pk)[:4]
 
-def run_order(xs, mg, sig=math.pi, rpa_ok=True, td=False, T=40.0, coord=None):
+def run_order(xs, mg, sig=math.pi, rpa_ok=True, td=False, T=40.0, coord=None, kick='ps', P=0.0):
     """coord: 'ruler' — кварк по настоящим x точек среза; 'count' — по счёту событий вдоль среза (x_j = j·ā, ā — среднее расстояние; это координата
     из порядка, как время = счёт), взаимодействие — по настоящим x (VX=count — тоже по счёту)."""
-    coord = coord or os.environ.get('COORD', 'count'); hv = os.environ.get('H0V', 'slac'); hf = {'2': h0_order2, '1': h0_order, 'slac': h0_count}[hv]
+    coord = coord or os.environ.get('COORD', 'count'); hv = os.environ.get('H0V', 'slac'); hf = {'2': h0_order2, '1': h0_order, 'slac': h0_count, 'four': h0_fourier}[hv]
     xc = xs[0] + np.arange(len(xs)) * (xs[-1] - xs[0]) / (len(xs) - 1); xk = xc if coord == 'count' else xs; xv = xc if os.environ.get('VX', 'ruler') == 'count' else xs
     m = math.sqrt(2) * mg; n = len(xs); H0 = hf(xk, m); D = vlin_dof(np.r_[xv, xv], xv)
     Pi0, _ = sign_h(hf(xk, m + 0.6)); Pi, H, e, res, k = gap_h(H0, D, sig, Pi0)
     Pf, _ = sign_h(H0); out = {'res': res, 'cond': condensate2(Pi, xk), 'condf': condensate2(Pf, xk)}
     if rpa_ok: out['rpa'] = rpa_h(H0, D, sig, Pi, k=4)[0] / math.sqrt(2)
-    if td: out['td'] = [(w_ / math.sqrt(2), h_) for w_, h_ in tdhf2(H0, D, sig, Pi, xk, T=T)]
+    if td: out['td'] = [(w_ / math.sqrt(2), h_) for w_, h_ in tdhf2(H0, D, sig, Pi, xk, T=T, kick=kick, P=P)]
     return out
 
 
@@ -210,3 +214,68 @@ if __name__ == '__main__':
     if os.environ.get('GOLD', '1') == '1':
         x2 = layer(4.0, 14, 0.46); o = run_order(x2, 0.0, rpa_ok=True, coord='count')
         print('m = 0, RPA на срезе %d событий: низшие ω/g = %s (голдстоун — первая)   %.0f с' % (len(x2), ' '.join('%.4f' % v for v in o['rpa']), time.time() - T0), flush=True)
+
+def h0_fourier(xs, m, M=8192):
+    """Вариант Г (канон с 20 окт., §65): ни синка, ни лапласиана руками. На счётной цепочке (шаг ā) берутся:
+    • направление моря n̂(k) — Фурье-образ (по счёту) ЯДРА ВАКУУМА ПОРЯДКА на этой цепочке: p/E → (i m/π)K1·sign r, m/E → (m/π)K0 (выборка как есть, нормировка);
+    • модуль энергии — массовая поверхность E(k) = √(k² + m²) (вакуум порядка — функция интервала; на кристалле проверено прибором дисперсии, §59).
+    h₀(k) = n̂(k)·E(k) → обратно в координаты (кольцо длины M·ā, ядро обрезается до среза). При m = 0 направление — точно sign k (киральность точная);
+    у края зоны выборка K0 даёт «массу зерна» (как Уилсон), на физических импульсах направление совпадает с (k, m)/E до 1–3°."""
+    from scipy.special import k0, k1
+    from scipy.integrate import quad
+    n = len(xs); a = (xs[-1] - xs[0]) / (n - 1); j = np.fft.fftfreq(M, 1.0 / M).astype(int); r = j * a; nz = j != 0; rr = np.where(nz, r, 1.0)
+    if m > 0:
+        K1 = np.where(nz, (1j * m / math.pi) * k1(m * np.abs(rr)) * np.sign(rr), 0); d0 = 2 * quad(lambda u: (m / math.pi) * k0(m * u), 0, a / 2)[0] / a
+        K0 = np.where(nz, (m / math.pi) * k0(m * np.abs(rr)), d0)
+    else: K1 = np.where(nz, 1j / (math.pi * rr), 0); K0 = np.zeros(M)
+    P1 = np.real(np.fft.fft(K1) * a); Pm = np.real(np.fft.fft(K0) * a)            # Фурье по счёту: k_q = 2πq/(Mā)
+    k = 2 * math.pi * np.fft.fftfreq(M, a); nrm = np.sqrt(P1 ** 2 + Pm ** 2); nrm[nrm == 0] = 1; E = np.sqrt(k * k + m * m)
+    hp = np.fft.ifft(P1 / nrm * E) / a; hm = np.fft.ifft(Pm / nrm * E) / a           # ядра «импульс» и «масса» в координатах счёта
+    idx = np.arange(n); dj = (idx[:, None] - idx[None, :]) % M
+    Hp = hp[dj] * a; Hm = hm[dj] * a                                                  # матрицы (базис — события с весом ā)
+    Hp = 0.5 * (Hp + Hp.conj().T); Hm = 0.5 * (Hm + Hm.conj().T)
+    return np.block([[Hp, Hm], [Hm, -Hp]])
+
+def rpa_fluct(H0, D, sig, Pi, xs, wmin=1e-3):
+    """Поправка 1/N к конденсату от колебаний моря (мезоны как бозоны, RPA): ⟨a†_p a_p'⟩ = Σ_ν Σ_h Y*_{ph}Y_{p'h}, ⟨a†_h a_h'⟩ − δ = −Σ_ν Σ_p Y*_{ph'}Y_{ph};
+    нормировка X†X − Y†Y = 1; нулевая (голдстоун) мода исключается (в конечном объёме это вращение конденсата целиком). Возвращает δ⟨ψ̄ψ⟩ на цвет × N
+    (т.е. поправка = возвращённое / N) и список частот."""
+    n = len(xs); H = H0 + SG * 0.5 * sig * D * Pi; e, V = np.linalg.eigh(H); P = np.nonzero(e > 0)[0]; Hh = np.nonzero(e < 0)[0]; c = SG * 0.5 * sig
+    Vp, Vh = V[:, P], V[:, Hh]; npp, nh = len(P), len(Hh)
+    Tpp = np.einsum('xa,xb->abx', Vp.conj(), Vp); Thh = np.einsum('xa,xb->abx', Vh.conj(), Vh); Tph = np.einsum('xa,xb->abx', Vp.conj(), Vh)
+    W1 = np.einsum('acx,xy,dby->abcd', Tpp, D, Thh, optimize=True); W2 = np.einsum('acx,xy,dby->abcd', Tph, D, Tph, optimize=True)
+    Nph = npp * nh; A = np.diag((e[P][:, None] - e[Hh][None, :]).ravel()) - 2 * c * W1.reshape(Nph, Nph); B = -2 * c * W2.transpose(0, 1, 3, 2).reshape(Nph, Nph)
+    M = np.block([[A, B], [-B.conj(), -A.conj()]]); w, Z = np.linalg.eig(M)
+    rho_pp = np.zeros((npp, npp), complex); rho_hh = np.zeros((nh, nh), complex); used = []
+    for i in np.argsort(w.real):
+        if w[i].real <= wmin or abs(w[i].imag) > 1e-6: continue
+        X = Z[:Nph, i].reshape(npp, nh); Y = Z[Nph:, i].reshape(npp, nh); nr = (np.abs(X) ** 2).sum() - (np.abs(Y) ** 2).sum()
+        if nr <= 1e-12: continue
+        X, Y = X / math.sqrt(nr), Y / math.sqrt(nr); used.append(w[i].real)
+        rho_pp += Y.conj() @ Y.T; rho_hh -= (Y.T @ Y.conj()).T
+    drho = Vp @ rho_pp @ Vp.conj().T + Vh @ rho_hh @ Vh.conj().T
+    mid = slice(n // 4, 3 * n // 4); w_ = cells(xs)
+    loc = np.real(np.diag(drho[:n, n:]) + np.diag(drho[n:, :n]))           # δ⟨ψ†σ_xψ⟩ на ячейку
+    return loc[mid].sum() / w_[mid].sum(), np.array(used)
+
+def rpa_dispersion(H0, D, sig, Pi, xs, nmodes=12):
+    """Закон дисперсии мезонов из RPA: для каждой низшей моды ν — переходная плотность псевдоскаляра ρ_ν(x) = Σ X_ph (ψ_p†σ_yψ_h)(x) + Y_ph (ψ_h†σ_yψ_p)(x);
+    её импульс k_ν — по максимуму спектра (окно середины среза). Возвращает (ω, k) — проверка E² − k² = M² без толчков и чтения во времени."""
+    n = len(xs); H = H0 + SG * 0.5 * sig * D * Pi; e, V = np.linalg.eigh(H); P = np.nonzero(e > 0)[0]; Hh = np.nonzero(e < 0)[0]; c = SG * 0.5 * sig
+    Vp, Vh = V[:, P], V[:, Hh]; npp, nh = len(P), len(Hh)
+    Tpp = np.einsum('xa,xb->abx', Vp.conj(), Vp); Thh = np.einsum('xa,xb->abx', Vh.conj(), Vh); Tph = np.einsum('xa,xb->abx', Vp.conj(), Vh)
+    W1 = np.einsum('acx,xy,dby->abcd', Tpp, D, Thh, optimize=True); W2 = np.einsum('acx,xy,dby->abcd', Tph, D, Tph, optimize=True)
+    Nph = npp * nh; A = np.diag((e[P][:, None] - e[Hh][None, :]).ravel()) - 2 * c * W1.reshape(Nph, Nph); B = -2 * c * W2.transpose(0, 1, 3, 2).reshape(Nph, Nph)
+    M = np.block([[A, B], [-B.conj(), -A.conj()]]); w, Z = np.linalg.eig(M)
+    sy = lambda u, v: -1j * u[:n].conj() * v[n:] + 1j * u[n:].conj() * v[:n]           # ψ_u†σ_yψ_v поточечно
+    win = np.hanning(n); ks = np.linspace(0, math.pi / (xs[1] - xs[0]), 400); out = []
+    for i in np.argsort(w.real):
+        if w[i].real <= 0.05 or abs(w[i].imag) > 1e-6: continue
+        X = Z[:Nph, i].reshape(npp, nh); Y = Z[Nph:, i].reshape(npp, nh)
+        rho = np.zeros(n, complex)
+        for a_ in range(npp):
+            for b_ in range(nh):
+                if abs(X[a_, b_]) > 1e-4 or abs(Y[a_, b_]) > 1e-4: rho += X[a_, b_] * sy(Vp[:, a_], Vh[:, b_]) + Y[a_, b_] * sy(Vh[:, b_], Vp[:, a_])
+        S = np.abs(np.exp(-1j * np.outer(ks, xs)) @ (rho * win)); out.append((w[i].real, ks[np.argmax(S)]))
+        if len(out) >= nmodes: break
+    return out
