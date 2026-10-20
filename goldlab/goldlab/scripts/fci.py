@@ -13,7 +13,7 @@ def fci(E, eri, N, Sz2=None, nroots=3):
     for A in itertools.combinations(range(nb), na):
         for B in itertools.combinations(range(nb), nbeta):
             dets.append(tuple(sorted([2 * i for i in A] + [2 * j + 1 for j in B])))
-    index = {d: k for k, d in enumerate(dets)}; D = len(dets); H = np.zeros((D, D))
+    index = {d: k for k, d in enumerate(dets)}; D = len(dets); H = np.zeros((D, D), complex if (np.iscomplexobj(eri) or np.iscomplexobj(E)) else float)
     def g(p, q, r, s):                                          # ⟨pq|rs⟩ = (p r | q s)·δσ
         if p % 2 != r % 2 or q % 2 != s % 2: return 0.0
         return eri[p // 2, r // 2, q // 2, s // 2]
@@ -45,13 +45,14 @@ def fci(E, eri, N, Sz2=None, nroots=3):
                     l3 = sorted(l2 + [p]); sg3 = sg2 * (-1) ** l3.index(p)
                     j = index.get(tuple(l3))
                     if j is not None: H[j, k] += 0.5 * sg3 * val
-    w, v = np.linalg.eigh(0.5 * (H + H.T))
+    w, v = np.linalg.eigh(0.5 * (H + H.conj().T))
     return w[:nroots], v[:, :nroots], dets
 
 def eri_from(P, wx, V):
     """P — список спиноров (ψ_R, ψ_L) на точках с весами wx (ортонормированных); V — матрица взаимодействия на точках."""
     nb = len(P); T = np.array([[(np.conj(P[i][0]) * P[j][0] + np.conj(P[i][1]) * P[j][1]) * wx for j in range(nb)] for i in range(nb)])
-    return np.einsum('ijx,xy,kly->ijkl', T, V, T).real
+    r = np.einsum('ijx,xy,kly->ijkl', T, V, T)
+    return r.real if np.abs(r.imag).max() < 1e-10 * max(np.abs(r).max(), 1e-30) else r      # комплексные орбитали (19 окт.): мнимую часть не выбрасываем
 
 def orthonormalize(P, wx, groups):
     """Грам — Шмидт внутри каждой группы (чётности), по возрастанию уровня; возвращает новые P и матрицу перекрытий до ортогонализации."""
