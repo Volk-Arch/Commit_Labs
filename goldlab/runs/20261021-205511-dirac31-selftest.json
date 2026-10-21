@@ -1,0 +1,1 @@
+{"numbers": [], "series": [], "notes": ["Тонкая структура — разность уровней: систематика ячейки у ядра (+5 % у 1s) в ней сокращается."], "seconds": 0.0, "params": {}, "region": null, "exp": "dirac31", "versions": {"core.py": "cc29b9485758", "worlds.py": "52e3fdaefec6", "instruments31.py": "9ffef143008f"}, "id": "20261021-205511-dirac31-selftest", "saved": "2026-10-21 20:55:11"}

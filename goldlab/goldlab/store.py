@@ -13,8 +13,16 @@ def _clean(o):
     if isinstance(o, float) and not np.isfinite(o): return None
     return o
 
+def versions():
+    """отпечатки ядра и приборов: прогон помнит, каким миром и какими способами смотреть он посчитан (подкрутить незаметно нельзя)."""
+    import hashlib; here = os.path.dirname(os.path.abspath(__file__)); out = {}
+    for fn in ('core.py', 'worlds.py', 'instruments31.py'):
+        p = os.path.join(here, fn)
+        if os.path.exists(p): out[fn] = hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12]
+    return out
+
 def save(res, tag=''):
-    os.makedirs(ROOT, exist_ok=True); rid = time.strftime('%Y%m%d-%H%M%S') + '-' + res['exp'] + (('-' + tag) if tag else '')
+    os.makedirs(ROOT, exist_ok=True); res = {**res, 'versions': versions()}; rid = time.strftime('%Y%m%d-%H%M%S') + '-' + res['exp'] + (('-' + tag) if tag else '')
     res = _clean({**res, 'id': rid, 'saved': time.strftime('%Y-%m-%d %H:%M:%S')})
     with open(os.path.join(ROOT, rid + '.json'), 'w') as f: json.dump(res, f, ensure_ascii=False)
     return rid

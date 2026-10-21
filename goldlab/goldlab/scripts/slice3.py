@@ -14,48 +14,8 @@ import os, math, time, numpy as np
 from scipy.special import jv, j1, gamma
 from scipy.optimize import brentq
 from goldlab import worlds as Wd
+from goldlab.instruments31 import *   # чтение порядка и приборы — goldlab/instruments31.py
 
-def rel_rows(X, rows, cols=None, chunk=800):
-    """C[rows][:, cols] (a ≺ b) по кускам."""
-    Y = X if cols is None else X[cols]; out = np.zeros((len(rows), len(Y)), bool)
-    for a in range(0, len(rows), chunk):
-        R = X[rows[a:a + chunk]]; dt = (Y[None, :, 0] - R[:, None, 0]).astype(np.float32)
-        s2 = dt * dt - ((Y[None, :, 1:] - R[:, None, 1:]) ** 2).sum(-1).astype(np.float32); out[a:a + chunk] = (dt > 0) & (s2 > 0)
-    return out
-
-def world_counts(X, chunk=600):
-    n = len(X); P = np.zeros(n, np.int64); F = np.zeros(n, np.int64)
-    for a in range(0, n, chunk):
-        c = rel_rows(X, np.arange(a, min(n, a + chunk)), chunk=chunk); F[a:a + chunk] = c.sum(1); P += c.sum(0)
-    return P, F
-
-def mm_dim_from(P, n):
-    r = P.sum() / (n * (n - 1) / 2); f = lambda d: math.exp(math.lgamma(d + 1) + math.lgamma(d / 2) - math.lgamma(1.5 * d)) / 2 - r
-    return brentq(f, 1.2, 8.0)
-
-def vol(d, tau): w = math.pi ** ((d - 1) / 2) / gamma((d + 1) / 2); return 2 * w * (tau / 2) ** d / d
-
-def symbol(k, T, ds):
-    t = np.linspace(1e-6, T, 3000); x = np.maximum(k * t, 1e-9); j = gamma(ds / 2 + 1) * (2 / x) ** (ds / 2) * jv(ds / 2, x)
-    return np.trapezoid(t ** (2 * ds) * j ** 2, t) / (T ** (2 * ds + 1) / (2 * ds + 1))
-
-def symbol_emp(k, tz, ds):
-    """символ по настоящему распределению времён событий слоя (t̂ из счёта) — гребёнка кристалла учтена: Σ_z [t^{d_s} j(kt)]² / Σ_z t^{2d_s}."""
-    x = np.maximum(k * tz, 1e-9); j = gamma(ds / 2 + 1) * (2 / x) ** (ds / 2) * jv(ds / 2, x); return np.sum(tz ** (2 * ds) * j ** 2) / np.sum(tz ** (2 * ds))
-
-def k_of_lambda(T, ds, kmax, tz=None):
-    ks = np.linspace(1e-4, kmax, 1500); sv = np.array([symbol(k, T, ds) if tz is None else symbol_emp(k, tz, ds) for k in ks])
-    sv = np.minimum.accumulate(sv); return lambda lam: np.interp(-np.clip(lam, sv[-1], 1.0), -sv, ks)
-
-def longest_chain(Xi, Ci):
-    """самая длинная цепочка в интервале (события по времени): ДП L(z) = 1 + max L(y), y ≺ z."""
-    n = len(Xi); L = np.ones(n, int); prev = np.full(n, -1)
-    for z in range(n):
-        ys = np.nonzero(Ci[:, z])[0]
-        if len(ys): j = ys[np.argmax(L[ys])]; L[z] = L[j] + 1; prev[z] = j
-    z = int(np.argmax(L)); ch = []
-    while z >= 0: ch.append(z); z = prev[z]
-    return ch[::-1]
 
 def salpeter_s(m, alpha, lam, L=80.0, N=4096, k=3):
     """эталон: √(p² + m²) − α(1 − e^{−Λr})/r, s-волны = нечётные решения на прямой (мост 3D s ↔ 1D)."""
