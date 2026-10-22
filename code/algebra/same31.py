@@ -21,111 +21,15 @@ import os, math, time, numpy as np
 from scipy.special import jv, j0, j1, gamma
 from scipy.optimize import least_squares, brentq
 from goldlab import worlds as Wd
+from goldlab.instruments31 import order_matrix, A_d, count_model as model, count_model_cum as model_cum, count_cum_ratio as cum_ratio, count_fit as fit, count_zgrid as zgrid, count_model_z as model_z, count_fit_z as fit_z, count_model_tail_z as model_tail_z, count_fit_tail as fit_tail, count_collect as collect, mm_dim_matrix as mm_dim   # приборы — goldlab/instruments31.py
+
 
 TAU = (1 + 5 ** 0.5) / 2
 
-def order_matrix(X, chunk=1500):
-    n = len(X); C = np.zeros((n, n), bool)
-    for a in range(0, n, chunk):
-        dt = X[None, :, 0] - X[a:a + chunk, None, 0]; s2 = dt * dt - ((X[None, :, 1:] - X[a:a + chunk, None, 1:]) ** 2).sum(-1)
-        C[a:a + chunk] = (dt > 0) & (s2 > 0)
-    return C
-
-def mm_dim(C):
-    """Мирхейм–Мейер: доля сравнимых пар в ромбе → d."""
-    n = len(C); r = C.sum() / (n * (n - 1) / 2); f = lambda d: math.exp(math.lgamma(d + 1) + math.lgamma(d / 2) - math.lgamma(1.5 * d)) / 2 - r
-    return brentq(f, 1.2, 8.0), r
 
 def vol(d, tau):        # объём ромба с временной высотой τ в d измерениях
     w = math.pi ** ((d - 1) / 2) / gamma((d + 1) / 2); return 2 * w * (tau / 2) ** d / d
 
-def A_d(d): return 2 ** (d - 1) * math.pi ** (d / 2 - 1) * gamma(d / 2)
-
-def model(p, t):
-    A, w, al = p; nu = al - 0.5; return A * math.sqrt(math.pi) / gamma(al) * (t / (2 * w)) ** nu * jv(nu, w * t)
-
-def model_cum(p, Te):
-    """накопленное ∫₀^T g dt — гребёнка кристалла (время квантовано и в 1+1) читается только накопленным, как её и интегрирует динамика."""
-    tf = np.linspace(0, Te[-1], 3001); y = model(p, np.maximum(tf, 1e-12)); c = np.r_[0, np.cumsum(0.5 * (y[1:] + y[:-1]) * np.diff(tf))]
-    return np.interp(Te, tf, c)
-
-def cum_ratio(tb, g, p, fr=(0.25, 0.5, 0.75, 1.0)):
-    """проверка ровности по времени: (накопленное данных − накопленное кривой)/размах кривой при T = доли окна (у связей 3+1 тут был недобор 0.06…0.7)."""
-    bw = tb[1] - tb[0]; Te = tb + bw / 2; G = np.cumsum(g) * bw; Gm = model_cum(p, Te)
-    sc = np.abs(Gm).max(); return [(G[int(round(f * len(tb))) - 1] - Gm[int(round(f * len(tb))) - 1]) / sc for f in fr]
-
-def fit(tb, g, k, m, al_fix=None):
-    """подгонка по бинам: гребёнка — шум вокруг гладкой кривой, несмещённо (накопленная подгонка — скоррелированные ошибки, хуже)."""
-    w0 = math.sqrt(k * k + m * m); best = None; nrm = max(np.linalg.norm(g), 1e-30)
-    for wg in np.linspace(0.6 * w0, 1.5 * w0, 10):
-        for ag in ([al_fix] if al_fix else [1.0, 1.5, 2.0, 2.5]):
-            if al_fix:
-                f = lambda q: (model((q[0], q[1], al_fix), tb) - g) / nrm; x0 = [1.0, wg]
-                lo, hi = [-np.inf, 0.05], [np.inf, 10]
-            else:
-                f = lambda q: (model(q, tb) - g) / nrm; x0 = [1.0, wg, ag]; lo, hi = [-np.inf, 0.05, 0.55], [np.inf, 10, 3.5]
-            try:
-                s = least_squares(f, x0, bounds=(lo, hi))
-            except Exception:
-                continue
-            if best is None or s.cost < best.cost: best = s
-    p = list(best.x) + ([al_fix] if al_fix else []); return p, math.sqrt(2 * best.cost)
-
-def zgrid(Omax=5.0, sig=(0.5, 0.8, 1.2), nO=26):
-    return np.array([sg - 1j * Om for sg in sig for Om in np.linspace(0, Omax, nO)])
-
-def model_z(p, z, Tmax, nt=1501):
-    """∫₀^Tmax g(t) e^{−zt} dt — обрезка окна та же, что у данных."""
-    tf = np.linspace(1e-9, Tmax, nt); y = model(p, tf); E = np.exp(-np.outer(z, tf)) * y; return np.trapezoid(E, tf, axis=1)
-
-def fit_z(z, D, k, m, Tmax, al_fix=None):
-    """подгонка комплексного преобразования Лапласа счёта: без бинов по времени (гребёнка — на частотах ~2π/0.25, далеко от полюса)."""
-    w0 = math.sqrt(k * k + m * m); best = None; nrm = max(np.linalg.norm(D), 1e-30)
-    def res(q):
-        p = (q[0], q[1], al_fix if al_fix else q[2]); r = (model_z(p, z, Tmax) - D) / nrm; return np.r_[r.real, r.imag]
-    for wg in np.linspace(0.6 * w0, 1.5 * w0, 5):
-        for ag in ([None] if al_fix else [1.0, 1.5, 2.0, 2.5]):
-            x0 = [1.0, wg] + ([] if al_fix else [ag]); lo = [-np.inf, 0.05] + ([] if al_fix else [0.55]); hi = [np.inf, 10] + ([] if al_fix else [3.5])
-            try: s_ = least_squares(res, x0, bounds=(lo, hi))
-            except Exception: continue
-            if best is None or s_.cost < best.cost: best = s_
-    p = list(best.x) + ([al_fix] if al_fix else []); return p, math.sqrt(2 * best.cost)
-
-def model_tail_z(A, w, k, z, Tmax, nt=1501):
-    tf = np.linspace(1e-9, Tmax, nt); y = A * (np.sin(w * tf) / w - np.sin(k * tf) / k); return np.trapezoid(np.exp(-np.outer(z, tf)) * y, tf, axis=1)
-
-def fit_tail(z, D, k, m, Tmax):
-    """разность частиц G_m − G_0: кратность 1, безмассовый полюс известен (|k|) — свободны A и ω."""
-    w0 = math.sqrt(k * k + m * m); best = None; nrm = max(np.linalg.norm(D), 1e-30)
-    A = 8 * math.pi                                       # нормировка счёта — та же, что у «1 на пару» (§3: A/A_d ≈ 1); свободна только частота
-    def res(q): r = (model_tail_z(A, q[0], k, z, Tmax) - D) / nrm; return np.r_[r.real, r.imag]
-    for wg in np.linspace(max(k * 1.001, 0.7 * w0), 1.6 * w0, 9):
-        s_ = least_squares(res, [wg], bounds=([k * 1.0001], [10]))
-        if best is None or s_.cost < best.cost: best = s_
-    r0 = np.linalg.norm(res([w0]))                         # невязка точного предсказания ω₀ = √(k² + m²) без подгонки
-    return [A, best.x[0], r0], math.sqrt(2 * best.cost)
-
-def collect(X, C, h, d, Tmax, ms, dirs, ks, bw, z, acc, a=0.5):
-    """накопить по парам (источник → будущее до Tmax): бины по t (для проверки ровности) и Σ w·cos(k u·Δx)·e^{−zΔt} (для подгонки).
-    Интервал пары — счётом относительно всего мира: τ̂ = 2h·((N + a)/n)^{1/d̂} (ромб: V(τ)/V(2h) = (τ/2h)^d — ни ρ, ни формулы объёма)."""
-    n = len(X); r = np.linalg.norm(X[:, 1:], axis=1); src = np.nonzero(np.abs(X[:, 0]) + r < h - Tmax - 0.3)[0]
-    ii, jj = np.nonzero(C[src]); T = X[jj, 0] - X[src[ii], 0]; ok = T < Tmax; ii, jj, T = ii[ok], jj[ok], T[ok]
-    tau = None
-    if any(m > 0 for m in ms) or os.environ.get('KERNEL', 'count') == 'tail':
-        Cf = C.astype(np.float32); Ns = (Cf[src] @ Cf)[ii, jj]; del Cf; tau = 2 * h * ((Ns + a) / n) ** (1.0 / d)
-    DX = X[jj, 1:] - X[src[ii], 1:]; nb = int(round(Tmax / bw)); it = np.minimum((T / bw).astype(int), nb - 1); EZ = np.exp(-np.outer(T, z))
-    acc['nsrc'] += len(src); acc['npair'] += len(T)
-    tail = os.environ.get('KERNEL', 'count') == 'tail'
-    for m in ms:
-        if tail: w = -2 * m * j1(m * tau) / tau          # хвост частицы: ∫_{m²}^∞ dμ счёт(√μ) без конусного предела, ×8π; = 8π(G_m − G_0) на паре
-        else: w = j0(m * tau) if m > 0 else np.ones(len(T))
-        for name, u in dirs.items():
-            u = np.array(u, float)[:DX.shape[1]]; u /= np.linalg.norm(u); pr = DX @ u
-            for k in ks:
-                wc = w * np.cos(k * pr); key = (m, name, k)
-                acc['bin'][key] = acc['bin'].get(key, 0) + np.bincount(it, weights=wc, minlength=nb)
-                acc['z'][key] = acc['z'].get(key, 0) + wc @ EZ
-    return acc
 
 def run(dim, rho, h, Tmax, ms, ks, bw, nworld=1):
     dirs = ({'x': (1,)} if dim == 2 else

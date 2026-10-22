@@ -13,54 +13,8 @@ _sys.path[:0] = [_HERE, _ROOT]
 import os, math, time, numpy as np
 from goldlab import worlds as Wd
 import same31 as S
+from goldlab.instruments31 import slice31_counts_time as counts_time, slice31_antichain as antichain, slice31_embed as embed, slice31_symdiff as symdiff, slice31_align as align, slice31_build as build   # приборы — goldlab/instruments31.py
 
-def counts_time(C, h, d, a=0.5):
-    n = len(C); P = C.sum(0).astype(float); F = C.sum(1).astype(float)
-    tb2 = (2 * h) ** 2 * ((P + a) / n) ** (2 / d); tt2 = (2 * h) ** 2 * ((F + a) / n) ** (2 / d)
-    th = (tb2 - tt2) / (4 * h); rh = np.sqrt(np.maximum((th + h) ** 2 - tb2, 0)); return th, rh
-
-def antichain(C, th, tcut):
-    rel = C | C.T; order = np.argsort(np.abs(th)); chosen = []; blocked = np.zeros(len(th), bool)
-    for i in order:
-        if abs(th[i]) > tcut: break
-        if not blocked[i]: chosen.append(i); blocked |= rel[i]; blocked[i] = True
-    return np.array(chosen)
-
-def embed(C, th, rh, h, d, dim, iters=200, a=0.5, w_far=0.0, sel=None):
-    """x̂: классическое шкалирование (несравнимые — грубо r̂_i² + r̂_j²) + SMACOF по сравнимым парам с N ≥ 1, τ̂ — счётом относительно мира.
-    sel — подмножество событий (слой у среза), N считается по всему миру."""
-    nw = len(C); Cf = C.astype(np.float32)
-    if sel is not None:
-        N = Cf[sel] @ Cf[:, sel]; C = C[np.ix_(sel, sel)]; th = th[sel]; rh = rh[sel]
-    else: N = Cf @ Cf
-    del Cf; n = len(C); rel = C | C.T; Nn = np.where(C, N, N.T); known = rel & (Nn >= 1)
-    tau2 = (2 * h) ** 2 * ((Nn + a) / nw) ** (2 / d); dt2 = (th[None, :] - th[:, None]) ** 2
-    d2 = np.where(known, np.maximum(dt2 - tau2, 0), rh[:, None] ** 2 + rh[None, :] ** 2); np.fill_diagonal(d2, 0); del N, Nn, tau2, dt2
-    J = np.eye(n) - 1.0 / n; Bm = -0.5 * J @ d2 @ J; del J
-    from scipy.sparse.linalg import eigsh
-    w, V = eigsh(Bm, k=dim, which='LA'); Y = V * np.sqrt(np.maximum(w, 0)); del Bm
-    dd = np.sqrt(d2); Wt = known.astype(float) + w_far * (~known); np.fill_diagonal(Wt, 0); del d2
-    for it in range(iters):
-        diff = Y[:, None, :] - Y[None, :, :]; nr = np.linalg.norm(diff, axis=-1) + 1e-9
-        Y = ((Wt[:, :, None] * (Y[None, :, :] + dd[:, :, None] * diff / nr[:, :, None])).sum(1)) / np.maximum(Wt.sum(1), 1)[:, None]
-    return Y
-
-def symdiff(C, A):
-    """|J⁻(a) △ J⁻(b)| + |J⁺(a) △ J⁺(b)| для событий среза A, нормированное суммой объёмов (как diag31)."""
-    Pm = C[:, A].T.astype(np.float32); Fp = C[A, :].astype(np.float32)
-    pa = Pm.sum(1); fa = Fp.sum(1); dm = pa[:, None] + pa[None, :] - 2 * Pm @ Pm.T; dp = fa[:, None] + fa[None, :] - 2 * Fp @ Fp.T
-    return (dm + dp) / (pa[:, None] + pa[None, :] + fa[:, None] + fa[None, :])
-
-def align(Y, Xs):
-    A = Y - Y.mean(0); B = Xs - Xs.mean(0); U, _, Vt = np.linalg.svd(A.T @ B); return A @ (U @ Vt) + Xs.mean(0)
-
-def build(rho, h, tcut=None, shift=None, emb=True):
-    X = Wd.gold31(rho, 'diamond', H=2 * h, shift=shift).X; X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X)
-    C = S.order_matrix(X); d, _ = S.mm_dim(C); g = rho ** -0.25; tcut = tcut or 1.5 * g
-    th, rh = counts_time(C, h, d); A = antichain(C, th, tcut)
-    info = {'n': n, 'd': d, 'grain': g}
-    Y = embed(C, th, rh, h, d, int(round(d)) - 1) if emb else None
-    return X, C, d, th, rh, A, Y, info
 
 if __name__ == '__main__':
     rho = float(os.environ.get('RHO', '2')); h = float(os.environ.get('HH', '6')); T0 = time.time()

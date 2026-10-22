@@ -5,7 +5,7 @@
 V(R) = −ln W(T + 1)/W(T). Подгонка: V = A + σR − e/R (кварк — антикварк); у бариона σ₃ при длине Y (сумма от точки Ферма) — закон Y даёт σ₃/σ = 1, закон Δ (σ/2 на пару) — 0.866."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import ym_cold, ym_heatbath, ym_plaquette, ym_wilson, ym_smear, ym_reunit, YM_PLAQ, YM_SIGMA, _dag
+from goldlab.instruments31 import ym_cold, ym_heatbath, ym_plaquette, ym_wilson, ym_smear, ym_reunit, ym_multihit, YM_PLAQ, YM_SIGMA, _dag
 
 EPS = np.zeros((3, 3, 3))
 for a, b, c, s in [(0, 1, 2, 1), (1, 2, 0, 1), (2, 0, 1, 1), (0, 2, 1, -1), (2, 1, 0, -1), (1, 0, 2, -1)]: EPS[a, b, c] = s
@@ -45,7 +45,7 @@ def fitV(Rs, V, w=None):
 if __name__ == '__main__':
     T0 = time.time(); L = int(os.environ.get('L', '12')); beta = float(os.environ.get('BETA', '5.7')); nth = int(os.environ.get('NTH', '150')); nconf = int(os.environ.get('NCONF', '40'))
     nsk = int(os.environ.get('NSKIP', '5')); Rm = int(os.environ.get('RMAX', '6')); Tm = int(os.environ.get('TMAX', '6')); R3 = int(os.environ.get('R3', '4'))
-    rng = np.random.default_rng(int(os.environ.get('SEED', '1'))); U = ym_cold(L)
+    rng = np.random.default_rng(int(os.environ.get('SEED', '1'))); U = ym_cold(L); MH = int(os.environ.get('MH', '0'))
     for k in range(nth):
         U = ym_heatbath(U, beta, rng)
         if k % 20 == 19: U = ym_reunit(U)
@@ -54,15 +54,19 @@ if __name__ == '__main__':
     for c in range(nconf):
         for k in range(nsk): U = ym_heatbath(U, beta, rng)
         U = ym_reunit(U); Us = ym_smear(U, int(os.environ.get('NAPE', '12')), 0.5)
+        if MH > 0: Us[3] = ym_multihit(U, beta, rng, MH)[3]                                      # временные связи — среднее по своему окружению (R ≥ 2)
         Ps.append(ym_plaquette(U)); Ws.append(ym_wilson(Us, Rm, Tm)); W3s.append(baryon_octants(Us, R3, Tm) if os.environ.get('OCT', '1') == '1' else baryon_loops(Us, R3, Tm))
-        if c % 10 == 9: print('   конфигураций %d   %.0f с' % (c + 1, time.time() - T0), flush=True)
+        if c % 10 == 9:
+            print('   конфигураций %d   %.0f с' % (c + 1, time.time() - T0), flush=True)
+            if os.environ.get('SAVE'): np.savez(os.environ['SAVE'], W=np.array(Ws), W3=np.array(W3s), P=np.array(Ps), L=L, beta=beta, MH=MH)
     Ws = np.array(Ws); W3s = np.array(W3s); Pm = np.mean(Ps); nb = len(Ws)
+    if os.environ.get('SAVE'): np.savez(os.environ['SAVE'], W=Ws, W3=W3s, P=np.array(Ps), L=L, beta=beta, MH=MH)
     def jack(f, X):
         full = f(X.mean(0)); js = np.array([f(np.delete(X, i, 0).mean(0)) for i in range(len(X))]); return full, np.sqrt((len(X) - 1) * ((js - js.mean(0)) ** 2).sum(0))
     Tf = int(os.environ.get('TFIT', '3'))
     Vq = lambda W: -np.log(np.maximum(W[1:, Tf + 1], 1e-30) / np.maximum(W[1:, Tf], 1e-30))
     V, dV = jack(Vq, Ws); Rs = np.arange(1, Rm + 1, dtype=float)
-    ok = np.isfinite(V) & (dV < 0.2); c = fitV(Rs[ok], V[ok], 1 / np.maximum(dV[ok], 1e-3))
+    ok = np.isfinite(V) & (dV < 0.2) & ((Rs >= 2) if MH > 0 else True); c = fitV(Rs[ok], V[ok], 1 / np.maximum(dV[ok], 1e-3))
     print('плакет ⟨P⟩ = %.4f (эталон %.4f); V(R) кварк — антикварк, R = 1…%d (T = %d→%d): %s' % (Pm, YM_PLAQ.get(beta, float('nan')), Rm, Tf, Tf + 1, ' '.join('%.3f±%.3f' % (a, b) for a, b in zip(V, dV))), flush=True)
     print('   подгонка A + σR − e/R: σa² = %.4f (решёточная КХД ~%.3f), e = %.3f (струна Люшера π/12 = 0.262), A = %.3f; a√σ = %.3f   %.0f с'
           % (c[1], YM_SIGMA.get(beta, float('nan')), c[2], c[0], math.sqrt(max(c[1], 0)), time.time() - T0), flush=True)

@@ -35,6 +35,7 @@ class H(BaseHTTPRequestHandler):
             if u.path in ('/', '/index.html'):
                 with open(UI, 'rb') as f: return self.send(f.read().replace(b'/*BOOT*/', b'window.GOLDLAB_MODE="live";'), ctype='text/html')
             if u.path == '/api/catalog': return self.send(E.catalog())
+            if u.path == '/api/instruments': return self.send(instruments())
             if u.path == '/api/world': return self.send(world_json(q.get('kind', 'gold11'), float(q.get('rho', 4)), float(q.get('L', 12))))
             if u.path == '/api/jobs':
                 with LOCK: return self.send([{k: v for k, v in j.items() if k != 'trace'} | {'id': i} for i, j in sorted(JOBS.items(), reverse=True)][:30])
@@ -52,6 +53,38 @@ class H(BaseHTTPRequestHandler):
             Q.put(jid); return self.send({'job': jid})
         return self.send({'error': 'нет такого пути'}, 404)
 
+def instruments():
+    """каталог приборов: функции instruments31 (слой — по разделу «[…]» или пометке в начале описания), какие прогоны их импортируют и какие опыты эти прогоны запускают."""
+    import ast, re, glob
+    base = os.path.dirname(os.path.abspath(__file__)); src = open(os.path.join(base, 'instruments31.py'), encoding='utf-8').read(); lines = src.split('\n')
+    tree = ast.parse(src); secs = []
+    for i, ln in enumerate(lines, 1):
+        m = re.match(r'#\s*=+\s*(\[[^\]]+\])', ln)
+        if m: secs.append((i, 'L', m.group(1)))
+        m = re.match(r'#\s*-{5,}\s*(.+?)\s*-{5,}\s*$', ln)
+        if m: secs.append((i, 'S', m.group(1)))
+    use = {}
+    for f in glob.glob(os.path.join(base, 'scripts', '*.py')):
+        t = open(f, encoding='utf-8').read(); nm = os.path.basename(f)
+        for m in re.finditer(r'from goldlab\.instruments31 import ([^\n]+)', t):
+            names = [x.strip().split(' as ')[0] for x in m.group(1).split('#')[0].split(',')]
+            if '*' in names: names = [d.name for d in tree.body if isinstance(d, (ast.FunctionDef, ast.ClassDef)) and re.search(r'\b' + d.name + r'\(', t)]
+            for x in names: use.setdefault(x, set()).add(nm)
+    ex = open(os.path.join(base, 'experiments.py'), encoding='utf-8').read(); s2e = {}
+    for m in re.finditer(r"@experiment\(id='([^']+)'.*?(?=@experiment\(|\Z)", ex, flags=re.S):
+        for sc in re.findall(r"_S\('([^']+)'\)", m.group(0)): s2e.setdefault(sc, set()).add(m.group(1))
+    out = []
+    for f in tree.body:
+        if not isinstance(f, (ast.FunctionDef, ast.ClassDef)) or f.name.startswith('_'): continue
+        lay = next((v for i, k, v in reversed(secs) if k == 'L' and i < f.lineno), ''); sub = next((v for i, k, v in reversed(secs) if k == 'S' and i < f.lineno and i > max([j for j, kk, _ in secs if kk == 'L' and j < f.lineno] or [0])), '')
+        doc = ast.get_docstring(f) or ''; m = re.match(r'\[([^\]]+)\]', doc)
+        if m: lay = '[' + m.group(1) + ']'
+        args = [a.arg for a in f.args.args] if isinstance(f, ast.FunctionDef) else []
+        scs = sorted(use.get(f.name, set()))
+        out.append({'name': f.name, 'args': args, 'layer': lay, 'section': sub, 'doc': doc, 'line': f.lineno, 'scripts': scs,
+                    'exps': sorted({e for sc in scs for e in s2e.get(sc, ())})})
+    return {'items': out, 'versions': store.versions()}
+
 def export(out, which='all'):
     runs = store.list_runs()
     if which == 'selftest': runs = [r for r in runs if r['id'].endswith('selftest')]
@@ -60,7 +93,7 @@ def export(out, which='all'):
     for r in runs:                                                     # по одному последнему прогону каждого опыта
         if r['exp'] in seen: continue
         seen.add(r['exp']); full.append(store.load(r['id']))
-    data = {'catalog': E.catalog(), 'runs': full, 'world': world_json('gold11', 4.0, 12.0)}
+    data = {'catalog': E.catalog(), 'runs': full, 'world': world_json('gold11', 4.0, 12.0), 'instruments': instruments()}
     with open(UI, encoding='utf-8') as f: html = f.read()
     boot = 'window.GOLDLAB_MODE="static";window.GOLDLAB_DATA=' + json.dumps(data, ensure_ascii=False).replace('</', '<\\/') + ';'
     html = html.replace('/*BOOT*/', boot)

@@ -14,21 +14,11 @@ from scipy.linalg import solve_triangular
 from scipy.optimize import least_squares
 from goldlab import worlds as Wd
 import same31 as S
+from goldlab.instruments31 import ward_model1_z as model1_z, ward_fit1 as fit1   # приборы — goldlab/instruments31.py
+
 
 GHOST = [None]          # Pauli–Вилларс: тяжёлый полюс Λ со знаком минус (счёт, просуммированный по массам до Λ) — известен, не подгоняется
 
-def model1_z(A, w, z, Tmax, nt=1501, Om=None):
-    tf = np.linspace(1e-9, Tmax, nt); y = np.sin(w * tf) / w - (np.sin(Om * tf) / Om if Om else 0.0)
-    return np.trapezoid(np.exp(-np.outer(z, tf)) * (A * y), tf, axis=1)
-
-def fit1(z, D, k, m, Tmax):
-    w0 = math.sqrt(k * k + m * m); nrm = max(np.linalg.norm(D), 1e-30); best = None
-    Om = math.sqrt(k * k + GHOST[0] ** 2 + (m * m if False else 0.0)) if GHOST[0] else None
-    def res(q): r = (model1_z(q[0], q[1], z, Tmax, Om=Om) - D) / nrm; return np.r_[r.real, r.imag]
-    for wg in np.linspace(0.7 * w0, 1.4 * w0, 8):
-        s_ = least_squares(res, [1.0, wg], bounds=([-np.inf, 0.05], [np.inf, 10]))
-        if best is None or s_.cost < best.cost: best = s_
-    return best.x[0], best.x[1], math.sqrt(2 * best.cost)
 
 if __name__ == '__main__':
     rho = float(os.environ.get('RHO', '2')); h = float(os.environ.get('HH', '7')); m = float(os.environ.get('MM', '0.4')); Tm = float(os.environ.get('TMAX', '4'))

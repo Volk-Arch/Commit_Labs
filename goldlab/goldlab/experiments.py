@@ -115,10 +115,10 @@ def exp_light31(p, region=None):
 @experiment(id='coulomb31', block='Поле, атом, водород', title='Закон Кулона из связей 3+1',
     what='Неподвижный заряд — трубка событий вдоль времени. Потенциал = (функция Грина Джонстона) × (число связей точки с трубкой); континуум требует r·n(r) = const.',
     params=[P('rho', 'ρ', 1.5, 1, 2, 0.5), P('a', 'Радиус трубки', 1.2, 0.8, 1.6, 0.1), P('nf', 'Точек поля на радиус', 30, 10, 80, 10)],
-    presets={'быстро': {}, 'как в документе': {'nf': 60}}, ref='maxwell-doc §2 (отношение 1.07, наклон −1.04)', cost='~1–3 мин')
+    presets={'быстро': {}, 'как в документе': {'nf': 60}}, ref='maxwell-doc §2 (наклон −1.04); отношение 1.07 → 0.99 после поправки плотности (22 окт., track31-doc §24)', cost='~1–3 мин')
 def exp_coulomb31(p, region=None):
     RS = (2.5, 4.0, 6.0, 8.0); rho, a = p['rho'], p['a']; TL = -(max(RS) + 4.5); S = max(RS) + 2.5
-    G = Wd.points_in_box31([(TL, 0.6), (-S, S), (-S, S), (-S, S)], Wd.r_for_density31(rho)); vol = (0.6 - TL) * (2 * S) ** 3; dens = len(G) / vol
+    G = Wd.points_in_box31([(TL, 0.6), (-S, S), (-S, S), (-S, S)], Wd.r_for_density31(rho)); vol = np.prod(G.max(0) - G.min(0)); dens = len(G) / vol   # объём — по фактическому месту событий (22 окт.: номинальная коробка занижала плотность на 9 %)
     tube = G[np.linalg.norm(G[:, 1:], axis=1) < a]; rng = np.random.default_rng(1); rr = np.linalg.norm(G[:, 1:], axis=1); rows = []
     for R in RS:
         idx = np.nonzero((np.abs(G[:, 0]) < 0.3) & (np.abs(rr - R) < 0.25))[0]; F = G[rng.choice(idx, min(int(p['nf']), len(idx)), replace=False)]; cnt = []
@@ -131,7 +131,7 @@ def exp_coulomb31(p, region=None):
         rows.append((np.linalg.norm(F[:, 1:], axis=1).mean(), np.mean(cnt), np.std(cnt) / math.sqrt(len(cnt))))
     formula = 4 / 3 * math.pi * a ** 3 * math.sqrt(6 * dens) / 2; ratio = np.mean([r * n / formula for r, n, _ in rows])
     slope = np.polyfit(np.log([r for r, _, _ in rows]), np.log([n for _, n, _ in rows]), 1)[0]
-    return {'numbers': [num('ratio', 'r·n(r) / формула (среднее)', ratio, 1.07, 0.15), num('slope', 'наклон log n / log r', slope, -1.0, 0.15), num('dens', 'плотность', dens, fmt='{:.3f}')],
+    return {'numbers': [num('ratio', 'r·n(r) / формула (среднее)', ratio, 1.0, 0.15), num('slope', 'наклон log n / log r', slope, -1.0, 0.15), num('dens', 'плотность', dens, fmt='{:.3f}')],
             'series': [{'title': 'r·n(r) / формула', 'xlabel': 'r', 'lines': [{'name': 'кристалл', 'x': [r for r, _, _ in rows], 'y': [r * n / formula for r, n, _ in rows], 'style': 'dots'},
                         {'name': 'Кулон', 'x': [2, 8.5], 'y': [1, 1]}]}], 'notes': ['Ошибка одной точки ~10 %; трубка одна, её флуктуации общие.']}
 
@@ -143,7 +143,7 @@ def _packet_force(w, Pfun, dUfun, m, rho, x0, t0=-6.0, steps=(2.0, 4.0, 6.0, 8.0
 @experiment(id='charge_force', block='Поле, атом, водород', title='Сила между зарядами',
     what='Заряд-источник в Xc (поле в 1+1 — V-образный потенциал), пробный массивный квант заряда ±q (пакет SJ, связь — световой уголок). Одноимённые расходятся, разноимённые сходятся.',
     params=[P('qE', 'Сила qE', 0.042, 0.01, 0.1, 0.002), P('Xc', 'Положение заряда', -3.0, -6, 6, 0.5), P('x0', 'Старт пакета', 1.0, -6, 6, 0.5), P('L', 'Ромб L', 16.0, 12, 20, 2)],
-    presets={'быстро': {'L': 14}, 'как в документе': {'L': 16}}, ref='maxwell-doc §9 (нечётная 0.834, чётная 0.017)', cost='~1 мин')
+    presets={'быстро': {'L': 14}, 'как в документе': {'L': 16}}, ref='maxwell-doc §9 (нечётная 0.834, чётная 0.017); после исправления сумматора 21 окт. goldlab даёт 0.826 / 0.009', cost='~1 мин')
 def exp_charge_force(p, region=None):
     w = Wd.gold11(4.0, p['L']); steps = (2.0, 4.0, 6.0, 8.0); res = {}
     for sgn in (+1, 0, -1):
@@ -211,7 +211,7 @@ def exp_hydrogen31(p, region=None):
 @experiment(id='geom_charge', block='Поле, атом, водород', title='Заряд из геометрии',
     what='Квант с целым числом оборотов m фазы вокруг окна в поле закрученного среза (связность нормалей). Без «q»: ускорение ∝ m. Контроль — тот же опыт во внешнем однородном поле той же силы: отношение должно быть 1.',
     params=[P('kappa', 'Закрутка κ', 0.055, 0.03, 0.06, 0.005), P('L', 'Ромб L', 16.0, 12, 16, 2)],
-    region='point', presets={'быстро': {'L': 12}, 'как в документе': {'L': 16}}, ref='maxwell-doc §22 (поправка 15 окт.: срез / внешнее = 1.00 ± 0.03 на оси)', cost='~3–8 мин')
+    region='point', presets={'быстро': {'L': 12}, 'как в документе': {'L': 16}}, ref='maxwell-doc §22 (поправка 15 окт.: срез / внешнее = 1.00 ± 0.03 на оси); после исправления сумматора 21 окт.: 0.968 / 0.934 / 0.922 при m = 1 / 2 / 3', cost='~3–8 мин')
 def exp_geom_charge(p, region=None):
     from scipy.interpolate import RegularGridInterpolator
     from .core import layers
@@ -393,7 +393,7 @@ def exp_color(p, region=None):
         for b in range(4): Phi[4 * I + a, 4 * J + b] = 0.5 * Ut[:, b, a]
     Fz = fF(np.stack([t, x], -1)); Bz = np.zeros((4 * n, 4 * n))
     for z in range(n): Bz[4 * z:4 * z + 4, 4 * z:4 * z + 4] = (-(np.eye(4) - Fz[z]) / 4.0).T
-    K = np.linalg.solve((np.eye(4 * n) - Phi @ Bz).T, Phi.T).T; Wp, _, _ = Pr.sj(K)
+    K = np.linalg.solve(np.eye(4 * n) - Phi @ Bz, Phi); Wp, _, _ = Pr.sj(K)          # K = (I − ΦB)⁻¹Φ (исправлено 21 окт.: было Φ(I − ΦB)⁻¹)
     t0, x0 = -0.36 * L, 0.0; steps = [1.5, 3.0, 4.5, 6.0]; res = {}
     for nm, c in (('+', np.array([1, 1j, 0, 0]) / math.sqrt(2)), ('−', np.array([1, -1j, 0, 0]) / math.sqrt(2)), ('0', np.array([0, 0, 1.0, 0]))):
         A0 = fAx(np.array([[t0, x0]]))[0]; f = np.zeros(4 * n, complex)
@@ -616,7 +616,7 @@ def exp_lightspin(p, region=None):
     _, ev, _, _, _ = Fe.dirac_orbitals(lambda s: F * np.abs(s), 1.0, m, nlev=1, N=512, Lg=80, locmax=60); dth = ev[0] - kg
     zero = lambda s: 0 * s; f0 = np.where((np.abs(t - ts) < 1e-6) | ((np.abs(t - ts) < 0.45) & (np.abs(x) < 0.6)), np.abs(x) < 0.6, 0).astype(float)
     ph0 = np.abs(Pr.corner_respond(w.X, zero, zero, 0.0, 4.0, f0)); ss, xs = [], []
-    for s_ in (4.0, 7.0, 10.0, 13.0):
+    for s_ in np.arange(4.0, L - 4, 3.0):                                                       # длинная база (22 окт.): на s = 4…13 дрожание фронта ±0.15 давало 0.976
         b = np.abs(t - (ts + s_)) < 0.3
         if b.any() and ph0[b].max() > 0: on = b & (ph0 > 0.5 * ph0[b].max()); ss.append(s_); xs.append(0.5 * (x[on].max() - x[on].min()))
     c0 = float(np.polyfit(ss, xs, 1)[0])
@@ -1437,10 +1437,10 @@ def exp_phasonmass11(p, region=None):
     return {'numbers': nums, 'series': [], 'notes': ['Масса = вес остановки × плотность событий, на которых частица «останавливается»; глубина в окне тени (k) задаёт тип частицы.',
                                                     'Случайная выборка той же плотности даёт моду грязнее и сдвиг больше (+8…13 %): важна гипероднородность под-кристалла.']}
 
-def _run_script(path, env_extra, cwd=_WORK):
+def _run_script(path, env_extra, cwd=_WORK, args=()):
     import subprocess, sys as _s, os
     env = dict(os.environ, **env_extra)
-    return subprocess.run([_s.executable, path], capture_output=True, text=True, env=env, cwd=cwd).stdout
+    return subprocess.run([_s.executable, path, *args], capture_output=True, text=True, env=env, cwd=cwd).stdout
 
 @experiment(id='geomatom11', block='Фермионы и атомы', title='Атом Дирака 1+1 с массой из глубоких событий (масса как дефект, шаг А1)',
     what='Атом Дирака/КГ из порядка (как orderatom), но масса электрона — не −m²/ρ на каждом событии, а остановки только на событиях с тенью в круге r·τ^{−1} '
@@ -2124,10 +2124,175 @@ def exp_ym31(p, region=None):
                    num('lus', 'кулоновская часть e (струна Люшера π/12 = 0.262)', float(b.group(2)), 0.262, 0.3, rel=True, fmt='{:.3f}')]
     return {'numbers': nums, 'series': [], 'notes': ['Конфайнмент здесь — следствие самодействия (некоммутативность связей), а не символ (−Δ)⁻² из счёта.']}
 
+@experiment(id='gamma31', block='Трек 3+1: перенос', title='Гравитация 3+1, прибор γ: пространственная метрика из расстояний порядка на изогнутом срезе (Шварцшильд → γ ≈ 1)',
+    what='Тот же кристалл, срез изогнут в объемлющем R^{1,7} (внешность Шварцшильда, bentcut-doc); порядок — «разность в конусе» в объемлющем пространстве (при M = 0 — ядро). '
+         'Тот же прибор, что на плоском срезе (антицепь, общее будущее, расстояния из порядка). γ — анизотропная часть растяжения пар: D/|Δx| − 1 ≈ γ(M/r)cos²α '
+         '(ОТО +1, Нордстрём −1); плоский мир с той же «ложной» M — контроль.',
+    params=[], presets={'как в документе': {}},
+    ref='track31-doc §21 (ρ = 8, три мира: контроль −0.01 ± 0.02; M = 0.25: 1.02 ± 0.09; M = 0.5: 1.15 ± 0.11)', cost='~4 мин')
+def exp_gamma31(p, region=None):
+    import re
+    out = _run_script(_S('gamma31.py'), {'RHO': '8', 'HH': '6', 'R0': '8', 'RR': '3.5', 'MS': '0,0.25', 'SEEDS': '0'}); nums = []
+    g = {float(a): float(b) for a, b in re.findall(r'== M = ([0-9.]+): γ = ([-0-9.]+)', out)}
+    if 0.0 in g: nums.append(num('ctrl', 'плоский срез: γ-коэффициент (контроль, должен быть 0)', g[0.0], 0.0, 0.15, fmt='{:+.3f}'))
+    if 0.25 in g: nums.append(num('gam', 'изогнутый срез M = 0.25: γ из порядка (ОТО → 1; один мир, разброс ±0.15)', g[0.25], 1.0, 0.3, rel=True, fmt='{:.3f}'))
+    return {'numbers': nums, 'series': [], 'notes': ['Форма среза здесь задана (Шварцшильд) — прибор калибруется; решающий опыт — мир, где масса входит только тем, что есть в ядре.']}
+
+@experiment(id='clock31', block='Трек 3+1: перенос', title='Гравитация 3+1, прибор Φ: ход часов из счёта на изогнутом срезе (Шварцшильд → κ_Φ ≈ 1); вместе с γ — «двойка» из порядка',
+    what='Мир — как gamma31. Часы неподвижного наблюдателя: событие a около t = 0, слой t ≈ Δ (время Киллинга — симметрия мира); собственное время — счётом интервала '
+         'τ̂ = (24N/πρ)^{1/4}, неподвижный — максимум τ̂ по слою. ОТО: τ/Δ = √(1 − 2M/r) ⇒ κ_Φ = 1; плоский мир с «ложной» M — контроль.',
+    params=[], presets={'как в документе': {}},
+    ref='track31-doc §21 (12 миров: контроль 0.04 ± 0.07; M = 0.25: 0.95 ± 0.08; M = 0.5: 1.06 ± 0.07)', cost='~1 мин')
+def exp_clock31(p, region=None):
+    import re
+    out = _run_script(_S('clock31.py'), {'RHO': '8', 'MS': '0,0.5', 'MFIT': '0.5', 'SEEDS': '0,1,2,3,4,5'}); nums = []
+    g = {float(a): float(b) for a, b in re.findall(r'== M = ([0-9.]+): κ_Φ = ([-0-9.]+)', out)}
+    if 0.0 in g: nums.append(num('ctrl', 'плоский срез: κ_Φ (контроль, должен быть 0)', g[0.0], 0.0, 0.3, fmt='{:+.3f}'))
+    if 0.5 in g: nums.append(num('kphi', 'изогнутый срез M = 0.5: ход часов κ_Φ из счёта (ОТО → 1)', g[0.5], 1.0, 0.3, rel=True, fmt='{:.3f}'))
+    return {'numbers': nums, 'series': [], 'notes': ['Вместе с gamma31: обе части слабого поля (Φ и Ψ) из одного порядка; γ = Ψ/Φ ≈ 1 — «двойка» в отклонении света.']}
+
+@experiment(id='zeeman31', block='Трек 3+1: перенос', title='Магнитный момент из Дирака на решётке счёта: g-фактор связанного 1s½ (Брейт) — спин не задан, выходит сам',
+    what='Дирак полный (малая компонента исключена точно) в однородном поле B: π = p − qA, симметричная калибровка; ядро — узел 0, поле −κG. Зеемановское расщепление 1s½ '
+         'даёт g; эталон — формула Брейта (1928) g = (2/3)(1 + 2√(1 − κ²)) (нерелятивистски 2).',
+    params=[], presets={'как в документе': {}},
+    ref='track31-doc §22 (κ = 0.5: g = 1.8405 при a₀/ā = 1.25, Брейт 1.8214, +1.05 %; линейно по B)', cost='~4 мин')
+def exp_zeeman31(p, region=None):
+    import re
+    out = _run_script(_S('zeeman31.py'), {'S1': '1.25:28:2e-3', 'P2': '0', 'KAP': '0.5'}); nums = []
+    a = re.search(r'= g = ([0-9.]+) \(Брейт ([0-9.]+)', out)
+    if a: nums += [num('g', 'g-фактор 1s½ / Брейт (a₀/ā = 1.25)', float(a.group(1)) / float(a.group(2)), 1.0105, 0.01, rel=True, fmt='{:.4f}'),
+                   num('nr', 'g 1s½ (нерелятивистски было бы 2)', float(a.group(1)), 1.84, 0.02, rel=True, fmt='{:.4f}')]
+    return {'numbers': nums, 'series': [], 'notes': ['g < 2 у связанного электрона — релятивистская поправка Брейта; на решётке она выходит сама.']}
+
+@experiment(id='slicelaw31', block='Трек 3+1: перенос', title='Закон среза: Эйнштейн или Редже — Тейтельбойм — материя вложения видна часам из счёта (γ_PPN ≠ 1), пространству почти нет',
+    what='Срез — решение Р–Т (экстремум действия по форме вложения): начальные данные Шварцшильда при r = 1.8 с отклонением δA/A — «материя вложения» τ; '
+         'δA = 0 — Эйнштейн (τ = 0). Те же приборы, что clock31 / gamma31: ход часов κ_Φ и растяжение пространства γ; эталон — та же подгонка на точном √f(r).',
+    params=[], presets={'как в документе': {}},
+    ref='track31-doc §23 (12 миров, пары: сдвиг часов 0.75 ± 0.09 при эталоне 0.90 (δA = −0.04); −0.41 ± 0.06 при −0.42 (δA = +0.02))', cost='~4 мин')
+def exp_slicelaw31(p, region=None):
+    import re
+    out = _run_script(_S('slicelaw31.py'), {'RHO': '8', 'DAS': '0,-0.04,0.02', 'SEEDS': '0,1,2,3,4,5', 'GSEEDS': ''}); nums = []
+    k = {float(a): (float(b), float(c)) for a, b, c in re.findall(r'итог δA = ([-+0-9.]+): κ_Φ = ([-0-9.]+) ± [0-9.na]+ \(эталон ([-0-9.]+)\)', out)}
+    for dA, key in ((-0.04, 'dkm'), (0.02, 'dkp')):
+        if 0.0 in k and dA in k:
+            nums.append(num(key, 'сдвиг хода часов κ_Φ(Эйнштейн) − κ_Φ(Р–Т, δA = %+g) / эталон тем же прибором (материя вложения видна часам)' % dA,
+                            (k[0.0][0] - k[dA][0]) / (k[0.0][1] - k[dA][1]), 1.0, 0.35, rel=True, fmt='{:.3f}'))
+    return {'numbers': nums, 'series': [], 'notes': ['Материя вложения τ меняет ход часов (κ_Φ) и почти не трогает пространство (m_eff ≈ M) ⇒ γ_PPN ≠ 1 (≈ 0.7 при δA = +0.02); '
+                                                    'Кассини |γ − 1| < 2·10⁻⁵ ⇒ τ ≈ 0 — Эйнштейн; в общем срезе R^{1,7} τ = 0 и так (slice-doc §6). Калибровка (развязанные миры f, h): см. §23.']}
+
+@experiment(id='ylaw31', block='Трек 3+1: перенос', title='Три кварка на больших расстояниях: закон Y или Δ — петли Вильсона SU(3) с подавлением шума (multihit, многоуровневое чтение)',
+    what='Тот же SU(3) на решётке счёта, что ym31. Временные связи заменены средним по окружению (multihit, точное усреднение), барион — три плеча вдоль осей, 8 октантов. '
+         'Чтение (ylaw31.py): V₃(R), пара — Корнелл, местный наклон dV₃/dL_Y/σ: закон Δ → 0.866, закон Y → 1. Здесь — малый мир 8⁴ (проверка машины); большой — §25.',
+    params=[], presets={'как в документе': {}},
+    ref='track31-doc §25 (12⁴, β = 5.7, 350 конф.: V₃(1) = 1.027, V₃(2) = 1.522; местный наклон 0.81 ± 0.09 → 0.97 ± 0.10 → 1.08 ± 0.36; σ₃/σ = 0.864 ± 0.063)', cost='~2 мин')
+def exp_ylaw31(p, region=None):
+    import re, tempfile
+    f = _os_.path.join(tempfile.gettempdir(), 'ylaw31_exp.npz')
+    _run_script(_S('ym31.py'), {'L': '8', 'BETA': '5.7', 'NTH': '60', 'NCONF': '16', 'NSKIP': '4', 'RMAX': '4', 'TMAX': '4', 'R3': '3', 'MH': '8', 'OCT': '1', 'TFIT': '2', 'TFIT3': '2', 'SEED': '3', 'SAVE': f})
+    out = _run_script(_S('ylaw31.py'), {'RMIN': '1', 'TF': '2', 'TF3': '2', 'BIN': '1'}, args=[f]); nums = []
+    m = re.search(r'T = 2→3: V\(R\) = .*?\n\s+V₃\(R\) = ([0-9.]+)±[0-9.]+ ([0-9.]+)±', out)
+    if m: nums += [num('v31', 'V₃(R = 1) бариона, 8⁴ (эталон — 12⁴, 110 конф.)', float(m.group(1)), 1.027, 0.03, rel=True, fmt='{:.4f}'),
+                   num('v32', 'V₃(R = 2)', float(m.group(2)), 1.522, 0.04, rel=True, fmt='{:.4f}')]
+    m = re.search(r'R = 1→2 \(L_Y [^)]*\): ([-0-9.]+) ±', out)
+    if m: nums.append(num('loc12', 'местный наклон dV₃/dL_Y / σ на R = 1→2 (Δ → 0.866, Y → 1)', float(m.group(1)), 0.81, 0.25, fmt='{:.3f}'))
+    return {'numbers': nums, 'series': [], 'notes': ['Большой мир (§25): до ~0.5 фм между кварками — Δ (0.81 ± 0.09), дальше наклон растёт к Y (0.97 ± 0.10, 1.08 ± 0.36), но не доказуемо (отношение наклонов 1.19 ± 0.21 — 0.9σ); закон Y на больших расстояниях — дорого, отложено.']}
+
+# ---------- показы 3+1: объёмы для 3D-вида пульта (show3d) ----------
+def _vol_run(script, env):
+    import tempfile
+    f = _os_.path.join(tempfile.gettempdir(), script.replace('.py', '') + '_vol.npz')
+    if _os_.path.exists(f): _os_.remove(f)
+    out = _run_script(_S(script), dict(env, VOLSAVE=f)); return out, (np.load(f) if _os_.path.exists(f) else None)
+
+@experiment(id='atom3d31', block='Трек 3+1: показ', title='Показ: водород на решётке счёта в 3D — орбитали 1s, 2s, 2p',
+    what='Ядро — событие на узле, поле — (−Δ)⁻¹ решётки счёта, кинетика — точный импульс решётки (машина levels31). Нижние состояния; 2s — единственная комбинация, '
+         'не нулевая в ядре, 2p_z — наибольшее ⟨z²⟩ в тройке (поворот внутри вырожденной тройки). Окно 24a₀ мало для точных уровней n = 2 — их даёт levels31.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §26 (48³, a₀/ā = 2: E/Ry = −0.9956, −0.2523, −0.2490 ×3; ⟨r⟩ 1s = 1.502)', cost='~2–3 мин')
+def exp_atom3d31(p, region=None):
+    import re
+    from . import show3d as V
+    out, z = _vol_run('atom3d31.py', {}); nums = []; vols = []
+    m = re.search(r'E/Ry = ([-0-9.]+) ([-0-9.]+) ([-0-9.]+) ([-0-9.]+) ([-0-9.]+)', out)
+    if m:
+        E = [float(v) for v in m.groups()]
+        nums += [num('e1', '1s: E/Ry (Ридберг −1)', E[0], -1.0, 0.01, rel=True, fmt='{:.4f}'), num('e2p', '2p: E/Ry (−0.25; окно мало)', E[2], -0.25, 0.02, rel=True, fmt='{:.4f}'),
+                 num('deg', 'тройка 2p: разброс (куб — своя симметрия: 0)', max(E[2:5]) - min(E[2:5]), 0.0, 1e-3, fmt='{:.1e}')]
+    m = re.search(r'1s ([0-9.]+) \(1.5\)', out)
+    if m: nums.append(num('r1', '⟨r⟩ 1s / a₀ (1.5)', float(m.group(1)), 1.5, 0.02, rel=True, fmt='{:.3f}'))
+    if z is not None:
+        A = float(z['A']); nuc = [{'p': [24, 24, 24], 'c': '#e08a74', 'r': 0.7, 'label': 'ядро'}]
+        for key, t, n in (('s1', '1s', 'основное: шар радиуса ~a₀ = 2ā'), ('s2', '2s', 'узловая сфера при r = 2a₀'), ('pz', '2p_z', 'две доли вдоль z, узловая плоскость z = 0')):
+            vols.append(V.volume('водород: ' + t, [V.crop(z[key], 40)], [t + ' — ' + n], 1.0, [dict(nuc[0], p=[20, 20, 20])], 'Плотность |ψ|² на узлах решётки счёта (ā = a₀/2).', nmax=40, common=False, gamma=0.6))
+    return {'numbers': nums, 'series': [], 'volumes': vols, 'notes': ['Показ формы орбиталей; уровни со сходимостью по плотности — levels31 (§12).']}
+
+@experiment(id='h2show31', block='Трек 3+1: показ', title='Показ: молекула H₂ на решётке счёта — плотность, связь, корреляция электронов',
+    what='ψ(r1, r2) — точное нижнее состояние на 6D узлах (синглет; машина twoe31), ядра — события на узлах (R = 2ā = 1.4a₀). Показ: ρ двух электронов; '
+         'плотность связи ρ_H₂ − ρ_H(A) − ρ_H(B) (атомы на той же решётке); где второй электрон, если первый у ядра A.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §13, §26 (окно 16³, h = 0.7a₀: D_e на этом шаге 0.2045 при отталкивании ядер решёткой; предел по шагу 0.1730)', cost='~3 мин')
+def exp_h2show31(p, region=None):
+    import re
+    from . import show3d as V
+    out, z = _vol_run('h2show31.py', {}); nums = []; vols = []
+    m = re.search(r'E\(H₂\) = ([-0-9.]+), атом H ([-0-9.]+), D_e = ([-0-9.]+)', out)
+    if m: nums += [num('E', 'E(H₂), хартри (окно 16³, h = 0.7a₀)', float(m.group(1)), None, fmt='{:.5f}'), num('De', 'D_e на этом шаге (§13: 0.203 при R = 2ā; предел по шагу 0.1730)', float(m.group(3)), 0.203, 0.03, rel=True, fmt='{:.4f}')]
+    m = re.search(r'перенесённый в связь: ([0-9.]+) e; корреляция: .*? = ([0-9.]+)', out)
+    if m: nums += [num('q', 'заряд, перенесённый в связь (e)', float(m.group(1)), None, fmt='{:.3f}'), num('corr', 'корреляция: второй электрон у B / у A, если первый у A (без корреляции 1)', float(m.group(2)), None, fmt='{:.2f}')]
+    if z is not None:
+        k = int(z['k']); c = 8; mk = [{'p': [c - k / 2, c, c], 'c': '#e08a74', 'r': 0.35, 'label': 'A'}, {'p': [c + k / 2, c, c], 'c': '#e08a74', 'r': 0.35, 'label': 'B'}]
+        vols += [V.volume('H₂: плотность двух электронов', [z['rho']], ['ρ(r) = 2Σ|ψ(r, r2)|²'], 1.0, mk, 'Ядра — красные. Окно 6D — 16³ узлов на электрон (h = 0.7a₀).', common=False, gamma=0.6),
+                 V.volume('H₂: плотность связи', [z['bondp'], z['bondm']], ['ρ_H₂ − ρ_A − ρ_B > 0: заряд пришёл в связь', '< 0: откуда ушёл'], 1.0, mk, 'Разность с двумя атомами H на той же решётке.', common=True, gamma=0.7),
+                 V.volume('H₂: корреляция', [z['cond']], ['где второй электрон, если первый у ядра A'], 1.0, mk, 'Электроны избегают друг друга: второй чаще у ядра B.', common=False, gamma=0.6)]
+    return {'numbers': nums, 'series': [], 'volumes': vols, 'notes': ['Точные D_e со сходимостью по шагу — twoe31 (§13: −0.8 %).']}
+
+@experiment(id='scatshow31', block='Трек 3+1: показ', title='Показ: рассеяние пакета на решётке счёта во времени',
+    what='Пакет (k₀ = 1 вдоль z) пролетает мимо центра Юкавы того же оператора (машина scat31): кадры |ψ|² и в конце — рассеянная часть ψ − ψ_своб (сферическая волна).',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §14, §26 (72³ — показ: сечение 0.923 от непрерывного; большое окно scat31 — 0.982)', cost='~30 с')
+def exp_scatshow31(p, region=None):
+    import re
+    from . import show3d as V
+    out, z = _vol_run('scatshow31.py', {}); nums = []; vols = []
+    m = re.search(r'норма ([0-9.]+), полное сечение ([0-9.]+) против непрерывного ([0-9.]+)', out)
+    if m: nums += [num('norm', 'норма (точная эволюция)', float(m.group(1)), 1.0, 1e-6, fmt='{:.8f}'), num('sig', 'полное сечение / непрерывное (окно 72³)', float(m.group(2)) / float(m.group(3)), 0.923, 0.03, rel=True, fmt='{:.3f}')]
+    if z is not None:
+        t = z['times']; fr = list(z['frames']); lab = ['t = %.1f' % v if v >= 0 else 'рассеянная часть ψ − ψ_своб (своя шкала)' for v in t]
+        c = int(z['Ng']) // 2
+        vols.append(V.volume('рассеяние пакета', fr[:-1], lab[:-1], 1.0, [{'p': [c, c, c], 'c': '#e08a74', 'r': 0.6, 'label': 'центр'}], 'Пакет идёт вдоль z (синяя ось).', nmax=36, common=True, gamma=0.5))
+        vols.append(V.volume('рассеянная волна', fr[-1:], lab[-1:], 1.0, [{'p': [c, c, c], 'c': '#e08a74', 'r': 0.6, 'label': 'центр'}], 'ψ − ψ_своб после пролёта: сферическая волна от центра.', nmax=36, common=False, gamma=0.5))
+    return {'numbers': nums, 'series': [], 'volumes': vols, 'notes': []}
+
+@experiment(id='twoslit31', block='Трек 3+1: показ', title='Двухщелевой опыт на решётке счёта: полосы, одна щель — без полос, Кирхгоф тем же чтением',
+    what='Пакет (k₀ = 1.5 вдоль z) на стенку толщины 10ā с двумя щелями (3×16ā, центры ±6ā); экран — поток j_z через плоскость за всё время. Кинетика — точный импульс решётки. '
+         'Контроль: одна щель, стенка без щелей (утечка: точный импульс нелокален). Эталон — дифракция Кирхгофа от тех же щелей со спектром пакета, читаем в той же полосе |y| ≤ 3.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §26 (корреляция с Кирхгофом 0.9987 / 0.9994; шаг полос 21.42 против 21.41; видность 0.984; утечка 1.3·10⁻⁵)', cost='~6 мин')
+def exp_twoslit31(p, region=None):
+    import re
+    from . import show3d as V
+    out, z = _vol_run('twoslit31.py', {'NF': '12'}); nums = []; vols = []; series = []
+    c = [float(v) for v in re.findall(r'корреляция ([0-9.]+)', out)]
+    if len(c) >= 2: nums += [num('c2', 'две щели: корреляция картины с Кирхгофом', c[0], 1.0, 0.01, fmt='{:.4f}'), num('c1', 'одна щель: корреляция с Кирхгофом', c[1], 1.0, 0.01, fmt='{:.4f}')]
+    m = re.search(r'шаг полос: решётка ([0-9.]+), Кирхгоф ([0-9.]+).*?видность центральной полосы ([0-9.]+)', out)
+    if m: nums += [num('dx', 'шаг полос: решётка / Кирхгоф', float(m.group(1)) / float(m.group(2)), 1.0, 0.02, rel=True, fmt='{:.4f}'), num('vis', 'видность центральной полосы', float(m.group(3)), None, fmt='{:.3f}')]
+    m = re.search(r'\(утечка\).*?прошло ([0-9.e+-]+)', out)
+    if m: nums.append(num('leak', 'стенка без щелей: прошло (нелокальность точного импульса)', float(m.group(1)), None, fmt='{:.1e}'))
+    if z is not None:
+        x = z['x'].tolist(); n2 = lambda a: (a / a.max()).tolist()
+        series = [{'title': 'Экран: две щели — решётка счёта и Кирхгоф', 'xlabel': 'x (ā)', 'lines': [{'name': 'решётка', 'x': x, 'y': n2(z['Ix2']), 'style': 'dots'}, {'name': 'Кирхгоф', 'x': x, 'y': n2(z['ref2'])}]},
+                  {'title': 'Экран: одна щель (левая) — полос нет', 'xlabel': 'x (ā)', 'lines': [{'name': 'решётка', 'x': x, 'y': n2(z['Ix1']), 'style': 'dots'}, {'name': 'Кирхгоф', 'x': x, 'y': n2(z['ref1'])}]}]
+        fr = list(z['frames']); t = z['times']; sh = fr[0].shape
+        vols.append(V.volume('двухщелевой опыт: пакет во времени', fr, ['t = %.1f' % v for v in t], 1.0, [], 'Пакет идёт вдоль z (синяя ось) на стенку (серая) с двумя щелями; за стенкой — две волны и их интерференция.',
+                             nmax=40, common=False, gamma=0.45, solid=z['wall']))
+        iw = int(np.nonzero(z['wall'].any((0, 1)))[0].max()) + 2                                           # первый слой за стенкой
+        vols.append(V.volume('за стенкой: две волны и полосы (своя шкала)', [f[:, :, iw:] for f in fr[4:]], ['t = %.1f' % v for v in t[4:]], 1.0, [], 'Только область за стенкой (z за щелями), шкала — своя для каждого кадра: видно, как из двух щелей выходят две волны и складываются в полосы.',
+                             nmax=54, common=False, gamma=0.5))
+        I2 = z['I2']; I1 = z['I1']; scr = np.zeros(sh, np.float32); scr1 = np.zeros(sh, np.float32); iz = sh[2] - 30
+        scr[:, :, iz - 1:iz + 2] = np.maximum(I2, 0)[:, :, None]; scr1[:, :, iz - 1:iz + 2] = np.maximum(I1, 0)[:, :, None]
+        vols.append(V.volume('экран: картина I(x, y)', [scr, scr1], ['две щели — полосы', 'одна щель — полос нет'], 1.0, [], 'Поток через экран за всё время (плоскость z = 50).', nmax=40, common=False, gamma=0.7, solid=z['wall']))
+    return {'numbers': nums, 'series': series, 'volumes': vols, 'notes': ['Стенка — 10 узлов: точный импульс решётки нелокален, сквозь стенку в 2 узла «прыгает» 8·10⁻³ — полосы портились бы интерференцией с утечкой.']}
+
 # ---------- статусы опытов 3+1 (чистка 18 окт.): канон / история / тупик — чтобы новое не терялось рядом со старым ----------
 STATUS31 = {'spin31': 'история', 'ens31': 'история', 'pauli31': 'история', 'grow31': 'история', 'fuzzy31': 'история', 'ladder31': 'история',
             'lightatom31': 'история', 'energyatom31': 'история', 'hinvatom31': 'история', 'massive31': 'история',
-            'ordercone31': 'тупик', 'boxorder31': 'тупик', 'rules31': 'канон', 'atomorder31': 'канон', 'chaingeom31': 'канон', 'observers31': 'канон', 'algebra31': 'канон', 'domain31': 'канон', 'localrule31': 'тупик', 'density31': 'канон', 'phase31': 'канон', 'spinflip31': 'канон', 'cornerspin31': 'тупик', 'moving31': 'канон', 'twobody31': 'канон', 'abcorner11': 'канон', 'helium31': 'история', 'gauge31': 'канон', 'phasonmass11': 'канон', 'geomatom11': 'канон', 'pairgeo11': 'тупик', 'h2vertex11': 'канон', 'h2phase11': 'канон', 'schwinger11': 'канон', 'nopair11': 'канон', 'color11': 'канон', 'baryon11': 'история', 'vacuum11': 'канон', 'scatter11': 'канон', 'disp11': 'канон', 'kappa11': 'канон', 'lightq11': 'канон', 'h2ao11': 'канон', 'gap11': 'канон', 'slice11': 'канон', 'cov11': 'канон', 'chiral11': 'канон', 'same31': 'канон', 'tail31': 'канон', 'atom31s': 'канон', 'mol31s': 'канон', 'poisson31': 'канон', 'count31': 'канон', 'dirac31': 'канон', 'gap31': 'канон', 'baryon31': 'канон', 'latcheck31': 'канон', 'levels31': 'канон', 'twoe31': 'канон', 'scat31': 'канон', 'wave31': 'канон', 'rad31': 'канон', 'nucleon31': 'канон', 'ym31': 'канон'}
+            'ordercone31': 'тупик', 'boxorder31': 'тупик', 'rules31': 'канон', 'atomorder31': 'канон', 'chaingeom31': 'канон', 'observers31': 'канон', 'algebra31': 'канон', 'domain31': 'канон', 'localrule31': 'тупик', 'density31': 'канон', 'phase31': 'канон', 'spinflip31': 'канон', 'cornerspin31': 'тупик', 'moving31': 'канон', 'twobody31': 'канон', 'abcorner11': 'канон', 'helium31': 'история', 'gauge31': 'канон', 'phasonmass11': 'канон', 'geomatom11': 'канон', 'pairgeo11': 'тупик', 'h2vertex11': 'канон', 'h2phase11': 'канон', 'schwinger11': 'канон', 'nopair11': 'канон', 'color11': 'канон', 'baryon11': 'история', 'vacuum11': 'канон', 'scatter11': 'канон', 'disp11': 'канон', 'kappa11': 'канон', 'lightq11': 'канон', 'h2ao11': 'канон', 'gap11': 'канон', 'slice11': 'канон', 'cov11': 'канон', 'chiral11': 'канон', 'same31': 'канон', 'tail31': 'канон', 'atom31s': 'канон', 'mol31s': 'канон', 'poisson31': 'канон', 'count31': 'канон', 'dirac31': 'канон', 'gap31': 'канон', 'baryon31': 'канон', 'latcheck31': 'канон', 'levels31': 'канон', 'twoe31': 'канон', 'scat31': 'канон', 'wave31': 'канон', 'rad31': 'канон', 'nucleon31': 'канон', 'ym31': 'канон', 'gamma31': 'канон', 'clock31': 'канон', 'zeeman31': 'канон', 'slicelaw31': 'канон', 'ylaw31': 'канон', 'twoslit31': 'канон', 'h2show31': 'канон', 'atom3d31': 'канон', 'scatshow31': 'канон'}
 for _k, _v in STATUS31.items():
     if _k in REG and not REG[_k]['title'].startswith('['): REG[_k]['status'] = _v; REG[_k]['title'] = f'[{_v}] ' + REG[_k]['title']
 
@@ -2135,12 +2300,13 @@ for _k, _v in STATUS31.items():
 for _k, _v in {'lithium_scf': 'история', 'lithiumnew': 'история', 'helium_field': 'история', 'baryon11': 'история'}.items():
     if _k in REG and not REG[_k]['title'].startswith('['): REG[_k]['status'] = _v; REG[_k]['title'] = f'[{_v}] ' + REG[_k]['title']
 BLOCK_OF = {
+    'Показ 3+1 (3D)': ['twoslit31', 'h2show31', 'atom3d31', 'scatshow31'],
     'Мир, свет, масса': ['world', 'clock', 'dispersion', 'whytau', 'nonull', 'light31'],
     'Поле и атом 1+1': ['field11', 'charge_force', 'atom11', 'hydrogen11', 'geom_charge', 'abcorner11'],
     'Фермионы 1+1: спин, Паули, обмен': ['dirac_walk', 'lightspin', 'orderatom', 'pauli_atom', 'onebody_long', 'onerule', 'heliumorder', 'pairexchange', 'pairnorm', 'vectorvertex', 'pairensemble'],
     'Трек 1+1: масса-дефект, химия, Швингер, цвет, вакуум': ['phasonmass11', 'kappa11', 'geomatom11', 'disp11', 'h2vertex11', 'h2phase11', 'schwinger11', 'vacuum11', 'nopair11', 'color11', 'scatter11', 'lightq11', 'h2ao11', 'gap11', 'slice11', 'cov11', 'chiral11'],
     'Пары и Белл': ['light_point', 'bell', 'pair'],
-    'Трек 3+1: перенос': ['same31', 'tail31', 'atom31s', 'mol31s', 'poisson31', 'count31', 'dirac31', 'gap31', 'baryon31', 'latcheck31', 'levels31', 'twoe31', 'scat31', 'wave31', 'rad31', 'nucleon31', 'ym31'],
+    'Трек 3+1: перенос': ['same31', 'tail31', 'atom31s', 'mol31s', 'poisson31', 'count31', 'dirac31', 'gap31', 'baryon31', 'latcheck31', 'levels31', 'twoe31', 'scat31', 'wave31', 'rad31', 'nucleon31', 'ym31', 'gamma31', 'clock31', 'zeeman31', 'slicelaw31', 'ylaw31'],
     'Атом 3+1 (задел; канон)': ['coulomb31', 'hydrogen31', 'rules31', 'atomorder31', 'chaingeom31', 'observers31', 'algebra31', 'domain31', 'density31', 'phase31', 'spinflip31', 'moving31', 'twobody31', 'gauge31'],
     'Гравитация среза, цвет, космология': ['slice_rt', 'nonabelian', 'color', 'eos'],
 }
@@ -2169,6 +2335,15 @@ HAND = {
     'latcheck31': ['настоящие координаты — только в приборе сверки'],
     'levels31': ['масса m, связь κ — условия опыта', 'окно волновой функции периодическое (L ≥ 45a₀)'],
     'twoe31': ['ядра неподвижны (Борн — Оппенгеймер)', 'Z, масса — условия опыта', 'окно периодическое (L = 8–10a₀)'],
+    'clock31': ['форма среза — Шварцшильд (M — условие опыта)', 'слой наблюдателя — по времени Киллинга (симметрия мира)'],
+    'twoslit31': ['стенка и щели — условия опыта (толщина 10ā: точный импульс нелокален)', 'поглощающий слой у краёв окна (экран бесконечен)', 'масса, k₀ пакета'],
+    'h2show31': ['ядра — события на узлах (R = 2ā)', 'окно 16³ на электрон — показ'],
+    'atom3d31': ['ядро — событие на узле; κ = 0.5', 'окно 24a₀ — показ'],
+    'scatshow31': ['Юкава g = 0.4, μ = 0.5 — условия опыта (обмен массивным бозоном)', 'окно 72³ — показ'],
+    'ylaw31': ['группа SU(3) и β = 5.7 — условия опыта', 'сглаживание пространственных связей и multihit — только чтение (⟨W⟩ не меняют)'],
+    'slicelaw31': ['срез — решение Р–Т; M и δA (материя вложения) — условия опыта', 'слой наблюдателя — по времени Киллинга (симметрия мира)'],
+    'zeeman31': ['масса, связь κ, поле B — условия опыта'],
+    'gamma31': ['форма среза — Шварцшильд, вложенный с поворотом (масса M и ω — условия опыта)', 'порядок — хорда в объемлющем R^{1,7}'],
     'ym31': ['группа SU(3) и связь β — условия опыта', 'евклидово чтение: ось слоёв как ровная (шаги слоёв 1 : τ : τ² не моделируются)', 'сглаживание пространственных связей — прибор чтения'],
     'nucleon31': ['σ — масштаб; C_F = 4/3, лестница', 'вакуум — на большой решётке того же шага, перенос по |p|', 'окно волновой функции периодическое'],
     'wave31': ['скорость v, размер заряда — условия опыта', 'время — непрерывное между срезами (шаг слоёв не моделируется)'],

@@ -103,12 +103,13 @@ def longest_chain(Xi, Ci):
     while z >= 0: ch.append(z); z = prev[z]
     return ch[::-1]
 
-def slice_build(rho, h, R, T, cache=None):
+def slice_build(rho, h, R, T, cache=None, X=None):
     """[порядок] мир ядра (gold31, ромб высоты 2h) → счёты P, F; d̂ → d; t̂, r̂ счётом; срез — максимальная антицепь по |t̂|; оператор «общее будущее» Q в слое T;
     моды и k(λ) по символу; расстояния из порядка (обращение Q через объём линзы + кратчайший путь). Кэш — по пути cache."""
     if cache and os.path.exists(cache):
         z = np.load(cache, allow_pickle=True); return {k: z[k] for k in z.files}
-    X = _Wd().gold31(rho, 'diamond', H=2 * h).X; X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X); g = rho ** -0.25
+    if X is None: X = _Wd().gold31(rho, 'diamond', H=2 * h).X                # мир ядра; X может прийти и готовым (изогнутый срез — bent_world), столбцы: t, затем все пространственные
+    X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X); g = rho ** -0.25
     P, F = world_counts(X); dh = mm_dim_from(P, n); d = round(dh); ds = d - 1
     tb2 = (2 * h) ** 2 * ((P + 0.5) / n) ** (2 / d); tt2 = (2 * h) ** 2 * ((F + 0.5) / n) ** (2 / d); th = (tb2 - tt2) / (4 * h); rh = np.sqrt(np.maximum((th + h) ** 2 - tb2, 0))
     cand = np.nonzero((np.abs(th) < 1.5 * g) & (rh < R + 2))[0]; cand = cand[np.argsort(np.abs(th[cand]))]
@@ -162,9 +163,193 @@ def g2_ref(R):
     f = lambda r: -r / (8 * math.pi) - r ** 4 / (160 * math.pi * R ** 3) + 3 * r * r / (40 * math.pi * R)
     m0 = ball_mean(f, R); return lambda r: f(r) - m0
 
+def bent_world(M, r0, h, rho, seed=0, omega=0.4):
+    """[мир] тот же кристалл, срез изогнут: Σ — внешность Шварцшильда, вложенная в объемлющее R^{1,7} следа золотой решётки (вариант Фронсдала с поворотом,
+    `bentcut-doc`, code/blackcut.py): T = t, (x, y, z) = r n̂, x′ + iy′ = A(r)e^{iωt}, z′ = B(r) — индуцированная метрика точно Шварцшильд (M — условие опыта).
+    Событие есть ⟺ нормальное смещение от Σ и T′ в шаре окна (как в ядре); положение — проекция на Σ. Мир — ромб |t| + |x − c| ≤ h около c = (0, r0, 0, 0).
+    Возвращает события в объемлющих координатах (T, x, y, z, x′, y′, z′): порядок — то же правило «разность в конусе», но в объемлющем пространстве (хорда);
+    при M = 0 это ровно ядро 3+1. Ось x — радиальная через центр мира."""
+    sys.path.insert(0, '/home/claude/code'); os.environ.setdefault('OMEGA', str(omega))
+    import blackcut as BC
+    from gold4 import r_for_density as rfd
+    hole = BC.Hole(M, omega) if M > 0 else BC.Hole(0.0, omega); rs = np.random.default_rng(seed)
+    c = np.array([0.0, r0, 0.0, 0.0])
+    def pref(Xa, mg): return np.abs(Xa[:, 0]) + np.linalg.norm(Xa[:, 1:] - c[1:], axis=1) <= h + mg
+    Lm = BC.lattice_iso(rs); sh = np.concatenate([rs.uniform(0, 400, 4), rs.uniform(-3, 3, 4)])
+    Xa = BC.gen_points_frame(hole, c, h, np.eye(4), Lm, sh, rfd(rho), pref, disp=(0.75 if M > 0 else 0.05))
+    return hole.surf(Xa[:, 0], Xa[:, 1:4]) if M > 0 else np.concatenate([Xa, np.zeros((len(Xa), 3))], 1)
+
 def _Wd():
     from goldlab import worlds as Wd
     return Wd
+
+# --------------------------- одно правило счёта: сумма по сравнимым парам (из scripts/same31.py, `track31-doc` §3–4) ---------------------------
+from scipy.special import j0
+from scipy.optimize import least_squares
+
+def order_matrix(X, chunk=1500):
+    n = len(X); C = np.zeros((n, n), bool)
+    for a in range(0, n, chunk):
+        dt = X[None, :, 0] - X[a:a + chunk, None, 0]; s2 = dt * dt - ((X[None, :, 1:] - X[a:a + chunk, None, 1:]) ** 2).sum(-1)
+        C[a:a + chunk] = (dt > 0) & (s2 > 0)
+    return C
+
+def mm_dim_matrix(C):
+    """Мирхейм–Мейер: доля сравнимых пар в ромбе → d."""
+    n = len(C); r = C.sum() / (n * (n - 1) / 2); f = lambda d: math.exp(math.lgamma(d + 1) + math.lgamma(d / 2) - math.lgamma(1.5 * d)) / 2 - r
+    return brentq(f, 1.2, 8.0), r
+
+def A_d(d): return 2 ** (d - 1) * math.pi ** (d / 2 - 1) * gamma(d / 2)
+
+def count_model(p, t):
+    A, w, al = p; nu = al - 0.5; return A * math.sqrt(math.pi) / gamma(al) * (t / (2 * w)) ** nu * jv(nu, w * t)
+
+def count_model_cum(p, Te):
+    """накопленное ∫₀^T g dt — гребёнка кристалла (время квантовано и в 1+1) читается только накопленным, как её и интегрирует динамика."""
+    tf = np.linspace(0, Te[-1], 3001); y = count_model(p, np.maximum(tf, 1e-12)); c = np.r_[0, np.cumsum(0.5 * (y[1:] + y[:-1]) * np.diff(tf))]
+    return np.interp(Te, tf, c)
+
+def count_cum_ratio(tb, g, p, fr=(0.25, 0.5, 0.75, 1.0)):
+    """проверка ровности по времени: (накопленное данных − накопленное кривой)/размах кривой при T = доли окна (у связей 3+1 тут был недобор 0.06…0.7)."""
+    bw = tb[1] - tb[0]; Te = tb + bw / 2; G = np.cumsum(g) * bw; Gm = count_model_cum(p, Te)
+    sc = np.abs(Gm).max(); return [(G[int(round(f * len(tb))) - 1] - Gm[int(round(f * len(tb))) - 1]) / sc for f in fr]
+
+def count_fit(tb, g, k, m, al_fix=None):
+    """подгонка по бинам: гребёнка — шум вокруг гладкой кривой, несмещённо (накопленная подгонка — скоррелированные ошибки, хуже)."""
+    w0 = math.sqrt(k * k + m * m); best = None; nrm = max(np.linalg.norm(g), 1e-30)
+    for wg in np.linspace(0.6 * w0, 1.5 * w0, 10):
+        for ag in ([al_fix] if al_fix else [1.0, 1.5, 2.0, 2.5]):
+            if al_fix:
+                f = lambda q: (count_model((q[0], q[1], al_fix), tb) - g) / nrm; x0 = [1.0, wg]
+                lo, hi = [-np.inf, 0.05], [np.inf, 10]
+            else:
+                f = lambda q: (count_model(q, tb) - g) / nrm; x0 = [1.0, wg, ag]; lo, hi = [-np.inf, 0.05, 0.55], [np.inf, 10, 3.5]
+            try:
+                s = least_squares(f, x0, bounds=(lo, hi))
+            except Exception:
+                continue
+            if best is None or s.cost < best.cost: best = s
+    p = list(best.x) + ([al_fix] if al_fix else []); return p, math.sqrt(2 * best.cost)
+
+def count_zgrid(Omax=5.0, sig=(0.5, 0.8, 1.2), nO=26):
+    return np.array([sg - 1j * Om for sg in sig for Om in np.linspace(0, Omax, nO)])
+
+def count_model_z(p, z, Tmax, nt=1501):
+    """∫₀^Tmax g(t) e^{−zt} dt — обрезка окна та же, что у данных."""
+    tf = np.linspace(1e-9, Tmax, nt); y = count_model(p, tf); E = np.exp(-np.outer(z, tf)) * y; return np.trapezoid(E, tf, axis=1)
+
+def count_fit_z(z, D, k, m, Tmax, al_fix=None):
+    """подгонка комплексного преобразования Лапласа счёта: без бинов по времени (гребёнка — на частотах ~2π/0.25, далеко от полюса)."""
+    w0 = math.sqrt(k * k + m * m); best = None; nrm = max(np.linalg.norm(D), 1e-30)
+    def res(q):
+        p = (q[0], q[1], al_fix if al_fix else q[2]); r = (count_model_z(p, z, Tmax) - D) / nrm; return np.r_[r.real, r.imag]
+    for wg in np.linspace(0.6 * w0, 1.5 * w0, 5):
+        for ag in ([None] if al_fix else [1.0, 1.5, 2.0, 2.5]):
+            x0 = [1.0, wg] + ([] if al_fix else [ag]); lo = [-np.inf, 0.05] + ([] if al_fix else [0.55]); hi = [np.inf, 10] + ([] if al_fix else [3.5])
+            try: s_ = least_squares(res, x0, bounds=(lo, hi))
+            except Exception: continue
+            if best is None or s_.cost < best.cost: best = s_
+    p = list(best.x) + ([al_fix] if al_fix else []); return p, math.sqrt(2 * best.cost)
+
+def count_model_tail_z(A, w, k, z, Tmax, nt=1501):
+    tf = np.linspace(1e-9, Tmax, nt); y = A * (np.sin(w * tf) / w - np.sin(k * tf) / k); return np.trapezoid(np.exp(-np.outer(z, tf)) * y, tf, axis=1)
+
+def count_fit_tail(z, D, k, m, Tmax):
+    """разность частиц G_m − G_0: кратность 1, безмассовый полюс известен (|k|) — свободны A и ω."""
+    w0 = math.sqrt(k * k + m * m); best = None; nrm = max(np.linalg.norm(D), 1e-30)
+    A = 8 * math.pi                                       # нормировка счёта — та же, что у «1 на пару» (§3: A/A_d ≈ 1); свободна только частота
+    def res(q): r = (count_model_tail_z(A, q[0], k, z, Tmax) - D) / nrm; return np.r_[r.real, r.imag]
+    for wg in np.linspace(max(k * 1.001, 0.7 * w0), 1.6 * w0, 9):
+        s_ = least_squares(res, [wg], bounds=([k * 1.0001], [10]))
+        if best is None or s_.cost < best.cost: best = s_
+    r0 = np.linalg.norm(res([w0]))                         # невязка точного предсказания ω₀ = √(k² + m²) без подгонки
+    return [A, best.x[0], r0], math.sqrt(2 * best.cost)
+
+def count_collect(X, C, h, d, Tmax, ms, dirs, ks, bw, z, acc, a=0.5):
+    """накопить по парам (источник → будущее до Tmax): бины по t (для проверки ровности) и Σ w·cos(k u·Δx)·e^{−zΔt} (для подгонки).
+    Интервал пары — счётом относительно всего мира: τ̂ = 2h·((N + a)/n)^{1/d̂} (ромб: V(τ)/V(2h) = (τ/2h)^d — ни ρ, ни формулы объёма)."""
+    n = len(X); r = np.linalg.norm(X[:, 1:], axis=1); src = np.nonzero(np.abs(X[:, 0]) + r < h - Tmax - 0.3)[0]
+    ii, jj = np.nonzero(C[src]); T = X[jj, 0] - X[src[ii], 0]; ok = T < Tmax; ii, jj, T = ii[ok], jj[ok], T[ok]
+    tau = None
+    if any(m > 0 for m in ms) or os.environ.get('KERNEL', 'count') == 'tail':
+        Cf = C.astype(np.float32); Ns = (Cf[src] @ Cf)[ii, jj]; del Cf; tau = 2 * h * ((Ns + a) / n) ** (1.0 / d)
+    DX = X[jj, 1:] - X[src[ii], 1:]; nb = int(round(Tmax / bw)); it = np.minimum((T / bw).astype(int), nb - 1); EZ = np.exp(-np.outer(T, z))
+    acc['nsrc'] += len(src); acc['npair'] += len(T)
+    tail = os.environ.get('KERNEL', 'count') == 'tail'
+    for m in ms:
+        if tail: w = -2 * m * j1(m * tau) / tau          # хвост частицы: ∫_{m²}^∞ dμ счёт(√μ) без конусного предела, ×8π; = 8π(G_m − G_0) на паре
+        else: w = j0(m * tau) if m > 0 else np.ones(len(T))
+        for name, u in dirs.items():
+            u = np.array(u, float)[:DX.shape[1]]; u /= np.linalg.norm(u); pr = DX @ u
+            for k in ks:
+                wc = w * np.cos(k * pr); key = (m, name, k)
+                acc['bin'][key] = acc['bin'].get(key, 0) + np.bincount(it, weights=wc, minlength=nb)
+                acc['z'][key] = acc['z'].get(key, 0) + wc @ EZ
+    return acc
+
+# --------------------------- ранний срез (SMACOF, slice31) и чтение Уорда (ward31) — `track31-doc` §2–5 ---------------------------
+from scipy.special import j1
+
+def slice31_counts_time(C, h, d, a=0.5):
+    n = len(C); P = C.sum(0).astype(float); F = C.sum(1).astype(float)
+    tb2 = (2 * h) ** 2 * ((P + a) / n) ** (2 / d); tt2 = (2 * h) ** 2 * ((F + a) / n) ** (2 / d)
+    th = (tb2 - tt2) / (4 * h); rh = np.sqrt(np.maximum((th + h) ** 2 - tb2, 0)); return th, rh
+
+def slice31_antichain(C, th, tcut):
+    rel = C | C.T; order = np.argsort(np.abs(th)); chosen = []; blocked = np.zeros(len(th), bool)
+    for i in order:
+        if abs(th[i]) > tcut: break
+        if not blocked[i]: chosen.append(i); blocked |= rel[i]; blocked[i] = True
+    return np.array(chosen)
+
+def slice31_embed(C, th, rh, h, d, dim, iters=200, a=0.5, w_far=0.0, sel=None):
+    """x̂: классическое шкалирование (несравнимые — грубо r̂_i² + r̂_j²) + SMACOF по сравнимым парам с N ≥ 1, τ̂ — счётом относительно мира.
+    sel — подмножество событий (слой у среза), N считается по всему миру."""
+    nw = len(C); Cf = C.astype(np.float32)
+    if sel is not None:
+        N = Cf[sel] @ Cf[:, sel]; C = C[np.ix_(sel, sel)]; th = th[sel]; rh = rh[sel]
+    else: N = Cf @ Cf
+    del Cf; n = len(C); rel = C | C.T; Nn = np.where(C, N, N.T); known = rel & (Nn >= 1)
+    tau2 = (2 * h) ** 2 * ((Nn + a) / nw) ** (2 / d); dt2 = (th[None, :] - th[:, None]) ** 2
+    d2 = np.where(known, np.maximum(dt2 - tau2, 0), rh[:, None] ** 2 + rh[None, :] ** 2); np.fill_diagonal(d2, 0); del N, Nn, tau2, dt2
+    J = np.eye(n) - 1.0 / n; Bm = -0.5 * J @ d2 @ J; del J
+    from scipy.sparse.linalg import eigsh
+    w, V = eigsh(Bm, k=dim, which='LA'); Y = V * np.sqrt(np.maximum(w, 0)); del Bm
+    dd = np.sqrt(d2); Wt = known.astype(float) + w_far * (~known); np.fill_diagonal(Wt, 0); del d2
+    for it in range(iters):
+        diff = Y[:, None, :] - Y[None, :, :]; nr = np.linalg.norm(diff, axis=-1) + 1e-9
+        Y = ((Wt[:, :, None] * (Y[None, :, :] + dd[:, :, None] * diff / nr[:, :, None])).sum(1)) / np.maximum(Wt.sum(1), 1)[:, None]
+    return Y
+
+def slice31_symdiff(C, A):
+    """|J⁻(a) △ J⁻(b)| + |J⁺(a) △ J⁺(b)| для событий среза A, нормированное суммой объёмов (как diag31)."""
+    Pm = C[:, A].T.astype(np.float32); Fp = C[A, :].astype(np.float32)
+    pa = Pm.sum(1); fa = Fp.sum(1); dm = pa[:, None] + pa[None, :] - 2 * Pm @ Pm.T; dp = fa[:, None] + fa[None, :] - 2 * Fp @ Fp.T
+    return (dm + dp) / (pa[:, None] + pa[None, :] + fa[:, None] + fa[None, :])
+
+def slice31_align(Y, Xs):
+    A = Y - Y.mean(0); B = Xs - Xs.mean(0); U, _, Vt = np.linalg.svd(A.T @ B); return A @ (U @ Vt) + Xs.mean(0)
+
+def slice31_build(rho, h, tcut=None, shift=None, emb=True):
+    X = _Wd().gold31(rho, 'diamond', H=2 * h, shift=shift).X; X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X)
+    C = order_matrix(X); d, _ = mm_dim_matrix(C); g = rho ** -0.25; tcut = tcut or 1.5 * g
+    th, rh = slice31_counts_time(C, h, d); A = slice31_antichain(C, th, tcut)
+    info = {'n': n, 'd': d, 'grain': g}
+    Y = slice31_embed(C, th, rh, h, d, int(round(d)) - 1) if emb else None
+    return X, C, d, th, rh, A, Y, info
+
+def ward_model1_z(A, w, z, Tmax, nt=1501, Om=None):
+    tf = np.linspace(1e-9, Tmax, nt); y = np.sin(w * tf) / w - (np.sin(Om * tf) / Om if Om else 0.0)
+    return np.trapezoid(np.exp(-np.outer(z, tf)) * (A * y), tf, axis=1)
+
+def ward_fit1(z, D, k, m, Tmax):
+    w0 = math.sqrt(k * k + m * m); nrm = max(np.linalg.norm(D), 1e-30); best = None
+    Om = math.sqrt(k * k + GHOST[0] ** 2 + (m * m if False else 0.0)) if GHOST[0] else None
+    def res(q): r = (ward_model1_z(q[0], q[1], z, Tmax, Om=Om) - D) / nrm; return np.r_[r.real, r.imag]
+    for wg in np.linspace(0.7 * w0, 1.4 * w0, 8):
+        s_ = least_squares(res, [1.0, wg], bounds=([-np.inf, 0.05], [np.inf, 10]))
+        if best is None or s_.cost < best.cost: best = s_
+    return best.x[0], best.x[1], math.sqrt(2 * best.cost)
 
 # =============================== [решётка] ===============================
 def W_per(Lp, Ng, kind):
@@ -281,6 +466,26 @@ def dirac_pauli(Ng, m, kap, Es, idx, k=10, tol=1e-9):
         def mv(v):
             f = np.fft.fftn(v.reshape(2, Ng, Ng, Ng), axes=(1, 2, 3)); f = np.einsum('xyzij,jxyz->ixyz', sp, f); g = np.fft.ifftn(f, axes=(1, 2, 3)) * w
             f = np.fft.fftn(g, axes=(1, 2, 3)); f = np.einsum('xyzij,jxyz->ixyz', sp, f); return (np.fft.ifftn(f, axes=(1, 2, 3)) + (V + m) * v.reshape(2, Ng, Ng, Ng)).ravel()
+        return np.sort(eigsh(LinearOperator((2 * Ng ** 3,) * 2, matvec=mv, dtype=complex), k=k, which='SA', return_eigenvectors=False, tol=tol).real)
+    L = np.array([K(E) for E in Es]); out = []
+    for i in idx:
+        c = np.polyfit(Es, L[:, i], 2); r = np.roots(c - np.array([0, 1, 0])); r = r[np.isreal(r)].real
+        out.append(float(r[np.argmin(np.abs(r - L[1, i]))]))
+    return out
+
+def dirac_pauli_B(Ng, m, kap, Bz, Es, idx, k=10, tol=1e-10, q=1.0):
+    """[решатель] то же, что dirac_pauli, в однородном магнитном поле B вдоль z: π = p − qA, A = (B/2)(−y, x, 0) (симметричная калибровка, ядро — узел 0);
+    (E − m − V)φ = σ·π [1/(E + m − V)] σ·π φ. Импульс — точный импульс решётки (Фурье), A — умножение в узлах; спин и орбита связаны полем сами (Паули — без руки)."""
+    G = coulomb(Ng); V = -kap * G; P = kgrid(Ng); x = np.fft.fftfreq(Ng, 1.0 / Ng); X = np.stack(np.meshgrid(x, x, x, indexing='ij'), -1)
+    Ax, Ay = -0.5 * Bz * X[..., 1], 0.5 * Bz * X[..., 0]
+    def pi(v, i):
+        f = np.fft.ifftn(P[..., i] * np.fft.fftn(v)); return f - q * (Ax if i == 0 else Ay if i == 1 else 0.0) * v
+    def spi(u):                                                                                                 # σ·π на 2-спиноре u (2, Ng, Ng, Ng)
+        a, b = u; px = [pi(a, i) for i in range(3)]; pb = [pi(b, i) for i in range(3)]
+        return np.stack([px[2] + pb[0] - 1j * pb[1], px[0] + 1j * px[1] - pb[2]])
+    def K(E):
+        w = 1.0 / (E + m - V)
+        mv = lambda v: (spi(w * spi(v.reshape(2, Ng, Ng, Ng))) + (V + m) * v.reshape(2, Ng, Ng, Ng)).ravel()
         return np.sort(eigsh(LinearOperator((2 * Ng ** 3,) * 2, matvec=mv, dtype=complex), k=k, which='SA', return_eigenvectors=False, tol=tol).real)
     L = np.array([K(E) for E in Es]); out = []
     for i in idx:
@@ -688,6 +893,15 @@ def baryon_cont(sig, kap, m, nmc=400000, seed=1, N=12000):
     Rm = 40 / (m * sig) ** (1 / 3); h = Rm / N; R = (np.arange(N) + 1) * h
     main = 1 / (m * h * h) + (15 / 4) / (2 * m * R ** 2) + 0.5 * sig * c1 * R - 0.5 * kap * cm1 / R
     return eigh_tridiagonal(main, -0.5 / (m * h * h) * np.ones(N - 1), select='i', select_range=(0, 0))[0][0]
+
+def g_dirac(n, kD, kap):
+    """[эталон] g-фактор уровня Дирака (n, κ_D): g = κ_D(2κ_D E/m − 1)/(2j(j + 1)), j = |κ_D| − ½ (1s: Брейт; 2p½: κ_D = +1; 2p3/2: κ_D = −2)."""
+    j = abs(kD) - 0.5; d = j + 0.5 - math.sqrt((j + 0.5) ** 2 - kap * kap); E = 1 / math.sqrt(1 + (kap / (n - d)) ** 2)
+    return kD * (2 * kD * E - 1) / (2 * j * (j + 1))
+
+def g_breit(kap, n=1):
+    """[эталон] g-фактор связанного электрона 1s½ по Брейту (1928): g = (2/3)(1 + 2√(1 − κ²))."""
+    return 2 / 3 * (1 + 2 * math.sqrt(1 - kap * kap))
 
 def dirac_ref(n, j, m, kap):
     d = j + 0.5 - math.sqrt((j + 0.5) ** 2 - kap * kap); return m / math.sqrt(1 + (kap / (n - d)) ** 2)

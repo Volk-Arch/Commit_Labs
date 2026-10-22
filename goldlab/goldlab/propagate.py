@@ -14,7 +14,8 @@ from .causal import causal
 def johnston11(X, rho, m, Phi=None, B=None):
     if Phi is None: Phi = 0.5 * causal(X)
     n = len(X); Bv = np.full(n, -m * m / rho) if B is None else B
-    return np.linalg.solve((np.eye(n) - Phi * Bv[None, :]).T, Phi.T).T            # K = (I − ΦB)⁻¹Φ
+    return np.linalg.solve(np.eye(n) - Phi * Bv[None, :], Phi)                   # K = (I − ΦB)⁻¹Φ = Φ + ΦBΦ + … — вставка на промежуточных остановках
+    # (исправлено 21 окт.: было Φ(I − ΦB)⁻¹ — вставка в конце цепочки; при однородной B то же самое, при поле — нет; нашла другая ИИ)
 
 def corner_total(P, ty, xy, tx, xx, side=1):
     """∫U dt по световому уголку для статического U(x), P′ = U. side = 1: y → (u_x, v_y) → x (сначала влево, потом вправо):
