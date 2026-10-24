@@ -5,8 +5,8 @@ _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_
 _sys.path[:0] = [_HERE, _ROOT]
 import os, sys, math, numpy as np
 os.environ.setdefault('LL', '24'); os.environ.setdefault('AT', '0.5'); os.environ['RS'] = '0'
-src = open(_os.path.join(_HERE, 'h2_order.py')).read().split("# атом H той же машиной")[0]; exec(src)
-exec(open(_os.path.join(_HERE, 'h2_ci.py')).read().split("EH = orbitals")[0].replace("e2 = float(os.environ.get('E2', '0.2'))", "e2 = 0.2"))
+src = open(_os.path.join(_HERE, 'h2_order.py'), encoding='utf-8').read().split("# атом H той же машиной")[0]; exec(src)
+exec(open(_os.path.join(_HERE, 'h2_ci.py'), encoding='utf-8').read().split("EH = orbitals")[0].replace("e2 = float(os.environ.get('E2', '0.2'))", "e2 = 0.2"))
 lam = float(os.environ.get('LAM', '0.1'))
 for R in [float(v) for v in os.environ.get('RF', '1,2,4,6').split(',')]:
     Uf, Uev, F = field([-R / 2, R / 2], 0.2); K, pa, pb, (Eg, Eu) = one_body(Uf)

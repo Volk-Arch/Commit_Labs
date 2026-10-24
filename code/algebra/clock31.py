@@ -17,7 +17,7 @@ def clock(X, rho, r0, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
         fa = rel_rows(X, np.array([a]))[0]                                                                      # будущее a
         pb = rel_rows(X, np.arange(len(X)), bb)                                                                # [z, b]: z ≺ b
         N = (pb & fa[:, None]).sum(0); tau = (24 * N / (math.pi * rho)) ** 0.25
-        j = int(np.argmax(tau)); out.append((np.linalg.norm(xs[a]), tau[j] / (t[bb[j]] - t[a])))   # по времени Киллинга между a и лучшим b
+        j = int(np.argmax(tau)); out.append((np.linalg.norm(xs[a]), tau[j] / (t[bb[j]] - t[a]), *xs[a]))   # по времени Киллинга между a и лучшим b; дальше — место часов (для показа)
     return np.array(out)
 
 if __name__ == '__main__':

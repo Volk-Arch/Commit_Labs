@@ -8,8 +8,8 @@ _sys.path[:0] = [_HERE, _ROOT]
 import os, sys, math, time, numpy as np
 os.environ.setdefault('LL', '24'); os.environ.setdefault('AT', '0.5'); os.environ['RS'] = '0'
 sys.path.insert(0, _HERE)
-exec(open(_os.path.join(_HERE, 'h2_order.py')).read().split("# атом H той же машиной")[0])
-exec(open(_os.path.join(_HERE, 'h2_ci.py')).read().split("EH = orbitals")[0].replace("e2 = float(os.environ.get('E2', '0.2'))", "e2 = 0.2"))
+exec(open(_os.path.join(_HERE, 'h2_order.py'), encoding='utf-8').read().split("# атом H той же машиной")[0])
+exec(open(_os.path.join(_HERE, 'h2_ci.py'), encoding='utf-8').read().split("EH = orbitals")[0].replace("e2 = float(os.environ.get('E2', '0.2'))", "e2 = 0.2"))
 from fci import fci, eri_from, orthonormalize
 T0 = time.time()
 kicks = [('g', lambda s_: np.exp(-s_ * s_ / 2)), ('g', lambda s_: (1 - s_ * s_ / 3) * np.exp(-s_ * s_ / 8)),

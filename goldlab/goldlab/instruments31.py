@@ -146,6 +146,14 @@ def slice_build(rho, h, R, T, cache=None, X=None):
     s0 = Dord[:, ic]; cal = (rh[A] > 2) & (rh[A] < R - 1) & np.isfinite(s0) & (s0 > 0); Dord *= np.median(rh[A][cal] / s0[cal])
     out = dict(XA=X[A], xc=X[c], rhA=rh[A], V=V, kk=kk, lamQ=lamQ, Dord=Dord, ic=ic, nA=nA, rho_s=rho_s, Kres=Kres, weyl=np.c_[Kg, ratio], n=n, dh=dh, R=R, g=g,
                tA=X[A, 0], terr=np.abs(th - X[:, 0])[np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) < h - 2].mean())
+    if os.environ.get('KEEPQ') == '1': out['Q'] = Q                         # оператор «общее будущее» целиком (для чтения его ядра на решётке счёта, блок Д)
+    for tq in [v for v in os.environ.get('QT', '').split(',') if v]:              # тот же срез, оператор в более тонких слоях (блок Д: разрешение оператора порядка)
+        sl2 = np.nonzero((th > 0) & (th <= float(tq)) & (rh < R + float(tq) + 0.5))[0]; F2 = rel_rows(X, A, sl2).astype(np.float32); out['Q_' + tq] = (F2 @ F2.T).astype(np.float64)
+        if os.environ.get('KEEPF') == '1': out['F_' + tq] = F2; out['XF_' + tq] = X[sl2]      # сама инцидентность «узел среза → событие слоя» (блок Д2б); места — только для сверки
+        if os.environ.get('KEEPL') == '1':                                              # только СВЯЗИ порядка: узел ≺ событие и между ними нет событий (блок Д2б)
+            Cs_ = rel_rows(X, sl2, sl2).astype(np.float32); thr_ = (F2 @ Cs_) > 0; out['L_' + tq] = (F2 > 0) & ~thr_; del Cs_
+        if os.environ.get('KEEPP') == '1':                                              # то же для прошлого слоя: событие под срезом → узел (блок Д2б, «прошлое + будущее»)
+            sp2 = np.nonzero((th < 0) & (th >= -float(tq)) & (rh < R + float(tq) + 0.5))[0]; out['P_' + tq] = rel_rows(X, sp2, A).T.astype(np.float32)
     if cache: np.savez(cache, **out)
     return out
 
@@ -165,11 +173,11 @@ def g2_ref(R):
 
 def bent_world(M, r0, h, rho, seed=0, omega=0.4, cut=None):
     """[мир] тот же кристалл, срез изогнут: Σ — внешность Шварцшильда, вложенная в объемлющее R^{1,7} следа золотой решётки (вариант Фронсдала с поворотом,
-    `bentcut-doc`, code/blackcut.py): T = t, (x, y, z) = r n̂, x′ + iy′ = A(r)e^{iωt}, z′ = B(r) — индуцированная метрика точно Шварцшильд (M — условие опыта).
+    `bentcut-doc`, goldlab/ext/blackcut.py): T = t, (x, y, z) = r n̂, x′ + iy′ = A(r)e^{iωt}, z′ = B(r) — индуцированная метрика точно Шварцшильд (M — условие опыта).
     Событие есть ⟺ нормальное смещение от Σ и T′ в шаре окна (как в ядре); положение — проекция на Σ. Мир — ромб |t| + |x − c| ≤ h около c = (0, r0, 0, 0).
     Возвращает события в объемлющих координатах (T, x, y, z, x′, y′, z′): порядок — то же правило «разность в конусе», но в объемлющем пространстве (хорда);
     при M = 0 это ровно ядро 3+1. Ось x — радиальная через центр мира."""
-    sys.path.insert(0, '/home/claude/code'); os.environ.setdefault('OMEGA', str(omega))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ext')); os.environ.setdefault('OMEGA', str(omega))
     import blackcut as BC
     from gold4 import r_for_density as rfd
     hole = (BC.Hole(M, omega) if M > 0 else BC.Hole(0.0, omega)) if cut is None else _TabHole(cut, omega); rs = np.random.default_rng(seed)
@@ -181,8 +189,8 @@ def bent_world(M, r0, h, rho, seed=0, omega=0.4, cut=None):
 
 def rt_cut(M, omega, dA, r_in=1.8, r_out=16.0, n=700):
     """[мир] срез по закону Редже — Тейтельбойма (экстремум действия по форме, вакуум): винтовой класс, начальные данные Шварцшильда при r_in с отклонением
-    δA/A (материя вложения — свободная функция, `slice-doc` §2–6); интегрирование наружу (code/rt_ode.py). Возвращает таблицу r, A, A′, B′, B, f, h."""
-    sys.path.insert(0, '/home/claude/code'); import rt_ode as RT
+    δA/A (материя вложения — свободная функция, `slice-doc` §2–6); интегрирование наружу (goldlab/ext/rt_ode.py). Возвращает таблицу r, A, A′, B′, B, f, h."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ext')); import rt_ode as RT
     A, Ap, Bp, App, Bpp = RT.schw(r_in, M, omega); st = np.array([A * (1 + dA), Ap, Bp]); guess = np.array([App, Bpp])
     rs = np.linspace(r_in, r_out, n); hh = rs[1] - rs[0]; tab = [(r_in, *st)]
     for r in rs[:-1]:
@@ -203,7 +211,7 @@ def split_cut(Mf, Mh, omega=0.4, r_in=1.8, r_out=16.0, n=1400):
     return dict(r=r, A=A, Ap=Ap, Bp=Bp, B=B, f=1 - omega ** 2 * A ** 2, h=1 + Ap ** 2 + Bp ** 2, M=max(Mf, Mh), dA=None)
 
 class _TabHole:
-    """срез из таблицы (rt_cut) — тот же интерфейс, что Hole в code/blackcut.py."""
+    """срез из таблицы (rt_cut) — тот же интерфейс, что Hole в goldlab/ext/blackcut.py."""
     def __init__(s, cut, w): s.c = cut; s.w = w; s.M = cut['M']
     def A(s, r): return np.interp(r, s.c['r'], s.c['A'])
     def Ap(s, r): return np.interp(r, s.c['r'], s.c['Ap'])
@@ -541,17 +549,22 @@ def one_electron(Ng, m, nuc):
     mv = lambda v: (np.fft.ifftn(T * np.fft.fftn(v.reshape(Ng, Ng, Ng))).real + V * v.reshape(Ng, Ng, Ng)).ravel()
     return eigsh(LinearOperator((Ng ** 3,) * 2, matvec=mv, dtype=float), k=1, which='SA', return_eigenvectors=False, tol=1e-10)[0], V
 
-def two_electron(Ng, m, nuc, vec=False):
-    """два электрона, 6D: V(r1) + V(r2) + G(r1 − r2); float32, rfft по 6 осям. vec=True — вернуть и ψ(r1, r2) (Ng⁶)."""
+def two_electron(Ng, m, nuc, vec=False, sym=0):
+    """два электрона, 6D: V(r1) + V(r2) + G(r1 − r2); float32, rfft по 6 осям. vec=True — вернуть и ψ(r1, r2) (Ng⁶).
+    sym = +1 / −1: искать только в симметричных / антисимметричных по r1 ↔ r2 (спин-синглет / триплет по Паули); 0 — без ограничения (нижнее само симметрично)."""
     e1, V1 = one_electron(Ng, m, nuc); G = coulomb(Ng).astype(np.float32); V1 = V1.astype(np.float32)
     i = np.arange(Ng); d = (i[:, None] - i[None, :]) % Ng
     Vt = V1[:, :, :, None, None, None] + V1[None, None, None, :, :, :] + G[d[:, None, None, :, None, None], d[None, :, None, None, :, None], d[None, None, :, None, None, :]]
     p = (2 * np.pi * np.fft.fftfreq(Ng)).astype(np.float32); pr = (2 * np.pi * np.fft.rfftfreq(Ng)).astype(np.float32)
     q2 = p[:, None, None] ** 2 + p[None, :, None] ** 2 + p[None, None, :] ** 2; q2r = p[:, None, None] ** 2 + p[None, :, None] ** 2 + pr[None, None, :] ** 2
     T = ((q2[:, :, :, None, None, None] + q2r[None, None, None, :, :, :]) / (2 * m)).astype(np.float32); sh = (Ng,) * 6
-    def mv(v):
+    def mv0(v):
         v = v.reshape(sh).astype(np.float32, copy=False)
         return (sf.irfftn(T * sf.rfftn(v, workers=W), s=sh, workers=W) + Vt * v).ravel()
+    def P(v): v = v.reshape(sh); return (0.5 * (v + sym * v.transpose(3, 4, 5, 0, 1, 2))).ravel()
+    mv = mv0 if sym == 0 else (lambda v: P(mv0(P(v))))
+    if sym != 0:                                                                                               # чужая симметрия — сдвинуть вверх, чтобы не мешала
+        mv1 = mv; mv = lambda v: mv1(v) + 10.0 * (v - P(v))
     if vec:
         e, U = eigsh(LinearOperator((Ng ** 6,) * 2, matvec=mv, dtype=np.float32), k=1, which='SA', tol=1e-6, ncv=8)
         return float(e[0]), e1, U[:, 0].reshape(sh)
@@ -699,11 +712,14 @@ def scatter_packet(Ng, m, g, mu, k0, s_par, s_perp, z0, dt=0.1, nbins=12, nframe
     dP = np.array([F[band & (th >= edges[i]) & (th < edges[i + 1])].sum() for i in range(nbins)]) * Ps
     return dict(sigma=Ps / flu, dsig=dP / dOm / flu, edges=edges, dOm=dOm, norm=(np.abs(psi) ** 2).sum(), steps=ns, time=ns * dt, frames=frames)
 
-def two_slit(Nx, Ny, Nz, m, k0, d, w, hgt, z_wall, z_screen, s_perp, s_par, z0, V0=60.0, dt=0.05, absorb=10, nframes=0, open_=(1, 1), wall_t=2):
+def two_slit(Nx, Ny, Nz, m, k0, d, w, hgt, z_wall, z_screen, s_perp, s_par, z0, V0=60.0, dt=0.05, absorb=10, nframes=0, open_=(1, 1), wall_t=2, marker=None):
     """[решётка + решатель] двухщелевой опыт на решётке счёта: пакет (импульс k₀ вдоль z) идёт на стенку z ∈ [z_wall, z_wall + wall_t) высоты V₀ (точный импульс решётки нелокален — сквозь тонкую стенку «прыгает»: толщина — условие опыта) с двумя
     прямоугольными щелями (ширина w по x, высота hgt по y, центры x = ±d/2). Кинетика — точный импульс решётки, шаг — расщепление; на краях окна — поглощающий
     слой −iη (ширина absorb, условие опыта: экран бесконечен). Экран — плоскость z_screen: копим поток j_z = Im(ψ* ∂_zψ)/m по всему времени ⇒ картина I(x, y).
-    open_ = (левая, правая): 1 — щель открыта (контроль: одна щель — полос нет). Возвращает картину, кадры |ψ|², прошедшую долю."""
+    open_ = (левая, правая): 1 — щель открыта (контроль: одна щель — полос нет). Возвращает картину, кадры |ψ|², прошедшую долю.
+    marker = θ: «наблюдатель» — у частицы спин (метка пути), в левой щели поле поворачивает его вокруг x на угол θ (Ω = θv/толщина, время пролёта щели);
+    правая щель метку не трогает. Тогда на экране копится матрица потока F_ab(x, y) (a, b — компоненты спина): картина без чтения метки — tr F,
+    с чтением метки в базисе e — e†Fe (стиратель: метку читают вдоль y)."""
     x = np.arange(Nx) - Nx // 2; y = np.arange(Ny) - Ny // 2; z = np.arange(Nz) - Nz // 2
     X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
     px = 2 * np.pi * np.fft.fftfreq(Nx); py = 2 * np.pi * np.fft.fftfreq(Ny); pz = 2 * np.pi * np.fft.fftfreq(Nz)
@@ -716,6 +732,18 @@ def two_slit(Nx, Ny, Nz, m, k0, d, w, hgt, z_wall, z_screen, s_perp, s_par, z0, 
     psi = np.exp(-(X ** 2 + Y ** 2) / (4 * s_perp ** 2) - (Z - z0) ** 2 / (4 * s_par ** 2) + 1j * k0 * Z); psi /= np.sqrt((np.abs(psi) ** 2).sum())
     eV = np.exp(-0.5j * dt * V); eT = np.exp(-1j * dt * Tk); v = k0 / m; ns = int(round((z_screen - z0 + 3 * s_par + 10) / v / dt))
     iz = int(np.argmin(np.abs(z - z_screen))); I = np.zeros((Nx, Ny)); frames = []; every = max(1, ns // nframes) if nframes else 0
+    if marker is not None:                                                                                      # спинор: метка пути
+        Ml = (wall & (np.abs(X + d / 2) <= w / 2) & (np.abs(Y) <= hgt / 2)).astype(float); a = dt * (marker * v / wall_t) / 4
+        cM, sM = np.cos(a * Ml), np.sin(a * Ml); ps = np.stack([psi, np.zeros_like(psi)]); F = np.zeros((Nx, Ny, 2, 2), complex)
+        def half(q): q = eV * q; return np.stack([cM * q[0] - 1j * sM * q[1], cM * q[1] - 1j * sM * q[0]])        # e^{−i dt/2 (V + (Ω/2)σ_x M)}
+        for it in range(ns):
+            if every and it % every == 0: frames.append((it * dt, (np.abs(ps) ** 2).sum(0)))
+            ps = half(ps); ps = np.stack([sf.ifftn(eT * sf.fftn(q, workers=W), workers=W) for q in ps]); ps = half(ps)
+            sl = ps[:, :, :, iz]; dz = np.stack([sf.ifft(1j * pz[None, None, :] * sf.fft(q, axis=2, workers=W), axis=2, workers=W)[:, :, iz] for q in ps])
+            F += (np.einsum('axy,bxy->xyab', sl.conj(), dz) - np.einsum('axy,bxy->xyab', dz.conj(), sl)) / (2j * m) * dt
+        if every: frames.append((ns * dt, (np.abs(ps) ** 2).sum(0)))
+        I = np.einsum('xyaa->xy', F).real
+        return dict(I=I, F=F, x=x, y=y, frames=frames, through=float(I.sum()), left=float((np.abs(ps) ** 2).sum()), steps=ns, wall=(wall & ~hole))
     for it in range(ns):
         if every and it % every == 0: frames.append((it * dt, np.abs(psi) ** 2))
         psi = eV * sf.ifftn(eT * sf.fftn(eV * psi, workers=W), workers=W)
@@ -723,6 +751,42 @@ def two_slit(Nx, Ny, Nz, m, k0, d, w, hgt, z_wall, z_screen, s_perp, s_par, z0, 
         I += (np.conj(psi[:, :, iz]) * dz).imag / m * dt
     if every: frames.append((ns * dt, np.abs(psi) ** 2))
     return dict(I=I, x=x, y=y, frames=frames, through=float(I.sum()), left=float((np.abs(psi) ** 2).sum()), steps=ns, wall=(wall & ~hole))
+
+def line_packet(N, m, Vb, wb, x0, k0, s, t, dt=0.05, snaps=None):
+    """[решётка + решатель] одна частица на прямой решётки счёта (ось среза): пакет из x0 с импульсом k₀ через барьер высоты Vb ширины wb у x = 0
+    (делитель пучка — условие опыта), кинетика — точный импульс решётки, шаг — расщепление. Возвращает x и ψ(x, t). Двухчастичная задача без взаимодействия
+    собирается из одночастичных: ψ(x1, x2) = u_A(x1)u_B(x2) ± u_B(x1)u_A(x2) (обмен — симметрия по перестановке, бозоны «+», фермионы «−»)."""
+    x = np.arange(N) - N // 2; p = 2 * np.pi * np.fft.fftfreq(N); V = np.where(np.abs(x) < wb / 2, Vb, 0.0)
+    psi = np.exp(-(x - x0) ** 2 / (4 * s * s) + 1j * k0 * x).astype(complex); psi /= np.linalg.norm(psi)
+    eV = np.exp(-0.5j * dt * V); eT = np.exp(-1j * dt * p * p / (2 * m)); n = int(round(t / dt))
+    want = {int(round(ts / dt)): ts for ts in (snaps or [])}; out = []                              # snaps — моменты, в которые сохранить ψ
+    for it in range(n + 1):
+        if it in want: out.append(psi.copy())
+        if it < n: psi = eV * np.fft.ifft(eT * np.fft.fft(eV * psi))
+    return (x, psi, out) if snaps is not None else (x, psi)
+
+def stern_gerlach(Ng, m, n, F, s, T, dt=0.05):
+    """[решётка + решатель] прибор Штерна — Герлаха на решётке счёта: частица со спином (две компоненты), поле прибора — вдоль n с градиентом вдоль n
+    (идеализация: H = p²/2m − F (n·r)(σ·n), сила ±F вдоль n у спина ±n; направление n — условие опыта, в т.ч. не по осям решётки). Пакет в покое (ширина s),
+    время T; счётчики — полупространства n·r > 0 / < 0. Возвращает элементы измерения M₊, M₋ (2×2, в базисе z): M_ab = Σ_{r ∈ счётчик} ψ^(a)(r)†ψ^(b)(r),
+    где ψ^(a) — эволюция начального спина a. Идеальный прибор: M± = (1 ± σ·n)/2."""
+    n = np.asarray(n, float); n = n / np.linalg.norm(n); x = np.fft.fftfreq(Ng, 1.0 / Ng); X = np.stack(np.meshgrid(x, x, x, indexing='ij'), -1)
+    p = 2 * np.pi * np.fft.fftfreq(Ng); Tk = (p[:, None, None] ** 2 + p[None, :, None] ** 2 + p[None, None, :] ** 2) / (2 * m)
+    sn = n[0] * np.array([[0, 1], [1, 0]]) + n[1] * np.array([[0, -1j], [1j, 0]]) + n[2] * np.array([[1, 0], [0, -1]])
+    ev, Q = np.linalg.eigh(sn); u = X @ n                                                                       # σ·n = Q diag(ev) Q†
+    eT = np.exp(-1j * dt * Tk); g0 = np.exp(-(X ** 2).sum(-1) / (4 * s * s)); g0 /= np.linalg.norm(g0); out = []
+    for a in range(2):
+        c = Q.conj().T[:, a]                                                                                    # начальный спин a (базис z) в собственном базисе σ·n
+        comps = []
+        for k in range(2):                                                                                      # в собственном базисе σ·n уравнения расцепляются
+            q = c[k] * g0.astype(complex); e2 = np.exp(0.5j * dt * F * u * ev[k])
+            for _ in range(int(round(T / dt))): q = e2 * sf.ifftn(eT * sf.fftn(e2 * q, workers=W), workers=W)
+            comps.append(q)
+        psi = np.einsum('ak,kxyz->axyz', Q, np.array(comps)); out.append(psi)                                 # назад в базис z
+    side = u > 0; M = []
+    for msk in (side, ~side):
+        M.append(np.array([[np.vdot(out[a][:, msk], out[b][:, msk]) for b in range(2)] for a in range(2)]))
+    return M[0], M[1]
 
 def bethe_lanczos(Ng, m, kap, n=0, steps=300):
     """[решатель] бетевский логарифм через Ланцоша (квадратура Гаусса спектральной меры pψ): Σ|p_nm|²Δ ln Δ без резольвенты; ln k₀ = N/D − ln Ry."""
@@ -749,7 +813,9 @@ alph = [np.block([[z2, s], [s, z2]]) for s in (sx, sy, sz)]; g5 = np.block([[z2,
 def gap_setup(Ng, sig, m):
     """[решётка] Дирак на периодической решётке счёта (точный импульс), конфайнмент — символ (−Δ)⁻²: Ṽ = 8πσ/q⁴ (σ здесь — σ_g, мезонная струна C_Fσ_g)."""
     p = 2 * np.pi * np.fft.fftfreq(Ng, 1.0); P = np.stack(np.meshgrid(p, p, p, indexing='ij'), -1)            # ā = 1; синк: импульс = p точно
-    h0 = sum(P[..., i, None, None] * alph[i] for i in range(3)) + m * beta
+    if os.environ.get('KIN', 'exact') == 'wilson':                                  # локальная кинетика: sin p и масса Вильсона r·Σ(1 − cos p) (блок 7, §37: проверка на локальной схеме)
+        rW = float(os.environ.get('RW', '1')); h0 = sum(np.sin(P[..., i])[..., None, None] * alph[i] for i in range(3)) + (m + rW * (3 - np.cos(P).sum(-1)))[..., None, None] * beta
+    else: h0 = sum(P[..., i, None, None] * alph[i] for i in range(3)) + m * beta
     q2 = (P ** 2).sum(-1); Vq = np.where(q2 > 0, 8 * math.pi * sig / np.maximum(q2, 1e-30) ** 2, 0.0)
     Vx = np.fft.ifftn(Vq).real * 1.0                                                                  # V(x) = (1/(N a³))Σ_q Ṽ e^{iqx}, a = 1
     return P, h0, Vx

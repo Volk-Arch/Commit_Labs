@@ -24,7 +24,7 @@ def versions():
 def save(res, tag=''):
     os.makedirs(ROOT, exist_ok=True); res = {**res, 'versions': versions()}; rid = time.strftime('%Y%m%d-%H%M%S') + '-' + res['exp'] + (('-' + tag) if tag else '')
     res = _clean({**res, 'id': rid, 'saved': time.strftime('%Y-%m-%d %H:%M:%S')})
-    with open(os.path.join(ROOT, rid + '.json'), 'w') as f: json.dump(res, f, ensure_ascii=False)
+    with open(os.path.join(ROOT, rid + '.json'), 'w', encoding='utf-8') as f: json.dump(res, f, ensure_ascii=False)
     return rid
 
 def headline(r):
@@ -36,9 +36,9 @@ def list_runs():
     out = []
     for fn in sorted(glob.glob(os.path.join(ROOT, '*.json')), reverse=True):
         try:
-            with open(fn) as f: out.append(headline(json.load(f)))
+            with open(fn, encoding='utf-8') as f: out.append(headline(json.load(f)))
         except Exception: pass
     return out
 
 def load(rid):
-    with open(os.path.join(ROOT, rid + '.json')) as f: return json.load(f)
+    with open(os.path.join(ROOT, rid + '.json'), encoding='utf-8') as f: return json.load(f)

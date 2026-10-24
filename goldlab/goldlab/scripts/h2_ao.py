@@ -33,7 +33,7 @@ def h2_energy(e, P, wx, xs, F, R):
     return sing - F * R, trip - F * R
 
 if __name__ == '__main__' and os.environ.get('MODE', 'cont') == 'cont':
-    exec(open(_os.path.join(_HERE, 'h2_ci.py')).read().split("EH = orbitals")[0])
+    exec(open(_os.path.join(_HERE, 'h2_ci.py'), encoding='utf-8').read().split("EH = orbitals")[0])
     EH = orbitals(Fn * np.abs(xg))[0][0]; NAO = [int(v) for v in os.environ.get('NAO', '1,2,3').split(',')]
     wx = np.full(N_, hh); Ea, ua, va = orbitals(Fn * np.abs(xg), 6)
     print('атом H: уровни %s; 2E_H = %.4f' % (np.round(Ea, 4).tolist(), 2 * EH))
@@ -56,7 +56,7 @@ def crystal_run():
     """Кристалл: атом H целиком на кристалле (поле ядра из порядка, электрон — уголок Дирака, резонансный прибор, crystal_ci4), его орбитали и уровни —
     атомный базис; у каждого ядра та же орбиталь атома кристалла (кристалл однороден в среднем). Взаимодействие — закон V с наклоном поля самого кристалла."""
     g = {'__file__': _os.path.join(_HERE, 'crystal_ci4.py'), '__name__': 'ci4'}
-    src = open(_os.path.join(_HERE, 'crystal_ci4.py')).read().split("NP = int(os.environ.get('NPER'")[0]; g['ETA_LOG'] = []; exec(src, g)
+    src = open(_os.path.join(_HERE, 'crystal_ci4.py'), encoding='utf-8').read().split("NP = int(os.environ.get('NPER'")[0]; g['ETA_LOG'] = []; exec(src, g)
     Uf, Uev, F = g['field']([0.0], 0.2); E, P, xs, wx, ov, lev = g['crystal_basis'](Uf, int(os.environ.get('NPER', '3')))
     o = np.argsort(E); E = np.array(E)[o]; P = [P[k] for k in o]; EH = E[0]
     hu = 0.05; xu = np.arange(-22, 22 + hu / 2, hu); wu = np.full(len(xu), hu)

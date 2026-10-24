@@ -61,7 +61,7 @@ if __name__ == '__main__':
                         for lo, hi in [(0.5, 1.5), (1.5, 3), (3, 5), (5, 7)])
         print('атом m = %g, α = %g: поле (срез/эталон по r 0.5–1.5, 1.5–3, 3–5, 5–7): %s; уровни E − m срез %s; эталон в той же полосе %s; без полосы 1s %.4f   %.0f с'
               % (m_, al, prof, ' '.join('%.4f' % (v - m_) for v in ev[:5]), ' '.join('%.4f' % (v - m_) for v in eg[:5]), eg0[0] - m_, time.time() - T0), flush=True)
-    np.savez(os.environ.get('OUT', '/tmp/count3d.npz'), site=site, a=a, ic=ic)
+    np.savez(os.environ.get('OUT', os.path.join(__import__('tempfile').gettempdir(), 'count3d.npz')), site=site, a=a, ic=ic)
     import fci as FC
     G2 = (Vb / np.maximum(kb, 1e-6) ** 4) @ Vb.T
     bandK = lambda r_: 2 / math.pi * sici(Kb * np.maximum(r_, 1e-9))[0] / np.maximum(r_, 1e-9)            # 4π·(1/4πr) в полосе

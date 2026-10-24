@@ -5,7 +5,7 @@ import sys, os, math, numpy as np
 sys.path.insert(0,_ROOT); sys.path.insert(0,_HERE)
 from slices import *
 os.environ['ONLY1']=''
-exec(open(_os.path.join(_HERE, 'he_lin.py')).read().split("E1=0.9*m; w1=lev_hinv")[0])
+exec(open(_os.path.join(_HERE, 'he_lin.py'), encoding='utf-8').read().split("E1=0.9*m; w1=lev_hinv")[0])
 m6=sel.copy()
 def lev_sl(phi,full=False):
     ts,Y,_=channel_signals(t,phi.astype(complex),kk.clip(0,5),6,m6)
