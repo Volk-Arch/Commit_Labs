@@ -3,7 +3,7 @@ import os, sys, time, numpy as np, scipy.sparse.linalg as sla
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from k10_31 import thin_set
 from k10b_31 import dirac
-from gen31 import groups
+from k7a_31 import groups
 if __name__ == '__main__':
     T0 = time.time(); Ms = float(os.environ.get('MSTAR', '4.7653')); nv = int(os.environ.get('NV', '56'))
     r, c, cp, I, w = thin_set(0.24); H0, G7, d = dirac(c, I, w, 1.0); H = (H0 - Ms * G7).tocsr(); N = H.shape[0]; dg = np.asarray(abs(H).power(2).sum(1)).ravel()
