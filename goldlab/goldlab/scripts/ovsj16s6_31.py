@@ -80,38 +80,44 @@ print('типов меток %d' % nt, flush=True)
 ins = {'1': np.eye(d), 'γ⁰': g5}
 Pis = {k_: np.zeros((nt, nt)) for k_ in ins}
 Ptyp = {nm: [sp.kron(sp.diags((ev_typ == a).astype(float)), sp.csr_matrix(M)).tocsr() for a in range(nt)] for nm, M in ins.items()}
+# пачки секторов; накопленный Π сохраняется после каждой пачки (продолжение с места падения: RESUME=1)
 bstarts = list(range(0, len(sectors), BATCH)); bsel = bstarts[int(os.environ.get('B_START', '0')):int(os.environ.get('B_END', str(len(bstarts))))]
+ckpt = os.path.join(_D, '..', '..', 'work', 'ovsj16s6_K%d_T%g_ckpt.npz' % (K, TM)); done = set()
+if os.environ.get('RESUME') and os.path.exists(ckpt):
+    z_ = np.load(ckpt); Pis = {'1': z_['Pi1'], 'γ⁰': z_['Pig']}; done = set(int(x) for x in z_['done']); print('продолжаю: готово пачек %d' % len(done), flush=True)
+Mc = [m.astype(np.complex64) for m in Mmu]; McH = [m.astype(np.complex64) for m in MmuH]
 for b0 in bsel:
+    if b0 in done: continue
     batch = sectors[b0:b0 + BATCH]; hs = {kk: np.zeros((nk[kk], nk[kk]), np.complex64) for kk in batch}; Bb = {kk: Bk(kk) for kk in batch}
     for oi, (orb, sec) in enumerate(orbs):
-        if not any(kk in sec for kk in batch): continue
-        dT = evT[None, :] - evT[orb][:, None]; dY = evY[None, :, :] - evY[orb][:, None, :]; tl = dT ** 2 - (dY ** 2).sum(2)
+        ks = [kk for kk in batch if kk in sec]
+        if not ks: continue
+        s = len(orb); dT = evT[None, :] - evT[orb][:, None]; dY = evY[None, :, :] - evY[orb][:, None, :]; tl = dT ** 2 - (dY ** 2).sum(2)
         Cf = ((dT > 1e-9) & (tl > 1e-9)).astype(np.float32); Cb = ((dT < -1e-9) & (tl > 1e-9)).astype(np.float32)
         comps = [dT] + [-dY[:, :, a] for a in range(K)]
-        Hr = np.zeros((len(orb), d, N, d), np.complex64)
-        for mu in range(K + 1):
-            A1 = (Cf * comps[mu]).astype(np.float32); A2 = (Cb * comps[mu]).astype(np.float32)
-            Hr += 1j * (A1[:, None, :, None] * Mmu[mu].astype(np.complex64)[None, :, None, :] + A2[:, None, :, None] * MmuH[mu].astype(np.complex64)[None, :, None, :])
-        Hr = Hr.reshape(len(orb) * d, N * d)
-        for kk in batch:
-            if kk not in sec: continue
-            U = sec[kk].astype(np.complex64); T = U.conj().T @ Hr                    # (m × N·d)
-            blk = np.asarray((Bb[kk].T @ T.T).T)                                       # (m × n_k)
-            c0 = col0[kk][oi]; hs[kk][c0:c0 + U.shape[1], :] = blk
-        del Hr
+        Acat = np.concatenate([(Cf * c_).astype(np.float32) for c_ in comps] + [(Cb * c_).astype(np.float32) for c_ in comps], 0)   # (2(K+1)s × N)
+        for kk in ks:
+            U = sec[kk].astype(np.complex64); m = U.shape[1]; Uc = U.conj().reshape(s, d, m)
+            # строки H по событиям орбиты, свёрнутые с базисом сектора без сборки полной строки: T = U† H_орбиты
+            Vcat = np.concatenate([np.einsum('eim,ij->emj', Uc, M).reshape(s, m * d) for M in Mc] + [np.einsum('eim,ij->emj', Uc, M).reshape(s, m * d) for M in McH], 0)
+            T = (1j * (Acat.T @ Vcat)).reshape(N, m, d).transpose(1, 0, 2).reshape(m, N * d)
+            blk = np.asarray((Bb[kk].T @ T.T).T)
+            c0 = col0[kk][oi]; hs[kk][c0:c0 + m, :] = blk
     for kk in batch:
-        h = hs[kk].astype(complex); h = (h + h.conj().T) / 2; e, U = la.eigh(h); del hs[kk]
+        h = hs[kk].astype(complex); h = (h + h.conj().T) / 2; e, U = la.eigh(h); del hs[kk], h
         big = np.abs(e) > 1e-6 * np.abs(e).max(); neg = (e < 0) & big; posm = (e > 0) & big; W = 2.0 / (np.abs(e[neg])[:, None] + np.abs(e[posm])[None, :])
-        Un = U[:, neg]; Up = U[:, posm]; B = Bb[kk]
+        Un = U[:, neg]; Up = U[:, posm]; B = Bb[kk]; del U
         for nm in ins:
             Xs = []
             for a in range(nt):
-                A = (B.conj().T @ (Ptyp[nm][a] @ B)).toarray(); Xs.append(Un.conj().T @ A @ Up)
+                A = (B.conj().T @ (Ptyp[nm][a] @ B)).toarray(); Xs.append((Un.conj().T @ A @ Up).astype(np.complex64)); del A
             for a in range(nt):
                 for b_ in range(a, nt):
                     v = float(np.real((W * Xs[a] * Xs[b_].conj()).sum())); Pis[nm][a, b_] += v
                     if b_ != a: Pis[nm][b_, a] += v
-    print('  секторы %d–%d готовы   %.0f с' % (b0, b0 + len(batch) - 1, time.time() - T0), flush=True)
+            del Xs
+    done.add(b0); np.savez(ckpt, Pi1=Pis['1'], Pig=Pis['γ⁰'], done=np.array(sorted(done)))
+    print('  секторы %d–%d готовы (пачек %d из %d)   %.0f с' % (b0, b0 + len(batch) - 1, len(done), len(bstarts), time.time() - T0), flush=True)
 tag = '_b%s-%s' % (os.environ.get('B_START', '0'), os.environ.get('B_END', 'all')) if (os.environ.get('B_START') or os.environ.get('B_END')) else ''
 np.savez(os.path.join(_D, '..', '..', 'work', 'ovsj16s6_K%d_T%g%s.npz' % (K, TM, tag)), Pi1=Pis['1'], Pig=Pis['γ⁰'], types=np.array(types), nev_t=nev_t)
 if tag:
