@@ -55,7 +55,11 @@ else:
     print('спектр: состояний %d, нулей %d; |λ|: медиана %.3f, max %.3f; доли |λ| < 0.5 / 1 / 2: %.3f / %.3f / %.3f; Σ⟨Γ₇⟩ = %.1f   %.0f с'
           % (len(lam), nz, np.median(lam), lam.max(), (lam < 0.5).mean(), (lam < 1).mean(), (lam < 2).mean(), chi.sum(), time.time() - T0), flush=True)
     np.savez(os.path.join(_D, '..', '..', 'work', 'ad_tower.npz'), lam=lam, chi=chi, P=P, wk=wk)
-MUR = float(os.environ.get('MUR', '1.0'))
+_mr = os.environ.get('MUR', 'kk')
+# MUR=auto: склейка «башня сверху / бег СМ снизу» на том же масштабе, где читается α₄,бег, — на обрезке M(s) = 1/(s·a_c); в единицах шага класса al = s·al0 это μ_R = al0/a_c = (w_max/w_k)^¼ — не ручка
+MUR = (al0 / a_c)[:, None] if _mr == 'auto' else (None if _mr == 'kk' else float(_mr))
+# MUR=kk: склейку на обрезке проходят только нулевые моды (их бег ниже обрезки — бег СМ); массивные моды башни входят со своей массой (порог сам), без ручки
+if _mr == 'kk': MUR = (al0 / a_c)[:, None] * (lam < 1e-8)[None, :]          # по умолчанию
 def tower(s, muR=MUR):
     al = s * al0; mu = lam[None, :] * al[:, None]
     pi = (P * piD(np.maximum(mu, muR))).sum(0)
