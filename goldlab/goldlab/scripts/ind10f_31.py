@@ -3,7 +3,7 @@ c_f(μ) — наведённая жёсткость 4D-фермиона Виль
 Шаг 4D-решётки для башни — шаг слоя a = 4.77·ā₄ (на шаге всех событий ā₄ тонкие метки уже учтены как точки — башня на ā₄ была бы двойным счётом); одна 4D-дираковская мода на пару ±λ."""
 import os, sys, math, numpy as np, scipy.linalg as la
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-exec(open(os.path.join(_D, 'sec6_31.py')).read().split('# нуль тройки')[0])
+exec(open(os.path.join(_D, 'sec6_31.py'), encoding='utf-8').read().split('# нуль тройки')[0])
 A4 = float(os.environ.get('A4', '0.849'))                                            # шаг слоя a (= 4.77·ā₄, ā₄ = 0.178)
 MF = np.array([0.05, 0.5, 1, 1.5, 2, 3, 4, 6, 10]); CF = np.array([0.362, 0.2353, 0.1492, 0.1019, 0.0733, 0.0422, 0.0267, 0.0128, 0.0044])                 # массивные точки сошлись уже при R = 7 (проверено R = 9, сетка 16²: те же до 10⁻⁴); m → 0 — сошедшееся 0.362
 def cfun(mu): return np.where(mu <= 10, np.exp(np.interp(mu, MF, np.log(CF))), CF[-1] * (10 / np.maximum(mu, 1e-9)) ** 2)

@@ -28,7 +28,7 @@ def a4run(M):
     x = B2.run(np.array(xst), math.log(Mst / B2.MZ), math.log(M / B2.MZ), bPS, BPS); return x[0], x[1]
 print('цепочка D: M_R = %.2e, шаг Калуцы — Клейна %.2e ГэВ, α₄⁻¹ = %.2f, α_L⁻¹ = %.2f; α₄⁻¹ при 10¹⁷ / 10¹⁸ / 10¹⁹ ГэВ: %.2f / %.2f / %.2f'
       % (MR, Mst, xst[0], xst[1], a4run(1e17)[0], a4run(1e18)[0], a4run(1e19)[0]), flush=True)
-exec(open(os.path.join(_D, 'sec6_31.py')).read().split('# нуль тройки')[0])
+exec(open(os.path.join(_D, 'sec6_31.py'), encoding='utf-8').read().split('# нуль тройки')[0])
 G7d = None
 for M in [float(x) for x in os.environ.get('MS', '11.7195,4.7653').split(',')]:
     lamL = []; PP = []; PL = []

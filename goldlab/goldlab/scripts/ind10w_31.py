@@ -18,7 +18,7 @@ ev, U = la.eigh(Kn); m_th = np.sqrt(np.clip(ev, 0, None)); P = np.abs(U) ** 2   
 S = (P * cscal(m_th[None, :] * al[:, None]) * (AB / al[:, None]) ** 2).sum()
 print('скаляр: Σ = %.3f ⇒ ā₄/ℓ_P = %.3f на 10D-скаляр   %.0f с' % (S, math.sqrt(S), time.time() - T0), flush=True)
 # фермион
-exec(open(os.path.join(_D, 'sec6_31.py')).read().split('# нуль тройки')[0])
+exec(open(os.path.join(_D, 'sec6_31.py'), encoding='utf-8').read().split('# нуль тройки')[0])
 d8 = d
 for M in [float(x) for x in os.environ.get('MS', '4.7653').split(',')]:
     tot = 0.0; nmodes = 0

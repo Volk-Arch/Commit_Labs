@@ -15,7 +15,7 @@ def piD(mu):
     return np.where(mu < MV[0], lo, hi)
 from k10_31 import thin_set
 r, c, cp, I, w = thin_set(0.24); n = len(I); AB = 0.178; a_c = AB * (w.sum() / w.max()) ** 0.25; al = a_c * (w.max() / w) ** 0.25
-exec(open(os.path.join(_D, 'sec6_31.py')).read().split('# нуль тройки')[0])
+exec(open(os.path.join(_D, 'sec6_31.py'), encoding='utf-8').read().split('# нуль тройки')[0])
 for M in [float(x) for x in os.environ.get('MS', '4.7653,11.7195').split(',')]:
     res = {}
     for muR in (1.0, 0.5):

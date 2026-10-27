@@ -9,7 +9,8 @@ from k10_31 import thin_set
 from k10b_31 import dirac
 from worldgen31 import gammas
 T0 = time.time(); eb = 0.01
-r, c, cp, I, w = thin_set(0.24); H0, G7, d = dirac(c, I, w, 1.0); Y = c[I]; n = len(I); N = n * d
+from k10_31 import thin_set_r
+r, c, cp, I, w = (thin_set_r(float(os.environ['RTHIN'])) if os.environ.get('RTHIN') else thin_set(0.24)); H0, G7, d = dirac(c, I, w, float(os.environ.get('WR', '1.0'))); Y = c[I]; n = len(I); N = n * d   # RTHIN — радиус тонкого окна события (§180)
 Pp = sum(Y[:, 2*j]**2 * Y[:, 2*j+1]**2 for j in range(3)); Pp = Pp - Pp.mean(); Vp = (sp.kron(sp.diags(Pp), sp.identity(d)) @ G7).tocsr()
 Qx = [(sp.kron(sp.diags(Y[:, 2*j] * Y[:, 2*j+1]), sp.identity(d)) @ G7).tocsr() for j in range(3)]
 G, _ = gammas(6); G = [np.array(g, complex) for g in G]

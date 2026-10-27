@@ -3,7 +3,7 @@
 import os, sys, numpy as np, scipy.linalg as la
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
 os.environ['B']='0,0,0'
-src=open(os.path.join(_D, 'flux6_31.py')).read().split('# нуль-точки по секторам')[0].replace('os.path.dirname(os.path.abspath(__file__))', repr(_D))
+src=open(os.path.join(_D, 'flux6_31.py'), encoding='utf-8').read().split('# нуль-точки по секторам')[0].replace('os.path.dirname(os.path.abspath(__file__))', repr(_D))
 exec(src)
 Mw=float(os.environ.get('MW','11.719532'))
 for cfg in os.environ.get('CFG','0,0,0;0.6,0,0;0.6,0.6,0;1.2,0.6,0;1.8,1.2,0.6').split(';'):

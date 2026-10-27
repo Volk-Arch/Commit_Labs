@@ -17,6 +17,15 @@ def thin_set(rho, k=6):
     I = np.indices((m,) * k).reshape(k, -1).T; Q = (cp[I] ** 2).sum(1); ok = Q < r * r; I = I[ok]; w = (r * r - Q[ok]) ** 2
     return r, c, cp, I, w / w.sum()
 
+def thin_set_r(rb, k=6, rax=None):
+    """окно тонких события с толстой тенью x′ (§101, §180↺): самодуальный куб по осям (|y| ≤ r₀ и |y′| ≤ r₀, r₀ — общий) и шар тени радиуса rb = √(R² − |x′|²).
+    rax — граница куба по осям (по умолчанию r₀ = r_of_rho(0.24)); RAXSHRINK=1 в окружении — старый (ошибочный) вариант §180, где сужался и алфавит."""
+    import os as _os
+    if rax is None: rax = rb if _os.environ.get('RAXSHRINK') else r_of_rho(0.24)
+    c, cp = numbers(-rax, rax, -rax, rax); o = np.argsort(c); c, cp = c[o], cp[o]; m = len(c)
+    I = np.indices((m,) * k).reshape(k, -1).T; Q = (cp[I] ** 2).sum(1); ok = Q < rb * rb; I = I[ok]; w = (rb * rb - Q[ok]) ** 2
+    return rb, c, cp, I, w / w.sum()
+
 def thin_laplacian(c, I, w):
     m = len(c); key = {tuple(v): i for i, v in enumerate(I)}; rows, cols, vals = [], [], []
     for i, v in enumerate(I):
