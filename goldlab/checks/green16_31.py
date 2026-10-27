@@ -25,6 +25,7 @@ FORM = os.environ.get('FORM', 'core'); PI = bool(os.environ.get('PI')); TF = TAU
 PREC = os.environ.get('PREC', '32'); CT = np.complex64 if PREC == '32' else np.complex128; FT = np.float32 if PREC == '32' else np.float64   # точность Ẑ (PREC=64 — контроль)
 CUTSPEC = [(('abs', float(x[1:])) if x.startswith('a') else ('rel', float(x))) for x in os.environ.get('CUTS', '1e-6').split(',')]        # обрезки ядра iΔ для Π: '1e-6' — |λ| > 1e-6·max|λ| сектора (как в ovsj16_31), 'a0.004' — абсолютная |λ| > 0.004
 PIMID = bool(os.environ.get('PIMID')); SMALL = int(os.environ.get('SMALL', '0'))                                                            # PIMID=1 — Π по событиям середины окна t ∈ [T/4, 3T/4]; SMALL=20 — 20 мод iΔ с наименьшими |λ|
+ENERGY = bool(os.environ.get('ENERGY')); AVALS = [float(x) for x in os.environ.get('AVALS', '0.01,0.03,0.1,0.3,1').split(',')]             # ENERGY=1 — E(a) = −½Σ|λ(iΔ + a·med_k·Φ)|, Φ — индикатор класса / постоянная, a в единицах медианы |λ| сектора
 CLSN = ('вершины', 'сер.рёбер', 'стена', 'обод', 'прочее')
 def cutname(kd, v): return ('|λ| > %g·max' % v) if kd == 'rel' else ('|λ| > %g' % v)
 WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
@@ -115,6 +116,7 @@ nev_o = np.array([pres_orb[:, oi].sum() * len(ORBS[oi]) for oi in range(norb)], 
 MID = (C >= T / 4 - 1e-9) & (C <= 3 * T / 4 + 1e-9); EARLY = C < 0.15 * T; LATE = C > 0.85 * T
 nev_o_mid = np.array([pres_orb[MID][:, oi].sum() * len(ORBS[oi]) for oi in range(norb)], float); nev_l_mid = pres[MID].sum(0).astype(float)
 cls_orb = np.array([CLSN.index(tcls[lab_typ[o[0]]]) for o in ORBS]); Pi = [np.zeros((norb, norb)) for _ in CUTSPEC]; PiM = [np.zeros((norb, norb)) for _ in CUTSPEC]; small = []
+EN = np.zeros((6, len(AVALS))); E0 = 0.0; NP = np.zeros(6); MEDS = []
 for kk in KEYS:
     Nk = NK[kk]; K = np.zeros((Nk, Nk), np.complex128); ok = off[kk]; ec = evc[kk]
     for dc, pl in pairs.items():
@@ -123,7 +125,7 @@ for kk in KEYS:
             if len(ec[t0]) == 0 or len(ec[t1]) == 0: continue
             K[ok[t0]:ok[t0 + 1], ok[t1]:ok[t1 + 1]] = Zk[np.ix_(ec[t0], ec[t1])]
     iD = 1j * (K - K.conj().T); lam, V = la.eigh(iD); LAM[kk] = lam; o = np.argsort(-lam); VEC[kk] = V[:, o[:NVEC]].astype(np.complex64); npos += int((lam > 1e-9).sum())
-    if PI or PIMID or SMALL:                                                                   # отклик моря по орбитам меток, полный спектр сектора
+    if PI or PIMID or SMALL or ENERGY:                                                         # отклик моря по орбитам меток, полный спектр сектора
         amax = np.abs(lam).max(); thr = [v * amax if kd == 'rel' else v for kd, v in CUTSPEC]; tmin = min(thr)
         tpos = np.empty(Nk, int); cpos = np.empty(Nk, int)
         for t in range(nt): tpos[ok[t]:ok[t + 1]] = t; cpos[ok[t]:ok[t + 1]] = cls_orb[corb[kk][ec[t]]]
@@ -131,7 +133,14 @@ for kk in KEYS:
             cand = np.nonzero(np.abs(lam) > 1e-6 * amax)[0]; cand = cand[np.argsort(np.abs(lam[cand]))[:SMALL]]
             for j in cand:
                 p = np.abs(V[:, j]) ** 2; small.append((abs(lam[j]), lam[j], kk, p[EARLY[tpos]].sum(), p[LATE[tpos]].sum(), p[MID[tpos]].sum(), [p[cpos == c_].sum() for c_ in range(5)]))
-        big = np.abs(lam) > tmin; neg = np.nonzero((lam < 0) & big)[0]; pos_ = np.nonzero((lam > 0) & big)[0]
+        if ENERGY:                                                                             # конечная амплитуда: E(a) = −½ Σ|λ(iΔ + a·med·Φ)|, Φ — индикатор класса (5) или постоянная
+            nzl = np.abs(lam)[np.abs(lam) > 1e-9 * amax]; med = float(np.median(nzl)); MEDS.append(med); E0 += -0.5 * np.abs(lam).sum()
+            for p_ in range(6):
+                phi = (cpos == p_).astype(float) if p_ < 5 else np.ones(Nk); NP[p_] += phi.sum()
+                for ai, a_ in enumerate(AVALS):
+                    e_ = la.eigvalsh(iD + np.diag(a_ * med * phi)); EN[p_, ai] += -0.5 * np.abs(e_).sum()
+        neg = pos_ = np.array([], int); Un = None
+        if PI or PIMID: big = np.abs(lam) > tmin; neg = np.nonzero((lam < 0) & big)[0]; pos_ = np.nonzero((lam > 0) & big)[0]
         rows_o = collections.defaultdict(list); rows_m = collections.defaultdict(list)
         for t in range(nt):
             for i_, c in enumerate(ec[t]):
@@ -184,13 +193,18 @@ def pi_modes(Pis, nv_o, nv_l, title, nmodes=4):
             top = np.argsort(-wt)[:4]
             print('   мода %d (λ = %.4f): %s; типы %s; знак + у %.2f меток' % (r + 1, lamP[oP[r]], ', '.join('%s %.2f' % kv for kv in sh.items()), ' '.join('%s:%.2f' % (''.join(str(int(x)) for x in types[t_]), wt[t_]) for t_ in top), (phi > 0).mean()), flush=True)
     return out
+if ENERGY:
+    print('конечная амплитуда: E(0) = −½ Σ|λ| = %.4f на событие (всего %d); медиана |λ| сектора без ядра: мин %.3f, медиана %.3f, макс %.3f; a — в единицах медианы своего сектора' % (E0 / N, N, min(MEDS), float(np.median(MEDS)), max(MEDS)), flush=True)
+    print('ΔE(a) = E(a) − E(0) на событие профиля (индикатор класса — N_p его событий; постоянный — все N); a = %s:' % ' '.join('%g' % a_ for a_ in AVALS), flush=True)
+    for p_ in range(6): print('   %-12s N = %6d   %s' % (CLSN[p_] if p_ < 5 else 'постоянный', NP[p_], '  '.join('%+.5f' % ((EN[p_, ai] - E0) / NP[p_]) for ai in range(len(AVALS)))), flush=True)
 if PI: LP = pi_modes(Pi, nev_o, nev_l, 'Π, всё окно')
 if PIMID: LPM = pi_modes(PiM, nev_o_mid, nev_l_mid, 'Π в объёме: проекторы на события t ∈ [T/4, 3T/4] = [%.2f, %.2f], нормировка на их число' % (T / 4, 3 * T / 4))
 if SMALL:
     small.sort(key=lambda r_: r_[0]); print('%d мод iΔ с наименьшими |λ| (выше 1e-6·max сектора): λ | сектор k | доля |ψ|² при t < 0.15T / t > 0.85T / t ∈ [T/4, 3T/4] | классы %s:' % (SMALL, '/'.join(CLSN)), flush=True)
     for a_, l_, kk_, e_, lt_, m_, cl_ in small[:SMALL]: print('   λ = %+.5f  k=%s  %.2f / %.2f / %.2f  %s' % (l_, ''.join(map(str, kk_)), e_, lt_, m_, '/'.join('%.2f' % x for x in cl_)), flush=True)
-if PI or PIMID or SMALL:
+if PI or PIMID or SMALL or ENERGY:
     np.savez(os.path.join(WORK, 'green16_pi_%s_T%g_m%g.npz' % (FORM, T, M)), Pi_cuts=np.array(Pi), PiM_cuts=np.array(PiM), cutspec=np.array([(kd, v) for kd, v in CUTSPEC], dtype=object), nev_o=nev_o, nev_o_mid=nev_o_mid,
+             EN=EN, E0=E0, NP=NP, MEDS=np.array(MEDS), AVALS=np.array(AVALS),
              orb_id=orb_id, types=np.array(types), lab_typ=lab_typ, small=np.array([(l_, ''.join(map(str, kk_)), e_, lt_, m_, *cl_) for a_, l_, kk_, e_, lt_, m_, cl_ in small[:SMALL]], dtype=object))
 if os.environ.get('SAVE'):                       # pickle: словарь по секторам (ключ — кортеж характеров k)
     import pickle; os.makedirs(WORK, exist_ok=True)
