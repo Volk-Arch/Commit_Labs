@@ -31,6 +31,19 @@ for cv, cpv, Yv in lay:
     Ylay.append(Yv); Tlay.append(np.full(len(Yv), cv)); off += len(Yv)
 rows_ev = np.concatenate(rows_ev); cols_lab = np.concatenate(cols_lab); dy = np.concatenate(dys); ct = np.concatenate(cts)
 Ylay = np.concatenate(Ylay); Tlay = np.concatenate(Tlay); n1 = len(Ylay)
+if os.environ.get('FIRSTHOP'):                    # ближайший тонкий слой ПО ПОРЯДКУ (prop16_31): у метки среза — первое время её присутствия (Δy = 0) и тонкие отношения
+    thin = (np.abs(dy) > 1e-12).any(1); d2_ = (dy ** 2).sum(1); thr_c = {}         # с наименьшим c, не обходимые через её же нить ((i, 0) ≺ (i, c_p) ≺ (j, c))
+    for q in np.nonzero(~thin)[0]: thr_c.setdefault(int(cols_lab[q]), []).append(float(ct[q]))
+    byp = np.zeros(len(rows_ev), bool)
+    for q in np.nonzero(thin)[0]:
+        for cp in thr_c.get(int(cols_lab[q]), []):
+            if cp < ct[q] - 1e-9 and TAU * (ct[q] - cp) ** 2 > d2_[q] + 1e-9: byp[q] = True; break
+    first_thin = np.full(n0, np.inf); np.minimum.at(first_thin, cols_lab[thin & ~byp], ct[thin & ~byp])
+    first_thr = np.full(n0, np.inf); np.minimum.at(first_thr, cols_lab[~thin], ct[~thin])
+    keep = (thin & ~byp & (np.abs(ct - first_thin[cols_lab]) < 1e-9)) | (~thin & (np.abs(ct - first_thr[cols_lab]) < 1e-9))
+    fv, fc = np.unique(np.round(first_thin, 3), return_counts=True)
+    print('FIRSTHOP: оставлено %d из %d отношений (обойдено через нить %d); первый тонкий слой по меткам: %s' % (keep.sum(), len(keep), byp.sum(), ' '.join('%s:%d' % (v, k) for v, k in zip(fv, fc))), flush=True)
+    rows_ev, cols_lab, dy, ct = rows_ev[keep], cols_lab[keep], dy[keep], ct[keep]
 if os.environ.get('LINKS'):                       # связи порядка: отношение срез → B остаётся, только если нет C (в более ранних слоях) с A ≺ C ≺ B
     keep = np.ones(len(rows_ev), bool); Rl = sp.csr_matrix((np.ones(len(rows_ev)), (cols_lab, rows_ev)), shape=(n0, n1))
     for cB, _, _ in lay:
@@ -146,7 +159,7 @@ for kk, b0 in B0.items():
 allsv = np.sort(np.array(allsv)); med = np.median(allsv)
 print('нулевых столбцов G в секторах (суммарно): %d' % zero_cols_tot, flush=True)
 if HOMES is not None:
-    sv_, hw_, c7_, sj_ = HOMES; np.savez(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work', 'order16_homes_C%s_L%s_X%s.npz' % (os.environ.get('CMAX', '1.0'), os.environ.get('LINKS', '0'), os.environ.get('CENTER', '0'))), s=sv_, homes=hw_, g7=c7_, spec=sj_)
+    sv_, hw_, c7_, sj_ = HOMES; np.savez(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work', 'order16_homes_C%s_L%s_X%s_F%s.npz' % (os.environ.get('CMAX', '1.0'), os.environ.get('LINKS', '0'), os.environ.get('CENTER', '0'), os.environ.get('FIRSTHOP', '0'))), s=sv_, homes=hw_, g7=c7_, spec=sj_)
     med_ = np.median(sv_[sv_ > 1e-9]); bands = [(0, 1e-9), (1e-9, 0.02), (0.02, 0.05), (0.05, 0.1), (0.1, 0.2), (0.2, 0.3), (0.3, 0.5), (0.5, 1.0), (1.0, 10.0)]
     print('спектр по домам (доля веса: вершины / рёбра / прочие ямки / стена / обод; ⟨|Γ₇|⟩) в полосах s/медиана:', flush=True)
     for lo_, hi_ in bands:
