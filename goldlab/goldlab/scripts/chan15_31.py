@@ -20,7 +20,8 @@ def E_type(t, Mx):
         kp = pairs[k][0]; Dk = (Bcsr[k][rows].conj().T @ (Mbig @ Bccsr[kp][rows])); Dk = a * (Dk.toarray() if sp.issparse(Dk) else np.asarray(Dk))
         M = np.block([[hb[k], Dk], [Dk.conj().T, -hb[kp].conj()]]); ev = la.eigvalsh((M + M.conj().T) / 2); E += -0.25 * np.abs(ev).sum(); gap = min(gap, np.abs(ev).min())
     return E, gap
-for nm, Mx in (('10 (U†)', U), ('15 (U†J)', U @ J)):
+CH = os.environ.get('CH', '10,15').split(',')
+for nm, Mx in [x for x in (('10 (U†)', U), ('15 (U†J)', U @ J)) if x[0].split()[0] in CH]:
     bij = len(set(v[0] for v in pairs.values())) == len(keys); res = []
     for t in TYPES:
         f = (tid == types.index(t)).astype(float); E, gp = E_type(t, Mx); yy = y2[f > 0][0]; res.append((yy, t, (E - E0) / f.sum() / a ** 2, gp))
