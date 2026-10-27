@@ -31,3 +31,9 @@ if os.environ.get('EXACT'):                                                     
     for k in range(3):
         m_ = np.clip((r * TAU ** (-k)) ** 2 - y2, 0, None); sv = la.svdvals(np.einsum('l,lya,lyb->ab', m_, z['AU'], z['ZR']))
         print('канал C (L–R), k = %d: сингулярные %s (лептон = три кварка)' % (k, ' '.join('%.2e' % x for x in sv)))
+# J (B − L, комплексная структура тонких плоскостей) на нулях семейства: лептон : кварк в канале C
+from worldgen31 import gammas as _gm
+import scipy.linalg as _la
+_G, _ = _gm(6); _G = [np.array(g, complex) for g in _G]; _J = sum(1j * _G[2 * j] @ _G[2 * j + 1] / 2 for j in range(3))
+_MR = np.einsum('lya,yx,lxb->ab', z['ZR'].conj(), _J, z['ZR']); print('J на 4 правых нулях:', ' '.join('%.3f' % x for x in np.sort(_la.eigvalsh((_MR + _MR.conj().T) / 2))))
+_m = np.clip(r * r - y2, 0, None); print('канал C с J (k = 0): сингулярные', ' '.join('%.4f' % x for x in _la.svdvals(np.einsum('l,lya,yx,lxb->ab', _m, z['AU'], _J, z['ZR']))), '(лептон : кварк = 3)')

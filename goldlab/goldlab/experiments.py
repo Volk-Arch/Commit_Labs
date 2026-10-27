@@ -4928,6 +4928,8 @@ def exp_massform_31(p, region=None):
     if m: nums.append(num('n', 'число разрешённых бесцветных массовых структур', float(m.group(1)), 8, 0.1, fmt='{:.0f}'))
     m = re.search(r'аксиал ∥ .*c = 0.30: массы ([0-9.]+) ([0-9.]+)', out)
     if m: nums.append(num('lo', 'лёгкая восьмёрка при c = 0.3', float(m.group(1)), 0.700, 0.002, fmt='{:.3f}'))
+    m = re.search(r'γ₀\(1 \+ 0.2·J\): массы ([0-9.]+)×2', out)
+    if m: nums.append(num('J', 'Хиггс × (1 + 0.2J): лёгкий лептон', float(m.group(1)), 0.70, 0.005, fmt='{:.2f}'))
     return {'numbers': nums, 'series': [], 'notes': []}
 
 @experiment(id='nuB_31', block='Трек 3+1: перенос', title='А2-нейтрино: при составе B (схождение связей 1.2·10¹⁶ — выше границы протона) M_R = 9·10¹⁰ ⇒ m_ν₃ ≈ 60–100 эВ — нужно M_R ~ 10¹⁴',
