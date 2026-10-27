@@ -9,7 +9,11 @@
 орбита и значения на ней для каждого столбца; столбцы присутствуют в момент t, если присутствует их орбита).
 Выход: спектр iΔ по секторам; диагональ W₊ в базисе событий по классам меток (где вакуум «живёт»); дома старших собственных векторов;
 work/green16_T{T}_m{M}.npz — λ по секторам, NVEC старших векторов, диагональ W₊ по (время, метка), базис и учёт событий.
-Запуск из goldlab: PYTHONUTF8=1 python checks/green16_31.py   [T=30; M=0 — масса в J0; NVEC=48; SAVE=1]"""
+FORM=core (по умолчанию) — соглашения ядра (форма τc² − |Δy|², тень c′/√τ); FORM=plain — соглашения `ovsj16_31` основной сессии (форма t² − |Δy|², окно t′² + |y′|² < R², времена |t′| < R).
+PI=1 — отклик моря §200 по орбитам меток (как в `ovsj16_31`): Π_oo′ = Σ_{m<0, n>0} 2/(|λ_m| + |λ_n|) Re⟨m|P_o|n⟩⟨m|P_o′|n⟩* с ПОЛНЫМИ спектрами секторов
+(⟨m|P_o|n⟩ = U_o,m† U_o,n по строкам сектора, лежащим на орбите o — базис сектора орбитный, события орбиты не смешиваются с другими); моды Π с нормировкой
+на число событий орбиты (Dh = 1/√n_o, eigh(Dh Π Dh)), доли по классам основной сессии (вершины / сер. рёбер / стена = ровно одна ±1 / обод / прочее) и по 19 типам.
+Запуск из goldlab: PYTHONUTF8=1 python checks/green16_31.py   [T=30; M=0 — масса в J0; NVEC=48; SAVE=1; FORM=plain PI=1 — для сравнения с §200]"""
 import os, sys, math, time, collections, numpy as np, scipy.linalg as la
 from scipy.special import j0
 _S = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'goldlab', 'scripts')); sys.path.insert(0, _S)
@@ -17,17 +21,39 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 from k10_31 import thin_set_r, r_of_rho
 T0 = time.time(); TAU = (1 + 5 ** 0.5) / 2; TAU_ = (1 - 5 ** 0.5) / 2
 R = r_of_rho(0.24); R2 = R * R; T = float(os.environ.get('T', '30')); M = float(os.environ.get('M', '0')); NVEC = int(os.environ.get('NVEC', '48'))
+FORM = os.environ.get('FORM', 'core'); PI = bool(os.environ.get('PI')); TF = TAU if FORM == 'core' else 1.0          # форма: TF·Δc² − |Δy|²; тень времени c′²/TF
+PREC = os.environ.get('PREC', '32'); CT = np.complex64 if PREC == '32' else np.complex128; FT = np.float32 if PREC == '32' else np.float64   # точность Ẑ (PREC=64 — контроль)
+CUTS = sorted(float(x) for x in os.environ.get('CUTS', '1e-6').split(','))                                                                 # обрезки ядра iΔ для Π: |λ| > cut·max|λ| (первая — как в ovsj16_31)
 WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
 # ---- порядок 1 + 6: времена, метки, присутствие ----
-tv = sorted({(round(a + b * TAU, 9), round(a + b * TAU_, 9)) for a in range(-80, 140) for b in range(0, 60) if -1e-9 <= a + b * TAU <= T + 1e-9 and (a + b * TAU_) ** 2 / TAU < R2 - 1e-12})
-C = np.array([t[0] for t in tv]); CP = np.array([t[1] for t in tv]); nt = len(C); WIN = R2 - CP ** 2 / TAU
+tv = sorted({(round(a + b * TAU, 9), round(a + b * TAU_, 9), a, b) for a in range(-80, 140) for b in range(0, 60) if -1e-9 <= a + b * TAU <= T + 1e-9 and (a + b * TAU_) ** 2 / TF < R2 - 1e-12})
+C = np.array([t[0] for t in tv]); CP = np.array([t[1] for t in tv]); TA = np.array([t[2] for t in tv]); TB = np.array([t[3] for t in tv]); nt = len(C); WIN = R2 - CP ** 2 / TF
 _, cA, cAp, I0, w0 = thin_set_r(R); Y = cA[I0]; Q = (cAp[I0] ** 2).sum(1); n = len(Y)
+# точная арифметика интервалов в Z[τ]: координаты и времена — пары целых (p, q) ↔ p + qτ; (p + qτ)² = (p² + q²) + (2pq + q²)τ
+_VALS = [(0.0, (0, 0)), (1.0, (1, 0)), (-1.0, (-1, 0)), (TAU, (0, 1)), (-TAU, (0, -1)), (1 / TAU, (-1, 1)), (-1 / TAU, (1, -1))]
+YP = np.zeros((n, 6), np.int64); YQ = np.zeros((n, 6), np.int64)
+for v_, (p_, q_) in _VALS:
+    m_ = np.abs(Y - v_) < 1e-6; YP[m_] = p_; YQ[m_] = q_
+assert np.allclose(YP + YQ * TAU, Y, atol=1e-6)
+PY = np.zeros((n, n), np.int64); QY = np.zeros((n, n), np.int64)                            # |Δy|² = PY + QY·τ
+for a_ in range(6):
+    dp = YP[:, a_][:, None] - YP[:, a_][None, :]; dq = YQ[:, a_][:, None] - YQ[:, a_][None, :]; PY += dp * dp + dq * dq; QY += 2 * dp * dq + dq * dq
+def interval2(da, db):
+    """TF·Δc² − |Δy|² как float64 из точных (p, q) целых; Δc = da + db·τ."""
+    pt, qt = da * da + db * db, 2 * da * db + db * db
+    if FORM == 'core': pt, qt = qt, pt + qt                                                   # τ·(pt + qt·τ) = qt + (pt + qt)·τ
+    return (pt - PY) + (qt - QY) * TAU
 pres = Q[None, :] < WIN[:, None] - 1e-12; nloc = pres.sum(1); N = int(nloc.sum())
-D2 = ((Y[:, None, :] - Y[None, :, :]) ** 2).sum(2).astype(np.float32)
 ab = np.abs(Y); ntau = (np.abs(ab - TAU) < 1e-6).sum(1); n1 = (np.abs(ab - 1) < 1e-6).sum(1); ni = (np.abs(ab - 1 / TAU) < 1e-6).sum(1); pock = (n1 == 0) & (ni == 0)
 CLS = collections.OrderedDict([('вершины', ntau == 6), ('рёбра', (ntau == 5) & pock), ('ямки n_τ=3–4', pock & (ntau >= 3) & (ntau <= 4)), ('ямки n_τ≤2', pock & (ntau <= 2)),
                                ('стена', (n1 >= 1) & (ni == 0)), ('обод', ni >= 1)])
-print('R = %.4f; меток %d; времён %d на [0, %g]; событий %d; m = %g' % (R, n, nt, T, N, M), flush=True)
+print('R = %.4f; форма %s; меток %d; времён %d на [0, %g]; событий %d; m = %g' % (R, FORM, n, nt, T, N, M), flush=True)
+# типы и классы основной сессии (ovsj16_31 / ovsj16s6_31)
+n0c = (ab < 1e-6).sum(1); TYP = np.stack([n0c, ni, n1, ntau], 1); types = sorted(set(map(tuple, TYP))); tid = {t_: i for i, t_ in enumerate(types)}; lab_typ = np.array([tid[tuple(r_)] for r_ in TYP])
+def cls_main(t_):
+    n0_, ni_, n1_, nt_ = t_
+    return 'вершины' if nt_ == 6 else ('сер.рёбер' if (n0_ == 1 and nt_ == 5) else ('обод' if ni_ > 0 else ('стена' if n1_ == 1 else 'прочее')))
+tcls = [cls_main(t_) for t_ in types]
 # ---- орбиты поворотов и базис 64 секторов (скаляр) ----
 def rotY(Yv, j): Z = Yv.copy(); Z[:, 2*j], Z[:, 2*j+1] = -Yv[:, 2*j+1], Yv[:, 2*j]; return Z
 key = {tuple(np.round(v, 9)): i for i, v in enumerate(Y)}; rl = [np.array([key[tuple(np.round(v, 9))] for v in rotY(Y, j)]) for j in range(3)]
@@ -55,7 +81,7 @@ for oi, orb in enumerate(ORBS):
         for q in range(rk): cols[kk].append((oi, Qo[:, q]))
 KEYS = sorted(cols); B = {}; corb = {}
 for kk in KEYS:
-    lst = cols[kk]; Mx = np.zeros((n, len(lst)), np.complex64)
+    lst = cols[kk]; Mx = np.zeros((n, len(lst)), CT)
     for ci, (oi, v) in enumerate(lst): Mx[ORBS[oi], ci] = v
     B[kk] = Mx; corb[kk] = np.array([oi for oi, _ in lst])
 Ball = np.concatenate([B[kk] for kk in KEYS], 1); kk_off = np.cumsum([0] + [B[kk].shape[1] for kk in KEYS])
@@ -67,19 +93,22 @@ assert sum(NK.values()) == N, (sum(NK.values()), N)
 # ---- Ẑ_k(Δc) для всех различных Δc ----
 pairs = collections.defaultdict(list)
 for t0 in range(nt):
-    for t1 in range(t0 + 1, nt): pairs[round(C[t1] - C[t0], 9)].append((t0, t1))
-DCS = sorted(pairs); print('различных Δc: %d (пар слоёв %d)' % (len(DCS), sum(len(v) for v in pairs.values())), flush=True)
+    for t1 in range(t0 + 1, nt): pairs[(int(TA[t1] - TA[t0]), int(TB[t1] - TB[t0]))].append((t0, t1))
+DCS = sorted(pairs, key=lambda ab_: ab_[0] + ab_[1] * TAU); print('различных Δc: %d (пар слоёв %d)' % (len(DCS), sum(len(v) for v in pairs.values())), flush=True)
 Zhat = {kk: {} for kk in KEYS}
 for di, dc in enumerate(DCS):
-    lim = TAU * dc * dc; comp = D2 < lim - 1e-9
-    Wm = comp.astype(np.float32) if M == 0 else (comp * j0(M * np.sqrt(np.maximum(lim - D2, 0.0)))).astype(np.float32)
-    ZB = (Wm @ Ball.real) + 1j * (Wm @ Ball.imag)                                          # (Z ∘ w) B — плотно, float32
+    s2 = interval2(*dc); comp = s2 > 1e-6                                                  # точно: интервал² ∈ Z[τ], нуль — только при (0, 0); светоподобные пары исключены
+    Wm = comp.astype(FT) if M == 0 else (comp * j0(M * np.sqrt(np.maximum(s2, 0.0)))).astype(FT)
+    ZB = (Wm @ Ball.real) + 1j * (Wm @ Ball.imag)                                          # (Z ∘ w) B — плотно
     for ki, kk in enumerate(KEYS):
-        Zhat[kk][dc] = (B[kk].conj().T @ ZB[:, kk_off[ki]:kk_off[ki + 1]]).astype(np.complex64)
+        Zhat[kk][dc] = (B[kk].conj().T @ ZB[:, kk_off[ki]:kk_off[ki + 1]]).astype(CT)
     if di % 20 == 0: print('   Ẑ: %d / %d   %.0f с' % (di + 1, len(DCS), time.time() - T0), flush=True)
 print('Ẑ посчитаны   %.0f с' % (time.time() - T0), flush=True)
 # ---- по секторам: K, iΔ, спектр, W₊ ----
 diagW = np.zeros((nt, n)); LAM = {}; VEC = {}; recs = []; npos = 0
+orb_id = np.empty(n, int)
+for oi, o in enumerate(ORBS): orb_id[o] = oi
+nev_o = np.array([pres_orb[:, oi].sum() * len(ORBS[oi]) for oi in range(norb)], float); nev_l = pres.sum(0).astype(float); Pi = [np.zeros((norb, norb)) for _ in CUTS]; MB = 64
 for kk in KEYS:
     Nk = NK[kk]; K = np.zeros((Nk, Nk), np.complex128); ok = off[kk]; ec = evc[kk]
     for dc, pl in pairs.items():
@@ -88,6 +117,21 @@ for kk in KEYS:
             if len(ec[t0]) == 0 or len(ec[t1]) == 0: continue
             K[ok[t0]:ok[t0 + 1], ok[t1]:ok[t1 + 1]] = Zk[np.ix_(ec[t0], ec[t1])]
     iD = 1j * (K - K.conj().T); lam, V = la.eigh(iD); LAM[kk] = lam; o = np.argsort(-lam); VEC[kk] = V[:, o[:NVEC]].astype(np.complex64); npos += int((lam > 1e-9).sum())
+    if PI:                                                                                     # отклик моря по орбитам меток, полный спектр сектора
+        amax = np.abs(lam).max(); big = np.abs(lam) > CUTS[0] * amax; neg = np.nonzero((lam < 0) & big)[0]; pos_ = np.nonzero((lam > 0) & big)[0]
+        rows_o = collections.defaultdict(list)
+        for t in range(nt):
+            for i_, c in enumerate(ec[t]): rows_o[int(corb[kk][c])].append(ok[t] + i_)
+        orbs_k = sorted(rows_o); rows_o = {o_: np.array(r_) for o_, r_ in rows_o.items()}; Up = V[:, pos_].astype(np.complex64); an = np.abs(lam[neg]); ap = np.abs(lam[pos_])
+        for mb in range(0, len(neg), MB):
+            mn = neg[mb:mb + MB]; Un = V[:, mn].astype(np.complex64); sW = np.sqrt(2.0 / (an[mb:mb + MB][:, None] + ap[None, :])).astype(np.float32)
+            Ym0 = np.empty((len(orbs_k), len(mn) * len(pos_)), np.complex64)
+            for oi_, o_ in enumerate(orbs_k):
+                r_ = rows_o[o_]; Ym0[oi_] = ((Un[r_].conj().T @ Up[r_]) * sW).ravel()
+            for ci, cut in enumerate(CUTS):
+                Ym = Ym0 if ci == 0 else Ym0 * ((an[mb:mb + MB][:, None] > cut * amax) & (ap[None, :] > cut * amax)).ravel()[None, :]
+                Pi[ci][np.ix_(orbs_k, orbs_k)] += np.real(Ym @ Ym.conj().T)
+        del Up, Un, Ym0
     Wp = (V[:, lam > 0] * lam[lam > 0]) @ V[:, lam > 0].conj().T
     for t in range(nt):                                                                       # диагональ W₊ в базисе событий (метки)
         c_ = ec[t]
@@ -111,6 +155,18 @@ for nm, m_ in CLS.items():
 recs.sort(key=lambda r_: -r_[0])
 print('старшие собственные значения iΔ (сектор; дома %s):' % '/'.join(CLS.keys()), flush=True)
 for lam_, kk, hm in recs[:24]: print('   λ = %.3f  k=%s  дома %s' % (lam_, ''.join(map(str, kk)), '/'.join('%.2f' % x for x in hm)), flush=True)
+if PI:
+    Dh = 1 / np.sqrt(nev_o); LP = []
+    for ci, cut in enumerate(CUTS):
+        lamP, Vv = la.eigh(Dh[:, None] * Pi[ci] * Dh[None, :]); oP = np.argsort(-lamP); LP.append(lamP)
+        print('отклик моря Π по %d орбитам меток (полные спектры %d секторов; событий %d; обрезка ядра |λ| > %g·max; точность Ẑ %s): главные моды — λ; доли Σ_события φ² по классам; старшие типы (n₀, n_τ⁻¹, n₁, n_τ):' % (norb, len(KEYS), N, cut, PREC), flush=True)
+        for r in range(9 if ci == 0 else 4):
+            f = Dh * Vv[:, oP[r]]; phi = f[orb_id]; w2 = nev_l * phi ** 2; w2 /= w2.sum(); sh = collections.OrderedDict((c_, 0.0) for c_ in ('вершины', 'сер.рёбер', 'стена', 'обод', 'прочее'))
+            wt = np.zeros(len(types))
+            for l_ in range(n): sh[tcls[lab_typ[l_]]] += w2[l_]; wt[lab_typ[l_]] += w2[l_]
+            top = np.argsort(-wt)[:4]
+            print('   мода %d (λ = %.4f): %s; типы %s; знак + у %.2f меток' % (r + 1, lamP[oP[r]], ', '.join('%s %.2f' % kv for kv in sh.items()), ' '.join('%s:%.2f' % (''.join(str(int(x)) for x in types[t_]), wt[t_]) for t_ in top), (phi > 0).mean()), flush=True)
+    np.savez(os.path.join(WORK, 'green16_pi_%s_T%g_m%g.npz' % (FORM, T, M)), Pi=Pi[0], Pi_cuts=np.array(Pi), cuts=np.array(CUTS), nev_o=nev_o, orb_id=orb_id, types=np.array(types), lab_typ=lab_typ, lam=LP[0])
 if os.environ.get('SAVE'):                       # pickle: словарь по секторам (ключ — кортеж характеров k)
     import pickle; os.makedirs(WORK, exist_ok=True)
     out = {'C': C, 'Q': Q, 'Y': Y, 'pres': pres, 'diagW': diagW, 'orbs': ORBS, 'keys': KEYS, 'lam': LAM, 'vec': VEC, 'corb': corb, 'evc': evc,
