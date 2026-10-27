@@ -19,3 +19,15 @@ for k in range(5):
     print('глубина k = %d (r_k² = %.4f): m_k/m_0 = %.3e (скаляр, m² ∝ ⟨ρ⟩) | %.3e (фермион: местная масса √(κρ), среднее) | «как кристалл» %.3e (τ^{−5k} = %.3e)' % (k, rk2, math.sqrt(s2 / a), s1 / b, math.sqrt(s0 / a0), TAU ** (-5 * k)))
 print('опыт (для сравнения, не мишень): лептоны 1 : %.4f : %.2e; нижние 1 : %.4f : %.2e; верхние 1 : %.4f : %.2e'
       % (0.10566 / 1.77686, 0.000511 / 1.77686, 0.093 / 4.18, 0.0047 / 4.18, 1.27 / 172.6, 0.0022 / 172.6))
+if os.environ.get('EXACT'):                                                                 # проверка первого порядка точным спектром H₀ + a·m_k(ℓ)·Γ₇ (64 сектора, ~3 мин)
+    src = open(os.path.join(_D, 'b7p_31.py'), encoding='utf-8').read(); src = src[:src.index("E0, _ = E_of")]
+    g_ = {'__file__': os.path.join(_D, 'b7p_31.py'), '__name__': 'b7p'}; exec(compile(src, 'b7p_31.py', 'exec'), g_)
+    for k in range(3):
+        phi = np.clip((r * TAU ** (-k)) ** 2 - y2, 0, None); mean = (P * phi).sum()
+        for target in (0.01, 0.03):
+            E, zl = g_['E_of'](phi, target / mean)
+            print('точно, k = %d: первый порядок %.4f, наим. |λ| %.4f (отношение %.3f)' % (k, target, zl, zl / target), flush=True)
+    import scipy.linalg as la
+    for k in range(3):
+        m_ = np.clip((r * TAU ** (-k)) ** 2 - y2, 0, None); sv = la.svdvals(np.einsum('l,lya,lyb->ab', m_, z['AU'], z['ZR']))
+        print('канал C (L–R), k = %d: сингулярные %s (лептон = три кварка)' % (k, ' '.join('%.2e' % x for x in sv)))
