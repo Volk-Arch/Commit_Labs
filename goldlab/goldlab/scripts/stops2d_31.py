@@ -47,9 +47,10 @@ def pert(fev):
         M = M + Vb[dd * i:dd * i + dd].conj().T @ Dl @ Vb[dd * i:dd * i + dd].conj()
     return la.svdvals(M).max()
 rows = []
+prof = (lambda a: (a > 0).astype(float)) if os.environ.get('PROF') == 'ind' else (lambda a: np.clip(a, 0, None))   # ind — правило Джонстона (единичный вес в окне)
 for k in range(4):
     rk2 = R2 * TAU ** (-2 * k)
-    m_full = pert(lambda i: np.clip(rk2 - xp2[i] - y2, 0, None)); w_full = sum(np.clip(rk2 - xp2[i] - y2, 0, None)[y2 < R2 - xp2[i]].sum() for i in range(L))
+    m_full = pert(lambda i: prof(rk2 - xp2[i] - y2)); w_full = sum(prof(rk2 - xp2[i] - y2)[y2 < R2 - xp2[i]].sum() for i in range(L))
     rows.append((m_full, w_full)); print('слой %d: масса ветви (полное окно) %.4e; вес остановок %.4e   %.0f с' % (k, m_full, w_full, time.time() - T0), flush=True)
 print('лестница ветви 2 + 6: %s' % ' : '.join('%.2e' % (r[0] / rows[0][0]) for r in rows))
 print('лестница веса остановок 2 + 6: %s   (счёт §254, D = 2: 1 : 4.2e-3 : 5.4e-5 : 6.0e-6)' % ' : '.join('%.2e' % (r[1] / rows[0][1]) for r in rows))
