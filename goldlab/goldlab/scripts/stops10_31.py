@@ -43,8 +43,8 @@ for k in range(4):
     rk2 = R2 * TAU ** (-2 * k)
     f_thin = prof(rk2 - y2)
     m_thin = pert(lambda i: f_thin)
-    m_full = pert(lambda i: prof(rk2 - xps[i] ** 2 - y2))
-    w_full = sum(prof(rk2 - xps[i] ** 2 - y2)[y2 < R2 - xps[i] ** 2].sum() for i in range(L))
+    m_full = pert(lambda i: (np.full(len(y2), float(xps[i] ** 2 < rk2))) if os.environ.get('PROF') == 'thick' else prof(rk2 - xps[i] ** 2 - y2))   # thick — глубина только по толстой тени, метка не важна
+    w_full = sum((float(xps[i] ** 2 < rk2) * (y2 < R2 - xps[i] ** 2)).sum() if os.environ.get('PROF') == 'thick' else prof(rk2 - xps[i] ** 2 - y2)[y2 < R2 - xps[i] ** 2].sum() for i in range(L))
     rows.append((m_thin, m_full, w_full))
     print('слой %d: масса ветви — тонкое правило %.4e, полное окно %.4e; вес остановок в полном окне %.4e   %.0f с' % (k, m_thin, m_full, w_full, time.time() - T0), flush=True)
 for j, nm in ((0, 'тонкое правило (§250)'), (1, 'полное окно'), (2, 'вес остановок (счёт)')):
