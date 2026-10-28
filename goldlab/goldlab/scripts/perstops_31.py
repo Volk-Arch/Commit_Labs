@@ -41,13 +41,14 @@ for mu in range(DT):
     ii = np.array([k[0] for k in blocks]); jj = np.array([k[1] for k in blocks]); Bs = np.array(list(blocks.values())); del blocks
     r_ = (ii[:, None, None] * d + np.arange(d)[None, :, None]).repeat(d, 2); c_ = (jj[:, None, None] * d + np.arange(d)[None, None, :]).repeat(d, 1)
     A = sp.csr_matrix((Bs.ravel(), (r_.ravel(), c_.ravel())), shape=(n * d, n * d)); del Bs, r_, c_
-    Ah.append(((A + A.conj().T) / 2).tocsr())
+    Ah.append(((A + A.conj().T) / 2).tocsr().astype(np.complex64 if os.environ.get('FP32') else complex))   # FP32=1 — память вдвое меньше (большие куски)
 print('оператор: ненулевых (без спинора толстых) %d   %.0f с' % (sum(a.nnz for a in Ah), time.time() - T0), flush=True)
 GTt = [g_.T.copy() for g_ in GT]
 def Hmv(v):
     Xv = v.reshape(n * d, dt); return sum(Ah[mu] @ Xv @ GTt[mu] for mu in range(DT)).ravel()
-op = sla.LinearOperator((N, N), matvec=lambda v: Hmv(Hmv(v)), dtype=complex)
-w, V = sla.eigsh(op, k=NE, which='SA', ncv=max(4 * NE, 80), tol=1e-10, maxiter=100000); o = np.argsort(w); E = np.sqrt(np.clip(w[o], 0, None)); V = V[:, o]
+FD = np.complex64 if os.environ.get('FP32') else complex; GTt = [g_.astype(FD) for g_ in GTt]
+op = sla.LinearOperator((N, N), matvec=lambda v: Hmv(Hmv(v.astype(FD))), dtype=FD)
+w, V = sla.eigsh(op, k=NE, which='SA', ncv=int(os.environ.get('NCV', max(4 * NE, 80))), tol=(1e-5 if os.environ.get('FP32') else 1e-10), maxiter=100000); V = V.astype(complex); o = np.argsort(w); E = np.sqrt(np.clip(w[o], 0, None)); V = V[:, o]
 print('низшие |E|: %s   %.0f с' % (' '.join('%.4f' % x for x in E), time.time() - T0), flush=True)
 def Umat(eps):
     for rr in range(7):

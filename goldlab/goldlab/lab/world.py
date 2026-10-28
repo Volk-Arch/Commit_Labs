@@ -63,7 +63,7 @@ def estimate(d):
 
 def _pairs(d):
     for cd in d.get('conditions', []):
-        if P.CONDITIONS[cd['name']]['engine'] == 'пары': return float(cd.get('E', 0.12))
+        if P.CONDITIONS[cd['name']]['engine'] == 'пары': return float(cd.get('E', cd.get('F') or 0.12))   # страница шлёт параметр условия как F
     return None
 
 def describe(d):
