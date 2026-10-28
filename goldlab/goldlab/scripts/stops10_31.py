@@ -36,13 +36,15 @@ def pert(fev):
         M = M + Vb[off[i]:off[i + 1]].conj().T @ Dl @ Vb[off[i]:off[i + 1]].conj()
     return la.svdvals(M).max()
 print('событий %d; мод ветви %d' % (L, Vb.shape[1]), flush=True)
+IND = os.environ.get('PROF') == 'ind'                                                        # ind — остановка с единичным весом внутри окна (вместо (r² − d²)₊)
+prof = (lambda a: (a > 0).astype(float)) if IND else (lambda a: np.clip(a, 0, None))
 rows = []
 for k in range(4):
     rk2 = R2 * TAU ** (-2 * k)
-    f_thin = np.clip(rk2 - y2, 0, None)
+    f_thin = prof(rk2 - y2)
     m_thin = pert(lambda i: f_thin)
-    m_full = pert(lambda i: np.clip(rk2 - xps[i] ** 2 - y2, 0, None))
-    w_full = sum(np.clip(rk2 - xps[i] ** 2 - y2, 0, None)[y2 < R2 - xps[i] ** 2].sum() for i in range(L))
+    m_full = pert(lambda i: prof(rk2 - xps[i] ** 2 - y2))
+    w_full = sum(prof(rk2 - xps[i] ** 2 - y2)[y2 < R2 - xps[i] ** 2].sum() for i in range(L))
     rows.append((m_thin, m_full, w_full))
     print('слой %d: масса ветви — тонкое правило %.4e, полное окно %.4e; вес остановок в полном окне %.4e   %.0f с' % (k, m_thin, m_full, w_full, time.time() - T0), flush=True)
 for j, nm in ((0, 'тонкое правило (§250)'), (1, 'полное окно'), (2, 'вес остановок (счёт)')):
