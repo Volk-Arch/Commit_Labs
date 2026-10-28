@@ -28,7 +28,7 @@ print('событий %d (куб ±%g), доли глубоких 1, 2: %.4f, %.
 xs = X[:, 0]; Lx = 2 * A
 def branch(mask, nm):
     Hm = (H0 + sp.kron(sp.diags(kap * mask.astype(float)), sp.csr_matrix(beta))).tocsc()
-    e, V = sla.eigsh(Hm, k=200, sigma=1e-3, which='LM'); out = []
+    e, V = sla.eigsh(Hm, k=int(os.environ.get('NEV', '80')), sigma=float(os.environ.get('SIG', '0.03')), which='LM'); out = []
     for nn in (1, 2, 3, 4, 5):
         k = 2 * np.pi * nn / Lx; ph = np.repeat(np.exp(-1j * k * xs), 4)
         Aw = np.zeros(len(e))
