@@ -109,11 +109,11 @@ def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, 
     idx = np.clip(np.floor((X[:, 1:] + A) / (2 * A) * ngrid).astype(int), 0, ngrid - 1)
     def grid(v):
         g = np.zeros((ngrid,) * 3); np.add.at(g, (idx[:, 0], idx[:, 1], idx[:, 2]), v); return g
-    rec = dict(t=[], part=[], hole=[], vol=[], np=[], nh=[], fld=[]); t = 0.0
+    rec = dict(t=[], part=[], hole=[], vol=[], vol_p=[], vol_h=[], np=[], nh=[], fld=[]); t = 0.0
     for k in range(frames):
         e, V = eig(f(t)); x = P.excitations(Psi, e, V, d)
         rec['t'].append(t); rec['np'].append(x['n_particles']); rec['nh'].append(x['n_holes']); rec['fld'].append(E * f(t))
-        gp, gh = grid(x['particles']), grid(x['holes']); rec['part'].append(gp.sum(2)); rec['hole'].append(gh.sum(2)); rec['vol'].append(gp + gh)
+        gp, gh = grid(x['particles']), grid(x['holes']); rec['part'].append(gp.sum(2)); rec['hole'].append(gh.sum(2)); rec['vol'].append(gp + gh); rec['vol_p'].append(gp); rec['vol_h'].append(gh)
         if progress and progress((k + 1) / frames) is False: break
         for _ in range(sub):                                                      # шаг времени
             e2, V2 = eig(f(t + h / 2)); Psi = V2 @ (np.exp(-1j * e2 * h)[:, None] * (V2.conj().T @ Psi)); t += h
@@ -122,6 +122,6 @@ def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, 
     Vv = np.array(rec['vol']); Vv = np.round(255 * np.sqrt(Vv / max(float(Vv.max()), 1e-30))).astype(np.uint8)
     return dict(name='рождение пар в кристалле', N=ngrid, a0=None, t=rec['t'], frames=base64.b64encode(U8.tobytes()).decode(), shape=list(U8.shape),
                 vol=base64.b64encode(Vv.tobytes()).decode(), vshape=list(Vv.shape), nuclei=[[] for _ in rec['t']], tm=rec['t'],
-                series={'частиц над морем': rec['np'], 'античастиц (дырок)': rec['nh'], 'поле': rec['fld']}, objects=[],
+                series={'частиц над морем': rec['np'], 'античастиц (дырок)': rec['nh'], 'поле': rec['fld']}, objects=[], grids=dict(part=rec['vol_p'], hole=rec['vol_h'], step=2 * A / ngrid),
                 about=['Срез t = 0 кристалла 3+1, куб ±%g (%d событий); оператор на нитях, масса κ = %g; вакуум — заполненное море; импульс поля E = %g вдоль x.' % (A, n, kap, E),
                        'Кадр: слева — частицы, справа — античастицы (вид сверху); объём — где они есть. После выключения поля остаются только настоящие пары.'])

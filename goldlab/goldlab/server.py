@@ -53,7 +53,7 @@ def lab_meta():
     return dict(numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=cat, conditions=[dict(name=k, what=v['what'], param=v['param']) for k, v in P.CONDITIONS.items()],
                 instruments=I.available(), sizes=[dict(name=k, **v) for k, v in LW.SIZES.items()], grid=LW.NS, durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
 
-SHOWS = ['twoslit31', 'observer31', 'hom31', 'atom3d31', 'h2show31', 'scatshow31', 'clockshow31', 'ymtube31']
+SHOWS = ['twoslit31', 'observer31', 'hom31', 'atom3d31', 'h2show31', 'scatshow31', 'clockshow31', 'ymtube31', 'pairs31']
 
 def shows_json():
     """3D-показы опытов: для каждого — последний прогон, в котором есть объёмы (сами объёмы берутся потом через /api/run/<id>)."""

@@ -37,14 +37,18 @@ def pert(fev):
     return la.svdvals(M).max()
 print('событий %d; мод ветви %d' % (L, Vb.shape[1]), flush=True)
 IND = os.environ.get('PROF') == 'ind'                                                        # ind — остановка с единичным весом внутри окна (вместо (r² − d²)₊)
-prof = (lambda a: (a > 0).astype(float)) if IND else (lambda a: np.clip(a, 0, None))
+prof = (lambda a: (a > 0).astype(float)) if (IND or os.environ.get('PROF') == 'sep') else (lambda a: np.clip(a, 0, None))
 rows = []
 for k in range(4):
     rk2 = R2 * TAU ** (-2 * k)
     f_thin = prof(rk2 - y2)
     m_thin = pert(lambda i: f_thin)
-    m_full = pert(lambda i: (np.full(len(y2), float(xps[i] ** 2 < rk2))) if os.environ.get('PROF') == 'thick' else prof(rk2 - xps[i] ** 2 - y2))   # thick — глубина только по толстой тени, метка не важна
-    w_full = sum((float(xps[i] ** 2 < rk2) * (y2 < R2 - xps[i] ** 2)).sum() if os.environ.get('PROF') == 'thick' else prof(rk2 - xps[i] ** 2 - y2)[y2 < R2 - xps[i] ** 2].sum() for i in range(L))
+    PR = os.environ.get('PROF')
+    if PR == 'thick': fev = lambda i: np.full(len(y2), float(xps[i] ** 2 < rk2))                     # thick — глубина только по толстой тени, метка не важна
+    elif PR == 'sep': fev = lambda i: float(xps[i] ** 2 < rk2) * (y2 < rk2).astype(float)            # sep — раздельно: событие глубокое по толстой тени И метка глубокая по тонкой (§272)
+    else: fev = lambda i: prof(rk2 - xps[i] ** 2 - y2)
+    m_full = pert(fev)
+    w_full = sum((fev(i) * (y2 < R2 - xps[i] ** 2)).sum() for i in range(L))
     rows.append((m_thin, m_full, w_full))
     print('слой %d: масса ветви — тонкое правило %.4e, полное окно %.4e; вес остановок в полном окне %.4e   %.0f с' % (k, m_thin, m_full, w_full, time.time() - T0), flush=True)
 for j, nm in ((0, 'тонкое правило (§250)'), (1, 'полное окно'), (2, 'вес остановок (счёт)')):
