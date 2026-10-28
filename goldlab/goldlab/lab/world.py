@@ -92,10 +92,11 @@ def run(d, progress=None):
     spec = to_spec(d); rec, sc, hist = S.record(spec, d.get('title') or 'своя сцена', progress=progress); rec['about'] = describe(d); return rec
 
 # ---------- мир кристалла: вакуум, время, поле, рождение пар (track31-doc §271) ----------
-def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, ngrid=16, progress=None):
+def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, ngrid=16, alpha=0.0, progress=None):
     """срез t = 0 кристалла 3+1 (куб ±A); оператор на нитях с поворотом κ на каждом событии (масса κ); вакуум — заполненное море; импульс поля E вдоль x
     (потенциал E·x: включается за ramp, держится, выключается за ramp — после него частицы считаются по вакууму без поля, поляризация уходит, пары остаются);
-    шаг времени — точная эволюция e^{−iHdt} (поле — ступеньками по 1/20). Кадры: где частицы и где античастицы относительно моря в данный момент."""
+    шаг времени — точная эволюция e^{−iHdt} (поле — ступеньками по 1/20). Кадры: где частицы и где античастицы относительно моря в данный момент.
+    alpha > 0 — частицы видят друг друга: поле их заряда, α·Σ_j δρ_j/|x_i − x_j| (дальняя форма поля среза, канон 03), пересчитывается на каждом шаге."""
     import base64
     from goldlab.core import crystal, r_for_density
     from .core import order_op, sea
@@ -103,25 +104,33 @@ def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, 
     H0 = order_op(X, [1, 2, 3], kap * np.ones(n)).toarray(); xs = np.repeat(X[:, 1], d)
     _, _, Psi0 = sea(H0); Psi = Psi0.copy(); dt = T / (frames - 1); sub = max(1, int(np.ceil(dt / 0.5))); h = dt / sub; cache = {}
     def f(t): return round(20 * min(1.0, t / ramp, max(T - t, 0.0) / ramp)) / 20
-    def eig(s_):
+    Gc = None
+    if alpha > 0:
+        Dx = np.linalg.norm(X[:, None, 1:] - X[None, :, 1:], axis=2); np.fill_diagonal(Dx, np.inf); Gc = alpha / Dx; np.fill_diagonal(Gc, 2 * alpha)   # своя ячейка — радиус ~½
+        rho0 = (np.abs(Psi0) ** 2).sum(1).reshape(-1, d).sum(1)
+    def vself(Ps):
+        if Gc is None: return 0.0
+        return np.repeat(Gc @ ((np.abs(Ps) ** 2).sum(1).reshape(-1, d).sum(1) - rho0), d)
+    def eig(s_, Ps=None):
+        if Gc is not None and Ps is not None: return np.linalg.eigh(H0 + np.diag(E * s_ * xs + vself(Ps)))
         if s_ not in cache: cache[s_] = np.linalg.eigh(H0 + E * s_ * np.diag(xs))
         return cache[s_]
     idx = np.clip(np.floor((X[:, 1:] + A) / (2 * A) * ngrid).astype(int), 0, ngrid - 1)
     def grid(v):
         g = np.zeros((ngrid,) * 3); np.add.at(g, (idx[:, 0], idx[:, 1], idx[:, 2]), v); return g
-    rec = dict(t=[], part=[], hole=[], vol=[], vol_p=[], vol_h=[], np=[], nh=[], fld=[]); t = 0.0
+    rec = dict(t=[], part=[], hole=[], vol=[], vol_p=[], vol_h=[], np=[], nh=[], fld=[], dip=[]); t = 0.0
     for k in range(frames):
         e, V = eig(f(t)); x = P.excitations(Psi, e, V, d)
-        rec['t'].append(t); rec['np'].append(x['n_particles']); rec['nh'].append(x['n_holes']); rec['fld'].append(E * f(t))
+        rec['t'].append(t); rec['np'].append(x['n_particles']); rec['nh'].append(x['n_holes']); rec['fld'].append(E * f(t)); rec['dip'].append(float(((np.abs(Psi) ** 2).sum(1) - (np.abs(Psi0) ** 2).sum(1)) @ xs))
         gp, gh = grid(x['particles']), grid(x['holes']); rec['part'].append(gp.sum(2)); rec['hole'].append(gh.sum(2)); rec['vol'].append(gp + gh); rec['vol_p'].append(gp); rec['vol_h'].append(gh)
         if progress and progress((k + 1) / frames) is False: break
         for _ in range(sub):                                                      # шаг времени
-            e2, V2 = eig(f(t + h / 2)); Psi = V2 @ (np.exp(-1j * e2 * h)[:, None] * (V2.conj().T @ Psi)); t += h
+            e2, V2 = eig(f(t + h / 2), Psi); Psi = V2 @ (np.exp(-1j * e2 * h)[:, None] * (V2.conj().T @ Psi)); t += h
     F = np.array([np.c_[p, q] for p, q in zip(rec['part'], rec['hole'])])           # слева частицы, справа античастицы (вид сверху)
     U8 = np.round(255 * np.sqrt(F / max(float(F.max()), 1e-30))).astype(np.uint8)
     Vv = np.array(rec['vol']); Vv = np.round(255 * np.sqrt(Vv / max(float(Vv.max()), 1e-30))).astype(np.uint8)
     return dict(name='рождение пар в кристалле', N=ngrid, a0=None, t=rec['t'], frames=base64.b64encode(U8.tobytes()).decode(), shape=list(U8.shape),
                 vol=base64.b64encode(Vv.tobytes()).decode(), vshape=list(Vv.shape), nuclei=[[] for _ in rec['t']], tm=rec['t'],
-                series={'частиц над морем': rec['np'], 'античастиц (дырок)': rec['nh'], 'поле': rec['fld']}, objects=[], grids=dict(part=rec['vol_p'], hole=rec['vol_h'], step=2 * A / ngrid),
+                series={'частиц над морем': rec['np'], 'античастиц (дырок)': rec['nh'], 'поле': rec['fld'], 'разнесённость зарядов': rec['dip']}, objects=[], grids=dict(part=rec['vol_p'], hole=rec['vol_h'], step=2 * A / ngrid),
                 about=['Срез t = 0 кристалла 3+1, куб ±%g (%d событий); оператор на нитях, масса κ = %g; вакуум — заполненное море; импульс поля E = %g вдоль x.' % (A, n, kap, E),
                        'Кадр: слева — частицы, справа — античастицы (вид сверху); объём — где они есть. После выключения поля остаются только настоящие пары.'])
