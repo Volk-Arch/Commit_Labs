@@ -33,3 +33,12 @@ for wi in [int(x) for x in os.environ.get('WORLDS', '4,1,2').split(',')]:
             Yk = la.svdvals(zL.T @ np.kron(np.diag(f), M).conj().T @ zR)
             print('   канал %-8s оболочка |y′|² = %.3f (тип %s, меток %3d): ΔE/(a²Σf²) = %+.4f, щель семейства %.4f, юкава семейства %s' % (nm, s, ' '.join(types), int(f.sum()), (E - E0) / f.sum() / A ** 2, gap, ' '.join('%.3f' % x for x in Yk[:4])), flush=True)
 print('готово')
+if os.environ.get('PHASE'):                                                                  # относительная фаза частей 10 и 15: E(φ) на подкристаллах (тождество §242: E(0) = E(π); минимум?)
+    for wi in [int(x) for x in os.environ.get('WORLDS', '4,1').split(',')]:
+        lo, hi = edges[wi], edges[wi + 1]; ls = np.where(y2 < (lo + hi) / 2)[0]; m = len(ls); H = g['thin_H'](ls).toarray(); E0 = -0.5 * np.abs(la.eigvalsh(H)).sum()
+        rim = (np.abs(y2[ls] - sorted(set(np.round(y2[ls], 9)))[-1]) < 1e-9).astype(float)
+        def Eph(r, phi, p10):
+            Dl = A * (np.kron(np.diag(p10), U) + r * np.exp(1j * phi) * np.kron(np.diag(rim), U @ J)); Hb = np.block([[H, Dl], [Dl.conj().T, -H.conj()]]); return -0.25 * np.abs(la.eigvalsh((Hb + Hb.conj().T) / 2)).sum() - E0
+        for nm, p10 in (('10 ровный', np.ones(m)), ('10 на ободе', rim)):
+            for r in (0.5, 1.0, 2.0):
+                print('мир %d, %s, β/a = %.1f: ΔE при фазе 0/30/60/90/120/150/180°: %s' % (wi, nm, r, ' '.join('%.3f' % Eph(r, np.deg2rad(ph), p10) for ph in (0, 30, 60, 90, 120, 150, 180))), flush=True)
