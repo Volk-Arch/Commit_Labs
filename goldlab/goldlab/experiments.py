@@ -5483,12 +5483,13 @@ def exp_classes_31(p, region=None):
     if m: nums.append(num('e1', 'доля класса 0 у толстых событий', float(m.group(1)), 0.2496, 0.002, fmt='{:.4f}'))
     return {'numbers': nums, 'series': [], 'notes': []}
 
-@experiment(id='order10', block='Трек 3+1: перенос', title='Полный мир 10D — та же формула ядра на 10 осях; оператор порядка из ядра (core.order_op): у тонких миров 8 нулей 4 + 4, на толстом срезе масса = κ·доля (как §261)',
+@experiment(id='order10', block='Трек 3+1: перенос', title='Полный мир 10D — та же формула ядра на 10 осях; оператор на нитях (lab.core.order_op): у тонких миров 8 нулей 4 + 4, на толстом срезе масса = κ·доля (как §261)',
     what='core.crystal([t, x, y, z] + [(−r, r)]·6, r): миры событий куба ±1 (1, 13, 85, 1337, 5917 меток); core.order_op по тонким осям на мирах 13 и 85; по толстым осям среза ±4 с поворотами на глубоких.',
     params=[], presets={'как в документе': {}}, ref='track31-doc §270', cost='~20 с')
 def exp_order10(p, region=None):
     import scipy.linalg as la
-    from .core import crystal, order_op, gammas, TAU
+    from .core import crystal, TAU
+    from .lab.core import order_op, gammas
     from . import worlds as Wd
     R0 = 1.765425171963308; nums = []
     X = crystal([(-1e-6, 1e-6)] + [(-1.0, 1.0)] * 3 + [(-R0, R0)] * 6, R0)
@@ -5502,7 +5503,7 @@ def exp_order10(p, region=None):
     mk = np.zeros(len(X)); mk[[key[tuple(np.round(q, 6))] for q in crystal(box, r / TAU)]] = 1
     g = np.abs(la.eigvalsh(order_op(X, [1, 2, 3], 0.3 * mk).toarray())).min()
     nums.append(num('e4', 'срез ±4, повороты на глубоких слоя 1: щель/κ (доля %.3f)' % mk.mean(), g / 0.3, 0.1106, 0.001, fmt='{:.4f}'))
-    return {'numbers': nums, 'series': [], 'notes': ['ядро: crystal + order_op; без сценариев и кэшей']}
+    return {'numbers': nums, 'series': [], 'notes': ['ядро: crystal (мир); lab.core.order_op — выведенное из кристалла; без сценариев и кэшей']}
 
 @experiment(id='nuB_31', block='Трек 3+1: перенос', title='А2-нейтрино: при составе B (схождение связей 1.2·10¹⁶ — выше границы протона) M_R = 9·10¹⁰ ⇒ m_ν₃ ≈ 60–100 эВ — нужно M_R ~ 10¹⁴',
     what='m_D(ν₃) = m_t, поднятая бегом СМ к M_R; майорановская масса f·M_R (f = 1).',
