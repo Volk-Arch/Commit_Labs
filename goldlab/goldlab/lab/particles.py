@@ -32,4 +32,18 @@ for k, v in CATALOG.items(): v['Q'] = str(_q(v['made'])); v['name'] = k
 CONDITIONS = {
     'внешнее поле': dict(engine='поле', what='однородное поле вдоль x (прибор, не мир)', param=('F', 'сила поля (ат. ед.)', 0.01)),
     'поглощающая граница': dict(engine='поглощающая граница', what='края куска мира гасят уходящую волну', param=None),
+    'рождение пар (вакуум кристалла)': dict(engine='пары', what='срез кристалла 3+1, вакуум — заполненное море; импульс поля вдоль x рвёт пары (без предметов)', param=('E', 'сила поля (в шагах кристалла)', 0.12)),
 }
+
+# ---------- частицы мира кристалла: возбуждения над морем (track31-doc §271) ----------
+def excitations(Psi, e, V, d, Psi0=None):
+    """кто есть где. Psi — занятые состояния (столбцы) сейчас; (e, V) — спектр H сейчас; d — компонент спинора на событии.
+    Частица — занятое состояние с E > 0, античастица — пустое с E < 0 (дырка в море). Заряд по событиям: δρ = ρ − ρ_вакуума (Psi0 — занятые вакуума).
+    Возвращает плотности частиц и дырок по событиям, их числа и δρ (если дан Psi0)."""
+    import numpy as np
+    A = V.conj().T @ Psi; occ = (np.abs(A) ** 2).sum(1); up = e > 0                     # заселённость каждого состояния H
+    Vp = V[:, up] * np.sqrt(occ[up]); Vm = V[:, ~up] * np.sqrt(np.clip(1 - occ[~up], 0, 1))
+    part = (np.abs(Vp) ** 2).sum(1).reshape(-1, d).sum(1); hole = (np.abs(Vm) ** 2).sum(1).reshape(-1, d).sum(1)
+    out = dict(particles=part, holes=hole, n_particles=float(occ[up].sum()), n_holes=float((1 - occ[~up]).sum()))
+    if Psi0 is not None: out['charge'] = ((np.abs(Psi) ** 2).sum(1) - (np.abs(Psi0) ** 2).sum(1)).reshape(-1, d).sum(1)
+    return out
