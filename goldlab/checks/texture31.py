@@ -20,7 +20,11 @@ ev, EV = la.eigh(J); sel = np.abs(np.abs(ev) - 1.5) < 1e-6; Plep = EV[:, sel] @ 
 W = [17, 4, 1]; NAMES = {17: '5917', 4: '245', 1: '13'}; fam = {}; mask = {}; rim = {}
 for wi in W:
     lo, hi = edges[wi], edges[wi + 1]; ls = np.where(y2 < (lo + hi) / 2)[0]; Zw, gap = g['zeros_world'](ls); Zw = np.asarray(Zw, dtype=complex)
-    c7 = np.real(np.einsum('ij,ij->j', Zw.conj(), np.einsum('ab,nbk->nak', g7, Zw.reshape(n, d, -1)).reshape(n * d, -1))); fam[wi] = (Zw[:, c7 > 0], Zw[:, c7 < 0])
+    # ИСПРАВЛЕНО 28.10: деление нулей по знаку ⟨Γ₇⟩ было ошибкой (базис eigh не киральный — у миров 245 и 13 выходило 6/2 и 5/3); теперь проекция на Γ₇ = ±1.
+    # Числа в work/texture.log и texture_fit.log (б) получены до исправления; верные — в texture2_31.py / work/texture2.log (там же — фазы элементов).
+    def chir(sgn, Z=Zw):
+        u, s_, _ = la.svd(np.einsum('ab,nbk->nak', (np.eye(d) + sgn * g7) / 2, Z.reshape(n, d, -1)).reshape(n * d, -1), full_matrices=False); return u[:, :int((s_ > 1e-6).sum())]
+    fam[wi] = (chir(+1), chir(-1))
     mask[wi] = (y2 < (lo + hi) / 2).astype(float); s = sorted(set(np.round(y2[ls], 9)))[-1]; rim[wi] = ((np.abs(y2 - s) < 1e-9) & (y2 < (lo + hi) / 2)).astype(float)
     print('мир %s: нулей %d, щель %.3f, меток %d, обод |y′|² = %.3f (%d меток)' % (NAMES[wi], Zw.shape[1], gap, len(ls), s, int(rim[wi].sum())), flush=True)
 def app(f, M, X): return (f[:, None, None] * np.einsum('ab,nbk->nak', M.conj().T, X.reshape(n, d, -1))).reshape(n * d, -1)   # (f ⊗ M)† X

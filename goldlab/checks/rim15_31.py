@@ -29,7 +29,9 @@ for wi in [int(x) for x in os.environ.get('WORLDS', '4,1,2').split(',')]:
             Dl = A * np.kron(np.diag(f), M); Hb = np.block([[H, Dl], [Dl.conj().T, -H.conj()]]); ev = la.eigvalsh((Hb + Hb.conj().T) / 2)
             E = -0.25 * np.abs(ev).sum(); gap = np.abs(ev).min()
             # юкава семейства мира от профиля f: z_L^T (f ⊗ M)† z_R, z_L, z_R — нули с Γ₇ = ±1
-            c7 = np.real(np.einsum('ij,ij->j', Zl.conj(), np.kron(np.eye(m), g7) @ Zl)); zL = Zl[:, c7 > 0]; zR = Zl[:, c7 < 0]
+            def chir_(s_):   # ИСПРАВЛЕНО 28.10: деление по знаку ⟨Γ₇⟩ было ошибкой (базис eigh не киральный, 6/2 и 5/3); проекция на Γ₇ = ±1. Строки «юкава семейства» до исправления неверны, ΔE — верны
+                u, sv, _ = la.svd(np.kron(np.eye(m), (np.eye(d) + s_ * g7) / 2) @ Zl, full_matrices=False); return u[:, :int((sv > 1e-6).sum())]
+            zL, zR = chir_(+1), chir_(-1)
             Yk = la.svdvals(zL.T @ np.kron(np.diag(f), M).conj().T @ zR)
             print('   канал %-8s оболочка |y′|² = %.3f (тип %s, меток %3d): ΔE/(a²Σf²) = %+.4f, щель семейства %.4f, юкава семейства %s' % (nm, s, ' '.join(types), int(f.sum()), (E - E0) / f.sum() / A ** 2, gap, ' '.join('%.3f' % x for x in Yk[:4])), flush=True)
 print('готово')

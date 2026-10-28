@@ -15,8 +15,10 @@ def Umat(eps):
             if all(np.allclose(M @ a_.conj() @ M.conj().T, eps * a_) for a_ in G6): return M
 U = Umat(1); J = sum(1j * G6[2 * j] @ G6[2 * j + 1] / 2 for j in range(3))
 W = {17: 5917, 4: 245, 1: 13}; fam = {}
+def chir(Z, sgn):   # ИСПРАВЛЕНО 28.10: деление нулей по знаку ⟨Γ₇⟩ было ошибкой (базис eigh не киральный); проекция на Γ₇ = ±1. Числа в work/crossyuk.log — до исправления, верные в texture2_31
+    u, s_, _ = la.svd(np.einsum('ab,nbk->nak', (np.eye(d) + sgn * g7) / 2, Z.reshape(n, d, -1)).reshape(n * d, -1), full_matrices=False); return u[:, :int((s_ > 1e-6).sum())]
 for wi in W:
-    lo_, hi_ = edges[wi], edges[wi + 1]; Zw, _gap = g['zeros_world'](np.where(y2 < (lo_ + hi_) / 2)[0]); Zw = np.asarray(Zw, dtype=complex); print('мир %d: нулей %d, щель %.3f' % (W[wi], Zw.shape[1], _gap), flush=True); c7 = np.real(np.einsum('ij,ij->j', Zw.conj(), np.einsum('ab,nbk->nak', g7, Zw.reshape(n, d, -1)).reshape(n * d, -1))); fam[wi] = (Zw[:, c7 > 0], Zw[:, c7 < 0])
+    lo_, hi_ = edges[wi], edges[wi + 1]; Zw, _gap = g['zeros_world'](np.where(y2 < (lo_ + hi_) / 2)[0]); Zw = np.asarray(Zw, dtype=complex); print('мир %d: нулей %d, щель %.3f' % (W[wi], Zw.shape[1], _gap), flush=True); fam[wi] = (chir(Zw, +1), chir(Zw, -1))
 def rimf(wi):
     lo, hi = edges[wi], edges[wi + 1]; ls = y2 < (lo + hi) / 2; s = sorted(set(np.round(y2[ls], 9)))[-1]; return ((np.abs(y2 - s) < 1e-9) & ls).astype(float)
 ev, EV = la.eigh(J); sel = np.abs(np.abs(ev) - 1.5) < 1e-6; Plep = EV[:, sel] @ EV[:, sel].conj().T; Pq = np.eye(d) - Plep
