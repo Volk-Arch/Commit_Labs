@@ -34,9 +34,9 @@ def chi_of(M):
             for j in range(i, T):
                 v = 0.5 * np.real(np.sum(WDi * Dt[j].conj())); chi[i, j] += v; chi[j, i] += v if i != j else 0
     return chi                                                                           # ΔE(f) ≈ −Σ c_t c_t′ χ_tt′ (f = Σ c_t·1_t)
-prof = {}
+prof = {}; CHI = {}
 for nm, M in (('10', U), ('15', U @ J)):
-    chi = chi_of(M)
+    chi = chi_of(M); CHI[nm] = chi
     diag = np.diag(chi) / cnt
     # самое выгодное направление без среднего: максимум cᵀχc при Σ c_t·cnt_t = 0, Σ c_t² cnt_t = 1
     Wn = np.diag(1 / np.sqrt(cnt)); A = Wn @ chi @ Wn; v0 = np.sqrt(cnt) / np.sqrt(cnt.sum())
@@ -58,6 +58,13 @@ for nm in prof:
     for i, t in enumerate(TYPES): fl[nm][tid == types.index(t)] = prof[nm][i]
 def Bmat(f, M):
     Dv = (sp.kron(sp.diags(f), sp.csr_matrix(M)) @ sp.csr_matrix(Z0.conj())).toarray(); return Z0.conj().T @ Dv
+SAVE = {}
+for nm_, M_ in (('10', U), ('15', U @ J)):
+    for k in range(4):
+        pk = np.clip(r * r * TAU ** (-2 * k) - y2, 0, None)
+        SAVE['B%s_%d' % (nm_, k)] = np.array([Bmat(pk * (tid == types.index(t)), M_) for t in TYPES])
+np.savez(os.path.join(_D, '..', '..', 'work', 'bitshelf.npz'), chi10=CHI['10'], chi15=CHI['15'], cnt=cnt, ytype=np.array([y2[tid == types.index(t)][0] for t in TYPES]), types=np.array(TYPES), **SAVE)
+print('сохранено: work/bitshelf.npz (χ и проекции по типам и полкам)', flush=True)
 print('полки: λ = собств. B15·B10⁻¹ (по сортам); масса сорта ∝ |1 + x·λ|', flush=True)
 lam = []
 for k in range(4):
