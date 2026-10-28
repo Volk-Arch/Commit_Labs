@@ -113,3 +113,16 @@ if NLEV > 1:
         lev.append(wf)
     print('вес семейства (первого октета мира) в 40 низших модах: медиана %.3f, мин %.3f' % (np.median(lev), min(lev)))
 print('перенос: готово   %.0f с' % (time.time() - T0))
+if os.environ.get('SPEC'):                                                                 # спектральная функция A(k, E): есть ли бегущая ветвь E ≈ v·k и сколько их
+    Sw = {(a_, b_): np.einsum('lam,lan->mn', WS[a_][1].conj(), WS[b_][1]) for a_ in range(NW) for b_ in range(NW)}
+    Sb = np.zeros((N, N), complex)
+    for i in range(L):
+        for j in range(L): Sb[off[i]:off[i + 1], off[j]:off[j + 1]] = Sw[wid[i], wid[j]]
+    xs_full = np.concatenate([np.full(off[i + 1] - off[i], xs[i]) for i in range(L)])
+    Lx = xs[-1] - xs[0]; print('спектральная функция A(k, E) (вес плоской волны по событиям в собственных модах |E| < 0.3); k = 2πj/Lx:')
+    for jk in list(range(1, 13)) + [16, 20, 25, 30, 40]:
+        k = 2 * np.pi * jk / Lx; Wk = np.exp(-1j * k * xs_full)[:, None] * V; A = np.real(np.sum(Wk.conj() * (Sb @ Wk), 0)) / L
+        tot = A.sum(); grp = {}
+        for q in range(len(e)): grp[round(abs(e[q]), 3)] = grp.get(round(abs(e[q]), 3), 0.0) + A[q]
+        top = sorted(grp.items(), key=lambda kv: -kv[1])[:4]
+        print('   k = %.4f: вес в окне %.3f; сильнейшие |E| (сумма весов мод с этим |E|, доля): %s' % (k, tot, '; '.join('%.3f (%.2f)' % (E_, w_ / max(tot, 1e-30)) for E_, w_ in top)), flush=True)
