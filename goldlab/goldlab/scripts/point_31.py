@@ -5,7 +5,7 @@
 (3) щель между нулями и остальными состояниями (есть ли «море», от которого семейство отделено);
 (4) устойчивость нулей: D_a на тех же нитях заменяем случайной антисимметричной матрицей (5 затравок) — держится ли число нулей 8 (нули от строения нитей),
     или их число зависит от величин (случайное совпадение).
-Слой 0 (5917 меток) — разреженно, наименьшие |E| (сдвиг-обращение)."""
+Слой 0 (5917 меток) — по умолчанию не считается (8 нулей, щель 0.38 — §192; KS=0,1,2,3 — разреженно)."""
 import os, sys, time, numpy as np, scipy.linalg as la, scipy.sparse as sp, scipy.sparse.linalg as sla
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); T0 = time.time()
 from k10_31 import thin_set_r, r_of_rho
@@ -39,7 +39,7 @@ def low(H, m, kk=40):
     if m * d <= 4000:
         e, V = la.eigh(H.toarray()); return e, V
     e, V = sla.eigsh(H.tocsc(), k=kk, sigma=1e-7, which='LM'); o = np.argsort(np.abs(e)); return e[o], V[:, o]
-for k in range(4):
+for k in [int(x) for x in os.environ.get("KS", "1,2,3").split(",")]:
     keep = y2 < R0 * R0 * TAU ** (-2 * k) - 1e-9
     H, m, nthr, lens = build(keep); e, V = low(H, m)
     z = np.abs(e) < 1e-8; nz = int(z.sum())
