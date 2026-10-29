@@ -89,16 +89,18 @@ def pert(fev, Vb):
     return la.svdvals(M).max()
 for nb in [int(x) for x in os.environ.get('NB', '8,16').split(',')]:
     Vb = V[:, :nb]
-    for rule in ['ball', 'sep'] + ['p%s' % x for x in os.environ.get('LPS', '').split(',') if x]:          # pP — норма L_P: (|x′|^{2P} + |y′|^{2P})^{1/P} < r_k² (P = 1 — шар, ∞ — раздельно)
+    for rule in os.environ.get('RULES', 'ball,sep').split(',') + ['p%s' % x for x in os.environ.get('LPS', '').split(',') if x]:   # tk — глубина только по толстым, tn — только по тонким (§297)          # pP — норма L_P: (|x′|^{2P} + |y′|^{2P})^{1/P} < r_k² (P = 1 — шар, ∞ — раздельно)
         rows = []
         for k in range(4):
             rk2 = R2 * TAU ** (-2 * k)
             if rule == 'ball': fev = lambda i: ((rk2 - S2[i] - y2) > 0).astype(float)
             elif rule == 'sep': fev = lambda i: float(S2[i] < rk2) * (y2 < rk2).astype(float)
+            elif rule == 'tk': fev = lambda i: float(S2[i] < rk2) * (y2 < R2 - S2[i]).astype(float)
+            elif rule == 'tn': fev = lambda i: (y2 < min(rk2, R2 - S2[i])).astype(float)
             else: P_ = float(rule[1:]); fev = lambda i: ((S2[i] ** P_ + y2 ** P_) ** (1 / P_) < rk2).astype(float)
             rows.append(pert(fev, Vb))
         r_ = np.array(rows) / rows[0]
-        print('низших мод %2d, %-9s: %s (шаги ×%.0f, ×%.0f, ×%.0f)   %.0f с' % (nb, {'ball': 'шар', 'sep': 'раздельно'}.get(rule, 'L_' + rule[1:]), ' : '.join('%.2e' % x for x in r_), r_[0] / r_[1], r_[1] / r_[2], r_[2] / r_[3], time.time() - T0), flush=True)
+        print('низших мод %2d, %-9s: %s (шаги ×%.0f, ×%.0f, ×%.0f)   %.0f с' % (nb, {'ball': 'шар', 'sep': 'раздельно', 'tk': 'толст.', 'tn': 'тонк.'}.get(rule, 'L_' + rule[1:]), ' : '.join('%.2e' % x for x in r_), r_[0] / r_[1], r_[1] / r_[2], r_[2] / r_[3], time.time() - T0), flush=True)
 print('периодический кусок D + 6: готово   %.0f с' % (time.time() - T0))
 if os.environ.get('CH15'):                                                                 # части 10 (U) и 15 (U·J) на мультиплете k = 0: отношение по сортам и по глубине
     J = sum(1j * G[2 * a] @ G[2 * a + 1] / 2 for a in range(3)); nb = int(os.environ.get('NB', '16').split(',')[0]); Vb = V[:, :nb]
