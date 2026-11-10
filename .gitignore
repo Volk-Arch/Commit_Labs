@@ -5,3 +5,6 @@ files/
 .venv
 .idea
 /archive
+
+# кэш тонких миров (пересоздаётся transport_31.py)
+goldlab/work/transport_*.npz
