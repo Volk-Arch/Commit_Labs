@@ -60,3 +60,13 @@ for mu, nm in ((4.4e13, 'M_R = 4.4·10¹³'), (6.5e17, 'обрезка 6.5·10¹
         mm = {q: m[q] for q in U + D + E}; mm.update({q: m[q] / fl for q in E}); kap, rms, worst, rr = fit(mm)
         print('   множитель %-3s: девять масс ск. ×%.3f, худшее ×%.2f' % (fn, rms, worst))
 print('множитель лептонов: готово')
+# §305: где лептон/низ из кристалла (без множителя) совпадает с опытом — масштаб объединения лептона и кварка (ломка Пати — Салама), на котором отношение замерзает
+cry = np.abs(1 + 1.5 * xa) / np.abs(1 - 0.5 * xa); scan = []
+for lm in np.arange(2, 17.81, 0.05):
+    mu = 10 ** lm; m = m0 if mu <= MZ else masses(mu); r = np.array([m['τ'] / m['b'], m['μ'] / m['s'], m['e'] / m['d']])
+    scan.append((np.exp(np.sqrt(np.mean(np.log(r / cry) ** 2))), lm, np.exp(np.mean(np.log(r / cry)))))
+best = min(scan); ok = [lm for v, lm, f in scan if v < 1.2]
+print('лептон/низ кристалла без множителя: лучше всего при μ = 10^%.2f ГэВ (ск. ×%.3f, f = %.3f); в пределах ×1.2 — от 10^%.1f до 10^%.1f ГэВ' % (best[1], best[0], best[2], min(ok), max(ok)))
+for lm in (6.3, 13.64):
+    v, l_, f = min(scan, key=lambda t: abs(t[1] - lm)); print('   при 10^%.2f ГэВ: ск. ×%.3f, нужный f = %.3f' % (l_, v, f))
+print('масштаб объединения: готово')
