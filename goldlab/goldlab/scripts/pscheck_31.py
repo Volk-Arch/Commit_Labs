@@ -1,0 +1,66 @@
+"""§306: Пати — Салам целиком — три независимых определения масштаба, где лептон и кварк расходятся (ломка SU(4)).
+  1. Лептон/низ кристалла без множителя (§305, бег масс СМ): 10^3.9…10^7.3 ГэВ.
+  2. Связи: sin²θ_W = 3/8 на окне, одна связь на M_G (К5/К5б, §80, §86). Одна ступень 422 → СМ и две ступени 422 →(M_R) 421 →(M_C) СМ, где SU(2)_R ломается первым,
+     а SU(4) — низко (это единственный порядок, где SU(4) может ломаться ниже SU(2)_R). Две петли, без юкав, как `k5b_31`.
+  3. Нейтрино: майорановская масса ν^c — от того же конденсата ν^cν^c (10,1,3), а он сам ломает B − L ⊂ SU(4) ⇒ M_νR ≲ M_C; дираковская масса ν₃ ≈ m_t (кристалл: ν как верх,
+     множитель |1 + 3/2·x₃| = 0.91) ⇒ m_ν₃ ≳ m_D²/M_C."""
+import os, sys, math, numpy as np
+_D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
+from fractions import Fraction as Fr
+from scipy.integrate import solve_ivp
+from scipy.optimize import brentq
+from k5b_31 import coeffs
+src = open(os.path.join(_D, 'running_31.py'), encoding='utf-8').read(); g = {}; exec(src[:src.index('ref16 =')], g); masses, m0 = g['masses'], g['m0']
+MZ, ainv, s2, a3 = 91.1876, 127.951, 0.23122, 0.1180; A0 = np.array([0.6 * (1 - s2) * ainv, s2 * ainv, 1 / a3])
+bSM = np.array([41 / 10, -19 / 6, -7]); BSM = np.array([[199 / 50, 27 / 10, 44 / 5], [9 / 10, 35 / 6, 12], [11 / 10, 9 / 2, -26]])
+def run(ai, t0, t1, b, B):
+    if t1 <= t0: return np.array(ai, float)
+    return solve_ivp(lambda t, a: -(b + B @ (1 / a) / (4 * math.pi)) / (2 * math.pi), (t0, t1), ai, rtol=1e-10, atol=1e-12).y[:, -1]
+PS = [('SU', 4), ('SU', 2), ('SU', 2)]; G421 = [('SU', 4), ('SU', 2), ('U1', Fr(1))]
+PSf = [(3, ['F', 'F', '1']), (3, ['F', '1', 'F'])]
+f421 = [(3, ['F', 'F', Fr(0)]), (3, ['F', '1', Fr(1, 2)]), (3, ['F', '1', Fr(-1, 2)])]
+H = (1, ['1', 'F', Fr(1, 2)])
+var = {   # поле ломки: над M_R (Пати — Салам) / между M_C и M_R (421: лёгкая часть, которая потом ломает SU(4)); тройка (1,1,3) ломает SU(2)_R → U(1)_R
+    '(10,1,3)': ([(1, ['1', 'F', 'F']), (1, ['S2', '1', 'A']), (0.5, ['1', '1', 'A'])], [H, (1, ['S2', '1', Fr(1)])]),
+    '(4,1,2)': ([(1, ['1', 'F', 'F']), (1, ['F', '1', 'F']), (0.5, ['1', '1', 'A'])], [H, (1, ['F', '1', Fr(1, 2)])])}
+one = {'(10,1,3)': [(1, ['1', 'F', 'F']), (1, ['S2', '1', 'A'])], '(4,1,2)': [(1, ['1', 'F', 'F']), (1, ['F', '1', 'F'])]}
+def unify(x, tR, bP, BP):
+    """от M_R (x = α4⁻¹, αL⁻¹, αR⁻¹) до встречи α4 = αL; вернуть (tG, αR⁻¹ − αL⁻¹ там)"""
+    gap = lambda tG: (lambda y: y[0] - y[1])(run(x, tR, tG, bP, BP))
+    hi = math.log(1.22e19 / MZ)
+    if gap(tR + 1e-4) * gap(hi) > 0: return None, None
+    tG = brentq(gap, tR + 1e-4, hi); y = run(x, tR, tG, bP, BP); return tG, y[2] - y[1]
+def root(F, lo, hi, n=60):
+    ts = np.linspace(lo, hi, n); vs = [F(t) for t in ts]
+    for a, b, fa, fb in zip(ts[:-1], ts[1:], vs[:-1], vs[1:]):
+        if np.isfinite(fa) and np.isfinite(fb) and fa * fb <= 0: return brentq(F, a, b)
+    return None
+def fl(mu):                                                         # множитель лептонов, нужный при замерзании на μ (§305), и m_t(μ)
+    xa = np.array([-0.059, 0.523, -0.965]); cry = np.abs(1 + 1.5 * xa) / np.abs(1 - 0.5 * xa); m = masses(mu)
+    r = np.array([m['τ'] / m['b'], m['μ'] / m['s'], m['e'] / m['d']]); return np.exp(np.mean(np.log(r / cry))), m['t']
+lg = lambda t: math.log10(MZ * math.exp(t))
+print('1. одна ступень 422 → СМ (M_C = M_R): связи сходятся (две петли)')
+for nm, sc in one.items():
+    bP, BP = coeffs(PS, PSf, sc)
+    def F(tR):
+        a = run(A0, 0, tR, bSM, BSM); x = np.array([a[2], a[1], (a[0] - 0.4 * a[2]) / 0.6]); tG, d = unify(x, tR, bP, BP); return d if tG else float('nan')
+    tR = root(F, 5, 38)
+    a = run(A0, 0, tR, bSM, BSM); tG, _ = unify(np.array([a[2], a[1], (a[0] - 0.4 * a[2]) / 0.6]), tR, bP, BP); f, mt = fl(MZ * math.exp(tR))
+    print('   поле %-9s M_PS = 10^%.2f, M_G = 10^%.2f ГэВ | нужный множитель лептонов f = %.2f | m_ν₃ ≈ (0.91·m_t)²/M_PS = %.2g эВ' % (nm, lg(tR), lg(tG), f, (0.91 * mt) ** 2 / (MZ * math.exp(tR)) * 1e9))
+print('2. две ступени 422 →(M_R) 421 →(M_C) СМ: SU(4) ломается низко — сходятся ли связи?')
+res = {}
+for nm, (scP, sc4) in var.items():
+    bP, BP = coeffs(PS, PSf, scP); b4, B4 = coeffs(G421, f421, sc4)
+    if nm == '(10,1,3)': print('   коэффициенты 421 (SU(4), SU(2)_L, U(1)_R): b = %s; Пати — Салам: b = %s' % (np.round(b4, 3), np.round(bP, 3)))
+    for lC in (4.0, 5.4, 6.3, 7.3, 9.0, 11.0, 13.0):
+        tC = math.log(10 ** lC / MZ); a = run(A0, 0, tC, bSM, BSM); xC = np.array([a[2], a[1], (a[0] - 0.4 * a[2]) / 0.6])
+        def F(tR):
+            y = run(xC, tC, tR, b4, B4); tG, d = unify(np.array([y[0], y[1], y[2]]), tR, bP, BP); return d if tG else float('nan')
+        tR = root(F, tC + 1e-3, math.log(1e19 / MZ))
+        if tR is None:
+            y = run(xC, tC, math.log(1e19 / MZ), b4, B4); print('   поле %-9s M_C = 10^%.1f: решения нет (α_R⁻¹ − α_L⁻¹ на 10¹⁹: %.1f)' % (nm, lC, y[2] - y[1])); res[(nm, lC)] = None; continue
+        y = run(xC, tC, tR, b4, B4); tG, _ = unify(y, tR, bP, BP); res[(nm, lC)] = (lg(tR), lg(tG))
+        f, mt = fl(10 ** lC)
+        print('   поле %-9s M_C = 10^%.1f → M_R = 10^%.2f, M_G = 10^%.2f ГэВ | f = %.2f | m_ν₃ ≳ %.2g эВ' % (nm, lC, lg(tR), lg(tG), f, (0.91 * mt) ** 2 / 10 ** lC * 1e9))
+print('3. нейтрино: m_ν₃ ≈ 0.05 эВ требует M_νR ≈ (0.91·m_t)²/0.05 эВ — при μ ~ 10¹³: %.1e ГэВ; конденсат ν^cν^c ломает SU(4) ⇒ M_C ≳ M_νR' % ((0.91 * fl(1e13)[1]) ** 2 / 0.05e-9))
+print('Пати — Салам целиком: готово')
