@@ -5,10 +5,11 @@
   целиком — массив на всех парах мест (малый куб);
   сжато   — произведение двух одночастичных волн (два трёхмерных массива) плюс поправка Δ по блокам b³ × b³ пар мест. Без встреч Δ = 0 точно; встреча кладёт в Δ источник
             (e^{iγ} − 1)·ψ_A(x) ⊗ ψ_B(x) на диагонали. Блок заводится, когда в него приходит норма больше порога, и выбрасывается, когда его норма падает ниже порога;
-            отброшенная норма печатается на каждом шаге.
+            отброшенная норма печатается на каждом шаге. Память под блоки берётся один раз (CAPGB, ГБ), шаги идут на месте — так считает и видеокарта.
 Проверки: (1) 1+1 — тот же счёт, что `collide_31`; (2) малый куб: сжатое хранение против полного; (3) без встреч пара остаётся произведением двух одночастичных волн,
 запутанность рождают только встречи; (4) однородная среда: полный импульс сохраняется; (5) прогон, который целиком не помещается.
-Счёт — numpy или, если есть, видеокарта (CuPy). Запуск: python pair2_31.py   [QUICK=1 — короткие прогоны; NOGPU=1]"""
+Счёт — numpy или, если есть, видеокарта (CuPy). Запуск: python pair2_31.py   [QUICK=1 — короткие прогоны; NOGPU=1]
+Большой прогон на видеокарте (§373): PQ5=13/8 B5=3 SIG5=2.5 K5=5 EPS=1e-9 CAPGB=11 T5=40 (EPS — порог блока, CAPGB — память под блоки, ГБ)."""
 import os, sys, time, math, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); sys.path.insert(0, os.path.join(_D, '..', '..'))
 T0 = time.time(); TAU = (1 + 5 ** 0.5) / 2; SQ = 1 / math.sqrt(2); QUICK = bool(os.environ.get('QUICK'))
@@ -28,7 +29,8 @@ def unrot(pl, mi, a):
     return pl, mi
 def coin(psi, sp, c, s):
     """поворот частицы со спиновой осью sp; c, s — cos θ и sin θ по её местам (форма — под компоненту без спиновой оси)"""
-    X = xp.moveaxis(psi, sp, 0); return xp.moveaxis(xp.stack([c * X[0] - 1j * s * X[2], c * X[1] - 1j * s * X[3], -1j * s * X[0] + c * X[2], -1j * s * X[1] + c * X[3]]), 0, sp)
+    X = xp.moveaxis(psi, sp, 0); out = xp.empty(X.shape, X.dtype)
+    out[0] = c * X[0] - 1j * s * X[2]; out[1] = c * X[1] - 1j * s * X[3]; out[2] = -1j * s * X[0] + c * X[2]; out[3] = -1j * s * X[1] + c * X[3]; return xp.moveaxis(out, 0, sp)
 def shift(psi, sp, lat, a):
     """сдвиг частицы (спиновая ось sp, оси мест lat) вдоль её оси a — на всём массиве"""
     if psi.shape[lat[a]] == 1: return psi                                                # вдоль оси одно место — сдвиг тождествен
@@ -59,39 +61,71 @@ class Full:
     def overlap(self, a, b): return complex(asnp(xp.einsum('axyz,bpqr,abxyzpqr->', a.conj(), b.conj(), self.psi)))
 class Sparse:
     """пара = произведение одночастичных волн + поправка по блокам: Ψ = ψ_A ⊗ ψ_B + Δ. Без встреч Δ = 0 точно; встреча кладёт в Δ источник (e^{iγ} − 1)·ψ_A(x) ⊗ ψ_B(x)
-    на диагонали x_A = x_B. Δ хранится блоками: data[блок, спин A, спин B, b³ мест A, b³ мест B], keys[блок] — номера блока A (3) и блока B (3)."""
-    def __init__(self, psiA, psiB, maskA, maskB, thA, thB, gamma, b, eps):
+    на диагонали x_A = x_B. Δ хранится блоками: data[блок, спин A, спин B, b³ мест A, b³ мест B], keys[блок] — номера блока A (3) и блока B (3), pos[код блока] — его место в data.
+    Память под блоки берётся один раз (cap блоков); поворот, сдвиг и чистка идут на месте, порциями: сверх отведённого нужна шестая часть занятого (крайние слои при сдвиге)."""
+    def __init__(self, psiA, psiB, maskA, maskB, thA, thB, gamma, b, eps, cap=None):
         N = psiA.shape[1:]; self.N, self.b, self.eps = N, b, eps; self.NB = tuple(n // b for n in N); assert all(n % b == 0 for n in N)
         blk = lambda f: xp.asarray(f).reshape(f.shape[:-3] + (self.NB[0], b, self.NB[1], b, self.NB[2], b))
         self.bl1 = lambda f: xp.moveaxis(blk(f), (-6, -4, -2), (0, 1, 2))                  # [блок(3), …, b, b, b]
         self.a, self.b_ = xp.asarray(psiA), xp.asarray(psiB); rd = self.a.real.dtype                # одинарная точность состояния — такие же маски (иначе всё уйдёт в двойную)
         self.c1A, self.c1B = tuple(f.astype(rd) for f in cs_of(maskA, thA, N)), tuple(f.astype(rd) for f in cs_of(maskB, thB, N))
-        self.keys = np.zeros((0, 6), int); self.data = xp.zeros((0, 4, 4) + (b,) * 6, self.a.dtype); self.index = {}; self.dropped = 0.0
+        self.dims = self.NB * 2; tot = int(np.prod(self.dims)); self.cap = min(tot, cap or tot); self.CH = max(1, 2 ** 28 // (16 * b ** 6 * self.a.itemsize))   # порция — четверть гигабайта
+        self.keys = np.zeros((0, 6), np.int64); self.pos = np.full(tot, -1, np.int32); self.data = xp.zeros((self.cap, 4, 4) + (b,) * 6, self.a.dtype); self.dropped = 0.0; self.born = [0.0, 0.0]   # born: сумма норм источника и она же × шаг
         self.MA = [self.bl1(f) for f in self.c1A]; self.MB = [self.bl1(f) for f in self.c1B]; self.ph = complex(np.exp(1j * gamma))
-        self.ijk = tuple(xp.asarray(v.ravel()) for v in np.indices((b, b, b))); self.allb = np.indices(self.NB).reshape(3, -1).T
-    def reindex(self): self.index = {tuple(k): i for i, k in enumerate(self.keys.tolist())}
-    def grow(self, new):
-        new = [k for k in dict.fromkeys(map(tuple, new)) if k not in self.index]
-        if new:
-            self.keys = np.concatenate([self.keys, np.array(new, int).reshape(-1, 6)]); self.data = xp.concatenate([self.data, xp.zeros((len(new),) + self.data.shape[1:], self.data.dtype)]); self.reindex()
+        self.ijk = tuple(xp.asarray(v.ravel()) for v in np.indices((b, b, b))); self.allb = np.indices(self.NB).reshape(3, -1).T; self.dg = self.code(np.hstack([self.allb, self.allb]))
+    def code(self, k): return np.ravel_multi_index(tuple(np.asarray(k).reshape(-1, 6).T), self.dims)
+    def chunks(self, n=None): n = len(self.keys) if n is None else n; return [(s, min(s + self.CH, n)) for s in range(0, n, self.CH)]
+    def addkeys(self, cand):
+        """завести блоки с данными кодами, которых ещё нет (в порядке появления); новый блок — нули"""
+        cand = np.asarray(cand, np.int64); cand = cand[self.pos[cand] < 0]
+        if not len(cand): return
+        new = cand[np.sort(np.unique(cand, return_index=True)[1])]; n0 = len(self.keys); n1 = n0 + len(new)
+        if n1 > self.cap: raise MemoryError('поправке нужно %d блоков, отведено %d' % (n1, self.cap))
+        self.keys = np.concatenate([self.keys, np.array(np.unravel_index(new, self.dims)).T.reshape(-1, 6)]); self.pos[new] = np.arange(n0, n1); self.data[n0:n1] = 0
+    def coin(self, P):
+        """поворот частицы P на её глубоких событиях, на месте"""
+        b = self.b; sp, M, c0, shp = (1, self.MA, 0, (-1, 1, b, b, b, 1, 1, 1)) if P == 'A' else (2, self.MB, 3, (-1, 1, 1, 1, 1, b, b, b))
+        for s, e in self.chunks():
+            kk = tuple(self.keys[s:e, c0:c0 + 3].T); c, sn = M[0][kk].reshape(shp), M[1][kk].reshape(shp); X = xp.moveaxis(self.data[s:e], sp, 0)
+            for k in (0, 1): R = X[k].copy(); Lf = X[k + 2]; X[k] = c * R - 1j * sn * Lf; X[k + 2] = c * Lf - 1j * sn * R
     def shift(self, P, a):
-        b = self.b; sp, la, kc = (1, 3 + a, a) if P == 'A' else (2, 6 + a, 3 + a); X = xp.moveaxis(self.data, sp, 0); nb = len(self.keys)
-        rp, rm = rot(X[0], X[1], a); lp, lm = rot(X[2], X[3], a); F = xp.moveaxis(xp.stack([rp, lm], 1), la, 1); Bk = xp.moveaxis(xp.stack([rm, lp], 1), la, 1)   # [блок, место вдоль оси, 2, …]
-        kF = self.keys.copy(); kF[:, kc] = (kF[:, kc] + 1) % self.NB[a]; kB = self.keys.copy(); kB[:, kc] = (kB[:, kc] - 1) % self.NB[a]
-        nF = asnp((xp.abs(F[:, b - 1]) ** 2).reshape(nb, -1).sum(1)); nB = asnp((xp.abs(Bk[:, 0]) ** 2).reshape(nb, -1).sum(1))
-        self.grow([tuple(k) for k, w in zip(kF.tolist(), nF) if w > self.eps] + [tuple(k) for k, w in zip(kB.tolist(), nB) if w > self.eps])
-        dF = np.array([self.index.get(tuple(k), -1) for k in kF.tolist()]); dB = np.array([self.index.get(tuple(k), -1) for k in kB.tolist()])
-        self.dropped += float(nF[dF < 0].sum() + nB[dB < 0].sum()); n2 = len(self.keys)
-        oF = xp.zeros((n2,) + F.shape[1:], F.dtype); oB = xp.zeros_like(oF); oF[:nb, 1:] = F[:, :-1]; oB[:nb, :-1] = Bk[:, 1:]
-        vF, vB = np.nonzero(dF >= 0)[0], np.nonzero(dB >= 0)[0]; oF[dF[vF], 0] = F[vF, b - 1]; oB[dB[vB], b - 1] = Bk[vB, 0]
-        oF, oB = xp.moveaxis(oF, 1, la), xp.moveaxis(oB, 1, la); u, d = unrot(oF[:, 0], oB[:, 0], a); lu, ld = unrot(oB[:, 1], oF[:, 1], a)
-        self.data = xp.moveaxis(xp.stack([u, d, lu, ld]), 0, sp)
+        """сдвиг частицы P вдоль её оси a, на месте: спин — в базис «вдоль / против оси», внутри блока сдвиг на одно место, крайний слой уходит в соседний блок
+        (блок заводится, если норма слоя выше порога; иначе слой отброшен), спин — обратно"""
+        b = self.b; sp, la, kc = (1, 3 + a, a) if P == 'A' else (2, 6 + a, 3 + a); n = len(self.keys); D = self.data
+        lay = lambda V, i: V[(slice(None),) * (la - 1) + (i,)]                              # слой i вдоль оси сдвига в компоненте V[блок, спин другой частицы, места]
+        nF, nB = np.zeros(n), np.zeros(n)                                                    # нормы уходящих слоёв: вперёд идут (П вдоль, Л против), назад — (П против, Л вдоль)
+        for s, e in self.chunks():
+            X = xp.moveaxis(D[s:e], sp, 0); f2 = lambda V: asnp((xp.abs(V) ** 2).reshape(e - s, -1).sum(1))
+            if a < 2:
+                for j in (0, 2): u = X[j].copy(); X[j], X[j + 1] = rot(u, X[j + 1], a)
+            nF[s:e] = f2(lay(X[0], b - 1)) + f2(lay(X[3], b - 1)); nB[s:e] = f2(lay(X[1], 0)) + f2(lay(X[2], 0))
+        kF = self.keys.copy(); kF[:, kc] = (kF[:, kc] + 1) % self.NB[a]; kB = self.keys.copy(); kB[:, kc] = (kB[:, kc] - 1) % self.NB[a]; cF, cB = self.code(kF), self.code(kB)
+        self.addkeys(np.concatenate([cF[nF > self.eps], cB[nB > self.eps]])); dF, dB = self.pos[cF], self.pos[cB]; self.dropped += float(nF[dF < 0].sum() + nB[dB < 0].sum())
+        Xall = xp.moveaxis(D[:len(self.keys)], sp, 0)
+        for jj, dst, i0, i1 in (((0, 3), dF, b - 1, 0), ((1, 2), dB, 0, b - 1)):             # i0 — уходящий слой, i1 — слой соседа, куда он приходит
+            BL = xp.empty((2, n, 4) + (b,) * 5, D.dtype); v = np.nonzero(dst >= 0)[0]; gv, gd = xp.asarray(v), xp.asarray(dst[v].astype(np.int64))
+            for s, e in self.chunks(n):
+                X = xp.moveaxis(D[s:e], sp, 0)
+                for q, j in enumerate(jj):
+                    V = X[j]; BL[q, s:e] = lay(V, i0)
+                    for i in (range(b - 1, 0, -1) if i0 else range(b - 1)): lay(V, i)[...] = lay(V, i - 1 if i0 else i + 1)
+                    lay(V, i1)[...] = 0
+            for q, j in enumerate(jj):
+                W = lay(Xall[j], i1)
+                for s in range(0, len(v), 4 * self.CH): W[gd[s:s + 4 * self.CH]] = BL[q][gv[s:s + 4 * self.CH]]
+            del BL
+        if a < 2:
+            for s, e in self.chunks():
+                X = xp.moveaxis(D[s:e], sp, 0)
+                for j in (0, 2): pl = X[j].copy(); X[j], X[j + 1] = unrot(pl, X[j + 1], a)
+        if GPU: xp.get_default_memory_pool().free_all_blocks()
+    def bnorm(self):
+        """нормы блоков поправки"""
+        return np.concatenate([np.zeros(0)] + [asnp((xp.abs(self.data[s:e]) ** 2).reshape(e - s, -1).sum(1)).astype(float) for s, e in self.chunks()])
     def step(self, t):
-        b = self.b; self.a, self.b_ = step1(self.a, t, *self.c1A), step1(self.b_, t, *self.c1B); nb = len(self.keys)
-        if nb:
-            ka, kb = tuple(self.keys[:, :3].T), tuple(self.keys[:, 3:].T)
-            self.data = coin(self.data, 1, self.MA[0][ka].reshape(nb, 1, b, b, b, 1, 1, 1), self.MA[1][ka].reshape(nb, 1, b, b, b, 1, 1, 1))
-            self.data = coin(self.data, 2, self.MB[0][kb].reshape(nb, 1, 1, 1, 1, b, b, b), self.MB[1][kb].reshape(nb, 1, 1, 1, 1, b, b, b))
+        self.a, self.b_ = step1(self.a, t, *self.c1A), step1(self.b_, t, *self.c1B)
+        if len(self.keys):
+            self.coin('A'); self.coin('B')
             for a in order(t): self.shift('A', a)
             for a in order(t): self.shift('B', a)
         if self.ph == 1: return
@@ -99,21 +133,30 @@ class Sparse:
         sel = np.nonzero((self.keys[:, :3] == self.keys[:, 3:]).all(1))[0]
         if len(sel): self.data[xp.asarray(sel)[:, None], :, :, i, j, k, i, j, k] *= self.ph             # встреча на уже рассеянной части
         A, B = self.bl1(self.a), self.bl1(self.b_); w = abs(self.ph - 1) ** 2 * asnp(((xp.abs(A) ** 2).sum(3) * (xp.abs(B) ** 2).sum(3)).sum((3, 4, 5))).reshape(-1)   # норма источника по блокам
-        src = [q for q in range(len(w)) if w[q] > self.eps or (tuple(self.allb[q]) * 2) in self.index]
-        self.dropped += float(w.sum() - w[src].sum()); self.grow([tuple(self.allb[q]) * 2 for q in src])
-        if src:
+        src = np.nonzero((w > self.eps) | (self.pos[self.dg] >= 0))[0]; self.dropped += float(w.sum() - w[src].sum()); self.addkeys(self.dg[src]); self.born[0] += float(w.sum()); self.born[1] += float(w.sum()) * t
+        if len(src):
             kk = tuple(self.allb[src].T); S = (self.ph - 1) * xp.einsum('nax,nbx->nxab', A[kk].reshape(len(src), 4, -1), B[kk].reshape(len(src), 4, -1))
-            self.data[xp.asarray([self.index[tuple(self.allb[q]) * 2] for q in src])[:, None], :, :, i, j, k, i, j, k] += S.astype(self.data.dtype)
-        w = asnp((xp.abs(self.data) ** 2).reshape(len(self.keys), -1).sum(1)); keep = w > self.eps
-        if not keep.all(): self.dropped += float(w[~keep].sum()); self.keys = self.keys[keep]; self.data = self.data[xp.asarray(np.nonzero(keep)[0])]; self.reindex()
+            self.data[xp.asarray(self.pos[self.dg[src]].astype(np.int64))[:, None], :, :, i, j, k, i, j, k] += S.astype(self.data.dtype)
+        if not len(self.keys): return
+        w = self.bnorm(); keep = w > self.eps
+        if not keep.all():                                                                   # блоки ниже порога выбрасываются, остальные сдвигаются к началу (место блока не больше прежнего)
+            self.dropped += float(w[~keep].sum()); idx = np.nonzero(keep)[0]; self.pos[self.code(self.keys[~keep])] = -1; self.keys = self.keys[keep]
+            for s, e in self.chunks():
+                if idx[e - 1] != e - 1: self.data[s:e] = self.data[xp.asarray(idx[s:e])]
+            self.pos[self.code(self.keys)] = np.arange(len(idx))
+        if GPU: xp.get_default_memory_pool().free_all_blocks()
     def cross(self):
         """⟨ψ_A ⊗ ψ_B | Δ⟩"""
-        if not len(self.keys): return 0j
-        A, B = self.bl1(self.a), self.bl1(self.b_); return complex(asnp(xp.einsum('naxyz,nbpqr,nabxyzpqr->', A[tuple(self.keys[:, :3].T)].conj(), B[tuple(self.keys[:, 3:].T)].conj(), self.data)))
-    def norm(self): return 1 + 2 * self.cross().real + float(asnp((xp.abs(self.data) ** 2).sum()))
-    def outside(self):
-        """доля нормы вне произведения одночастичных волн"""
-        n = self.norm(); return 1 - abs(1 + self.cross()) ** 2 / n
+        A, B = self.bl1(self.a), self.bl1(self.b_); z = 0j
+        for s, e in self.chunks():
+            t = xp.einsum('naxyz,nabxyzpqr->nbpqr', A[tuple(self.keys[s:e, :3].T)].conj(), self.data[s:e]); z += complex(asnp((B[tuple(self.keys[s:e, 3:].T)].conj() * t).sum()))
+        return z
+    def stats(self):
+        """норма пары, доля нормы вне произведения одночастичных волн и средняя дальность пары в поправке (в местах, по номерам блоков)"""
+        z = self.cross(); w = self.bnorm(); n = 1 + 2 * z.real + float(w.sum()); h = np.array(self.NB) // 2; d = (self.keys[:, :3] - self.keys[:, 3:] + h) % np.array(self.NB) - h
+        return n, 1 - abs(1 + z) ** 2 / n, (float((w * np.sqrt((d ** 2).sum(1))).sum() / w.sum()) * self.b if len(w) and w.sum() > 0 else 0.0)
+    def norm(self): return self.stats()[0]
+    def outside(self): return self.stats()[1]
     def full(self):
         N, b = self.N, self.b; out = xp.einsum('axyz,bpqr->abxyzpqr', self.a, self.b_)
         for i, k in enumerate(self.keys.tolist()):
@@ -137,7 +180,7 @@ def packet(N, x0, k, m, sig, spin=None, dtype=complex):
     psi = branch(np.array(k, float), m, spin)[1][:, None, None, None] * (env * np.exp(1j * ph))[None]; return (psi / np.linalg.norm(psi)).astype(dtype)
 
 if __name__ == '__main__':
-    print('пара 3+1: счёт — %s' % (GPU or 'numpy (CuPy в окружении нет)'), flush=True)
+    print('пара 3+1: счёт — %s' % (GPU or ('numpy (видеокарта отключена: NOGPU)' if os.environ.get('NOGPU') else 'numpy (CuPy в окружении нет)')), flush=True)
     # (1) 1+1: тот же счёт, что collide_31 (L мест на кольце; спин вдоль оси x: правый бежит вправо, левый влево)
     L = int(os.environ.get('L1', '300' if QUICK else '600')); th = 0.34; p_ = 0.3; m = th * p_; k0 = 0.2; sig = L / 15; j = np.arange(L); deep = ((j * TAU) % 1.0) < p_; kk = 2 * np.pi * np.fft.fftfreq(L); KA, KB = np.meshgrid(kk, kk, indexing='ij')
     def kdist(psi): f = np.fft.fft(np.fft.fft(asnp(psi).reshape(4, 4, L, L), axis=2), axis=3); P = (np.abs(f) ** 2).sum((0, 1)); return P / P.sum()
@@ -189,15 +232,25 @@ if __name__ == '__main__':
         for t in range(1, T2 + 1): F.step(t)
         row.append((1 - abs(F.overlap(a, b)) ** 2) / math.sin(g_ / 2) ** 2)
     print('   однородно, первое приближение теории рассеяния (доля вне произведения ∝ sin²(γ/2)): доля/sin²(γ/2) при γ = 0.1, 0.2, π/2 — %.5f %.5f %.5f' % tuple(row), flush=True)
-    # (5) прогон, который целиком не помещается: решётка 25³ × 25³ (целиком — 31 ГБ одинарной точности), блоки 5³ × 5³
-    sh = (N, N, N); kq = 2 * np.pi / N; T5 = 8 if QUICK else int(os.environ.get('T5', '16')); eps = float(os.environ.get('EPS', '1e-7')); GB = 16 * 5 ** 6 * 8 / 2 ** 30; cap = float(os.environ.get('CAPGB', '1.5'))
-    A = packet(sh, (7, 12, 12), (3 * kq, 0, 0), th * f1, 2.0, dtype=np.complex64); B = packet(sh, (17, 12, 12), (-3 * kq, 0, 0), th * f1, 2.0, dtype=np.complex64)
-    S = Sparse(A, B, deep, deep, th, th, gam, 5, eps); tot = (N // 5) ** 6; full_gb = 16 * N ** 6 * 8 / 2 ** 30; nbmax = 0
-    print('(5) решётка %d³ × %d³: пакеты σ = 2 навстречу (k = ±%.3f), поворот на глубоких слоя 1, встреча e^{iπ/2}; порог блока %.0e; целиком — %.0f ГБ, блок — %.1f МБ' % (N, N, 3 * kq, eps, full_gb, GB * 1024), flush=True)
+    # (5) прогон, который целиком не помещается: по умолчанию решётка 25³ × 25³ (аппроксимант 8/5, блоки 5³ × 5³); PQ5=13/8 B5=3 — решётка 39³ × 39³
+    F = S0 = S1 = W = a = b = None
+    if GPU: xp.get_default_memory_pool().free_all_blocks()
+    pq5 = tuple(int(x) for x in os.environ.get('PQ5', '8/5').split('/')); b5 = int(os.environ.get('B5', '5')); sig5 = float(os.environ.get('SIG5', '2.0')); k5 = int(os.environ.get('K5', '3'))
+    if pq5 != (8, 5): w3.p, w3.q = pq5; w3.L = w3.q + w3.p ** 2 / w3.q; w3.AX = w3.axis_points(); WL = w3.World('решётка'); N = WL.N; deep = WL.deep[1].reshape(N, N, N); f1 = deep.mean()
+    sh = (N, N, N); kq = 2 * np.pi / N; T5 = 8 if QUICK else int(os.environ.get('T5', '16')); eps = float(os.environ.get('EPS', '1e-7')); GB = 16 * b5 ** 6 * 8 / 2 ** 30; cap = float(os.environ.get('CAPGB', '1.5'))   # CAPGB — память под блоки поправки, ГБ
+    xa, xb, mid = round(N * 0.28), round(N * 0.68), N // 2
+    A = packet(sh, (xa, mid, mid), (k5 * kq, 0, 0), th * f1, sig5, dtype=np.complex64); B = packet(sh, (xb, mid, mid), (-k5 * kq, 0, 0), th * f1, sig5, dtype=np.complex64)
+    S = Sparse(A, B, deep, deep, th, th, gam, b5, eps, cap=int(cap / GB)); tot = (N // b5) ** 6; full_gb = 16 * N ** 6 * 8 / 2 ** 30; nbmax = 0; nrm = 1.0; drp = 0.0; outp = 0.0; srcn = 0.0
+    print('(5) решётка %d³ × %d³: пакеты σ = %g навстречу (k = ±%.3f, места %d и %d), поворот на глубоких слоя 1, встреча e^{iπ/2}; порог блока %.0e; целиком — %.0f ГБ, блок %d³ × %d³ — %.2f МБ'
+          % (N, N, sig5, k5 * kq, xa, xb, eps, full_gb, b5, b5, GB * 1024), flush=True)
     for t in range(1, T5 + 1):
-        t1 = time.time(); S.step(t); nb = len(S.keys); nbmax = max(nbmax, nb); ov = float(asnp(((xp.abs(S.a) ** 2).sum(0) * (xp.abs(S.b_) ** 2).sum(0)).sum()))
-        print('   шаг %2d: перекрытие пакетов Σρ_Aρ_B = %.2e; блоков поправки %5d из %d (%.4f %%, %.2f ГБ); норма %.8f, отброшено всего %.2e, вне произведения %.5f   %.0f с'
-              % (t, ov, nb, tot, 100 * nb / tot, nb * GB, S.norm(), S.dropped, S.outside(), time.time() - t1), flush=True)
-        if nb * GB > cap: print('   остановлено: поправка заняла больше %.1f ГБ (CAPGB)' % cap, flush=True); break
-    print('   итог: наибольшее число блоков %d — %.4f %% от полного (сжатие ×%.0f); норма %.8f при отброшенном %.2e' % (nbmax, 100 * nbmax / tot, tot / max(nbmax, 1), S.norm(), S.dropped), flush=True)
+        t1 = time.time()
+        try: S.step(t)
+        except MemoryError as er: print('   остановлено на шаге %d: %s (CAPGB = %g ГБ)' % (t, er, cap), flush=True); break
+        nb = len(S.keys); nbmax = max(nbmax, nb); ov = float(asnp(((xp.abs(S.a) ** 2).sum(0) * (xp.abs(S.b_) ** 2).sum(0)).sum())); nrm, outp, far = S.stats(); drp = S.dropped; srcn = S.born[0]; age = t - S.born[1] / S.born[0] if S.born[0] > 0 else 0.0
+        print('   шаг %2d: перекрытие пакетов Σρ_Aρ_B = %.2e; блоков поправки %6d из %d (%.4f %%, %.2f ГБ); норма %.8f, отброшено всего %.2e, вне произведения %.5f, дальность пары в поправке %.1f при среднем возрасте %.1f   %.1f с'
+              % (t, ov, nb, tot, 100 * nb / tot, nb * GB, nrm, drp, outp, far, age, time.time() - t1), flush=True)
+    assert S.data.dtype == np.complex64
+    print('   итог: наибольшее число блоков %d — %.4f %% от полного (сжатие ×%.0f); норма %.8f при отброшенном %.2e; вне произведения %.5f при сумме норм источника за прогон %.5f'
+          % (nbmax, 100 * nbmax / tot, tot / max(nbmax, 1), nrm, drp, outp, srcn), flush=True)
     print('пара 3+1: готово   %.0f с' % (time.time() - T0))
