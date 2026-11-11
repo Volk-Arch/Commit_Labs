@@ -32,6 +32,6 @@ for spec in (0, 1):
         row = []
         for d in (1, 2, 3, 5, 8):
             sh = shifts(nax, d); u_, d_ = rate('верх', spec, sh, k), rate('низ', spec, sh, k)
-            r = np.log(d_ / u_) / np.log(tau) / k; row.append('%.2f' % ((r) / 2))
+            r = np.log(d_ / u_) / np.log(tau) / k if u_ > 0 else np.inf; row.append('%.2f' % ((r) / 2))
         print('   %-16s цена зрителя на состояние при d = 1, 2, 3, 5, 8: %s' % (nm, ' '.join(row)))
 print('дальность вакуума: готово')
