@@ -29,6 +29,7 @@ MR, Mst, xst = B7.chain(B7.SETS['D'])
 G_ = [('SU', 4), ('SU', 2), ('SU', 2)]; F_ = [(3, ['F', 'F', '1']), (3, ['F', '1', 'F'])]; S_ = [(Fr(1, 2), ['1', 'F', 'F'])] + [(1, B7.R[f]) for f in B7.SETS['D']]
 bPS, BPS = coeffs(G_, F_, S_)
 def a4run(M): return B2.run(np.array(xst), math.log(Mst / B2.MZ), math.log(M / B2.MZ), bPS, BPS)[0]
+def aLrun(M): return B2.run(np.array(xst), math.log(Mst / B2.MZ), math.log(M / B2.MZ), bPS, BPS)[1]      # слабая связь того же бега
 CACHE = os.path.join(_D, '..', '..', 'work', 'adcolor_tower.npz')
 if os.path.exists(CACHE) and not os.environ.get('FRESH'):
     z_ = np.load(CACHE); lam, chi, P8 = z_['lam'], z_['chi'], z_['P8'].astype(float); d = 8
@@ -104,6 +105,7 @@ for nm, kw in (('склейка MUR = kk (по умолчанию)', {}), ('ск
                ('жёсткость конуса × 1.2', dict(cs=1.2)), ('жёсткость конуса × 0.8', dict(cs=0.8)), ('бег: α₄⁻¹ + 3', dict(run=lambda M: a4run(M) + 3)), ('бег: α₄⁻¹ − 3', dict(run=lambda M: a4run(M) - 3))):
     gr = mk(**kw)[1]; a_, l_, q_ = gr(P), gr(Wl), gr(Wq)
     print('   %-32s %s (%.3e)' % (nm + ':', 'решения нет' if l_ is None or q_ is None else '%.4f' % (l_[3] / q_[3]), a_[3]))
+gL = mk(run=aLrun)[1]; print('   с какой связью бега сверять (в §205 — α₄⁻¹ = %.2f на зерне; слабая α_L⁻¹ = %.2f): обе группы с α_L — %.4f; бесцветные с α_L, цветные с α₄ — %.4f' % (a4run(M0), aLrun(M0), gL(Wl)[3] / gL(Wq)[3], gL(Wl)[3] / gq[3]))
 print('зерно как функция доли компонент k (башня × k и в α, и в G): ' + '; '.join('k = %.3f — ×%.4f' % (k, grain(P, k, k)[3] / M0) for k in (0.75, 0.5, 0.25, 0.125)))
 al = s0 * al0; mu = lam[None, :] * al[:, None]; pim = (P * piD(np.maximum(mu, MURKK))).sum(0); Pp = (1 + chi) / 2
 print('для сверки с §205: α_L⁻¹/α_R⁻¹ = %.6f (левые и правые — та же симметрия, Γ₇ → −Γ₇)' % ((Pp * pim).sum() / ((1 - Pp) * pim).sum()))
