@@ -20,3 +20,18 @@ for nm, Dk in (('верх', 12), ('низ, лептоны', 8), ('ν^cν^c (ва
     print('   %-16s D = %2d: n = %s' % (nm, Dk, ', '.join('%.1f (j = %d)' % (n0 - Dk * j, j) for j in range(6) if n0 - Dk * j > -1)))
 print('   вакуумная пара на n = 20 ⇔ j = 4 её лестницы; n₀ / D_вакуума = %.2f; n₀ / 10 (объём окна, среднее D) = %.2f' % (n0 / 20, n0 / 10))
 print('нейтрино и масштаб: готово')
+# §324: бег оператора Вайнберга от M_R до M_Z (одна петля СМ, V = λ(H†H)², m_h = 125.25): κ(M_Z)/κ(M_R); где тогда должна стоять пара вакуума
+from scipy.integrate import solve_ivp
+rhs0, y0, MZ = g['rhs'], g['y0'], g['MZ']; lam0 = 0.5 * (125.25 / 246.22) ** 2
+def rk(t, Y):
+    y = Y[:12]; lam = Y[12]; d = list(rhs0(t, y)); k = 1 / (16 * np.pi ** 2); g1, g2, g3 = y[:3]; gp2 = 3 / 5 * g1 ** 2; yt = y[5]
+    T = 3 * (y[3:6] ** 2).sum() + 3 * (y[6:9] ** 2).sum() + (y[9:12] ** 2).sum()
+    return d + [k * (24 * lam ** 2 - 6 * yt ** 4 + 12 * lam * yt ** 2 - 3 * lam * (3 * g2 ** 2 + gp2) + 3 / 8 * (2 * g2 ** 4 + (g2 ** 2 + gp2) ** 2)), k * (-3 * g2 ** 2 + 4 * lam + 2 * T)]
+def m3run(MR):
+    s = solve_ivp(rk, (0, np.log(MR / MZ)), list(y0) + [lam0, 0.0], rtol=1e-9, atol=1e-12); return masses(MR)['t'] ** 2 / MR * 1e9 * np.exp(-s.y[13, -1]), np.exp(-s.y[13, -1])
+for Mg in (4.8e17, 6.5e17):
+    m3, r = m3run(Mg * tau ** -20); print('бег до M_Z: зерно %.1e — κ(M_Z)/κ(M_R) = %.3f, m₃ = %.3f эВ, лишний множитель %.2f (τ² = %.3f)' % (Mg, r, m3, m3 / 0.0501, tau ** 2))
+from scipy.optimize import brentq
+for Mg in (4.8e17, 6.5e17):
+    l = brentq(lambda l: np.log(m3run(10 ** l)[0] / 0.0501), 13, 15.5); print('   с бегом m₃ = 0.050 эВ при M_R = 10^%.2f = M_зерна·τ^-%.2f' % (l, lt(Mg / 10 ** l)))
+print('бег нейтрино: готово')
