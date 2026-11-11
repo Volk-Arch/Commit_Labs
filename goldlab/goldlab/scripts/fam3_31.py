@@ -17,8 +17,8 @@ lab = np.array([tix[t] for t in typ]); nt = len(types); Nt = np.bincount(lab, mi
 rk = lambda k, R2x=R2: R2x * tau ** (-2 * k); Nk = np.array([Nt[t2 < rk(k)].sum() for k in range(4)])
 G6 = [np.array(g, complex) for g in gammas(6)[0]]
 
-def _density(ls):
-    """плотность нулей (сумма по 8 нулям и спинору, /8) на метках мира ls; малый мир — плотная матрица, большой — по 64 секторам поворотов на 90° в трёх плоскостях"""
+def thin_H(ls):
+    """оператор §192 на метках ls: H = Σ_a Γ_a ⊗ iD_a — нити по осям в метках мира, синк-производная по номеру"""
     m = len(ls); pos = {int(l): i for i, l in enumerate(ls)}; key = {tuple(I[l]): int(l) for l in ls}; rows, cols, vals = [], [], []
     for a in range(6):
         seen = set()
@@ -31,41 +31,49 @@ def _density(ls):
                     if x == z: continue
                     blk = 1j * (-1) ** (x - z) / (x - z) * G6[a]; nz = np.nonzero(np.abs(blk) > 1e-14)
                     rows.append(pos[p] * d + nz[0]); cols.append(pos[q] * d + nz[1]); vals.append(blk[nz])
-    H = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(m * d, m * d)); H = ((H + H.conj().T) / 2).tocsr()
+    H = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(m * d, m * d)); return ((H + H.conj().T) / 2).tocsr()
+
+def sectors(ls, H):
+    """базис секторов поворотов на 90° в трёх плоскостях (метки мира × спинор): {(k₁, k₂, k₃): разреженная матрица базиса сектора}"""
+    m = len(ls); pos = {int(l): i for i, l in enumerate(ls)}; keyY = {tuple(np.round(v, 9)): i for i, v in enumerate(Yw)}
+    def rot(j): Zc = Yw.copy(); Zc[:, 2 * j], Zc[:, 2 * j + 1] = -Yw[:, 2 * j + 1], Yw[:, 2 * j]; return np.array([keyY[tuple(np.round(v, 9))] for v in Zc])
+    maps = [np.array([pos[int(r[int(l)])] for l in ls]) for r in (rot(0), rot(1), rot(2))]; SS = []; rng = np.random.default_rng(3); x = rng.normal(size=m * d) + 1j * rng.normal(size=m * d); Hx = H @ x
+    for j in range(3):                                                                    # спинорная часть поворота: знак, при котором поворот коммутирует с H
+        best = None
+        for sg in (1, -1):
+            S = (np.eye(d) + sg * G6[2 * j] @ G6[2 * j + 1]) / np.sqrt(2); Rm = sp.kron(sp.csr_matrix((np.ones(m), (maps[j], np.arange(m))), shape=(m, m)), sp.csr_matrix(S)).tocsr()
+            cm = np.linalg.norm(Rm @ Hx - H @ (Rm @ x)) / np.linalg.norm(Hx)
+            if best is None or cm < best[0]: best = (cm, S)
+        assert best[0] < 1e-8; SS.append(best[1])
+    seen = np.zeros(m, bool); cf = np.random.default_rng(11).normal(size=3) + 1j * np.random.default_rng(12).normal(size=3); colv = {}
+    for i in range(m):
+        if seen[i]: continue
+        orb = {i}; fr = [i]
+        while fr:
+            q = fr.pop()
+            for mp in maps:
+                if int(mp[q]) not in orb: orb.add(int(mp[q])); fr.append(int(mp[q]))
+        orb = sorted(orb); seen[orb] = True; po = {e_: q for q, e_ in enumerate(orb)}; Rl = []
+        for j in range(3):
+            Pm = np.zeros((len(orb), len(orb))); Pm[[po[int(maps[j][e_])] for e_ in orb], range(len(orb))] = 1.0; Rl.append(np.kron(Pm, SS[j]))
+        ev, U = la.eig(sum(cf[j] * Rl[j] for j in range(3))); grp = {}
+        for q in range(U.shape[1]):
+            u = U[:, q]; kk = tuple(int(np.round(np.angle(u.conj() @ Rl[j] @ u / (u.conj() @ u)) / (np.pi / 4))) % 8 for j in range(3)); grp.setdefault(kk, []).append(u)
+        idx = (np.array(orb)[:, None] * d + np.arange(d)[None, :]).ravel()
+        for kk, us in grp.items():
+            Qo, Ro = np.linalg.qr(np.array(us).T)
+            for q in range(int((np.abs(np.diag(Ro)) > 1e-9).sum())): colv.setdefault(kk, []).append((idx, Qo[:, q]))
+    return {kk: sp.csr_matrix((np.concatenate([x_[1] for x_ in lst]), (np.concatenate([x_[0] for x_ in lst]), np.concatenate([np.full(len(x_[0]), ci) for ci, x_ in enumerate(lst)]))), shape=(m * d, len(lst)))
+            for kk, lst in colv.items()}
+
+def _density(ls):
+    """плотность нулей (сумма по 8 нулям и спинору, /8) на метках мира ls; малый мир — плотная матрица, большой — по секторам поворотов"""
+    m = len(ls); H = thin_H(ls)
     if m * d <= 4000:
-        e, U = la.eigh(H.toarray()); z = np.abs(e) < 1e-8; Z = U[:, z]; blocks = [Z]
+        e, U = la.eigh(H.toarray()); blocks = [U[:, np.abs(e) < 1e-8]]
     else:
-        keyY = {tuple(np.round(v, 9)): i for i, v in enumerate(Yw)}
-        def rot(j): Zc = Yw.copy(); Zc[:, 2 * j], Zc[:, 2 * j + 1] = -Yw[:, 2 * j + 1], Yw[:, 2 * j]; return np.array([keyY[tuple(np.round(v, 9))] for v in Zc])
-        maps = [np.array([pos[int(r[int(l)])] for l in ls]) for r in (rot(0), rot(1), rot(2))]; SS = []; rng = np.random.default_rng(3); x = rng.normal(size=m * d) + 1j * rng.normal(size=m * d); Hx = H @ x
-        for j in range(3):                                                                    # спинорная часть поворота: знак, при котором поворот коммутирует с H
-            best = None
-            for sg in (1, -1):
-                S = (np.eye(d) + sg * G6[2 * j] @ G6[2 * j + 1]) / np.sqrt(2); Rm = sp.kron(sp.csr_matrix((np.ones(m), (maps[j], np.arange(m))), shape=(m, m)), sp.csr_matrix(S)).tocsr()
-                cm = np.linalg.norm(Rm @ Hx - H @ (Rm @ x)) / np.linalg.norm(Hx)
-                if best is None or cm < best[0]: best = (cm, S)
-            assert best[0] < 1e-8; SS.append(best[1])
-        seen = np.zeros(m, bool); cf = np.random.default_rng(11).normal(size=3) + 1j * np.random.default_rng(12).normal(size=3); colv = {}
-        for i in range(m):
-            if seen[i]: continue
-            orb = {i}; fr = [i]
-            while fr:
-                q = fr.pop()
-                for mp in maps:
-                    if int(mp[q]) not in orb: orb.add(int(mp[q])); fr.append(int(mp[q]))
-            orb = sorted(orb); seen[orb] = True; po = {e_: q for q, e_ in enumerate(orb)}; Rl = []
-            for j in range(3):
-                Pm = np.zeros((len(orb), len(orb))); Pm[[po[int(maps[j][e_])] for e_ in orb], range(len(orb))] = 1.0; Rl.append(np.kron(Pm, SS[j]))
-            ev, U = la.eig(sum(cf[j] * Rl[j] for j in range(3))); grp = {}
-            for q in range(U.shape[1]):
-                u = U[:, q]; kk = tuple(int(np.round(np.angle(u.conj() @ Rl[j] @ u / (u.conj() @ u)) / (np.pi / 4))) % 8 for j in range(3)); grp.setdefault(kk, []).append(u)
-            idx = (np.array(orb)[:, None] * d + np.arange(d)[None, :]).ravel()
-            for kk, us in grp.items():
-                Qo, Ro = np.linalg.qr(np.array(us).T)
-                for q in range(int((np.abs(np.diag(Ro)) > 1e-9).sum())): colv.setdefault(kk, []).append((idx, Qo[:, q]))
         blocks = []
-        for kk, lst in colv.items():
-            B = sp.csr_matrix((np.concatenate([x_[1] for x_ in lst]), (np.concatenate([x_[0] for x_ in lst]), np.concatenate([np.full(len(x_[0]), ci) for ci, x_ in enumerate(lst)]))), shape=(m * d, len(lst)))
+        for kk, B in sectors(ls, H).items():
             Hs = (B.conj().T @ (H @ B)).toarray(); e, U = la.eigh((Hs + Hs.conj().T) / 2); z = np.abs(e) < 1e-8
             if z.any(): blocks.append(np.asarray(B @ U[:, z]))
     Z = np.concatenate(blocks, 1).reshape(m, d, -1); assert Z.shape[2] == 8, 'нулей %d' % Z.shape[2]
