@@ -204,8 +204,10 @@ textarea{width:100%;min-height:54px;font:400 12px var(--mono);background:var(--b
         <div class="row"><label for="k-sym">Кто сталкивается</label><select id="k-sym"><option value="dist">различимые частицы</option><option value="bos">одинаковые бозоны</option><option value="fer">одинаковые фермионы</option></select></div>
         <h3>Встреча</h3>
         <div class="row"><label for="k-g">Фаза при встрече на одном событии γ = <span id="k-g-v"></span></label><input type="range" id="k-g" min="0" max="3.1416" step="0.01" value="1.5708"></div>
+        <div class="row"><label for="k-kap">Притяжение из порядка κ = <span id="k-kap-v"></span> (закон поля 1+1: линейное, мгновенно)</label><input type="range" id="k-kap" min="0" max="0.003" step="0.0001" value="0"></div>
+        <div class="row"><label for="k-start">Начало</label><select id="k-start"><option value="meet">навстречу друг другу</option><option value="pair">пара в покое в одном месте (связанная, если κ > 0)</option></select></div>
         <div class="row"><label for="k-L">Длина куска</label><select id="k-L"><option value="256">256 событий — быстро</option><option value="400">400 — точнее</option><option value="600">600 — как опыт collide_31</option></select></div>
-        <div class="row"><button class="b primary" id="k-go">Столкнуть</button><button class="b" id="k-ref">Как в опыте</button></div>
+        <div class="row"><button class="b primary" id="k-go">Столкнуть</button><button class="b" id="k-ref">Как в опыте</button><button class="b" id="k-pair">Связанная пара</button></div>
       </div>
       <div class="stage">
         <div class="canvasbox" style="aspect-ratio:4/3"><canvas id="k-cv"></canvas><div class="legend" id="k-leg"></div></div>
@@ -214,6 +216,7 @@ textarea{width:100%;min-height:54px;font:400 12px var(--mono);background:var(--b
         <p class="note">Простыми словами: частица — цепочка событий по свету; на глубоком событии кристалла она поворачивает (это и есть масса). Две частицы летят навстречу;
         встретившись на одном событии, они получают фазу γ — это всё взаимодействие. В однородной среде сохраняются и энергия, и импульс, поэтому исходов два: прошли или отразились.
         На кристалле среда неоднородна, импульс размазывается — это рассеяние на самом кристалле (оно есть и у одной частицы). Пара с импульсами π − k — «удвоитель» дискретного шага, считается отдельно.
+        Притяжение κ — закон поля, который даёт сам порядок в 1+1 (линейный, field11), приложенный мгновенно; кнопка «Связанная пара» ставит обе частицы в покое в одно место — с притяжением они держатся на расстоянии точной задачи, без него расползаются (§359, §362).
         Сверху вниз — время, по горизонтали — место; золото — частица A, фиолет — B. Внизу — распределение импульса до (тонко) и после.</p>
       </div>
     </div>
@@ -628,20 +631,20 @@ const ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function spinor(k,m){const c=Math.cos(m),s=Math.sin(m),E=Math.acos(Math.max(-1,Math.min(1,c*Math.cos(k))));const lr=Math.cos(E),li=-Math.sin(E);
   const v0r=s*Math.sin(k),v0i=s*Math.cos(k),v1r=c*Math.cos(-k)-lr,v1i=c*Math.sin(-k)-li;
   const n=Math.hypot(v0r,v0i,v1r,v1i)||1;return [v0r/n,v0i/n,v1r/n,v1i/n];}
-const K={};K.build=function(){const L=+$('k-L').value,med=$('k-med').value,tA=+$('k-tA').value,tB=+$('k-tB').value,kA=+$('k-kA').value,kB=-(+$('k-kB').value),g=+$('k-g').value,sym=$('k-sym').value;
+const K={};K.build=function(){const L=+$('k-L').value,med=$('k-med').value,tA=+$('k-tA').value,tB=+$('k-tB').value,kA=+$('k-kA').value,kB=-(+$('k-kB').value),g=+$('k-g').value,sym=$('k-sym').value,kap=+$('k-kap').value,start=$('k-start').value;
   const deep=new Uint8Array(L);for(let j=0;j<L;j++)deep[j]=((j*TAU)%1)<P?1:0;let rnd=deep;if(med==='random'){let a=12345;const R=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
     const nd=deep.reduce((x,y)=>x+y,0),idx=[...Array(L).keys()];for(let i=L-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}rnd=new Uint8Array(L);for(let i=0;i<nd;i++)rnd[idx[i]]=1;}
   const th=(t)=>{const a=new Float64Array(L);for(let j=0;j<L;j++)a[j]=med==='uniform'?t*P:(rnd[j]?t:0);return a;};
   const same=sym!=='dist',thA=th(tA),thB=same?thA:th(tB),mA=tA*P,mB=same?mA:tB*P;
-  const sig=L/15,N=4*L*L,re=new Float64Array(N),im=new Float64Array(N);
+  const pairStart=start==='pair',sig=pairStart?Math.max(8,L/17):L/15,N=4*L*L,re=new Float64Array(N),im=new Float64Array(N);
   const pk=(x0,k,m)=>{const sp=spinor(k,m),a=[];for(let c=0;c<2;c++){const r=new Float64Array(L),i_=new Float64Array(L);for(let x=0;x<L;x++){const e=Math.exp(-((x-x0)**2)/(2*sig*sig)),ph=k*x,cr=e*Math.cos(ph),ci=e*Math.sin(ph),sr=sp[2*c],si=sp[2*c+1];r[x]=cr*sr-ci*si;i_[x]=cr*si+ci*sr;}a.push([r,i_]);}
     let n=0;for(const [r,i_] of a)for(let x=0;x<L;x++)n+=r[x]**2+i_[x]**2;n=Math.sqrt(n);for(const [r,i_] of a)for(let x=0;x<L;x++){r[x]/=n;i_[x]/=n;}return a;};
-  const A=pk(Math.round(L/4),kA,mA),B=pk(Math.round(3*L/4),kB,same?mA:mB);const id=(ca,xa,cb,xb)=>((ca*L+xa)*2+cb)*L+xb;
+  const A=pairStart?pk(Math.round(L/2),0,mA):pk(Math.round(L/4),kA,mA),B=pairStart?pk(Math.round(L/2),0,same?mA:mB):pk(Math.round(3*L/4),kB,same?mA:mB);const id=(ca,xa,cb,xb)=>((ca*L+xa)*2+cb)*L+xb;
   for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++){const ar=A[ca][0][xa],ai=A[ca][1][xa];if(Math.abs(ar)+Math.abs(ai)<1e-14)continue;for(let cb=0;cb<2;cb++)for(let xb=0;xb<L;xb++){const br=B[cb][0][xb],bi=B[cb][1][xb],o=id(ca,xa,cb,xb);re[o]=ar*br-ai*bi;im[o]=ar*bi+ai*br;}}
   if(same){const sg=sym==='bos'?1:-1,r2=Float64Array.from(re),i2=Float64Array.from(im);for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++)for(let cb=0;cb<2;cb++)for(let xb=0;xb<L;xb++){const o=id(ca,xa,cb,xb),q=id(cb,xb,ca,xa);re[o]=r2[o]+sg*r2[q];im[o]=i2[o]+sg*i2[q];}
     let n=0;for(let i=0;i<N;i++)n+=re[i]**2+im[i]**2;n=Math.sqrt(n);for(let i=0;i<N;i++){re[i]/=n;im[i]/=n;}}
   const vA=kA/Math.hypot(kA,mA),vB=Math.abs(kB)/Math.hypot(kB,mB);
-  this.s={L,re,im,tmp:new Float64Array(2*L),tmq:new Float64Array(2*L),cA:thA.map(Math.cos),sA:thA.map(Math.sin),cB:thB.map(Math.cos),sB:thB.map(Math.sin),eg:[Math.cos(g),Math.sin(g)],t:0,steps:Math.floor(0.5*L/((vA+vB)/2)),
+  this.s={L,re,im,tmp:new Float64Array(2*L),tmq:new Float64Array(2*L),cA:thA.map(Math.cos),sA:thA.map(Math.sin),cB:thB.map(Math.cos),sB:thB.map(Math.sin),eg:[Math.cos(g),Math.sin(g)],t:0,steps:pairStart?Math.round(2.5*L):Math.floor(0.5*L/((vA+vB)/2)),kap,pairStart,sepT:[],ph:(()=>{const c=new Float64Array(L*L),s_=new Float64Array(L*L);for(let a=0;a<L;a++)for(let b=0;b<L;b++){const d=Math.abs(((a-b)%L+L+L/2)%L-L/2);c[a*L+b]=Math.cos(kap*d);s_[a*L+b]=-Math.sin(kap*d);}return [c,s_];})(),
     kA,kB,mA,mB,sig,same,sym,med,rows:[],P0:null};this.s.P0=this.kdist();this.s.rows.push(this.marg());};
 /* шаг одной частицы по оси с шагом stride: поворот (cos θ, −i sin θ) и сдвиг: хиральность 0 → вправо, 1 → влево */
 K.walkAxis=function(off0,off1,stride,c,s){const S=this.s,L=S.L,re=S.re,im=S.im,nr=S.tmp,ni=S.tmq;
@@ -652,8 +655,10 @@ K.step=function(){const S=this.s,L=S.L,re=S.re,im=S.im;
   for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++){const base=(ca*L+xa)*2*L;this.walkAxis(base,base+L,1,S.cB,S.sB);}         // частица B: по второму индексу
   for(let cb=0;cb<2;cb++)for(let xb=0;xb<L;xb++){const base=cb*L+xb;this.walkAxis(base,base+L*2*L,2*L,S.cA,S.sA);}            // частица A: по первому индексу
   const [gc,gs]=S.eg;for(let x=0;x<L;x++)for(let ca=0;ca<2;ca++)for(let cb=0;cb<2;cb++){const o=((ca*L+x)*2+cb)*L+x,a=re[o],b=im[o];re[o]=a*gc-b*gs;im[o]=a*gs+b*gc;}   // встреча на одном событии
+  if(S.kap>0){const [pc,ps]=S.ph;for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++)for(let cb=0;cb<2;cb++){const base=((ca*L+xa)*2+cb)*L,r0=xa*L;for(let xb=0;xb<L;xb++){const o=base+xb,a=re[o],b=im[o],c=pc[r0+xb],d=ps[r0+xb];re[o]=a*c-b*d;im[o]=a*d+b*c;}}}   // притяжение из порядка: e^{−iκ|x_A − x_B|}
   S.t++;};
 K.marg=function(){const S=this.s,L=S.L,a=new Float64Array(L),b=new Float64Array(L);for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++)for(let cb=0;cb<2;cb++){const base=((ca*L+xa)*2+cb)*L;for(let xb=0;xb<L;xb++){const p=S.re[base+xb]**2+S.im[base+xb]**2;a[xa]+=p;b[xb]+=p;}}return [a,b];};
+K.sep=function(){const S=this.s,L=S.L;let w=0,n=0;for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++)for(let cb=0;cb<2;cb++){const base=((ca*L+xa)*2+cb)*L;for(let xb=0;xb<L;xb++){const q=S.re[base+xb]**2+S.im[base+xb]**2,d=Math.abs(((xa-xb)%L+L+L/2)%L-L/2);w+=q*d;n+=q;}}return w/n;};
 K.kdist=function(){const S=this.s,L=S.L,Pk=new Float64Array(L*L),r=new Float64Array(L),i=new Float64Array(L);
   for(let ca=0;ca<2;ca++)for(let cb=0;cb<2;cb++){const Fr=new Float64Array(L*L),Fi=new Float64Array(L*L);
     for(let xa=0;xa<L;xa++){const base=((ca*L+xa)*2+cb)*L;for(let xb=0;xb<L;xb++){r[xb]=S.re[base+xb];i[xb]=S.im[base+xb];}dft(r,i);Fr.set(r,xa*L);Fi.set(i,xa*L);}
@@ -681,17 +686,19 @@ K.draw=function(final){const S=this.s;if(!S)return;const cv=$('k-cv'),[W,H,d]=fi
   let ym=1e-12;for(const [a] of ser)for(const v of a)ym=Math.max(ym,v);const pl=8*d,pb=20*d;c2.font=`${11*d}px "IBM Plex Mono", monospace`;c2.fillStyle=css('--muted');c2.fillText('импульс: −π … 0 … π',pl,h2-6*d);
   c2.strokeStyle=css('--line');c2.lineWidth=1;c2.beginPath();c2.moveTo(w2/2,4*d);c2.lineTo(w2/2,h2-pb);c2.stroke();
   for(const [a,col,al] of ser){c2.strokeStyle=col;c2.globalAlpha=al;c2.lineWidth=(al<1?1:2)*d;c2.beginPath();for(let q=0;q<L;q++){const x=pl+q/(L-1)*(w2-2*pl),y=h2-pb-a[q]/ym*(h2-pb-8*d);q?c2.lineTo(x,y):c2.moveTo(x,y);}c2.stroke();}c2.globalAlpha=1;
-  const rows2=[['масса A / B (m = θ·p)',`${S.mA.toFixed(3)} / ${S.mB.toFixed(3)}`],['импульсы до',`${S.kA.toFixed(2)} / ${S.kB.toFixed(2)}`]];
-  if(final){const r=final;rows2.push([S.same?'разлетелись упруго (одинаковые: «прошли» = «отразились»)':'прошли сквозь',r.pass.toFixed(3)]);if(!S.same)rows2.push(['отразились (упруго: '+r.ra.toFixed(2)+' / '+r.rb.toFixed(2)+')',r.refl.toFixed(3)]);
-    rows2.push(['удвоитель шага (π − k)',r.dbl.toFixed(3)],['прочее (импульс размазан)',r.other.toFixed(3)],['разброс полного импульса: до → после',`${r.Kw0.toFixed(4)} → ${r.Kw1.toFixed(4)}`]);
-    rows2.push(['что видно',S.med==='uniform'?'однородно: только «прошли» и «отразились» — импульс и энергия сохраняются':'кристалл неоднороден: часть импульса уходит кристаллу (брэгговское рассеяние, есть и без встречи)']);}
+  const rows2=[['масса A / B (m = θ·p)',`${S.mA.toFixed(3)} / ${S.mB.toFixed(3)}`],['импульсы до',S.pairStart?'0 / 0 (пара в покое)':`${S.kA.toFixed(2)} / ${S.kB.toFixed(2)}`]];
+  if(final){const r=final;if(!S.pairStart){rows2.push([S.same?'разлетелись упруго (одинаковые: «прошли» = «отразились»)':'прошли сквозь',r.pass.toFixed(3)]);if(!S.same)rows2.push(['отразились (упруго: '+r.ra.toFixed(2)+' / '+r.rb.toFixed(2)+')',r.refl.toFixed(3)]);
+    rows2.push(['удвоитель шага (π − k)',r.dbl.toFixed(3)],['прочее (импульс размазан)',r.other.toFixed(3)],['разброс полного импульса: до → после',`${r.Kw0.toFixed(4)} → ${r.Kw1.toFixed(4)}`]);}
+    if(S.sepT.length){const h=S.sepT.slice(Math.floor(S.sepT.length/2)),mean=h.reduce((a,b)=>a+b,0)/h.length,sz=S.kap>0?Math.pow(2*(S.mA/2)*S.kap,-1/3):NaN;
+      rows2.push(['разлёт пары ⟨|x_A − x_B|⟩, вторая половина',mean.toFixed(1)+' шага'+(S.kap>0?' (размер связанной пары точной задачи '+sz.toFixed(1)+')':' (без притяжения — расползается)')]);}
+    if(!S.pairStart)rows2.push(['что видно',S.med==='uniform'?'однородно: только «прошли» и «отразились» — импульс и энергия сохраняются':'кристалл неоднороден: часть импульса уходит кристаллу (брэгговское рассеяние, есть и без встречи)']);}
   $('k-out').innerHTML=rows2.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');};
 K.run=function(){if(this.timer){cancelAnimationFrame(this.timer);this.timer=null;}$('k-go').disabled=true;$('k-out').innerHTML='<dt>…</dt><dd>собираю пакеты</dd>';
-  setTimeout(()=>{this.build();const S=this.s;S.P1=null;const loop=()=>{const t0=performance.now();while(S.t<S.steps&&performance.now()-t0<40){this.step();if(S.t%2===0)S.rows.push(this.marg());}this.draw(null);
+  setTimeout(()=>{this.build();const S=this.s;S.P1=null;const loop=()=>{const t0=performance.now();while(S.t<S.steps&&performance.now()-t0<40){this.step();if(S.t%2===0){S.rows.push(this.marg());if(S.t%8===0)S.sepT.push(this.sep());}}this.draw(null);
     if(S.t<S.steps)this.timer=requestAnimationFrame(loop);else{this.timer=null;S.P1=this.kdist();const r=this.report(S.P1);this.draw(r);$('k-go').disabled=false;window.COLLIDER_LAST=r;}};loop();},20);};
 const lab=()=>{$('k-tA-v').textContent=(+$('k-tA').value).toFixed(2);$('k-tB-v').textContent=(+$('k-tB').value).toFixed(2);$('k-mA').textContent=(+$('k-tA').value*P).toFixed(3);$('k-mB').textContent=(+$('k-tB').value*P).toFixed(3);
-  $('k-kA-v').textContent=(+$('k-kA').value).toFixed(2);$('k-kB-v').textContent=(-$('k-kB').value).toFixed(2);$('k-g-v').textContent=(+$('k-g').value).toFixed(2);$('k-tB').disabled=$('k-sym').value!=='dist';};
-['k-tA','k-tB','k-kA','k-kB','k-g','k-sym'].forEach(i=>$(i).addEventListener('input',lab));lab();
-$('k-go').addEventListener('click',()=>K.run());$('k-ref').addEventListener('click',()=>{$('k-med').value='crystal';$('k-tA').value=0.34;$('k-tB').value=0.34;$('k-kA').value=0.2;$('k-kB').value=0.2;$('k-g').value=1.5708;$('k-sym').value='dist';$('k-L').value='600';lab();K.run();});
+  $('k-kA-v').textContent=(+$('k-kA').value).toFixed(2);$('k-kB-v').textContent=(-$('k-kB').value).toFixed(2);$('k-g-v').textContent=(+$('k-g').value).toFixed(2);$('k-kap-v').textContent=(+$('k-kap').value).toFixed(4);$('k-tB').disabled=$('k-sym').value!=='dist';};
+['k-tA','k-tB','k-kA','k-kB','k-g','k-sym','k-kap'].forEach(i=>$(i).addEventListener('input',lab));lab();
+$('k-go').addEventListener('click',()=>K.run());$('k-pair').addEventListener('click',()=>{$('k-start').value='pair';$('k-kap').value=0.002;$('k-g').value=0;$('k-L').value='256';$('k-sym').value='dist';lab();K.run();});$('k-ref').addEventListener('click',()=>{$('k-med').value='crystal';$('k-tA').value=0.34;$('k-tB').value=0.34;$('k-kA').value=0.2;$('k-kB').value=0.2;$('k-g').value=1.5708;$('k-sym').value='dist';$('k-L').value='600';lab();K.run();});
 window.addEventListener('resize',()=>K.draw(K.s&&K.s.P1?K.report(K.s.P1):null));window.COLLIDER=K;})();
 </script>
