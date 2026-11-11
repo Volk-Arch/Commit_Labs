@@ -346,7 +346,9 @@ def build_page(out, scenes=None, boot=''):
     here = os.path.dirname(os.path.abspath(__file__)); tpl = open(os.path.join(here, 'sandbox_page.html'), encoding='utf-8').read()
     scenes = scenes or os.path.join(here, '..', 'work', 'scenes.json'); data = open(scenes, encoding='utf-8').read() if os.path.exists(scenes) else '[]'
     cf = os.path.join(here, '..', 'work', 'couplings.json'); coup = open(cf, encoding='utf-8').read() if os.path.exists(cf) else 'null'     # прибор связей (ctable31)
-    html = tpl.replace('/*SCENES*/', data).replace('/*BOOT*/', boot).replace('/*COUPLINGS*/null', coup)
+    sf = os.path.join(here, '..', 'work', 'strings.json'); strs = open(sf, encoding='utf-8').read() if os.path.exists(sf) else 'null'       # струна и её разрыв (strpage_31)
+    sf = os.path.join(here, '..', 'work', 'strings.json'); strs = open(sf, encoding='utf-8').read() if os.path.exists(sf) else 'null'       # струна и её разрыв (strpage_31)
+    html = tpl.replace('/*SCENES*/', data).replace('/*BOOT*/', boot).replace('/*COUPLINGS*/null', coup).replace('/*STRINGS*/null', strs).replace('/*STRINGS*/null', strs)
     if out is None: return html
     open(out, 'w', encoding='utf-8').write(html); return out
 
