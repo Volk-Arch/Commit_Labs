@@ -1,6 +1,6 @@
 """Данные для панели «Струна и её разрыв» на странице песочницы (§364, §367): work/strings.json.
 U(1) — модель Швингера полным счётом (`schwed_31`, N = 20, ā = 0.6, m/g = 0.3): V(d) и заряд моря по узлам для каждого d; SU(2), SU(3) — цвет полным счётом (`qcd11_31`):
-V(d), ⟨Q_q·Q_q̄⟩, ⟨Q_q·Q_рядом⟩ и профиль ⟨Q_q·Q_k⟩. Масса Швингера — таблица прогона §364 (DMRG до N = 64, `schwmps_31`). Готовые данные цвета можно подать: QCD_JSON=путь."""
+V(d), ⟨Q_q·Q_q̄⟩, ⟨Q_q·Q_рядом⟩ и профиль ⟨Q_q·Q_k⟩. Масса Швингера — таблица прогона §364 (DMRG до N = 64, `schwmps_31`). Готовые данные цвета можно подать: QCD_JSON=путь; SU(3) на длинном срезе — QCDMPS_JSON=путь (`qcdmps_31`, §369)."""
 import os, sys, json, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
 from schwed_31 import hamiltonian, low, fib_lengths
@@ -29,6 +29,8 @@ if __name__ == '__main__':
         for Nc, S in ((2, 10), (3, 6)):
             for cr in (False, True):
                 r = string(Nc, S, 1.0, 0.2, cr, range(1, S - 1), prof=True); q['SU%d_%s' % (Nc, 'crystal' if cr else 'uniform')] = dict(S=S, abar=1.0, m=0.2, CF=CF[Nc], sigma=fit_sigma(r), pts=r)
+    mj = os.environ.get('QCDMPS_JSON')                                                       # SU(3) на длинном срезе тензорными цепочками (qcdmps_31, §369) — вместо 6 событий
+    if mj: q.update(json.load(open(mj)))
     for Nc in (2, 3):
         out['SU%d' % Nc] = {}
         for md in ('uniform', 'crystal'):
