@@ -129,10 +129,13 @@ if __name__ == '__main__':
             ed = low(EDChain(Nc, S, 1.0, 0.2, True, st).H())[0][0]; M, kinds, _ = model(Nc, S, 1.0, 0.2, True, st); E, _ = ground(M, kinds, Nc)
             print('сверка SU(%d), %d событий + статические q, q̄, кристалл: точно %.6f / цепочки %.6f   %.0f с' % (Nc, S, ed, E, time.time() - T0), flush=True)
     dump = {}; ab, m = float(os.environ.get('ABAR', '1.0')), float(os.environ.get('MQ', '0.2')); S3 = int(os.environ.get('S3', '16')); chi = int(os.environ.get('CHI', '200'))
-    for cr in (False, True):
+    for cr in [{'uniform': False, 'crystal': True}[x] for x in os.environ.get('MEDIA', 'uniform,crystal').split(',')]:
         print('SU(3), %d событий, ā = %.1f, m = %.2f, %s; натяжение без моря g²C_F/2 = 0.667' % (S3, ab, m, 'кристалл' if cr else 'однородно'), flush=True)
         r = string(3, S3, ab, m, cr, range(1, S3 - 3), chi=chi, prof=bool(os.environ.get('JSON'))); sg = fit_sigma(r)
         print('   натяжение, пока струна цела: %.3f ⇒ σ/(g²C_F/2) = %.2f; полка V(d) по последним трём: %.3f ± %.3f   %.0f с' % (sg, sg / (CF[3] / 2), np.mean([t['V'] for t in r[-3:]]), np.std([t['V'] for t in r[-3:]]), time.time() - T0), flush=True)
         dump['SU3_%s' % ('crystal' if cr else 'uniform')] = dict(S=S3, abar=ab, m=m, CF=CF[3], sigma=sg, pts=r)
+        for par, nm in ((1, 'кварк на нечётном, антикварк на чётном'), (0, 'на событиях одной чётности'), (2, 'кварк на чётном, антикварк на нечётном')):
+            sel = [t for t in r if (t['i'] % 2, t['j'] % 2) == {1: (1, 0), 0: None, 2: (0, 1)}[par] or (par == 0 and t['i'] % 2 == t['j'] % 2)]
+            if sel: print('   %-40s d = %s: V = %s' % (nm, ', '.join('%.1f' % t['d'] for t in sel), ', '.join('%.3f' % t['V'] for t in sel)), flush=True)
     if os.environ.get('JSON'): json.dump(dump, open(os.environ['JSON'], 'w'), ensure_ascii=False)
     print('SU(3) тензорными цепочками: готово')
