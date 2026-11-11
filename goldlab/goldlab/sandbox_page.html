@@ -115,10 +115,12 @@ textarea{width:100%;min-height:54px;font:400 12px var(--mono);background:var(--b
         <label class="chk"><input type="radio" name="tool" value="H" checked> водород</label>
         <label class="chk"><input type="radio" name="tool" value="He"> гелий</label>
         <label class="chk"><input type="radio" name="tool" value="H2"> молекула H₂</label>
+        <label class="chk"><input type="radio" name="tool" value="Li"> литий: ядро 3p + 4n, электроны 1s²2s</label>
         <label class="chk"><input type="radio" name="tool" value="p"> протон: 2u + d = +1 (тяни — скорость)</label>
         <label class="chk"><input type="radio" name="tool" value="alpha"> ядро гелия: 2p + 2n = +2</label>
         <label class="chk"><input type="radio" name="tool" value="n"> нейтрон: u + 2d = 0</label>
         <label class="chk"><input type="radio" name="tool" value="e"> электрон (тяни — импульс)</label>
+        <label class="chk"><input type="radio" name="tool" value="ep"> позитрон: биты электрона наоборот, заряд +1 (тяни — импульс)</label>
         <label class="chk"><input type="radio" name="tool" value="rot"> вращать вид (3D)</label>
       </div>
       <div class="row"><label for="l-F">Поле прибора F: <span id="l-F-v"></span></label><input type="range" id="l-F" min="0" max="0.006" step="0.0002" value="0"></div>
@@ -188,6 +190,34 @@ textarea{width:100%;min-height:54px;font:400 12px var(--mono);background:var(--b
     </div>
   </div>
 
+  <section class="panel" id="coll" aria-label="Коллайдер на кристалле">
+    <h2>Коллайдер на кристалле <small>две массивные частицы 1+1: масса — повороты на глубоких событиях, столкновение — встреча на одном событии (§260, §334)</small></h2>
+    <div class="coup-grid">
+      <div class="ctl">
+        <h3>Среда</h3>
+        <div class="row"><select id="k-med" aria-label="Среда"><option value="crystal">кристалл: поворот только на глубоких событиях ({jτ} &lt; p)</option><option value="uniform">однородно: поворот θ·p на каждом событии</option><option value="random">случайно: та же доля событий, места наугад</option></select></div>
+        <h3>Частицы</h3>
+        <div class="row"><label for="k-tA">Масса A: θ = <span id="k-tA-v"></span> ⇒ m = θ·p = <span id="k-mA"></span></label><input type="range" id="k-tA" min="0.05" max="1" step="0.01" value="0.34"></div>
+        <div class="row"><label for="k-tB">Масса B: θ = <span id="k-tB-v"></span> ⇒ m = <span id="k-mB"></span></label><input type="range" id="k-tB" min="0.05" max="1" step="0.01" value="0.34"></div>
+        <div class="row"><label for="k-kA">Импульс A (вправо): <span id="k-kA-v"></span></label><input type="range" id="k-kA" min="0.05" max="0.6" step="0.01" value="0.2"></div>
+        <div class="row"><label for="k-kB">Импульс B (влево): <span id="k-kB-v"></span></label><input type="range" id="k-kB" min="0.05" max="0.6" step="0.01" value="0.2"></div>
+        <div class="row"><label for="k-sym">Кто сталкивается</label><select id="k-sym"><option value="dist">различимые частицы</option><option value="bos">одинаковые бозоны</option><option value="fer">одинаковые фермионы</option></select></div>
+        <h3>Встреча</h3>
+        <div class="row"><label for="k-g">Фаза при встрече на одном событии γ = <span id="k-g-v"></span></label><input type="range" id="k-g" min="0" max="3.1416" step="0.01" value="1.5708"></div>
+        <div class="row"><label for="k-L">Длина куска</label><select id="k-L"><option value="256">256 событий — быстро</option><option value="400">400 — точнее</option><option value="600">600 — как опыт collide_31</option></select></div>
+        <div class="row"><button class="b primary" id="k-go">Столкнуть</button><button class="b" id="k-ref">Как в опыте</button></div>
+      </div>
+      <div class="stage">
+        <div class="canvasbox" style="aspect-ratio:4/3"><canvas id="k-cv"></canvas><div class="legend" id="k-leg"></div></div>
+        <canvas class="chart" id="k-ch" style="height:190px"></canvas>
+        <dl class="readout" id="k-out"></dl>
+        <p class="note">Простыми словами: частица — цепочка событий по свету; на глубоком событии кристалла она поворачивает (это и есть масса). Две частицы летят навстречу;
+        встретившись на одном событии, они получают фазу γ — это всё взаимодействие. В однородной среде сохраняются и энергия, и импульс, поэтому исходов два: прошли или отразились.
+        На кристалле среда неоднородна, импульс размазывается — это рассеяние на самом кристалле (оно есть и у одной частицы). Пара с импульсами π − k — «удвоитель» дискретного шага, считается отдельно.
+        Сверху вниз — время, по горизонтали — место; золото — частица A, фиолет — B. Внизу — распределение импульса до (тонко) и после.</p>
+      </div>
+    </div>
+  </section>
   <section class="panel" id="coup" aria-label="Прибор связей">
     <h2>Прибор связей на шаге <small>кристалл → связи и масштабы, без подгонки (§96–105)</small></h2>
     <div class="coup-grid">
@@ -340,11 +370,12 @@ class Sim{
   Vext(){const NN=this.NN,V=new Float64Array(NN),C=this.C;for(const q of this.nuc){if(!q.Z)continue;for(let i=0;i<NN;i++){let d2=0;for(let a=0;a<this.dim;a++){const d=C[a][i]-q.r[a];d2+=d*d;}V[i]-=q.Z*this.kap/Math.sqrt(d2+this.soft);}}
     if(this.F)for(let i=0;i<NN;i++)V[i]+=this.F*C[0][i];return V;}
   rho(e){const r=new Float64Array(this.NN);for(let i=0;i<this.NN;i++)r[i]=e.re[i]*e.re[i]+e.im[i]*e.im[i];return r;}
-  potentials(V){if(!this.hartree||this.el.length<2)return this.el.map(()=>V);const rs=this.el.map(e=>this.rho(e)),tot=new Float64Array(this.NN);for(const r of rs)for(let i=0;i<this.NN;i++)tot[i]+=r[i];
-    const Ht=this.conv(tot);return rs.map(r=>{const Hi=this.conv(r),Vi=new Float64Array(this.NN);for(let i=0;i<this.NN;i++)Vi[i]=V[i]+Ht[i]-Hi[i];return Vi;});}
+  potentials(V){const qs=this.el.map(e=>e.q||1),neg=f=>f.map(x=>-x);   // q = +1 электрон, −1 позитрон: V — энергия электрона, у позитрона знак обратный
+    if(!this.hartree||this.el.length<2)return qs.map(q=>q===1?V:neg(V));const rs=this.el.map(e=>this.rho(e)),tot=new Float64Array(this.NN);rs.forEach((r,j)=>{for(let i=0;i<this.NN;i++)tot[i]+=qs[j]*r[i];});
+    const Ht=this.conv(tot);return rs.map((r,j)=>{const q=qs[j],Hi=this.conv(r),Vi=new Float64Array(this.NN);for(let i=0;i<this.NN;i++)Vi[i]=q*(V[i]+Ht[i]-q*Hi[i]);return Vi;});}
   forces(){const f=this.nuc.map(()=>new Array(this.dim).fill(0)),C=this.C,a2=this.soft;
-    const tot=new Float64Array(this.NN);for(const e of this.el)for(let i=0;i<this.NN;i++)tot[i]+=e.re[i]*e.re[i]+e.im[i]*e.im[i];
-    this.nuc.forEach((q,k)=>{if(!q.Z)return;for(let i=0;i<this.NN;i++){if(tot[i]<1e-9)continue;let d2=0;const d=[];for(let a=0;a<this.dim;a++){d[a]=q.r[a]-C[a][i];d2+=d[a]*d[a];}const w=-q.Z*this.kap*tot[i]/Math.pow(d2+a2,1.5);for(let a=0;a<this.dim;a++)f[k][a]+=w*d[a];}});
+    const tot=new Float64Array(this.NN);for(const e of this.el){const q=e.q||1;for(let i=0;i<this.NN;i++)tot[i]+=q*(e.re[i]*e.re[i]+e.im[i]*e.im[i]);}
+    this.nuc.forEach((q,k)=>{if(!q.Z)return;for(let i=0;i<this.NN;i++){if(Math.abs(tot[i])<1e-9)continue;let d2=0;const d=[];for(let a=0;a<this.dim;a++){d[a]=q.r[a]-C[a][i];d2+=d[a]*d[a];}const w=-q.Z*this.kap*tot[i]/Math.pow(d2+a2,1.5);for(let a=0;a<this.dim;a++)f[k][a]+=w*d[a];}});
     for(let k=0;k<this.nuc.length;k++)for(let l=k+1;l<this.nuc.length;l++){const A=this.nuc[k],B=this.nuc[l];if(!A.Z||!B.Z)continue;let d2=0;const d=[];for(let a=0;a<this.dim;a++){d[a]=A.r[a]-B.r[a];d2+=d[a]*d[a];}
       const w=A.Z*B.Z*this.kap/Math.pow(d2+a2,1.5);for(let a=0;a<this.dim;a++){f[k][a]+=w*d[a];f[l][a]-=w*d[a];}}
     if(this.F)this.nuc.forEach((q,k)=>{f[k][0]-=q.Z*this.F;});return f;}
@@ -364,6 +395,16 @@ class Sim{
     for(let s=0;s<160;s++){let Vt=V;if(nE>1){const r=new Float64Array(NN);for(let i=0;i<NN;i++)r[i]=R[i]*R[i];const H=this.conv(r);Vt=new Float64Array(NN);for(let i=0;i<NN;i++)Vt[i]=V[i]+(nE-1)*H[i];}
       for(let i=0;i<NN;i++)R[i]*=Math.exp(-0.5*dt*Vt[i]);I.fill(0);this.fftN(R,I,false);for(let i=0;i<NN;i++){R[i]*=ek[i];I[i]*=ek[i];}this.fftN(R,I,true);let nr=0;for(let i=0;i<NN;i++){R[i]*=Math.exp(-0.5*dt*Vt[i]);nr+=R[i]*R[i];}nr=Math.sqrt(nr);for(let i=0;i<NN;i++)R[i]/=nr;}
     this.nuc=save.nuc;this.el=save.el;this.F=save.F;this._V=null;return (this.cache[key]=R);}
+  /* литий 1s²2s в том же среднем поле, что и живая сцена: 1s видит ядро + другой 1s + 2s; 2s — второе s-состояние поля ядра + двух 1s (ортогонально основному этого поля) */
+  relaxLi(Z){if(this.cache.Li)return this.cache.Li;const NN=this.NN,C=this.C,save={nuc:this.nuc,el:this.el,F:this.F};this.nuc=[{r:new Array(this.dim).fill(0),v:new Array(this.dim).fill(0),Z,M:1}];this.F=0;
+    const V=this.Vext();this.nuc=save.nuc;this.el=save.el;this.F=save.F;this._V=null;const dt=0.9,ek=this.K2.map(k=>Math.exp(-dt*k/2));
+    const a=new Float64Array(NN),b=new Float64Array(NN),g=new Float64Array(NN);for(let i=0;i<NN;i++){let d2=0;for(let x=0;x<this.dim;x++)d2+=C[x][i]**2;const r=Math.sqrt(d2)*this.kap;a[i]=Math.exp(-Z*r);g[i]=a[i];b[i]=(1-0.6*r)*Math.exp(-0.6*r);}
+    const nrm=f=>{let s=0;for(let i=0;i<NN;i++)s+=f[i]*f[i];s=Math.sqrt(s);for(let i=0;i<NN;i++)f[i]/=s;},orth=(f,o)=>{let s=0;for(let i=0;i<NN;i++)s+=f[i]*o[i];for(let i=0;i<NN;i++)f[i]-=s*o[i];};
+    const I=new Float64Array(NN),step=(f,Vt)=>{for(let i=0;i<NN;i++)f[i]*=Math.exp(-0.5*dt*Vt[i]);I.fill(0);this.fftN(f,I,false);for(let i=0;i<NN;i++){f[i]*=ek[i];I[i]*=ek[i];}this.fftN(f,I,true);for(let i=0;i<NN;i++)f[i]*=Math.exp(-0.5*dt*Vt[i]);};
+    const sq=f=>{const r=new Float64Array(NN);for(let i=0;i<NN;i++)r[i]=f[i]*f[i];return r;};nrm(a);nrm(g);orth(b,a);nrm(b);
+    for(let s=0;s<240;s++){const Ja=this.conv(sq(a)),Jb=this.conv(sq(b)),Va=new Float64Array(NN),Vb=new Float64Array(NN);for(let i=0;i<NN;i++){Va[i]=V[i]+Ja[i]+Jb[i];Vb[i]=V[i]+2*Ja[i];}
+      step(a,Va);nrm(a);step(g,Vb);nrm(g);step(b,Vb);orth(b,g);nrm(b);}
+    return (this.cache.Li=[a,b]);}
   placeOrbital(orb,c){const n=this.n,NN=this.NN,R=new Float64Array(NN),I=new Float64Array(NN),sh=c.map(x=>Math.round(x));
     for(let id=0;id<NN;id++){let src=0,ok=true;for(let a=this.dim-1;a>=0;a--){const i=Math.floor(id/n**a)%n,j=i-sh[a];if(j<0||j>=n){ok=false;break;}src=src*n+j;}if(ok)R[id]=orb[src];}return {re:R,im:I};}
   aBohr(){return 1/this.kap;}
@@ -373,9 +414,10 @@ class Sim{
     else if(kind==='He'){nucAt(pos,QB.alpha,4*Mp,vel);const o=this.relax('He',[[0,0,0,QB.alpha]],2);for(let k=0;k<2;k++)this.el.push(Object.assign(this.placeOrbital(o,pos),{home}));}
     else if(kind==='H2'){const h=Math.round(0.7*this.aBohr()*1.0)||1;const pa=pos.slice(),pb=pos.slice();pa[0]-=h;pb[0]+=h;nucAt(pa,QB.p,Mp,vel);nucAt(pb,QB.p,Mp,vel);
       const o=this.relax('H2',[[-h,0,0,QB.p],[h,0,0,QB.p]],2);for(let k=0;k<2;k++)this.el.push(Object.assign(this.placeOrbital(o,pos),{home}));}
+    else if(kind==='Li'){nucAt(pos,3*QB.p,7*Mp,vel);const [a,b]=this.relaxLi(3*QB.p);for(const o of [a,a,b])this.el.push(Object.assign(this.placeOrbital(o,pos),{home,q:1}));}
     else if(kind==='p')nucAt(pos,QB.p,Mp,vel);else if(kind==='alpha')nucAt(pos,QB.alpha,4*Mp,vel);else if(kind==='n')nucAt(pos,QB.n,Mp,vel);
-    else if(kind==='e'){const NN=this.NN,C=this.C,R=new Float64Array(NN),I=new Float64Array(NN),w=this.dim===3?2.5:4;let nr=0;for(let i=0;i<NN;i++){let d2=0,ph=0;for(let a=0;a<d;a++){const x=C[a][i]-c[a];d2+=x*x;ph+=vel[a]*x;}const A=Math.exp(-d2/(4*w*w));R[i]=A*Math.cos(ph);I[i]=A*Math.sin(ph);nr+=A*A;}
-      nr=Math.sqrt(nr);for(let i=0;i<NN;i++){R[i]/=nr;I[i]/=nr;}this.el.push({re:R,im:I,home:null,src:{c:c.slice(0,d),k:vel.slice()}});}
+    else if(kind==='e'||kind==='ep'){const NN=this.NN,C=this.C,R=new Float64Array(NN),I=new Float64Array(NN),w=this.dim===3?2.5:4;let nr=0;for(let i=0;i<NN;i++){let d2=0,ph=0;for(let a=0;a<d;a++){const x=C[a][i]-c[a];d2+=x*x;ph+=vel[a]*x;}const A=Math.exp(-d2/(4*w*w));R[i]=A*Math.cos(ph);I[i]=A*Math.sin(ph);nr+=A*A;}
+      nr=Math.sqrt(nr);for(let i=0;i<NN;i++){R[i]/=nr;I[i]/=nr;}this.el.push({re:R,im:I,home:null,q:kind==='ep'?-1:1,src:{c:c.slice(0,d),k:vel.slice()}});}
     this._V=null;this._Vs=null;}
   measure(){const NN=this.NN,C=this.C,out={norm:0};for(const e of this.el)for(let i=0;i<NN;i++)out.norm+=e.re[i]**2+e.im[i]**2;
     const near=k=>{const q=this.nuc[k];if(!q)return NaN;const R2=(2.5*this.aBohr())**2;let s=0;for(const e of this.el)for(let i=0;i<NN;i++){let d2=0;for(let a=0;a<this.dim;a++)d2+=(C[a][i]-q.r[a])**2;if(d2<R2)s+=e.re[i]**2+e.im[i]**2;}return s;};
@@ -413,7 +455,7 @@ M.drawScene=function(){const s=this.list[this.scene];if(!s)return;const [nf,nx,n
     let mx=1e-12;for(let i=0;i<B*B;i++)mx=Math.max(mx,buf[i]);const [c,W,H,dpr]=paint($('m-cv'),(a,b)=>Math.sqrt(buf[b*B+a]/mx),B,B);const proj=r=>{const q=toView([r[0]/2,r[1]/2,r[2]/2]);return [(B/2+q[0]*sc)*W/B,H-(B/2+q[1]*sc)*H/B];};
     c.strokeStyle=css('--line');c.lineWidth=dpr;const h=n,E=[[-h,-h,-h],[h,-h,-h],[h,h,-h],[-h,h,-h],[-h,-h,h],[h,-h,h],[h,h,h],[-h,h,h]];for(const [i,j] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]){const a=proj(E[i]),b=proj(E[j]);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}
     c.fillStyle=css('--fg');for(const R of s.nuclei[this.f]){const p=proj(R);c.beginPath();c.arc(p[0],p[1],4*dpr,0,2*Math.PI);c.fill();}
-    $('m-sub').textContent=`посчитано в 3D: ${s.name} — объём (инструмент «вращать вид»)`;$('m-leg').innerHTML=`<span>t = ${s.t[this.f].toFixed(0)} (ā, ħ = m = 1)</span><span>объём 80³ по правилам мира, показан каждый второй узел${s.a0?'; a₀ = '+s.a0+'ā':''}</span>${s.note?'<span>'+s.note+'</span>':''}`;}
+    $('m-sub').textContent=`посчитано в 3D: ${s.name} — объём (инструмент «вращать вид»)`;$('m-leg').innerHTML=`<span>t = ${s.t[this.f].toFixed(0)} (ā, ħ = m = 1)</span><span>объём ${s.N}³ по правилам мира, показан каждый ${Math.round(s.N/s.vshape[1])===2?'второй':Math.round(s.N/s.vshape[1])+'-й'} узел${s.a0?'; a₀ = '+s.a0+'ā':''}</span>${s.note?'<span>'+s.note+'</span>':''}`;}
   else{const [c,W,H,dpr]=paint($('m-cv'),(a,b)=>s._u8[off+a*ny+b]/255,nx,ny);const kx=W/nx,ky=H/ny;
   c.fillStyle=css('--fg');for(const R of s.nuclei[this.f]){const x=((R[0]+nx/2)%nx+nx)%nx,z=((R[2]+ny/2)%ny+ny)%ny;c.beginPath();c.arc((x+0.5)*kx,H-(z+0.5)*ky,4*dpr,0,2*Math.PI);c.fill();}
   $('m-sub').textContent=`посчитано в 3D: ${s.name}`;$('m-leg').innerHTML=`<span>t = ${s.t[this.f].toFixed(0)} (ā, ħ = m = 1)</span><span>срез y = 0: x → вправо, z → вверх${s.a0?'; a₀ = '+s.a0+'ā':''}</span>${s.note?'<span>'+s.note+'</span>':''}`;}
@@ -429,7 +471,7 @@ M.drawLive=function(){const S=LV,n=S.n,NN=S.NN,P=new Float64Array(NN);for(const 
   if(S.dragLine){c.strokeStyle=css('--fg');c.lineWidth=2*dpr;const a=proj(S.dragLine[0]),b=proj(S.dragLine[1]);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}
   const last=S.hist[S.hist.length-1]||{};const f=v=>v!==undefined&&!isNaN(v)?(+v).toFixed(4):'—';
   $('m-sub').textContent=S.dim===2?'живая сцена: плоский срез 128²':'живая сцена: объём 32³ (тяни инструментом «вращать вид»)';
-  $('m-leg').innerHTML=`<span>t = ${S.t.toFixed(0)}</span><span>ядер ${S.nuc.length}, электронов ${S.el.length}${S.hartree?', среднее поле':''}${S.recoil?', отдача':''}</span>`;
+  $('m-leg').innerHTML=`<span>t = ${S.t.toFixed(0)}</span><span>ядер ${S.nuc.length}, электронов ${S.el.filter(e=>(e.q||1)===1).length}${S.el.some(e=>e.q===-1)?', позитронов '+S.el.filter(e=>e.q===-1).length:''}${S.hartree?', среднее поле':''}${S.recoil?', отдача':''}</span>`;
   rows($('m-out'),[['норма',f(last.norm)],['у ядра №1 / №2',`${f(last.n1)} / ${f(last.n2)}`],['расстояние ядер',f(last.R)],['скорость ядра №1',last.v1!==undefined&&!isNaN(last.v1)?(+last.v1).toExponential(2):'—'],['энергия',f(last.E)]]);
   const key=$('m-ins').value||'norm';const lbl=($('m-ins').selectedOptions[0]||{}).textContent||'';const T=[],Y=[];for(const h of S.hist){if(!isNaN(h[key])){T.push(h.t);Y.push(h[key]);}}drawChart($('m-ch'),T,Y,null,lbl);};
 function liveLoop(){if(!LV.run)return;const t0=performance.now();LV.step(LV.dim===3?2:3);LV.hist.push(Object.assign({t:LV.t},LV.measure()));if(LV.hist.length>800)LV.hist.shift();if(M.mode==='live')M.drawLive();setTimeout(()=>requestAnimationFrame(liveLoop),Math.max(0,30-(performance.now()-t0)));}
@@ -448,13 +490,14 @@ function defaultScene(){resetLive();if(LV.dim===2){addLive('H',[-7,0]);addLive('
     if(!LV._drag)return;const c=cellOf(ev);LV.dragLine[1]=c.concat([0]).slice(0,3);if(!LV.run)M.drawLive();});
   cv.addEventListener('pointerup',ev=>{if(M.drag){M.drag=null;return;}if(!LV._drag)return;const c0=LV._drag,c1=cellOf(ev);LV._drag=null;LV.dragLine=null;const tool=document.querySelector('input[name=tool]:checked').value;
     const dv=c1.map((x,i)=>x-c0[i]);const clip=x=>Math.max(-1.2,Math.min(1.2,x));
-    if(tool==='e')addLive('e',c0,dv.map(x=>clip(x/6)));else if(tool==='p'||tool==='alpha'||tool==='n')addLive(tool,c0,dv.map(x=>x/120));else addLive(tool,c0,[0,0,0]);M.drawLive();});})();
+    if(tool==='e'||tool==='ep')addLive(tool,c0,dv.map(x=>clip(x/6)));else if(tool==='p'||tool==='alpha'||tool==='n')addLive(tool,c0,dv.map(x=>x/120));else addLive(tool,c0,[0,0,0]);M.drawLive();});})();
 
 /* ---------- где считать ---------- */
 const where=()=>document.querySelector('input[name=where]:checked').value;
 function liveTo3D(){const N3=+$('m-n3').value,lim=N3/2-8,cl=v=>Math.max(-lim,Math.min(lim,v));const S=LV.dim===2?1.0:1.6,objs=[];const map=c=>LV.dim===2?[cl(Math.round(S*c[0])),0,cl(Math.round(S*c[1]))]:[cl(Math.round(S*c[0])),cl(Math.round(S*c[1])),cl(Math.round(S*c[2]))];
   const mapv=v=>LV.dim===2?[v[0],0,v[1]]:[v[0],v[1],v[2]];let skipped=0;
-  for(const o of LV.log||[]){const k=o.kind;if(k==='H')objs.push({kind:'водород',pos:map(o.c)});else if(k==='He')objs.push({kind:'гелий',pos:map(o.c)});else if(k==='H2')objs.push({kind:'молекула H₂',pos:map(o.c)});
+  for(const o of LV.log||[]){const k=o.kind;if(k==='H')objs.push({kind:'водород',pos:map(o.c)});else if(k==='He')objs.push({kind:'гелий',pos:map(o.c)});else if(k==='H2')objs.push({kind:'молекула H₂',pos:map(o.c)});else if(k==='Li')objs.push({kind:'литий',pos:map(o.c)});
+    else if(k==='n')objs.push({kind:'нейтрон',pos:map(o.c),vel:mapv(o.v).map(x=>x*S)});else if(k==='ep')objs.push({kind:'позитрон',pos:map(o.c),vel:mapv(o.v).map(x=>x/S),w:6});
     else if(k==='p')objs.push({kind:'протон',pos:map(o.c),vel:mapv(o.v).map(x=>x*S)});else if(k==='alpha')objs.push({kind:'ядро',Z:2,pos:map(o.c),vel:mapv(o.v).map(x=>x*S)});
     else if(k==='e')objs.push({kind:'электрон',pos:map(o.c),vel:mapv(o.v).map(x=>x/S),w:6});else skipped++;}
   if(LV.F)objs.push({kind:'поле',F:LV.F*0.25,axis:0});objs.push({kind:'поглощающая граница',width:10,strength:0.05});
@@ -465,7 +508,7 @@ async function poll(job,onDone,label,el){for(;;){await new Promise(r=>setTimeout
 async function runOnServer(){const spec=liveTo3D();if(!spec.objects.some(o=>o.kind!=='поглощающая граница')){$('where-note').textContent='сначала положите в мир хотя бы один предмет';return;}
   const name='своя сцена '+new Date().toLocaleTimeString('ru');$('where-note').textContent='отправляю на пульт…';
   try{const r=await (await fetch('/api/scene',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({spec,name})})).json();
-    poll(r.job,j=>{const s=Object.assign(j.result,{kind:'своя, пульт',check:`посчитано на пульте за ${j.seconds} с; расположение перенесено точно, скорости и поле — примерно${spec._skipped?'; нейтроны не переносятся (заряд 0)':''}`});M.list.push(s);setMode('scene',M.list.length-1);$('where-note').textContent='готово — показано справа';},'сцена',$('where-note'));}
+    poll(r.job,j=>{const s=Object.assign(j.result,{kind:'своя, пульт',check:`посчитано на пульте за ${j.seconds} с; расположение перенесено точно, скорости и поле — примерно`});M.list.push(s);setMode('scene',M.list.length-1);$('where-note').textContent='готово — показано справа';},'сцена',$('where-note'));}
   catch(e){$('where-note').textContent='нет связи с пультом';}}
 $('l-run').addEventListener('click',()=>{if(where()==='server'){runOnServer();return;}if(M.mode!=='live')setMode('live');LV.run=!LV.run;$('l-run').textContent=LV.run?'Пауза':'Пуск';if(LV.run)liveLoop();});
 document.querySelectorAll('input[name=where]').forEach(r=>r.addEventListener('change',()=>{const srv=where()==='server';if(srv)LV.run=false;$('l-run').textContent=srv?'Посчитать на пульте':'Пуск';$('where-note').textContent=srv?'Пуск отправит сцену в очередь пульта; ответ придёт сюда.':'';}));
@@ -473,11 +516,11 @@ if(!LOCAL){$('where-srv').disabled=true;$('where-srv-l').classList.add('dis');$(
 $('mode-pill').textContent=LOCAL?'лаборатория на этом компьютере: можно считать в 3D':'страница без сервера: расчёт в браузере';if(LOCAL)$('mode-pill').classList.add('ok');
 $('l-clear').addEventListener('click',()=>{stopLive();resetLive();setMode('live');});
 $('l-rnd').addEventListener('click',()=>{stopLive();resetLive();const R=mulberry32(((Math.floor(+$('g-seed').value)||0)*40503+11)>>>0),n=LV.n,d=LV.dim,rp=()=>Array.from({length:d},()=>(R()-0.5)*n*0.5);
-  const kinds=['H','H','He','H2','p','alpha','n'];const m=2+Math.floor(R()*3);for(let i=0;i<m;i++){const k=kinds[Math.floor(R()*kinds.length)];addLive(k,rp(),k==='p'||k==='alpha'?Array.from({length:d},()=>(R()-0.5)*0.004):[0,0,0]);}
+  const kinds=['H','H','He','H2','Li','p','alpha','n'];const m=2+Math.floor(R()*3);for(let i=0;i<m;i++){const k=kinds[Math.floor(R()*kinds.length)];addLive(k,rp(),k==='p'||k==='alpha'?Array.from({length:d},()=>(R()-0.5)*0.004):[0,0,0]);}
   if(R()<0.6){const a=R()*2*Math.PI,r0=n*0.32,c=[Math.cos(a)*r0,Math.sin(a)*r0,0].slice(0,d);addLive('e',c,c.map(x=>-0.6*x/r0));}setMode('live');});
 $('l-F').addEventListener('input',e=>{LV.F=+e.target.value;LV._V=null;$('l-F-v').textContent=LV.F.toFixed(4);});$('l-F-v').textContent='0';
 $('l-hart').addEventListener('change',e=>{LV.hartree=e.target.checked;});$('l-rec').addEventListener('change',e=>{LV.recoil=e.target.checked;});
-$('l-M').addEventListener('input',e=>{const v=+e.target.value;$('l-M-v').textContent=v;for(const s of Object.values(SIMS)){s.Mp=v;for(const q of s.nuc){q.M=v*(q.kind==='alpha'||q.kind==='He'?4:1);}}});$('l-M-v').textContent=$('l-M').value;
+$('l-M').addEventListener('input',e=>{const v=+e.target.value;$('l-M-v').textContent=v;for(const s of Object.values(SIMS)){s.Mp=v;for(const q of s.nuc){q.M=v*(q.kind==='alpha'||q.kind==='He'?4:q.kind==='Li'?7:1);}}});$('l-M-v').textContent=$('l-M').value;
 $('m-dim').addEventListener('change',e=>setDim(+e.target.value));$('m-vol').addEventListener('change',()=>M.draw());
 $('u-go').addEventListener('click',()=>{const seed=Math.floor(Math.random()*1e6);$('g-seed').value=seed;G.build();const srv=document.querySelector('input[name=where][value=browser]');srv.checked=true;srv.dispatchEvent(new Event('change'));
   $('l-rnd').click();LV.run=true;$('l-run').textContent='Пауза';liveLoop();if(!$('g-3d').checked){$('g-anim').click();}});
@@ -490,7 +533,8 @@ $('s-t').addEventListener('input',e=>{if(M.mode!=='scene')return;M.f=+e.target.v
 $('s-play').addEventListener('click',()=>{if(M.mode!=='scene'){if(!M.list.length)return;setMode('scene',0);}if(M.play){clearInterval(M.play);M.play=null;$('s-play').textContent='Проиграть';return;}$('s-play').textContent='Пауза';
   M.play=setInterval(()=>{const s=M.list[M.scene];M.f=(M.f+1)%s.shape[0];$('s-t').value=M.f;M.drawScene();},90);});
 $('s-live').addEventListener('click',()=>{if(M.mode!=='scene')return;const s=M.list[M.scene];stopLive();resetLive();const S=LV.dim===2?1.0:1.6;const m=p=>LV.dim===2?[p[0]/S,p[2]/S]:[p[0]/S,p[1]/S,p[2]/S];const mv=v=>LV.dim===2?[v[0],v[2]]:v;
-  for(const o of s.objects){const v=o.vel||[0,0,0];if(o.kind==='водород')addLive('H',m(o.pos));else if(o.kind==='гелий')addLive('He',m(o.pos));else if(o.kind==='молекула H₂')addLive('H2',m(o.pos));
+  for(const o of s.objects){const v=o.vel||[0,0,0];if(o.kind==='водород')addLive('H',m(o.pos));else if(o.kind==='гелий')addLive('He',m(o.pos));else if(o.kind==='молекула H₂')addLive('H2',m(o.pos));else if(o.kind==='литий')addLive('Li',m(o.pos));
+    else if(o.kind==='нейтрон')addLive('n',m(o.pos),mv(v).map(x=>x/S));else if(o.kind==='позитрон')addLive('ep',m(o.pos),mv(v).map(x=>x*S));
     else if(o.kind==='протон')addLive('p',m(o.pos),mv(v).map(x=>x/S));else if(o.kind==='ядро')addLive(o.Z>=2?'alpha':'p',m(o.pos),mv(v).map(x=>x/S));else if(o.kind==='электрон')addLive('e',m(o.pos),mv(v).map(x=>x*S));
     else if(o.kind==='поле'){LV.F=Math.min(0.006,o.F*4);$('l-F').value=LV.F;$('l-F-v').textContent=LV.F.toFixed(4);LV._V=null;}}
   setMode('live');});
@@ -570,4 +614,84 @@ const svg=$('c-svg'),tip=$('c-tip');svg.addEventListener('pointermove',ev=>{cons
   tip.style.left=Math.min(b.width-220,Math.max(0,ev.clientX-b.left+12))+'px';tip.style.top=(ev.clientY-b.top-34)+'px';});svg.addEventListener('pointerleave',()=>{tip.hidden=true;});
 window.addEventListener('resize',()=>draw());draw();})();
 </script>
-
+<script>
+/* ===================== КОЛЛАЙДЕР НА КРИСТАЛЛЕ: две частицы 1+1 (как `collide_31`) ===================== */
+(function(){"use strict";const $=id=>document.getElementById(id),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),TAU=(1+Math.sqrt(5))/2,P=0.3;
+const hex=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const v=parseInt(h,16);return [(v>>16)&255,(v>>8)&255,v&255];};
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(10,Math.round(r.width*d)),h=Math.max(10,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}return [w,h,d];}
+function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+  for(let len=2;len<=n;len<<=1){const a=2*Math.PI/len*(inv?1:-1),wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const u=i+j,v=u+len/2,xr=re[v]*cr-im[v]*ci,xi=re[v]*ci+im[v]*cr;re[v]=re[u]-xr;im[v]=im[u]-xi;re[u]+=xr;im[u]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t;}}}}
+const TW={};function dft(re,im){const n=re.length;if((n&(n-1))===0){fft(re,im,false);return;}if(!TW[n]){const c=new Float64Array(n),s=new Float64Array(n);for(let q=0;q<n;q++){c[q]=Math.cos(2*Math.PI*q/n);s[q]=-Math.sin(2*Math.PI*q/n);}TW[n]=[c,s];}
+  const [tc,ts]=TW[n],R=new Float64Array(n),I=new Float64Array(n);for(let k=0;k<n;k++){let sr=0,si=0,q=0;for(let x=0;x<n;x++){const c=tc[q],s=ts[q];sr+=re[x]*c-im[x]*s;si+=re[x]*s+im[x]*c;q+=k;if(q>=n)q-=n;}R[k]=sr;I[k]=si;}re.set(R);im.set(I);}
+const ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
+/* спинор пакета: собственный вектор шага однородной среды с массой m при импульсе k, верхняя ветвь (E = arccos(cos m·cos k)) */
+function spinor(k,m){const c=Math.cos(m),s=Math.sin(m),E=Math.acos(Math.max(-1,Math.min(1,c*Math.cos(k))));const lr=Math.cos(E),li=-Math.sin(E);
+  const v0r=s*Math.sin(k),v0i=s*Math.cos(k),v1r=c*Math.cos(-k)-lr,v1i=c*Math.sin(-k)-li;
+  const n=Math.hypot(v0r,v0i,v1r,v1i)||1;return [v0r/n,v0i/n,v1r/n,v1i/n];}
+const K={};K.build=function(){const L=+$('k-L').value,med=$('k-med').value,tA=+$('k-tA').value,tB=+$('k-tB').value,kA=+$('k-kA').value,kB=-(+$('k-kB').value),g=+$('k-g').value,sym=$('k-sym').value;
+  const deep=new Uint8Array(L);for(let j=0;j<L;j++)deep[j]=((j*TAU)%1)<P?1:0;let rnd=deep;if(med==='random'){let a=12345;const R=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+    const nd=deep.reduce((x,y)=>x+y,0),idx=[...Array(L).keys()];for(let i=L-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}rnd=new Uint8Array(L);for(let i=0;i<nd;i++)rnd[idx[i]]=1;}
+  const th=(t)=>{const a=new Float64Array(L);for(let j=0;j<L;j++)a[j]=med==='uniform'?t*P:(rnd[j]?t:0);return a;};
+  const same=sym!=='dist',thA=th(tA),thB=same?thA:th(tB),mA=tA*P,mB=same?mA:tB*P;
+  const sig=L/15,N=4*L*L,re=new Float64Array(N),im=new Float64Array(N);
+  const pk=(x0,k,m)=>{const sp=spinor(k,m),a=[];for(let c=0;c<2;c++){const r=new Float64Array(L),i_=new Float64Array(L);for(let x=0;x<L;x++){const e=Math.exp(-((x-x0)**2)/(2*sig*sig)),ph=k*x,cr=e*Math.cos(ph),ci=e*Math.sin(ph),sr=sp[2*c],si=sp[2*c+1];r[x]=cr*sr-ci*si;i_[x]=cr*si+ci*sr;}a.push([r,i_]);}
+    let n=0;for(const [r,i_] of a)for(let x=0;x<L;x++)n+=r[x]**2+i_[x]**2;n=Math.sqrt(n);for(const [r,i_] of a)for(let x=0;x<L;x++){r[x]/=n;i_[x]/=n;}return a;};
+  const A=pk(Math.round(L/4),kA,mA),B=pk(Math.round(3*L/4),kB,same?mA:mB);const id=(ca,xa,cb,xb)=>((ca*L+xa)*2+cb)*L+xb;
+  for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++){const ar=A[ca][0][xa],ai=A[ca][1][xa];if(Math.abs(ar)+Math.abs(ai)<1e-14)continue;for(let cb=0;cb<2;cb++)for(let xb=0;xb<L;xb++){const br=B[cb][0][xb],bi=B[cb][1][xb],o=id(ca,xa,cb,xb);re[o]=ar*br-ai*bi;im[o]=ar*bi+ai*br;}}
+  if(same){const sg=sym==='bos'?1:-1,r2=Float64Array.from(re),i2=Float64Array.from(im);for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++)for(let cb=0;cb<2;cb++)for(let xb=0;xb<L;xb++){const o=id(ca,xa,cb,xb),q=id(cb,xb,ca,xa);re[o]=r2[o]+sg*r2[q];im[o]=i2[o]+sg*i2[q];}
+    let n=0;for(let i=0;i<N;i++)n+=re[i]**2+im[i]**2;n=Math.sqrt(n);for(let i=0;i<N;i++){re[i]/=n;im[i]/=n;}}
+  const vA=kA/Math.hypot(kA,mA),vB=Math.abs(kB)/Math.hypot(kB,mB);
+  this.s={L,re,im,tmp:new Float64Array(2*L),tmq:new Float64Array(2*L),cA:thA.map(Math.cos),sA:thA.map(Math.sin),cB:thB.map(Math.cos),sB:thB.map(Math.sin),eg:[Math.cos(g),Math.sin(g)],t:0,steps:Math.floor(0.5*L/((vA+vB)/2)),
+    kA,kB,mA,mB,sig,same,sym,med,rows:[],P0:null};this.s.P0=this.kdist();this.s.rows.push(this.marg());};
+/* шаг одной частицы по оси с шагом stride: поворот (cos θ, −i sin θ) и сдвиг: хиральность 0 → вправо, 1 → влево */
+K.walkAxis=function(off0,off1,stride,c,s){const S=this.s,L=S.L,re=S.re,im=S.im,nr=S.tmp,ni=S.tmq;
+  for(let j=0;j<L;j++){const jp=(j+1)%L,jm=(j-1+L)%L,o0=off0+j*stride,o1=off1+j*stride,ar=re[o0],ai=im[o0],br=re[o1],bi=im[o1],cc=c[j],ss=s[j];
+    nr[jp]=cc*ar+ss*bi;ni[jp]=cc*ai-ss*br;nr[L+jm]=ss*ai+cc*br;ni[L+jm]=-ss*ar+cc*bi;}
+  for(let j=0;j<L;j++){re[off0+j*stride]=nr[j];im[off0+j*stride]=ni[j];re[off1+j*stride]=nr[L+j];im[off1+j*stride]=ni[L+j];}};
+K.step=function(){const S=this.s,L=S.L,re=S.re,im=S.im;
+  for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++){const base=(ca*L+xa)*2*L;this.walkAxis(base,base+L,1,S.cB,S.sB);}         // частица B: по второму индексу
+  for(let cb=0;cb<2;cb++)for(let xb=0;xb<L;xb++){const base=cb*L+xb;this.walkAxis(base,base+L*2*L,2*L,S.cA,S.sA);}            // частица A: по первому индексу
+  const [gc,gs]=S.eg;for(let x=0;x<L;x++)for(let ca=0;ca<2;ca++)for(let cb=0;cb<2;cb++){const o=((ca*L+x)*2+cb)*L+x,a=re[o],b=im[o];re[o]=a*gc-b*gs;im[o]=a*gs+b*gc;}   // встреча на одном событии
+  S.t++;};
+K.marg=function(){const S=this.s,L=S.L,a=new Float64Array(L),b=new Float64Array(L);for(let ca=0;ca<2;ca++)for(let xa=0;xa<L;xa++)for(let cb=0;cb<2;cb++){const base=((ca*L+xa)*2+cb)*L;for(let xb=0;xb<L;xb++){const p=S.re[base+xb]**2+S.im[base+xb]**2;a[xa]+=p;b[xb]+=p;}}return [a,b];};
+K.kdist=function(){const S=this.s,L=S.L,Pk=new Float64Array(L*L),r=new Float64Array(L),i=new Float64Array(L);
+  for(let ca=0;ca<2;ca++)for(let cb=0;cb<2;cb++){const Fr=new Float64Array(L*L),Fi=new Float64Array(L*L);
+    for(let xa=0;xa<L;xa++){const base=((ca*L+xa)*2+cb)*L;for(let xb=0;xb<L;xb++){r[xb]=S.re[base+xb];i[xb]=S.im[base+xb];}dft(r,i);Fr.set(r,xa*L);Fi.set(i,xa*L);}
+    for(let kb=0;kb<L;kb++){for(let xa=0;xa<L;xa++){r[xa]=Fr[xa*L+kb];i[xa]=Fi[xa*L+kb];}dft(r,i);for(let ka=0;ka<L;ka++)Pk[ka*L+kb]+=r[ka]**2+i[ka]**2;}}
+  let s=0;for(let q=0;q<L*L;q++)s+=Pk[q];for(let q=0;q<L*L;q++)Pk[q]/=s;return Pk;};
+K.report=function(Pk){const S=this.s,L=S.L,ks=q=>2*Math.PI*(q<L/2?q:q-L)/L,D=k=>ang(Math.PI-k);
+  const EA=k=>Math.acos(Math.cos(S.mA)*Math.cos(k)),EB=k=>Math.acos(Math.cos(S.mB)*Math.cos(k)),Kt=S.kA+S.kB,Et=EA(S.kA)+EB(S.kB);
+  let ra=S.kB,rb=S.kA;if(Math.abs(S.mA-S.mB)>1e-9){let best=1e9;for(let q=0;q<8000;q++){const a=-Math.PI+2*Math.PI*q/8000,b=ang(Kt-a),f=Math.abs(EA(a)+EB(b)-Et);if(Math.abs(ang(a-S.kA))>0.05&&f<best){best=f;ra=a;rb=b;}}}
+  /* исходы: «прошли» — (k_A, k_B); «отразились» — второе решение упругой кинематики (у одинаковых частиц это тот же исход, что «прошли»); удвоитель — k → π − k у обеих */
+  const T={pass:[[S.kA,S.kB]].concat(S.same?[[S.kB,S.kA]]:[]),refl:S.same?[]:[[ra,rb]]};T.dbl=T.pass.concat(T.refl).map(([a,b])=>[D(a),D(b)]);
+  const all=[].concat(T.pass,T.refl,T.dbl);let w=4/S.sig;for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const dd=Math.max(Math.abs(ang(all[i][0]-all[j][0])),Math.abs(ang(all[i][1]-all[j][1])));if(dd>1e-9)w=Math.min(w,dd/2);}
+  const near=(a,b)=>{let s=0;for(let qa=0;qa<L;qa++){if(Math.abs(ang(ks(qa)-a))>=w)continue;for(let qb=0;qb<L;qb++)if(Math.abs(ang(ks(qb)-b))<w)s+=Pk[qa*L+qb];}return s;};
+  const sum=l=>l.reduce((x,[a,b])=>x+near(a,b),0),pass=sum(T.pass),refl=sum(T.refl),dbl=sum(T.dbl);
+  let Kw0=0,Kw1=0;for(let qa=0;qa<L;qa++)for(let qb=0;qb<L;qb++){const K2=ang(ks(qa)+ks(qb))**2;Kw0+=S.P0[qa*L+qb]*K2;Kw1+=Pk[qa*L+qb]*K2;}
+  return {pass,refl,dbl,other:1-pass-refl-dbl,Kw0:Math.sqrt(Kw0),Kw1:Math.sqrt(Kw1),ra,rb,w};};
+K.draw=function(final){const S=this.s;if(!S)return;const cv=$('k-cv'),[W,H,d]=fit(cv),c=cv.getContext('2d'),L=S.L,rows=S.rows,nt=Math.max(rows.length,Math.ceil(S.steps/2)+1);
+  const bg=hex(css('--panel')),ga=hex(css('--gold')),sh=hex(css('--shadow'));let mx=1e-12;for(const [a,b] of rows)for(let x=0;x<L;x++)mx=Math.max(mx,a[x],b[x]);
+  const im=c.createImageData(L,nt);for(let t=0;t<nt;t++){const rw=rows[t];for(let x=0;x<L;x++){const p=(t*L+x)*4;let col=bg;if(rw){const u=Math.sqrt(rw[0][x]/mx),v=Math.sqrt(rw[1][x]/mx);col=[0,1,2].map(i=>Math.min(255,bg[i]*(1-Math.min(1,u+v))+ga[i]*u+sh[i]*v));}
+    im.data[p]=col[0];im.data[p+1]=col[1];im.data[p+2]=col[2];im.data[p+3]=255;}}
+  const tmp=document.createElement('canvas');tmp.width=L;tmp.height=nt;tmp.getContext('2d').putImageData(im,0,0);c.imageSmoothingEnabled=true;c.drawImage(tmp,0,0,W,H);
+  $('k-leg').innerHTML=`<span>шаг ${S.t} из ${S.steps}</span><span>${{crystal:'кристалл',uniform:'однородно',random:'случайно'}[S.med]}, ${{dist:'различимые',bos:'бозоны',fer:'фермионы'}[S.sym]}</span>`;
+  const ch=$('k-ch'),[w2,h2]=fit(ch),c2=ch.getContext('2d');c2.fillStyle=css('--panel');c2.fillRect(0,0,w2,h2);const mA0=new Float64Array(L),mB0=new Float64Array(L),mA1=new Float64Array(L),mB1=new Float64Array(L),P1=S.P1;
+  for(let qa=0;qa<L;qa++)for(let qb=0;qb<L;qb++){mA0[qa]+=S.P0[qa*L+qb];mB0[qb]+=S.P0[qa*L+qb];if(P1){mA1[qa]+=P1[qa*L+qb];mB1[qb]+=P1[qa*L+qb];}}
+  const sh2=a=>{const o=new Float64Array(L);for(let q=0;q<L;q++)o[(q+L/2|0)%L]=a[q];return o;};const ser=[[sh2(mA0),css('--gold'),0.4],[sh2(mB0),css('--shadow'),0.4]];if(P1)ser.push([sh2(mA1),css('--gold'),1],[sh2(mB1),css('--shadow'),1]);
+  let ym=1e-12;for(const [a] of ser)for(const v of a)ym=Math.max(ym,v);const pl=8*d,pb=20*d;c2.font=`${11*d}px "IBM Plex Mono", monospace`;c2.fillStyle=css('--muted');c2.fillText('импульс: −π … 0 … π',pl,h2-6*d);
+  c2.strokeStyle=css('--line');c2.lineWidth=1;c2.beginPath();c2.moveTo(w2/2,4*d);c2.lineTo(w2/2,h2-pb);c2.stroke();
+  for(const [a,col,al] of ser){c2.strokeStyle=col;c2.globalAlpha=al;c2.lineWidth=(al<1?1:2)*d;c2.beginPath();for(let q=0;q<L;q++){const x=pl+q/(L-1)*(w2-2*pl),y=h2-pb-a[q]/ym*(h2-pb-8*d);q?c2.lineTo(x,y):c2.moveTo(x,y);}c2.stroke();}c2.globalAlpha=1;
+  const rows2=[['масса A / B (m = θ·p)',`${S.mA.toFixed(3)} / ${S.mB.toFixed(3)}`],['импульсы до',`${S.kA.toFixed(2)} / ${S.kB.toFixed(2)}`]];
+  if(final){const r=final;rows2.push([S.same?'разлетелись упруго (одинаковые: «прошли» = «отразились»)':'прошли сквозь',r.pass.toFixed(3)]);if(!S.same)rows2.push(['отразились (упруго: '+r.ra.toFixed(2)+' / '+r.rb.toFixed(2)+')',r.refl.toFixed(3)]);
+    rows2.push(['удвоитель шага (π − k)',r.dbl.toFixed(3)],['прочее (импульс размазан)',r.other.toFixed(3)],['разброс полного импульса: до → после',`${r.Kw0.toFixed(4)} → ${r.Kw1.toFixed(4)}`]);
+    rows2.push(['что видно',S.med==='uniform'?'однородно: только «прошли» и «отразились» — импульс и энергия сохраняются':'кристалл неоднороден: часть импульса уходит кристаллу (брэгговское рассеяние, есть и без встречи)']);}
+  $('k-out').innerHTML=rows2.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');};
+K.run=function(){if(this.timer){cancelAnimationFrame(this.timer);this.timer=null;}$('k-go').disabled=true;$('k-out').innerHTML='<dt>…</dt><dd>собираю пакеты</dd>';
+  setTimeout(()=>{this.build();const S=this.s;S.P1=null;const loop=()=>{const t0=performance.now();while(S.t<S.steps&&performance.now()-t0<40){this.step();if(S.t%2===0)S.rows.push(this.marg());}this.draw(null);
+    if(S.t<S.steps)this.timer=requestAnimationFrame(loop);else{this.timer=null;S.P1=this.kdist();const r=this.report(S.P1);this.draw(r);$('k-go').disabled=false;window.COLLIDER_LAST=r;}};loop();},20);};
+const lab=()=>{$('k-tA-v').textContent=(+$('k-tA').value).toFixed(2);$('k-tB-v').textContent=(+$('k-tB').value).toFixed(2);$('k-mA').textContent=(+$('k-tA').value*P).toFixed(3);$('k-mB').textContent=(+$('k-tB').value*P).toFixed(3);
+  $('k-kA-v').textContent=(+$('k-kA').value).toFixed(2);$('k-kB-v').textContent=(-$('k-kB').value).toFixed(2);$('k-g-v').textContent=(+$('k-g').value).toFixed(2);$('k-tB').disabled=$('k-sym').value!=='dist';};
+['k-tA','k-tB','k-kA','k-kB','k-g','k-sym'].forEach(i=>$(i).addEventListener('input',lab));lab();
+$('k-go').addEventListener('click',()=>K.run());$('k-ref').addEventListener('click',()=>{$('k-med').value='crystal';$('k-tA').value=0.34;$('k-tB').value=0.34;$('k-kA').value=0.2;$('k-kB').value=0.2;$('k-g').value=1.5708;$('k-sym').value='dist';$('k-L').value='600';lab();K.run();});
+window.addEventListener('resize',()=>K.draw(K.s&&K.s.P1?K.report(K.s.P1):null));window.COLLIDER=K;})();
+</script>

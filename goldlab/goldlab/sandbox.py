@@ -79,9 +79,15 @@ class Scene:
                 self.nuclei.append(dict(pos=p0 + np.array([-h - dh, 0, 0]), vel=np.array(vel, float), Z=1.0, A=1.0)); self.nuclei.append(dict(pos=p0 + np.array([h + dh, 0, 0]), vel=np.array(vel, float), Z=1.0, A=1.0))
                 orb = self.relaxed('H2', [((-h, 0, 0), 1.0), ((h, 0, 0), 1.0)], 2)
             for _ in range(2): self.electrons.append(dict(psi=np.roll(orb, sh, axis=(0, 1, 2)).astype(complex), home=len(self.nuclei) - 1))
-        elif kind == 'электрон':                                      # волновой пакет: центр pos, импульс vel·m, ширина kw['w']
+        elif kind == 'литий':                                         # готовый атом лития 1s²2s: ядро Z = 3 (3p + 4n), две орбитали среднего поля, кладутся сдвигом
+            p0 = np.array(pos, float); sh = tuple(int(round(x)) for x in p0); self.nuclei.append(dict(pos=p0, vel=np.array(vel, float), Z=3.0, A=7.0))
+            a, b = self.relaxed_li(); ph = np.exp(1j * self.m * ((self.W.X - p0) @ np.array(vel, float))) if np.any(np.array(vel, float)) else 1.0
+            for orb, tag in ((a, '1s'), (a, '1s'), (b, '2s')): self.electrons.append(dict(psi=np.roll(orb, sh, axis=(0, 1, 2)).astype(complex) * ph, home=len(self.nuclei) - 1, tag=tag))
+        elif kind == 'нейтрон':                                        # u + 2d: заряд 0 — электроны его не видят, летит свободно (сильного взаимодействия в песочнице нет)
+            self.nuclei.append(dict(pos=np.array(pos, float), vel=np.array(vel, float), Z=0.0, A=1.0))
+        elif kind in ('электрон', 'позитрон'):                         # волновой пакет: центр pos, импульс vel·m, ширина kw['w']; позитрон — те же биты наоборот, заряд +1
             w = kw.get('w', 4.0); X = self.W.X - np.array(pos); psi = np.exp(-(X ** 2).sum(-1) / (4 * w * w) + 1j * self.m * (X @ np.array(vel, float)))
-            self.electrons.append(dict(psi=psi / np.linalg.norm(psi), home=None))
+            self.electrons.append(dict(psi=psi / np.linalg.norm(psi), home=None, q=1 if kind == 'электрон' else -1, tag=kind))
         elif kind == 'поле':                                           # однородное поле прибора F вдоль оси axis (условие опыта)
             self.field = (float(kw.get('F', 0.0)), int(kw.get('axis', 2)))
         elif kind == 'поглощающая граница':                            # прибор: края куска мира гасят уходящую волну (иначе она возвращается с другой стороны)
@@ -105,6 +111,32 @@ class Scene:
             psi = np.exp(-0.5 * dt * Vt) * psi; psi = ifftn(eT * fftn(psi)).real; psi = np.exp(-0.5 * dt * Vt) * psi; psi /= np.linalg.norm(psi)
         os.makedirs(os.path.dirname(fn), exist_ok=True); np.savez_compressed(fn, psi=psi, meta=json.dumps(dict(kind=key + ' (среднее поле)', N=self.N, m=self.m, kap=self.kap, nE=nE, nuclei=[[list(p), Z] for p, Z in nucs]), ensure_ascii=False))
         return psi
+    def relaxed_li(self, Z=3.0, iters=40, mix=0.5):
+        """литий 1s²2s в том же среднем поле, что и движение сцены (Хартри без обмена, своё отталкивание убрано):
+        1s — основное состояние поля «ядро + другой 1s + 2s», 2s — второе s-состояние поля «ядро + оба 1s» ⇒ сцена стоит.
+        Самосогласование точными собственными векторами решётки (без ошибки шага мнимого времени); кэш в каталоге (work/engine/objects)."""
+        fn = os.path.join(E._DIR, 'objects', 'Li_hartree_N%d_m%g_k%g.npz' % (self.N, self.m, self.kap))
+        if os.path.exists(fn): d = np.load(fn); return d['a'], d['b']
+        from scipy.sparse.linalg import eigsh, LinearOperator
+        _note('собираю предмет «литий» для решётки %d³ — один раз (на 80³ — до получаса), потом он берётся готовым' % self.N)
+        W = self.W; sh = W.sh; n3 = int(np.prod(sh)); V = W.V_nucleus(Z=Z)
+        def solve(Vloc, k, v0):
+            mv = lambda v: (ifftn(W.T * fftn(v.reshape(sh))).real + Vloc * v.reshape(sh)).ravel()
+            w, U = eigsh(LinearOperator((n3, n3), matvec=mv, dtype=float), k=k, which='SA', tol=1e-9, v0=None if v0 is None else v0.ravel())
+            o = np.argsort(w); return w[o], [U[:, i].reshape(sh) for i in o]
+        even = lambda f: float((f * np.roll(f[::-1], 1, axis=0)).sum() / (f * f).sum())        # чётность по x: s-состояние +1, p — −1
+        Ja = Jb = np.zeros(sh); a = b = None
+        for it in range(iters):
+            _, (a1,) = solve(V + Ja + Jb, 1, a); w, U = solve(V + 2 * Ja, 4, b)
+            ss = [f for f in U if even(f) > 0.9]                                                  # s-подобные по порядку энергии: основное, затем 2s
+            b1 = ss[1] if len(ss) > 1 else U[1]
+            a1 = a1 * np.sign(a1.ravel()[0]); b1 = b1 * np.sign(b1.ravel()[0])                       # знак: плюс на ядре
+            da = 1.0 if a is None else 1 - abs(float((a * a1).sum())); db = 1.0 if b is None else 1 - abs(float((b * b1).sum())); a, b = a1, b1
+            Ja = mix * self.Vee(a * a) + (1 - mix) * Ja if it else self.Vee(a * a); Jb = mix * self.Vee(b * b) + (1 - mix) * Jb if it else self.Vee(b * b)
+            if it > 3 and max(da, db) < 1e-9: break
+        os.makedirs(os.path.dirname(fn), exist_ok=True)
+        np.savez_compressed(fn, a=a, b=b, meta=json.dumps(dict(kind='Li 1s²2s (среднее поле, самосогласовано)', N=self.N, m=self.m, kap=self.kap, nE=3, iters=it + 1), ensure_ascii=False))
+        return a, b
     def V(self, t):
         V = np.zeros(self.W.sh)
         for n in self.nuclei:
@@ -114,8 +146,9 @@ class Scene:
         if self.field: V += self.field[0] * self.W.X[..., self.field[1]]
         return V
     def Vmf(self, V):
-        if not self.hartree or len(self.electrons) < 2: return [V] * len(self.electrons)
-        hs = [self.Vee(np.abs(e['psi']) ** 2) for e in self.electrons]; Ht = sum(hs); return [V + Ht - h for h in hs]   # Vee линейно: Vee(Σρ) = ΣVee(ρ)
+        qs = [e.get('q', 1) for e in self.electrons]                     # q = +1 электрон, −1 позитрон: V — энергия электрона, у позитрона знак обратный
+        if not self.hartree or len(self.electrons) < 2: return [V if q == 1 else -V for q in qs]   # тот же объект V — экспонента шага не пересчитывается
+        hs = [self.Vee(np.abs(e['psi']) ** 2) for e in self.electrons]; Ht = sum(q * h for q, h in zip(qs, hs)); return [q * (V + Ht - q * h) for q, h in zip(qs, hs)]   # Vee линейно: Vee(Σρ) = ΣVee(ρ)
     def frame(self, axis=1):
         """срез плотности электронов через плоскость axis = 0 (по умолчанию y = 0) — кадр для просмотрщика."""
         p = sum(np.abs(e['psi']) ** 2 for e in self.electrons); return np.fft.fftshift(np.take(p, 0, axis=axis))
@@ -145,7 +178,7 @@ class Scene:
         if self.field: V = V + self.field[0] * self.W.X[..., self.field[1]]
         return V, Vs
     def _forces(self, Vs):
-        rho = sum(np.abs(e['psi']) ** 2 for e in self.electrons) if self.electrons else np.zeros(self.W.sh); F = []
+        rho = sum(e.get('q', 1) * np.abs(e['psi']) ** 2 for e in self.electrons) if self.electrons else np.zeros(self.W.sh); F = []   # позитрон тянет ядро в обратную сторону
         rq = np.conj(fftn(rho)); P = self.W._P
         for a, (n, Vn) in enumerate(zip(self.nuclei, Vs)):
             Vq = fftn(Vn)                                                                              # ∇ₓV_n спектрально (согласовано с Фурье-сдвигом)
@@ -159,10 +192,10 @@ class Scene:
         """полная энергия: электроны ⟨T + V⟩ (+ отталкивание в среднем поле) + отталкивание ядер + кинетика ядер."""
         Eel = 0.0
         for e in self.electrons:
-            ps = e['psi']; Eel += float(np.vdot(ps.ravel(), self.W.H(Vc)(ps.ravel())).real)
+            ps = e['psi']; Eel += float(np.vdot(ps.ravel(), self.W.H(e.get('q', 1) * Vc)(ps.ravel())).real)
         if self.hartree and len(self.electrons) > 1:
-            rs = [np.abs(e['psi']) ** 2 for e in self.electrons]
-            Eel += 0.5 * sum(float((rs[i] * self.Vee(rs[j])).sum()) for i in range(len(rs)) for j in range(len(rs)) if i != j)
+            rs = [np.abs(e['psi']) ** 2 for e in self.electrons]; qs = [e.get('q', 1) for e in self.electrons]
+            Eel += 0.5 * sum(qs[i] * qs[j] * float((rs[i] * self.Vee(rs[j])).sum()) for i in range(len(rs)) for j in range(len(rs)) if i != j)
         Enn = sum(self.kap * a['Z'] * b['Z'] / np.linalg.norm(a['R'] - b['R']) for i, a in enumerate(self.nuclei) for b in self.nuclei[i + 1:])
         Ek = sum(0.5 * n['A'] * self.Mp * self.m * float(n['v'] @ n['v']) for n in self.nuclei)
         if self.field: Enn += sum(-n['Z'] * self.field[0] * n['R'][self.field[1]] for n in self.nuclei)
@@ -238,7 +271,23 @@ def _phi(sc): return float(sc.phi)
 def _conc(sc): return float(abs(math.sin(sc.phi)))
 def _chsh(sc): return float(2 * math.sqrt(1 + math.sin(sc.phi) ** 2))
 def _near2(sc): return _near(sc, 1) if len(sc.electrons) < 2 else float((np.abs(sc.electrons[1]['psi']) ** 2 * (((sc.W.X.astype(float) - _R(sc, 1)) ** 2).sum(-1) < (2.5 / (sc.m * sc.kap)) ** 2)).sum())
-INSTRUMENTS = {'фаза обмена спинов φ': _phi, 'согласованность спинов': _conc, 'CHSH (наибольшее)': _chsh, 'второй электрон у второго ядра (2.5 a₀)': _near2, 'расстояние между ядрами': _sep, 'полная энергия (с отдачей)': _etot, 'полный импульс (с отдачей)': _ptot, 'заселённость у второго ядра': _side_B, 'заселённость у первого ядра (2.5 a₀)': _near, 'населённости уровней атома': _pops, 'среднее положение электрона': _xmean, 'энергия электрона': _energy, 'норма': _norm}
+def _tagged(sc, tag): return [e for e in sc.electrons if e.get('tag') == tag]
+def _outer_norm(sc): o = _tagged(sc, '2s'); return float(sum(np.linalg.norm(e['psi']) ** 2 for e in o)) if o else float('nan')
+def _inner_norm(sc): o = _tagged(sc, '1s'); return float(np.mean([np.linalg.norm(e['psi']) ** 2 for e in o])) if o else float('nan')
+def _outer_B(sc):
+    o = _tagged(sc, '2s')
+    if not o or len(sc.nuclei) < 2: return float('nan')
+    X = sc.W.X.astype(float); return float((np.abs(o[0]['psi']) ** 2 * (((X - _R(sc, 1)) ** 2).sum(-1) < (2.5 / (sc.m * sc.kap)) ** 2)).sum())
+def _pos_x(sc):
+    o = _tagged(sc, 'позитрон')
+    if not o: return float('nan')
+    p = np.abs(o[0]['psi']) ** 2; return float((p * sc.W.X[..., 2]).sum() / p.sum()) * sc.m * sc.kap
+def _el_shift(sc):
+    o = [e for e in sc.electrons if e.get('q', 1) == 1 and e.get('home') is not None]
+    if not o: return float('nan')
+    p = np.abs(o[0]['psi']) ** 2; return float((p * sc.W.X[..., 2]).sum() / p.sum()) * sc.m * sc.kap
+INSTRUMENTS = {'внешний электрон лития (2s): норма': _outer_norm, 'внутренний электрон лития (1s): норма': _inner_norm, 'внешний электрон лития у второго ядра (2.5 a₀)': _outer_B,
+               'позитрон: положение вдоль z, a₀': _pos_x, 'электрон атома: сдвиг вдоль z, a₀': _el_shift, 'фаза обмена спинов φ': _phi, 'согласованность спинов': _conc, 'CHSH (наибольшее)': _chsh, 'второй электрон у второго ядра (2.5 a₀)': _near2, 'расстояние между ядрами': _sep, 'полная энергия (с отдачей)': _etot, 'полный импульс (с отдачей)': _ptot, 'заселённость у второго ядра': _side_B, 'заселённость у первого ядра (2.5 a₀)': _near, 'населённости уровней атома': _pops, 'среднее положение электрона': _xmean, 'энергия электрона': _energy, 'норма': _norm}
 
 # ---------- готовые сцены (П2: опыт = сцена + приборы) ----------
 SCENES = {
@@ -256,6 +305,17 @@ SCENES = {
     'сильное поле отрывает электрон': dict(world=dict(N=80, kap=0.25), objects=[dict(kind='водород', pos=(0, 0, 0)), dict(kind='поле', F=0.08 * 0.25 ** 3, axis=0),
                                         dict(kind='поглощающая граница', width=10, strength=0.05)], run=dict(T=480.0, dt=0.25, every=16),
                                         measure=['норма', 'заселённость у первого ядра (2.5 a₀)', 'среднее положение электрона'], ref='формула Ландау: w = (4/F)·e^{−2/(3F)} ат. ед.'),
+    'литий в поле: первым уходит внешний электрон': dict(world=dict(N=80, kap=0.25), objects=[dict(kind='литий', pos=(0, 0, 0)), dict(kind='поле', F=0.015 * 0.25 ** 3, axis=0),
+                                        dict(kind='поглощающая граница', width=10, strength=0.05)], hartree=True, run=dict(T=480.0, dt=0.25, every=16),
+                                        measure=['внешний электрон лития (2s): норма', 'внутренний электрон лития (1s): норма'], ref='оболочки: 2s (отрыв 0.18 Ha) уходит, 1s (2.8 Ha) остаётся; порог надбарьерного отрыва 2s F = IE²/4 ≈ 0.008 ат. ед.'),
+    'протон пролетает мимо лития и забирает внешний электрон': dict(world=dict(N=80, kap=0.25), objects=[dict(kind='литий', pos=(0, 0, 0)), dict(kind='протон', pos=(12, 0, -37), vel=(0, 0, 0.125)),
+                                        dict(kind='поглощающая граница', width=8, strength=0.05)], hartree=True, run=dict(T=592.0, dt=0.25, every=16),
+                                        measure=['внешний электрон лития у второго ядра (2.5 a₀)', 'внешний электрон лития (2s): норма', 'внутренний электрон лития (1s): норма'],
+                                        ref='перезарядка Li(2s) + p → Li⁺ + H при 0.5 ат. ед. скорости, прицел 3 a₀; 1s не участвует'),
+    'позитрон налетает на водород': dict(world=dict(N=80, kap=0.25), objects=[dict(kind='водород', pos=(0, 0, 0)), dict(kind='позитрон', pos=(0, 0, -26), vel=(0, 0, 0.25), w=4.0)],
+                                        hartree=True, recoil=True, run=dict(T=160.0, dt=0.25, every=8),
+                                        measure=['позитрон: положение вдоль z, a₀', 'электрон атома: сдвиг вдоль z, a₀', 'полная энергия (с отдачей)', 'норма'],
+                                        ref='позитрон — биты электрона наоборот: ядро отталкивает, облако электрона тянется к нему (среднее поле; позитроний требует корреляции — здесь его нет)'),
 }
 
 def run_scenario(spec, progress=None):
