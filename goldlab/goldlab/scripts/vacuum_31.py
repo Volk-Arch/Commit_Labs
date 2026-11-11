@@ -16,3 +16,23 @@ for Mg in (4.8e17, 6.5e17):
         r = np.array([pred[q] / m[q] for q in U + D + E]); l = np.log(r)
         print('зерно %.1e, сравнение при %-15s: модель/опыт %s | среднее ×%.2f, разброс ×%.2f, худшее ×%.2f' % (Mg, nm, ' '.join('%s %.2f' % (q, v) for q, v in zip(U + D + E, r)), np.exp(l.mean()), np.exp(l.std()), np.exp(np.abs(l).max())))
 print('вакуум: готово')
+# §326: три хвоста одним проходом
+# (1) звено 4: наклон «одна ступень вакуума на плоскость» из двух независимых чисел — n₀ (девять масс) и n_R (схождение сил)
+from scipy.optimize import brentq
+lt = lambda v: np.log(v) / np.log(tau); Mg = 6.5e17; m = masses(10 ** 13.57)
+kap = np.exp(np.mean([np.log(m[q] / (tau ** (Dk * (2 - k)) * abs(1 + c * x[k]))) for s_, Dk, c in ((U, 12, 0.), (D, 8, -.5), (E, 8, 1.5)) for k, q in enumerate(reversed(s_))]))
+n0, nR = lt(Mg / kap), lt(Mg / 10 ** 13.57)
+print('(1) n₀ = %.2f, n_R (связи) = %.2f ⇒ на одну перевёрнутую плоскость (n₀ − n_R)/4 = %.2f (гипотеза 20), основание n_R = %.2f (20); ступени лестницы вакуума 20, 40, 60 — поколения ν^c (качели τ⁴), 100 — основание заряженных' % (n0, nR, (n0 - nR) / 4, nR))
+# (2) нейтрино: пара из двух одинаковых состояний — две встречи можно поменять местами ⇒ скорость поворота ×2 ⇒ M_R ×2
+for fac in (1, 2):
+    m3 = 0.133 / fac; print('(2) майорановская пара ×%d: m₃ = %.3f эВ (опыт 0.050, ×%.2f), Σ = %.0f мэВ' % (fac, m3, m3 / 0.0501, 1e3 * m3 * (1 + tau ** -4 + tau ** -8)))
+# (3) b и u: смешивание семейств (перекрытия texture2_31, иерархия на строках и столбцах по Z «до» и «после»)
+Y10 = np.array([[1, .398, .040], [.398, 1, .067], [.040, .067, 1]]); A = np.array([[.133, .348, 0], [.348, .909, 0], [0, 0, 0]]); B = np.array([[.002, .003, .039], [.003, .004, .065], [.039, .065, .980]])
+for mix in (False, True):
+    rr = []
+    for s_, (zb, za), c in ((U, (3, 3), 0.), (D, (3, 1), -.5), (E, (1, 3), 1.5)):
+        Y = Y10 + c * (A - B); Y = Y if mix else np.diag(np.diag(Y)); k = np.arange(3)
+        sv = np.sort(np.linalg.svd(Mg * tau ** -100 * np.outer(tau ** (2 * zb * (2 - k)), tau ** (2 * za * (2 - k))) * Y, compute_uv=False))[::-1]
+        rr += [(q, v / m[q]) for q, v in zip(reversed(s_), sv)]
+    l = np.log([v for q, v in rr]); print('(3) %-15s %s | разброс ×%.2f' % ('со смешиванием' if mix else 'диагональ', ' '.join('%s %.2f' % qv for qv in rr), np.exp(l.std())))
+print('три хвоста: готово')
