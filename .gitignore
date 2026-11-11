@@ -13,3 +13,8 @@ goldlab/work/transport_*.npz
 goldlab/work/*.log
 goldlab/work/*.npz
 goldlab/work/*.pkl
+
+# большие готовые предметы песочницы (> 5 МБ) — собираются сами при первом использовании (водород 80³ ~10 мин, литий 80³ ~25 мин)
+goldlab/work/engine/objects/Hlev_N80_*.npz
+goldlab/work/engine/objects/Li_hartree_N80_*.npz
+goldlab/work/engine/objects/Li+_hartree_*.npz
