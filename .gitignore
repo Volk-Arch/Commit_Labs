@@ -8,3 +8,8 @@ files/
 
 # кэш тонких миров (пересоздаётся transport_31.py)
 goldlab/work/transport_*.npz
+
+# логи и кэши прогонов в рабочей папке (пересчитываются сценариями)
+goldlab/work/*.log
+goldlab/work/*.npz
+goldlab/work/*.pkl
