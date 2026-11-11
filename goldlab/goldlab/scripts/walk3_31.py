@@ -10,8 +10,9 @@
 Порядок осей чередуется (x, y, z на нечётном шаге, z, y, x на чётном), чтобы шаг не выделял порядок: при одном порядке у света поправка первого порядка E² = k² − 2·k_x·k_y·k_z.
 Без поворотов каждая компонента бежит по нитям на одно событие за шаг — свет. В однородном мире вдоль оси cos E = cos θ·cos k, как в 1+1.
 Проверки: (а) без поворотов — свет; (б) масса = θ × доля глубоких (наклон фазы однородного состояния, k = 0); (в) закон дисперсии E² = m² + k²;
-(г) проба: глубина по 4D-тени события, шаг времени — четвёртая координата счёта; (д) срез: как затухают свет (от импульса) и покоящаяся частица (от угла поворота), закон дисперсии на срезе.
-Счёт — numpy или, если есть, видеокарта (CuPy). Запуск: python walk3_31.py   [PQ=21/13 TH=0.3 TM=4096 TD=1024 LAYERS=3 KB=8; QUICK=1 — 13/8 и короткие прогоны; NOGPU=1]
+(г) проба: глубина по 4D-тени события, шаг времени — четвёртая координата счёта; (д) срез: как затухают свет (от импульса) и покоящаяся частица (от угла поворота), закон дисперсии на срезе;
+(е) откуда это затухание: шаг по слову оси (одно на все нити) против тех же шагов вперемешку против среза.
+Счёт — numpy или, если есть, видеокарта (CuPy). Запуск: python walk3_31.py   [PQ=21/13 TH=0.3 TM=4096 TD=1024 LAYERS=3 KB=8; QUICK=1 — 13/8 и короткие прогоны; LIGHT=1 — без (б)–(г); NOGPU=1]
 Большие миры на видеокарте (§373): PQ=34/21 LAYERS=4 TM=8192 TD=2048 и PQ=55/34 с теми же ключами."""
 import os, sys, time, math, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(_D, '..', '..'))
@@ -115,11 +116,12 @@ def branch(k, m):
     """положительная ветвь однородной прогулки: энергия на шаг и спинор (ближайший к спину вверх)"""
     w, v = np.linalg.eig(Uhom(k, m)); E = -np.angle(w) / 2; o = [i for i in np.argsort(E) if E[i] > 1e-12] or list(np.argsort(-E)[:2])
     i = max(o[:2], key=lambda j: abs(v[0, j]) + abs(v[2, j])); return E[i], v[:, i] / np.linalg.norm(v[:, i])
-def probes_of(W, ks, m, phys=False, kf=1.0):
-    """пробы: плоская волна (по номеру узла на решётке; по координате на срезе) × спинор положительной ветви; kf — во сколько раз шаг нити длиннее шага счёта (для спинора)"""
+def probes_of(W, ks, m, phys=False, kf=1.0, X=None):
+    """пробы: плоская волна (по номеру узла на решётке; по координате на срезе; X — свои координаты событий) × спинор положительной ветви;
+    kf — во сколько раз шаг нити длиннее шага счёта (для спинора)"""
     out = []
     for k in ks:
-        kc = 2 * np.pi * np.array(k, float) / W.N * kf; ph = np.exp(2j * np.pi * ((W.X / L if phys else W.I3 / W.N) * np.array(k)).sum(1)); out.append(ph[:, None] * branch(kc, m)[1][None, :] / math.sqrt(W.n))
+        kc = 2 * np.pi * np.array(k, float) / W.N * kf; ph = np.exp(2j * np.pi * (((W.X if X is None else X) / L if phys or X is not None else W.I3 / W.N) * np.array(k)).sum(1)); out.append(ph[:, None] * branch(kc, m)[1][None, :] / math.sqrt(W.n))
     return np.stack(out, axis=2)
 def uniform(W):
     u0 = np.zeros((W.n, 4, 1), complex); u0[:, 0, 0] = u0[:, 2, 0] = 1 / math.sqrt(2 * W.n); return u0
@@ -145,35 +147,36 @@ if __name__ == '__main__':
     print('(а) без поворотов, срез: шаг «к следующему событию нити» в координатах среза: наименьший %.3f, по событиям 10 %% / медиана / 90 %% = %.3f / %.3f / %.3f, средний %.3f, ⟨v²⟩^½ = %.3f (на решётке у всех %.3f)'
           % (vth.min(), qs[0], qs[1], qs[2], vth.mean(), math.sqrt((vth ** 2).mean()), L / WL.N), flush=True)
     print('   плоская волна k = 2π/L на срезе: |C| через 20 / 50 / 200 шагов = %.3f / %.3f / %.3f (на решётке 1.000) — у нитей разная густота; как затухание зависит от импульса — в (д)' % (abs(C[20, 0]), abs(C[50, 0]), abs(C[200, 0])), flush=True)
-    # (б) масса = θ × доля глубоких: наклон фазы однородного состояния (k = 0)
-    rng = np.random.default_rng(2); res = {}
-    for W in (WL, WS):
-        for nm, mk in [('везде', np.ones(W.n, bool))] + [('глубокие слоя %d' % k, W.deep[k]) for k in range(1, LAYERS + 1)] + [('случайные, доля слоя 1', rng.random(W.n) < W.deep[1].mean()), ('случайные, доля слоя 2', rng.random(W.n) < W.deep[2].mean())]:
-            t1 = time.time(); C, nrm = run(W, mk, uniform(W), TM); m = slope(C[:, 0]); f = mk.mean(); res[(W.kind, nm)] = (m, f)
-            print('(б) %-8s %-24s доля %.5f: масса %.6f, θ·доля %.6f, отношение %.4f (по первым 64 шагам %.4f); |C(T)| = %.4f; %.0f шагов/с'
-                  % (W.kind, nm + ':', f, m, TH * f, m / (TH * f), slope(C[:65, 0]) / (TH * f), abs(C[-1, 0]), TM / (time.time() - t1)), flush=True)
-        m1, m2, m3 = (res[(W.kind, 'глубокие слоя %d' % k)][0] for k in (1, 2, 3)); print('   %s: ступени масс слой 1 → 2 → 3: ×%.3f, ×%.3f (τ³ = %.3f; по долям ×%.3f, ×%.3f)' % (W.kind, m1 / m2, m2 / m3, TAU ** 3, W.deep[1].mean() / W.deep[2].mean(), W.deep[2].mean() / W.deep[3].mean()), flush=True)
-        if LAYERS > 3: print('   %s: ступень масс слой 3 → 4: ×%.3f (по долям ×%.3f)' % (W.kind, res[(W.kind, 'глубокие слоя 3')][0] / res[(W.kind, 'глубокие слоя 4')][0], W.deep[3].mean() / W.deep[4].mean()), flush=True)
-    # (в) закон дисперсии на глубоких слоя 1
-    KD = [(1, 0, 0), (2, 0, 0), (3, 0, 0), (1, 1, 0), (1, 1, 1), (2, 1, 0), (2, 2, 0), (2, 2, 2)]
-    m1 = res[('решётка', 'глубокие слоя 1')][0]; C, nrm = runb(WL, WL.deep[1], probes_of(WL, KD, m1), TD); E = np.array([slope(C[:, i]) for i in range(len(KD))]); k2 = np.array([np.dot(k, k) for k in KD]) * kq ** 2
-    lo = k2 < 0.3 ** 2; c2 = np.polyfit(k2[lo], E[lo] ** 2, 1); Eh = np.array([branch(np.array(k) * kq, m1)[0] for k in KD])
-    print('(в) решётка, глубокие слоя 1 (m = %.5f): E(k): %s' % (m1, '; '.join('(%d%d%d) %.5f' % (k + (e,)) for k, e in zip(KD, E))), flush=True)
-    print('   подгонка E² = m² + v²k² по %d точкам с |k| < 0.3: m = %.5f, v = %.4f; там же отклонение от √(m² + k²) до %.2f %%, от однородной прогулки с той же массой до %.2f %% (по всем восьми — до %.2f %%); |C(T)| ≥ %.3f'
-          % (lo.sum(), math.sqrt(max(c2[1], 0)), math.sqrt(c2[0]), 100 * np.abs(E / np.sqrt(m1 ** 2 + k2) - 1)[lo].max(), 100 * np.abs(E / Eh - 1)[lo].max(), 100 * np.abs(E / Eh - 1).max(), np.abs(C[-1]).min()), flush=True)
-    ms = res[('срез', 'глубокие слоя 1')][0]; KS = [(1, 0, 0), (2, 0, 0), (1, 1, 0), (1, 1, 1)]; C, nrm = runb(WS, WS.deep[1], probes_of(WS, KS, ms, phys=True), TD)
-    Ecs = []
-    for i in range(len(KS)):
-        c_ = C[::2, i]; n_ = len(c_) - 1; A = np.abs(np.fft.fft(c_[:-1] * np.hanning(n_), 8 * n_)) ** 2; Ef = -np.fft.fftfreq(8 * n_) * np.pi; sel = (Ef > 0) & (Ef < 1.0); Ecs.append(Ef[sel][np.argmax(A[sel])])
-    k2s = np.array([np.dot(k, k) for k in KS]) * kp ** 2; veff = np.sqrt(np.maximum(np.array(Ecs) ** 2 - ms ** 2, 0) / k2s)
-    print('(в) срез, глубокие слоя 1 (m = %.5f): пик спектра E(k) при k = 2π/L·(100), (200), (110), (111): %s; v = √(E² − m²)/k = %s (шаг нити: медиана %.3f, ⟨v²⟩^½ = %.3f); |C| через 50 шагов %s'
-          % (ms, ' '.join('%.4f' % e for e in Ecs), ' '.join('%.3f' % v for v in veff), qs[1], math.sqrt((vth ** 2).mean()), ' '.join('%.2f' % abs(C[50, i]) for i in range(len(KS)))), flush=True)
-    # (г) проба: глубина по 4D-тени, шаг времени — четвёртая координата счёта (та же последовательность теней оси)
-    s1 = AX[1]; Tg = min(TM, 2048)
-    for k in (1, 2):
-        rk2 = (r * TAU ** (-k)) ** 2; f4 = np.mean([(WL.S2 + s1[t] ** 2 <= rk2).mean() for t in range(WL.N)]); C, nrm = run(WL, None, uniform(WL), Tg, tmask=lambda t: WL.S2 + s1[t % WL.N] ** 2 <= rk2)
-        print('(г) решётка, глубина по 4D-тени, слой %d: доля глубоких событий %.5f ((π²/32)·τ^−%d = %.5f): наклон фазы по первой и второй половине прогона %.6f и %.6f при θ·доля = %.6f; |C(T)| = %.3f'
-              % (k, f4, 4 * k, math.pi ** 2 / 32 * TAU ** (-4 * k), slope(C[:Tg // 2 + 1, 0]), slope(C[Tg // 2:, 0]), TH * f4, abs(C[-1, 0])), flush=True)
+    if not os.environ.get('LIGHT'):                                                      # LIGHT=1 — только сверка, свет и разделы про срез (д), (е): без долгих прогонов масс
+        # (б) масса = θ × доля глубоких: наклон фазы однородного состояния (k = 0)
+        rng = np.random.default_rng(2); res = {}
+        for W in (WL, WS):
+            for nm, mk in [('везде', np.ones(W.n, bool))] + [('глубокие слоя %d' % k, W.deep[k]) for k in range(1, LAYERS + 1)] + [('случайные, доля слоя 1', rng.random(W.n) < W.deep[1].mean()), ('случайные, доля слоя 2', rng.random(W.n) < W.deep[2].mean())]:
+                t1 = time.time(); C, nrm = run(W, mk, uniform(W), TM); m = slope(C[:, 0]); f = mk.mean(); res[(W.kind, nm)] = (m, f)
+                print('(б) %-8s %-24s доля %.5f: масса %.6f, θ·доля %.6f, отношение %.4f (по первым 64 шагам %.4f); |C(T)| = %.4f; %.0f шагов/с'
+                      % (W.kind, nm + ':', f, m, TH * f, m / (TH * f), slope(C[:65, 0]) / (TH * f), abs(C[-1, 0]), TM / (time.time() - t1)), flush=True)
+            m1, m2, m3 = (res[(W.kind, 'глубокие слоя %d' % k)][0] for k in (1, 2, 3)); print('   %s: ступени масс слой 1 → 2 → 3: ×%.3f, ×%.3f (τ³ = %.3f; по долям ×%.3f, ×%.3f)' % (W.kind, m1 / m2, m2 / m3, TAU ** 3, W.deep[1].mean() / W.deep[2].mean(), W.deep[2].mean() / W.deep[3].mean()), flush=True)
+            if LAYERS > 3: print('   %s: ступень масс слой 3 → 4: ×%.3f (по долям ×%.3f)' % (W.kind, res[(W.kind, 'глубокие слоя 3')][0] / res[(W.kind, 'глубокие слоя 4')][0], W.deep[3].mean() / W.deep[4].mean()), flush=True)
+        # (в) закон дисперсии на глубоких слоя 1
+        KD = [(1, 0, 0), (2, 0, 0), (3, 0, 0), (1, 1, 0), (1, 1, 1), (2, 1, 0), (2, 2, 0), (2, 2, 2)]
+        m1 = res[('решётка', 'глубокие слоя 1')][0]; C, nrm = runb(WL, WL.deep[1], probes_of(WL, KD, m1), TD); E = np.array([slope(C[:, i]) for i in range(len(KD))]); k2 = np.array([np.dot(k, k) for k in KD]) * kq ** 2
+        lo = k2 < 0.3 ** 2; c2 = np.polyfit(k2[lo], E[lo] ** 2, 1); Eh = np.array([branch(np.array(k) * kq, m1)[0] for k in KD])
+        print('(в) решётка, глубокие слоя 1 (m = %.5f): E(k): %s' % (m1, '; '.join('(%d%d%d) %.5f' % (k + (e,)) for k, e in zip(KD, E))), flush=True)
+        print('   подгонка E² = m² + v²k² по %d точкам с |k| < 0.3: m = %.5f, v = %.4f; там же отклонение от √(m² + k²) до %.2f %%, от однородной прогулки с той же массой до %.2f %% (по всем восьми — до %.2f %%); |C(T)| ≥ %.3f'
+              % (lo.sum(), math.sqrt(max(c2[1], 0)), math.sqrt(c2[0]), 100 * np.abs(E / np.sqrt(m1 ** 2 + k2) - 1)[lo].max(), 100 * np.abs(E / Eh - 1)[lo].max(), 100 * np.abs(E / Eh - 1).max(), np.abs(C[-1]).min()), flush=True)
+        ms = res[('срез', 'глубокие слоя 1')][0]; KS = [(1, 0, 0), (2, 0, 0), (1, 1, 0), (1, 1, 1)]; C, nrm = runb(WS, WS.deep[1], probes_of(WS, KS, ms, phys=True), TD)
+        Ecs = []
+        for i in range(len(KS)):
+            c_ = C[::2, i]; n_ = len(c_) - 1; A = np.abs(np.fft.fft(c_[:-1] * np.hanning(n_), 8 * n_)) ** 2; Ef = -np.fft.fftfreq(8 * n_) * np.pi; sel = (Ef > 0) & (Ef < 1.0); Ecs.append(Ef[sel][np.argmax(A[sel])])
+        k2s = np.array([np.dot(k, k) for k in KS]) * kp ** 2; veff = np.sqrt(np.maximum(np.array(Ecs) ** 2 - ms ** 2, 0) / k2s)
+        print('(в) срез, глубокие слоя 1 (m = %.5f): пик спектра E(k) при k = 2π/L·(100), (200), (110), (111): %s; v = √(E² − m²)/k = %s (шаг нити: медиана %.3f, ⟨v²⟩^½ = %.3f); |C| через 50 шагов %s'
+              % (ms, ' '.join('%.4f' % e for e in Ecs), ' '.join('%.3f' % v for v in veff), qs[1], math.sqrt((vth ** 2).mean()), ' '.join('%.2f' % abs(C[50, i]) for i in range(len(KS)))), flush=True)
+        # (г) проба: глубина по 4D-тени, шаг времени — четвёртая координата счёта (та же последовательность теней оси)
+        s1 = AX[1]; Tg = min(TM, 2048)
+        for k in (1, 2):
+            rk2 = (r * TAU ** (-k)) ** 2; f4 = np.mean([(WL.S2 + s1[t] ** 2 <= rk2).mean() for t in range(WL.N)]); C, nrm = run(WL, None, uniform(WL), Tg, tmask=lambda t: WL.S2 + s1[t % WL.N] ** 2 <= rk2)
+            print('(г) решётка, глубина по 4D-тени, слой %d: доля глубоких событий %.5f ((π²/32)·τ^−%d = %.5f): наклон фазы по первой и второй половине прогона %.6f и %.6f при θ·доля = %.6f; |C(T)| = %.3f'
+                  % (k, f4, 4 * k, math.pi ** 2 / 32 * TAU ** (-4 * k), slope(C[:Tg // 2 + 1, 0]), slope(C[Tg // 2:, 0]), TH * f4, abs(C[-1, 0])), flush=True)
     # (д) срез: затухание света от импульса и покоящейся частицы от угла поворота
     def rate(C, lo=0.3):
         """скорость затухания |C| ~ exp(−Γt) по чётным шагам, пока |C| > lo"""
@@ -195,5 +198,16 @@ if __name__ == '__main__':
     print('(д) решётка, та же покоящаяся частица: θ — масса/(θ·доля) — |C(T)|: %s' % '; '.join('%.2f — %.4f — %.4f' % o for o in outl), flush=True)
     for th_, m_, Ed, rt in outk:
         print('(д) срез, закон дисперсии при θ = %.2f (m = %.5f), те же k: E(k) = %s; отношение E/√(m² + E_свет²) со светом на срезе при том же k: %s' % (th_, m_, ' '.join('%.5f' % x for x in Ed), ' '.join('%.4f' % x for x in rt)), flush=True)
+    # (е) откуда затухание на срезе: решётка счёта, свет, плоская волна по координате. Шаги нити идут по слову оси (длинный / короткий, порядок кристалла), одно слово на все нити;
+    #     для сравнения — те же шаги вперемешку (одно случайное слово на все нити). На срезе слово у каждой нити своё (и своей густоты), а нить меняется на каждом шаге — это (д).
+    x1 = AX[0]; sp = np.diff(np.append(x1, x1[0] + L)); kinds, cnt = np.unique(np.round(sp, 6), return_counts=True); xr = x1[0] + np.concatenate([[0.0], np.cumsum(np.random.default_rng(5).permutation(sp))[:-1]])
+    oute = []
+    for nm, X in (('по слову оси', WL.X), ('вперемешку', xr[WL.I3])):
+        C, nrm = runb(WL, None, probes_of(WL, KL[:3], 0.0, X=X), TD); a_ = np.abs(C[::2]); oute.append((nm, [rate(C[:, i]) / kl[i] ** 2 for i in range(3)], a_[len(a_) // 4], a_[len(a_) // 2], a_[-1], a_.min(0)))
+    print('(е) решётка счёта, свет, плоская волна по координате вдоль оси, |k| = %s; длины шага нити %s (число на период %s), полудисперсия %.4f' % (' '.join('%.4f' % x for x in kl[:3]), ' '.join('%.4f' % x for x in kinds), ' '.join('%d' % x for x in cnt), sp.var() / 2), flush=True)
+    for nm, G, c1, c2, c3, cm in oute:
+        print('(е)    шаги %-13s |C| через %d / %d / %d шагов: %s / %s / %s; наименьшее за прогон %s; Γ/k² = %s'
+              % (nm + ':', TD // 4, TD // 2, TD, ' '.join('%.4f' % x for x in c1), ' '.join('%.4f' % x for x in c2), ' '.join('%.4f' % x for x in c3), ' '.join('%.4f' % x for x in cm), ' '.join('%.4f' % x for x in G)), flush=True)
+    print('(е)    срез (у каждой нити своё слово, частица меняет нить на каждом шаге): Γ/k² = %s — из (д); полудисперсия длины шага по событиям %.3f' % (' '.join('%.3f' % x for x in (Gl / kl ** 2)[:3]), vth.var() / 2), flush=True)
     wd, vd = np.linalg.eig(Uhom((np.pi, 0, 0), TH)); print('удвоитель: в однородной прогулке при k = (π, 0, 0) ветви с энергиями на шаг %s (вторая копия частицы на краю зоны, как в 1+1, §334)' % ' '.join('%.3f' % x for x in sorted(set(np.round(np.abs(np.angle(wd)) / 2, 3)))), flush=True)
     print('прогулка 3+1: готово   %.0f с' % (time.time() - T0))
