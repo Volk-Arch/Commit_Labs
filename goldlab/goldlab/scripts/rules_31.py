@@ -32,17 +32,18 @@ def neutrinos(u, lread):
     mD = u * (Yx(lMR)[[2, 1, 0]] / Yx(lread)[[2, 1, 0]])                                # дираковская = верх, переведённая бегом от масштаба чтения до M_R
     m = mD ** 2 / Mk * 1e9 * 0.752; m3, m2, m1 = m[0], m[1], m[2]; return m3, m2, m1, m3 ** 2 - m1 ** 2, m2 ** 2 - m1 ** 2
 names = 'u c t d s b e μ τ'.split()
-sets = [(nm, dict(up=a, rims=b)) for nm, a, b in (('канон: зеркало + три обода', 'зеркало', 'три'), ('зеркало, обода — только внешний (выбор моря, §347)', 'зеркало', 'внешний'),
-        ('зеркало, два обода', 'зеркало', 'два'), ('зеркало, без части 15 (лептон = низ)', 'зеркало', 'нет'), ('верх «ровно» (τ⁴ на ступень), три обода', 'ровно', 'три'))]
-only = os.environ.get('RULES', '')
-print('зерно %.2g ГэВ (lg %.2f); первое поколение m₁ = M_зерна·τ⁻¹⁰⁰ = %.4f МэВ; C(k) = %.1f, %.3f, %.4f' % (MG, lgMG, MG * tau ** -100 * 1e3, *C))
-for nm, kw in sets:
-    if only and only not in nm: continue
-    u, d, e, d10 = model(**kw)
-    for lab, lm in (('П7: на зерне', lgMG), ('П7′: ступень вакуума ниже (M_R)', lgMG - 20 * np.log10(tau)), ('справка: при M_PS 10^13.57', 13.57)):
-        r, mean, spr, worst = compare(lm, u, d, e)
-        print('%-52s %-27s модель/опыт %s | среднее ×%.3f, разброс ×%.3f, худшее ×%.3f' % (nm if lab.startswith('П7') else '', lab, ' '.join('%s %.2f' % (n, x) for n, x in zip(names, r)), mean, spr, worst))
-    for lab, lr in (('П7', lgMG), ('П7′', lgMG - 20 * np.log10(tau))):
-        m3, m2, m1, D31, D21 = neutrinos(u, lr)
-        print('%-52s нейтрино (%s): m₃ %.4f, m₂ %.5f, m₁ %.6f эВ (m₃ опыт 0.0501 при m₁ → 0); Δm²₃₁ %.2e (опыт 2.51e-03), Δm²₂₁ %.2e (7.4e-05), отношение %.4f (0.0295)' % ('', lab, m3, m2, m1, D31, D21, D21 / D31), flush=True)
-print('автомат масс: готово')
+if __name__ == '__main__':
+    sets = [(nm, dict(up=a, rims=b)) for nm, a, b in (('канон: зеркало + три обода', 'зеркало', 'три'), ('зеркало, обода — только внешний (выбор моря, §347)', 'зеркало', 'внешний'),
+            ('зеркало, два обода', 'зеркало', 'два'), ('зеркало, без части 15 (лептон = низ)', 'зеркало', 'нет'), ('верх «ровно» (τ⁴ на ступень), три обода', 'ровно', 'три'))]
+    only = os.environ.get('RULES', '')
+    print('зерно %.2g ГэВ (lg %.2f); первое поколение m₁ = M_зерна·τ⁻¹⁰⁰ = %.4f МэВ; C(k) = %.1f, %.3f, %.4f' % (MG, lgMG, MG * tau ** -100 * 1e3, *C))
+    for nm, kw in sets:
+        if only and only not in nm: continue
+        u, d, e, d10 = model(**kw)
+        for lab, lm in (('П7: на зерне', lgMG), ('П7′: ступень вакуума ниже (M_R)', lgMG - 20 * np.log10(tau)), ('справка: при M_PS 10^13.57', 13.57)):
+            r, mean, spr, worst = compare(lm, u, d, e)
+            print('%-52s %-27s модель/опыт %s | среднее ×%.3f, разброс ×%.3f, худшее ×%.3f' % (nm if lab.startswith('П7') else '', lab, ' '.join('%s %.2f' % (n, x) for n, x in zip(names, r)), mean, spr, worst))
+        for lab, lr in (('П7', lgMG), ('П7′', lgMG - 20 * np.log10(tau))):
+            m3, m2, m1, D31, D21 = neutrinos(u, lr)
+            print('%-52s нейтрино (%s): m₃ %.4f, m₂ %.5f, m₁ %.6f эВ (m₃ опыт 0.0501 при m₁ → 0); Δm²₃₁ %.2e (опыт 2.51e-03), Δm²₂₁ %.2e (7.4e-05), отношение %.4f (0.0295)' % ('', lab, m3, m2, m1, D31, D21, D21 / D31), flush=True)
+    print('автомат масс: готово')
