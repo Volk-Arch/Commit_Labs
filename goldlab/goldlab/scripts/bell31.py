@@ -9,7 +9,8 @@
    Вещественный мир = поля только в плоскости xz (поворот вокруг y и измерения в xz — вещественные матрицы): тот же счёт с такими приборами."""
 import os, sys, math, time, itertools, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import two_electron, h2_nuc_rep, stern_gerlach
+from goldlab.physics.lattice_qm import two_electron, stern_gerlach
+from goldlab.instruments.lattice import h2_nuc_rep
 from scipy.linalg import expm
 
 X = np.array([[0, 1], [1, 0]], complex); Y = np.array([[0, -1j], [1j, 0]]); Z = np.diag([1, -1]).astype(complex); I2 = np.eye(2); r2 = math.sqrt(2)

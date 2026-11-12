@@ -6,7 +6,7 @@
 Сравнение: мишень Б2 (α₃/α_L на шаге 0.91–0.95 при шаге ~ планковском; равенство — при шаге 10¹⁵–3·10¹⁶ ГэВ)."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.core import numbers, ST, SI
+from goldlab.world.core import numbers, ST, SI
 
 def r_for(rho, d):
     V = math.pi ** (d / 2) / math.gamma(d / 2 + 1); return (rho * 5 ** (d / 2) / V) ** (1 / d)

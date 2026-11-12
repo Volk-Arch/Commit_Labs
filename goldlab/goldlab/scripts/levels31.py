@@ -5,9 +5,10 @@
 Эталоны: Ридберг −mκ²/2n²; Дирак E_nj = m[1 + (κ/(n − δ_j))²]^{−1/2}, δ_j = j + ½ − √((j + ½)² − κ²)."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import *   # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
-from goldlab.instruments31 import hydrogen as schrod, dirac_pauli as dirac
-
+from goldlab.instruments.slice import *
+from goldlab.instruments.lattice import *
+from goldlab.physics.lattice_qm import * # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
+from goldlab.physics.lattice_qm import hydrogen as schrod, dirac_pauli as dirac
 from scipy.sparse.linalg import LinearOperator, eigsh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

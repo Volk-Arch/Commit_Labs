@@ -4,9 +4,10 @@
 Прибор чтения (настоящие координаты — только здесь): после наилучшего поворота (Прокруст) — отклонение узла ā·n от настоящего места события, в шагах ā."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import *   # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
-from goldlab.instruments31 import lattice_check as check
-
+from goldlab.instruments.slice import *
+from goldlab.instruments.lattice import *
+from goldlab.physics.lattice_qm import * # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
+from goldlab.instruments.slice import lattice_check as check
 from scipy.optimize import linear_sum_assignment
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

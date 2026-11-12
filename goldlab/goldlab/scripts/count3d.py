@@ -7,7 +7,9 @@
 Проверки: гауссовы пакеты ⟨k²⟩ против непрерывной (как §7); атом против эталона с той же полосой и той же границей."""
 import os as _os, sys as _sys
 __import__('sys').path.insert(0, __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import *   # приборы: см. goldlab/instruments31.py
+from goldlab.instruments.slice import *
+from goldlab.instruments.lattice import *
+from goldlab.physics.lattice_qm import * # приборы: см. goldlab/instruments31.py
 
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]

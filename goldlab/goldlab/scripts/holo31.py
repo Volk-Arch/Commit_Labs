@@ -9,7 +9,7 @@
     (б) повороты тени: при круглом окне невидимы; некруглое окно (куб) делает их видимыми, но тогда буст перестаёт быть симметрией — поворот окна есть буст, а не внутренняя свобода."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.core import numbers, TAU, TAU_, ST, SI
+from goldlab.world.core import numbers, TAU, TAU_, ST, SI
 
 S5 = 5 ** .5
 

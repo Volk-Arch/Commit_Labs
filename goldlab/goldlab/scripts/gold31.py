@@ -5,7 +5,7 @@
 import os, sys, math, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from goldlab.core import crystal, r_for_density
+from goldlab.world.core import crystal, r_for_density
 from b3_31 import numbers
 from scipy.spatial import cKDTree
 TAU = (1 + 5 ** 0.5) / 2

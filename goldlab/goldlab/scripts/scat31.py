@@ -5,9 +5,10 @@ V = g·4π/(q² + μ²) (обмен массивным бозоном, как в
 Эталон — непрерывная: парциальные волны для V = g e^{−μr}/r (численно, фазы δ_l), усреднение |f|² по импульсам пакета вдоль пучка."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import *   # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
-from goldlab.instruments31 import partial_waves as partial
-
+from goldlab.instruments.slice import *
+from goldlab.instruments.lattice import *
+from goldlab.physics.lattice_qm import * # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
+from goldlab.physics.lattice_qm import partial_waves as partial
 import scipy.fft as sf
 from scipy.integrate import solve_ivp
 from scipy.special import spherical_jn, spherical_yn, eval_legendre

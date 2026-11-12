@@ -4,7 +4,9 @@ H = α·p + βm + U; море Дирака = знак спектра (без п�
 положительной частоты, Фурье), то же поле (полоса Кулона − 1/R), та же полоса |p| ≤ π/ā и стенка. Проверка — тонкая структура: 2p½ (2) против 2p3/2 (4)."""
 import os as _os, sys as _sys
 __import__('sys').path.insert(0, __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import *   # приборы: см. goldlab/instruments31.py
+from goldlab.instruments.slice import *
+from goldlab.instruments.lattice import *
+from goldlab.physics.lattice_qm import * # приборы: см. goldlab/instruments31.py
 
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]

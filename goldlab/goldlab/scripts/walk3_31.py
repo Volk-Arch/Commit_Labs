@@ -25,7 +25,7 @@ except Exception:
 asnp = (lambda a: xp.asnumpy(a)) if GPU else (lambda a: a)
 QUICK = bool(os.environ.get('QUICK')); p, q = [int(x) for x in os.environ.get('PQ', '13/8' if QUICK else '21/13').split('/')]
 LAYERS = int(os.environ.get('LAYERS', '3')); TH = float(os.environ.get('TH', '0.3')); TM = int(os.environ.get('TM', '1024' if QUICK else '4096')); TD = int(os.environ.get('TD', '512' if QUICK else '1024'))
-from goldlab import worlds as Wd
+from goldlab.world import regions as Wd
 r = Wd.r_for_density31(1.0); L = q + p * p / q
 
 def axis_points():

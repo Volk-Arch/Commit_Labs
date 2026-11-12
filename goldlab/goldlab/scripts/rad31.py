@@ -7,9 +7,10 @@
      знаменатель — тождество Σ|p|²Δ = ½⟨∇²V⟩ = 2πκ|ψ(0)|² (на решётке точно). Эталон: ln k₀(1s) = 2.984129, ln k₀(2s) = 2.811770."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import *   # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
-from goldlab.instruments31 import atom_setup as setup, atom_states as states, decay_2p as decay, bethe_log as bethe
-
+from goldlab.instruments.slice import *
+from goldlab.instruments.lattice import *
+from goldlab.physics.lattice_qm import * # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
+from goldlab.physics.lattice_qm import atom_setup as setup, atom_states as states, decay_2p as decay, bethe_log as bethe
 from scipy.sparse.linalg import LinearOperator, eigsh, minres, cg
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

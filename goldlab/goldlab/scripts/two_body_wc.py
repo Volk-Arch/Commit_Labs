@@ -10,7 +10,8 @@ _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_
 _sys.path[:0] = [_HERE, _ROOT]
 import sys, math, time, numpy as np
 sys.path.insert(0,_ROOT)
-from goldlab import worlds as Wd, hinv as Hv
+from goldlab.world import regions as Wd
+from goldlab.instruments import hinv as Hv
 from scipy.special import j1
 LS=float(__import__('os').environ.get('LS','1.0')); rho=1.0; al=float(__import__('os').environ.get('ALPHA','0.8')); a=0.5; H=12.0; R=5.0; Dl=0.4; T0=time.time(); c=math.sqrt(rho)/(2*math.pi*math.sqrt(6))
 X=Wd.gold31(rho,'cylinder',H=H,Rc=R,Rs=50.0).X; X=np.ascontiguousarray(X[np.argsort(X[:,0],kind='stable')]); n=len(X); t=X[:,0]-X[:,0].min()
@@ -24,8 +25,8 @@ for i0 in range(0,n,2000):
 r=np.linalg.norm(X[:,1:],axis=1)
 def Gm(m):
     G=np.where(Cb,-m*j1(m*TAU)/(4*np.pi*np.maximum(TAU,1e-12)),0.0); G[L]+=c; return G       # G[x,y], y ≺ x
-from goldlab import rules31 as Ru
-Wl=Ru.World(X,rho,1.0,H,R); g,_=Ru.nucleus(Wl.X,1.0); ULw=Wl.field_links(g,al); o=np.argsort(X[:,0]); UL=ULw[np.argsort(o)] if not np.allclose(Wl.X,X) else ULw; del Wl
+from goldlab.instruments.field import nucleus, field_links      # поле ядра — счёт событий ядра по связям (instruments.field)
+o=np.argsort(X[:,0]); Xs=np.ascontiguousarray(X[o]); g,_=nucleus(Xs,1.0); ULs=field_links(Xs,rho,g,al); UL=np.empty_like(ULs); UL[o]=ULs
 print('N=%d; поле ядра по связям у r∈[2,3]: U·r = %.3f (α = %.2f)   %.0f с'%(n,np.mean((UL*r)[(r>2)&(r<3)&(t>4)]),al,time.time()-T0),flush=True)
 def read(Y,dtb,target,tag,lo=0.7,hi=2.0):
     k0=int(1.5/dtb); om,ga,w=Hv.pencil(Y[:,k0:-1],dtb,10); ok=(np.abs(om)>lo*target)&(np.abs(om)<hi*target)&(np.abs(ga)<0.3)

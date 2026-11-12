@@ -8,7 +8,7 @@
 import os, sys, math, time, numpy as np, scipy.linalg as la
 from scipy.spatial import Delaunay
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.core import numbers
+from goldlab.world.core import numbers
 
 def points(kind, R, rho=1.0):
     if kind in ('square', 'square_c'):

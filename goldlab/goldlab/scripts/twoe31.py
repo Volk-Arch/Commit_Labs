@@ -6,9 +6,10 @@
 Сравнение «тем же прибором»: отрыв He = E(He⁺) − E(He) и D_e = 2E(H) − E(H₂) — на той же решётке."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import *   # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
-from goldlab.instruments31 import one_electron as one, two_electron as two
-
+from goldlab.instruments.slice import *
+from goldlab.instruments.lattice import *
+from goldlab.physics.lattice_qm import * # приборы: ядро не трогают, подгонки нет (см. goldlab/instruments31.py)
+from goldlab.physics.lattice_qm import one_electron as one, two_electron as two
 import scipy.fft as sf
 from scipy.sparse.linalg import LinearOperator, eigsh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

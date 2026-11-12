@@ -4,8 +4,7 @@
 Эталоны: 1s½ — g = (2/3)(1 + 2√(1 − κ²)) (Брейт, 1928); 2p½ / 2p3/2 — g_J = 2/3 / 4/3 (Ланде, без поправок порядка κ²)."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import dirac_pauli_B, dirac_ref, g_breit, g_dirac
-
+from goldlab.physics.lattice_qm import dirac_pauli_B, dirac_ref, g_breit, g_dirac
 if __name__ == '__main__':
     T0 = time.time(); kap = float(os.environ.get('KAP', '0.5'))
     print('== g-фактор 1s½ на решётке счёта, κ = %g (Брейт %.4f; нерелятивистски 2) ==' % (kap, g_breit(kap)), flush=True)

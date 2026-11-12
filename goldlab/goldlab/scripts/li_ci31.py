@@ -5,7 +5,7 @@ Z = 1.3 (2s, 2p — валентные), Z = 2.2 (1s); канонизация Л
 энергия отрыва IE = E(Li⁺) − E(Li). Эталоны: решёточный Х — Ф −7.38427 / −7.18789 (§68); точные −7.47806 / −7.27991 (корреляция 0.0453 / 0.0435 Ha); IE: Х — Ф 0.19633, опыт 0.19814."""
 import os, sys, math, time, itertools, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab import engine31 as E
+from goldlab.physics import engine31 as E
 
 def fam(N, m, kap, Z, k):
     U, obj = E.load('Hlev', N, m, kap, Z=Z)

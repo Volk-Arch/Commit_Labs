@@ -66,7 +66,7 @@ if __name__ == '__main__':
     print('К1-2. коэффициент площади массивного скаляра s(M)/s(0): %s; сумма по тонкой башне Σ s(m_k a)/s(0) = %.1f ⇒ запутанность: a/ℓ_P = 4.9·√%.1f = %.1f; Калуца — Клейн (§114): a/ℓ_P = %.1f'
           % (' '.join('%.1f→%.2f' % (x, y) for x, y in zip(Mg[::4], (sg / s0)[::4])), S_rel, S_rel, 4.9 * math.sqrt(S_rel), e['a'] / 0.0402), flush=True)
     # К3: доли меток при бусте — события 10D-кристалла в бустованной области (малая проверка): метка — по тонким координатам
-    from goldlab.core import crystal
+    from goldlab.world.core import crystal
     from ga1_31 import lorentz
     import itertools
     rs = np.random.default_rng(7); res = []

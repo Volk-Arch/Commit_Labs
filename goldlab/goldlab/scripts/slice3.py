@@ -13,8 +13,10 @@ _sys.path[:0] = [_HERE, _ROOT]
 import os, math, time, numpy as np
 from scipy.special import jv, j1, gamma
 from scipy.optimize import brentq
-from goldlab import worlds as Wd
-from goldlab.instruments31 import *   # чтение порядка и приборы — goldlab/instruments31.py
+from goldlab.world import regions as Wd
+from goldlab.instruments.slice import *
+from goldlab.instruments.lattice import *
+from goldlab.physics.lattice_qm import * # чтение порядка и приборы — goldlab/instruments31.py
 
 
 def salpeter_s(m, alpha, lam, L=80.0, N=4096, k=3):

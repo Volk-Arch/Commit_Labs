@@ -6,7 +6,7 @@ S = N = A/(4ℓ_P²) задаёт планковскую длину в един�
 Эталон тем же прибором — пуассоновский посев той же плотности (у него счёт Доу — Соркина конечен). Кристалл — с разными сдвигами окна (фазон)."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.core import crystal
+from goldlab.world.core import crystal
 
 def r_for(rho, d=4):
     V = math.pi ** (d / 2) / math.gamma(d / 2 + 1); return (rho * 5 ** (d / 2) / V) ** (1 / d)

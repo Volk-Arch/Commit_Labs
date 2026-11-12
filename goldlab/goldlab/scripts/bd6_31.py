@@ -3,7 +3,7 @@
 переводит мир (сдвиг 0) в себя точно — проверяем по событиям. (2) Следствие: статистика связей вдоль оси x — периодическая функция быстроты с периодом η₀ (а не постоянная, как у посева)."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.core import crystal, r_for_density
+from goldlab.world.core import crystal, r_for_density
 from scipy.spatial import cKDTree
 TAU = (1 + 5 ** 0.5) / 2
 

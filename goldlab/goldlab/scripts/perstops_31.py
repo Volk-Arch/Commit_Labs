@@ -15,7 +15,7 @@ ax = sorted(set((round(a + b * p / q, 9), round(a - b * q / p, 9)) for a in rang
 x1 = np.array([v[0] for v in ax]); s1 = np.array([v[1] for v in ax])
 DT = int(os.environ.get('DTH', '3')); I3 = np.array(np.meshgrid(*[np.arange(len(ax))] * DT, indexing='ij')).reshape(DT, -1).T; S2 = (s1[I3] ** 2).sum(1); keep = S2 < R2; I3, S2 = I3[keep], S2[keep]; X = x1[I3]; n = len(X)
 wid = np.array([max(i for i in range(NW) if edges[i] < R2 - r) for r in S2]); d = 8
-sys.path.insert(0, os.path.join(_D, '..', '..')); from goldlab.lab.core import gammas
+sys.path.insert(0, os.path.join(_D, '..', '..')); from goldlab.world.threads import gammas
 GT = gammas(DT) if DT > 1 else [np.ones((1, 1), complex)]; dt = GT[0].shape[0]
 NS_ = np.array([WS[w_][1].shape[2] for w_ in wid]); off = np.concatenate([[0], np.cumsum(NS_)]); NT = int(off[-1]); N = NT * dt
 Ed = np.concatenate([WS[w_][0] for w_ in wid])                                            # уровни тонкого мира (нули семейства — 0)

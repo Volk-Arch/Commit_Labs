@@ -12,7 +12,7 @@ import os, sys, math, time, itertools, numpy as np
 from scipy.linalg import logm, null_space
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from goldlab.core import crystal, numbers, TAU, TAU_
+from goldlab.world.core import crystal, numbers, TAU, TAU_
 
 # ---------- точная арифметика Z[τ]: пара (a, b) = a + bτ ----------
 def zm(x, y): a, b = x; c, d = y; return (a * c + b * d, a * d + b * c + b * d)
@@ -192,7 +192,7 @@ if __name__ == '__main__':
     print('В5. алфавит тонкой оси (слой |y| ≤ w/2 в мире и окно |y′| ≤ r = %.2f в тени ⇒ конечное число значений Z[τ]): %s ⇒ число «внутренних меток» задаёт ширина слоя — свободный параметр, '
           'не вывод (тройка при w = 1.4 — совпадение настройки, не цвет)' % (r10, '; '.join(al5)), flush=True)
     # ---------- В6 ----------
-    import importlib; e31 = importlib.import_module('goldlab.engine31'); Qs = []
+    import importlib; e31 = importlib.import_module('goldlab.physics.engine31'); Qs = []
     T3s = []
     for bits in itertools.product((0, 1), repeat=5):
         if sum(bits) % 2 == 0: pp = e31.particle(list(bits)); Qs.append(pp['Q']); T3s.append(pp['T3'])

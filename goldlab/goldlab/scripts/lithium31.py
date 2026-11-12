@@ -5,7 +5,7 @@
 полные энергии — против пределов Х — Ф: Li −7.43275 (неогранич.), Li⁺ −7.23642; точные −7.47806 и −7.27991. Водородоподобный Li²⁺ на той же решётке — мера шага (точно −4.5)."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab import engine31 as E
+from goldlab.physics import engine31 as E
 from scipy.sparse.linalg import eigsh, LinearOperator
 
 if __name__ == '__main__':

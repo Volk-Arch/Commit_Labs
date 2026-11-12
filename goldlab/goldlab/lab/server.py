@@ -1,0 +1,151 @@
+"""ПУЛЬТ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — пульт опытов (lab/ui/index.html).
+API: GET /api/catalog, GET /api/instruments, GET /api/world?kind=&rho=&L=, POST /api/run {exp, params, region}, GET /api/jobs, GET /api/job/<id>, POST /api/cancel/<id>,
+GET /api/runs, GET /api/run/<id>. Опыты считаются в фоновой очереди (по одному), результат сохраняется в runs/.
+Просмотрщик без сервера: python -m goldlab --export viewer.html [--runs all|selftest|id1,id2] — страница с вшитыми прогонами."""
+import json, os, sys, threading, queue, time, traceback
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+from goldlab import experiments as E
+from goldlab.lab import store
+from goldlab.world import regions as Wd
+
+UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ui', 'index.html')
+JOBS = {}; Q = queue.Queue(); LOCK = threading.Lock()
+
+def worker():
+    while True:
+        jid = Q.get(); job = JOBS[jid]
+        if job.get('cancel'):
+            with LOCK: job['status'] = 'cancelled'
+            continue
+        with LOCK: job['status'] = 'running'; job['started'] = time.time(); job['tid'] = threading.get_ident()
+        try:
+            res = E.run(job['exp'], job['params'], job['region'])
+            if job.get('cancel'):
+                with LOCK: job['status'] = 'cancelled'
+                continue
+            rid = store.save(res)
+            with LOCK: job.update(status='done', run=rid, seconds=res['seconds'])
+        except Exception as ex:
+            with LOCK: job.update(status='cancelled' if job.get('cancel') else 'error', error=f'{type(ex).__name__}: {ex}', trace=traceback.format_exc()[-1500:])
+
+def world_json(kind, rho, L):
+    w = Wd.make(kind, rho=rho, L=L); return {'t': w.t.round(4).tolist(), 'x': w.x.round(4).tolist(), 'n': w.n, 'L': L, 'kind': kind, 'rho': rho}
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, obj, code=200, ctype='application/json'):
+        body = obj if isinstance(obj, (bytes, bytearray)) else json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code); self.send_header('Content-Type', ctype + ('; charset=utf-8' if 'json' in ctype or 'html' in ctype else ''))
+        self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+    def do_GET(self):
+        u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        try:
+            if u.path in ('/', '/index.html', '/pult', '/pult.html'):      # пульт опытов (параметры, графики)
+                with open(UI, 'rb') as f: return self.send(f.read().replace(b'/*BOOT*/', b'window.GOLDLAB_MODE="live";'), ctype='text/html')
+            if u.path == '/api/catalog': return self.send(E.catalog())
+            if u.path == '/api/instruments': return self.send(instruments())
+            if u.path == '/api/world': return self.send(world_json(q.get('kind', 'gold11'), float(q.get('rho', 4)), float(q.get('L', 12))))
+            if u.path == '/api/jobs':
+                with LOCK: return self.send([dict({k: v for k, v in j.items() if k not in ('trace', 'result', 'spec')}, id=i) for i, j in sorted(JOBS.items(), reverse=True)][:30])
+            if u.path.startswith('/api/job/'):
+                with LOCK: j = dict(JOBS.get(u.path.split('/')[-1], {'status': 'нет такой задачи'}))
+                j.pop('trace', None); return self.send(j)
+            if u.path == '/api/runs': return self.send(store.list_runs())
+            if u.path.startswith('/api/run/'): return self.send(store.load(u.path.split('/')[-1]))
+            return self.send({'error': 'нет такого пути'}, 404)
+        except Exception as ex:
+            return self.send({'error': str(ex)}, 500)
+    def do_POST(self):
+        u = urlparse(self.path); n = int(self.headers.get('Content-Length', 0)); body = json.loads(self.rfile.read(n) or b'{}')
+        if u.path == '/api/run':
+            if body.get('exp') not in E.REG: return self.send({'error': 'нет такого опыта'}, 400)
+            jid = time.strftime('%H%M%S') + f'-{len(JOBS)}'
+            with LOCK: JOBS[jid] = {'exp': body['exp'], 'params': body.get('params', {}), 'region': body.get('region'), 'status': 'queued', 'queued': time.time()}
+            Q.put(jid); return self.send({'job': jid})
+        if u.path.startswith('/api/cancel/'):                         # отмена: из очереди — сразу; идущий опыт — его процесс снимается
+            jid = u.path.split('/')[-1]
+            with LOCK:
+                j = JOBS.get(jid)
+                if not j: return self.send({'error': 'нет такой задачи'}, 404)
+                j['cancel'] = True
+                if j['status'] == 'queued': j['status'] = 'cancelled'
+                p = E.RUNNING.get(j.get('tid')) if j['status'] == 'running' else None
+            if p is not None:
+                try: p.kill()
+                except Exception: pass
+            return self.send({'ok': True})
+        return self.send({'error': 'нет такого пути'}, 404)
+
+def instruments():
+    """каталог приборов и готовой физики: функции модулей instruments/ и physics/ (слой — имя модуля), какие сценарии их импортируют и какие опыты эти сценарии запускают."""
+    import ast, re, glob
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = []
+    scripts = {os.path.basename(f): open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(base, 'scripts', '*.py'))}
+    ex = open(os.path.join(base, 'experiments', 'registry.py'), encoding='utf-8').read(); s2e = {}
+    for m in re.finditer(r"@experiment\(id='([^']+)'.*?(?=@experiment\(|\Z)", ex, flags=re.S):
+        for sc in re.findall(r"_S\('([^']+)'\)", m.group(0)): s2e.setdefault(sc, set()).add(m.group(1))
+    for pkg in ('instruments', 'physics'):
+        for fn in sorted(glob.glob(os.path.join(base, pkg, '*.py'))):
+            mod = os.path.basename(fn)[:-3]
+            if mod.startswith('_'): continue
+            src = open(fn, encoding='utf-8').read(); tree = ast.parse(src); lay = '[%s.%s] ' % (pkg, mod) + (ast.get_docstring(tree) or '').split('\n')[0][:120]
+            for f in tree.body:
+                if not isinstance(f, (ast.FunctionDef, ast.ClassDef)) or f.name.startswith('_'): continue
+                scs = sorted(n for n, t in scripts.items() if re.search(r'goldlab\.%s\.%s import[^\n]*(\b%s\b|\*)' % (pkg, mod, f.name), t) and re.search(r'\b%s\b' % f.name, t))
+                out.append({'name': f.name, 'args': [a.arg for a in f.args.args] if isinstance(f, ast.FunctionDef) else [], 'layer': lay, 'section': mod,
+                            'doc': ast.get_docstring(f) or '', 'line': f.lineno, 'scripts': scs, 'exps': sorted({e for sc in scs for e in s2e.get(sc, ())})})
+    return {'items': out, 'versions': store.versions()}
+
+def export(out, which='all'):
+    runs = store.list_runs()
+    if which == 'selftest': runs = [r for r in runs if r['id'].endswith('selftest')]
+    elif which != 'all': ids = set(which.split(',')); runs = [r for r in runs if r['id'] in ids]
+    seen, full = set(), []
+    for r in runs:                                                     # по одному последнему прогону каждого опыта
+        if r['exp'] in seen: continue
+        seen.add(r['exp']); full.append(store.load(r['id']))
+    data = {'catalog': E.catalog(), 'runs': full, 'world': world_json('gold11', 4.0, 12.0), 'instruments': instruments()}
+    with open(UI, encoding='utf-8') as f: html = f.read()
+    boot = 'window.GOLDLAB_MODE="static";window.GOLDLAB_DATA=' + json.dumps(data, ensure_ascii=False).replace('</', '<\\/') + ';'
+    html = html.replace('/*BOOT*/', boot)
+    if out.endswith('.artifact.html'):                                 # для публикации: обёртку документа даёт хостинг
+        import re
+        for pat in (r'<!doctype html>\s*', r'<html[^>]*>\s*', r'</?head>\s*', r'<body>\s*', r'</body>\s*', r'</html>\s*', r'<meta charset[^>]*>\s*', r'<meta name="viewport"[^>]*>\s*'):
+            html = re.sub(pat, '', html, flags=re.I)
+    with open(out, 'w', encoding='utf-8') as f: f.write(html)
+    print(f'просмотрщик: {out} — опытов {len(full)}')
+
+def check():
+    """самопроверка установки: версии, зависимости, реестр, готовые предметы, короткий расчёт."""
+    ok = True
+    print('goldlab — проверка установки', flush=True); print('  Python', sys.version.split()[0], flush=True)
+    if sys.version_info < (3, 9): print('  ✗ нужен Python 3.9 или новее', flush=True); ok = False
+    try:
+        import numpy, scipy; print('  numpy', numpy.__version__, '· scipy', scipy.__version__, flush=True)
+    except Exception as ex: print('  ✗ нет numpy/scipy:', ex, flush=True); return False
+    try: print('  опытов в реестре:', len(E.REG), flush=True)
+    except Exception as ex: print('  ✗ реестр не загрузился:', ex, flush=True); ok = False
+    try:
+        from goldlab.world.core import crystal, r_for_density
+        X = crystal([(-4, 4), (-4, 4)], r_for_density(4.0, 2)); print('  короткий расчёт: мир 1+1 — %d событий ✓' % len(X), flush=True)
+    except Exception as ex: print('  ✗ расчёт не прошёл:', ex, flush=True); ok = False
+    print('  итог:', 'всё готово' if ok else 'есть ошибки (см. выше)', flush=True); return ok
+
+def main():
+    if '--check' in sys.argv: sys.exit(0 if check() else 1)
+    if '--export' in sys.argv:
+        out = sys.argv[sys.argv.index('--export') + 1]; which = sys.argv[sys.argv.index('--runs') + 1] if '--runs' in sys.argv else 'all'
+        return export(out, which)
+    port = int(sys.argv[sys.argv.index('--port') + 1]) if '--port' in sys.argv else 8765
+    host = '0.0.0.0' if '--lan' in sys.argv else '127.0.0.1'                 # по умолчанию — только этот компьютер; --lan — открыть в локальной сети
+    threading.Thread(target=worker, daemon=True).start()
+    srv = ThreadingHTTPServer((host, port), H); url = f'http://localhost:{port}/'
+    print(f'лаборатория goldlab: {url}  (остановить — Ctrl+C)', flush=True)
+    if '--no-browser' not in sys.argv:
+        import webbrowser; threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try: srv.serve_forever()
+    except KeyboardInterrupt: print('остановлено', flush=True)
+
+if __name__ == '__main__':
+    main()

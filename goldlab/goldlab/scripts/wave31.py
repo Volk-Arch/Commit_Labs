@@ -8,7 +8,8 @@
   — сила на сопутствующий заряд F = q′(E + v × B) = qq′/(γρ²): магнитная часть v × B ослабляет отталкивание в γ² раз против E⊥ = γq/ρ²."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.instruments31 import moving_charge, heaviside_E   # приборы: решётка + точная эволюция мод; Хевисайд — только эталон
+from goldlab.instruments.lattice import moving_charge
+from goldlab.physics.lattice_qm import heaviside_E # приборы: решётка + точная эволюция мод; Хевисайд — только эталон
 
 if __name__ == '__main__':
     T0 = time.time(); Ng = int(os.environ.get('NG', '160')); v = float(os.environ.get('V', '0.6')); x0 = float(os.environ.get('X0', '-30')); t = float(os.environ.get('T', '40')); q = 1.0
