@@ -6,6 +6,7 @@ import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__fil
 from goldlab.world.core import crystal, r_for_density
 from goldlab.world.threads import gammas, threads
 RAMP=float(sys.argv[5]) if len(sys.argv)>5 else 12.0
+ECUT=float(os.environ.get('ECUT', 2.0)) if 'os' in dir() else 2.0
 C=float(sys.argv[1]) if len(sys.argv)>1 else 3.5; M=float(sys.argv[2]) if len(sys.argv)>2 else 0.6; DEEP=sys.argv[3] if len(sys.argv)>3 else 'все'
 r=r_for_density(1.0,4); X4=crystal([(-1e-9,1e-9)]+[(-C,C)]*3,r); X=X4[:,1:]; N=len(X); T0=time.time()
 from goldlab.world.core import numbers
@@ -46,7 +47,7 @@ for Ef in [float(x) for x in (sys.argv[4] if len(sys.argv)>4 else '0.15,0.2,0.3,
         A_mid=A+Et[t]*dt/2; H=H_of(A_mid); I=np.eye(N*d)
         lu=sl.lu_factor(I+0.5j*dt*H); Psi=sl.lu_solve(lu,(I-0.5j*dt*H)@Psi); A+=Et[t]*dt
     Psi=Psi*np.exp(-1j*A*gx)[:,None]                                          # снять калибровку A_кон
-    n_up=(np.abs(up.conj().T@Psi)**2).sum(); rows.append((Ef,n_up/A))
-    print('   E = %.3f (шагов %d, A_кон %.2f): пар %.4f, на единицу набега %.4f   %.0f с'%(Ef,len(Et),A,n_up,n_up/A,time.time()-T0),flush=True)
+    w=(np.abs(up.conj().T@Psi)**2).sum(1); Eu=E0[E0>0]; n_up=w.sum(); n_lo=w[Eu<ECUT].sum(); rows.append((Ef,n_lo/A))   # пары у щели (E < ECUT) — физические; у края зоны — перескок через край (решётка)
+    print('   E = %.3f (шагов %d, A_кон %.2f): пар %.4f (у щели, E < %.1f: %.4f; у края зоны: %.4f), у щели на единицу набега %.4f   %.0f с'%(Ef,len(Et),A,n_up,ECUT,n_lo,n_up-n_lo,n_lo/A,time.time()-T0),flush=True)
 x=np.array([1/e for e,_ in rows]); y=np.log([n for e,n in rows]); a,b=np.polyfit(x,y,1)
 print('   наклон ln(пар на набег) по 1/E: %.3f; −π·щель² = %.3f'%(a,-math.pi*gap*gap))
