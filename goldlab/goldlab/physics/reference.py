@@ -14,3 +14,9 @@ def kg_levels_linear(F, m=1.0, parity='odd', Emax=2.6, n=1500):
         return sol.y[0, -1]
     Es = np.linspace(m + 1e-4, Emax, n); v = [tail(e) for e in Es]
     return [float(brentq(tail, Es[i], Es[i + 1])) for i in range(len(Es) - 1) if np.sign(v[i]) != np.sign(v[i + 1])]
+
+def pair_on_string(g, m, n=6, N=2048, box=400.0):
+    """две частицы массы m на нити σ|r| в непрерывном пространстве, H = 2√(p² + m²) + σ|r|, σ = g/2.
+    Уровни по очереди: чётный, нечётный, … (начальное состояние без сдвига будит только чётные)."""
+    r = (np.arange(N) - N // 2) * box / N; k = 2 * np.pi * np.fft.fftfreq(N, box / N); F = np.fft.fft(np.eye(N), axis=0)
+    H = np.fft.ifft(2 * np.sqrt(k ** 2 + m * m)[:, None] * F, axis=0).real + np.diag(0.5 * g * np.abs(r)); return np.linalg.eigvalsh((H + H.T) / 2)[:n]
