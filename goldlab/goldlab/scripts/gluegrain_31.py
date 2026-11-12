@@ -53,4 +53,12 @@ if __name__ == '__main__':
         Mq = instrument(P, 8 * w * Pg, 8 * w * Pg); print('   w = %.2f: лептон/кварк %.4f' % (w, base / Mq if Mq else float('nan')))
     print('выше ступени вакуума (SU(4), 15 полей у лептона и у кварка): w = 0.5 — %.4f (по построению 1)' % (instrument(P, 15 * 0.5 * Pg) / instrument(P, 15 * 0.5 * Pg)))
     print('со слабыми полями у обоих (W, B — 4 поля, w = 0.5): лептон/кварк %.4f' % (instrument(P, 4 * 0.5 * Pg) / instrument(P, 12 * 0.5 * Pg)))
+    print('ПЕРЕБОР естественных выборов (сколько пробовали): вес поля w ∈ {2/4 безмассовое, 3/4 массивное} × слабые поля W, B у обоих {нет, да} × поля в α {нет, да} = 8 вариантов:')
+    hits = 0
+    for w in (0.5, 0.75):
+        for ew in (0, 4):
+            for inA in (False, True):
+                Wl_, Wq_ = ew * w * Pg, (ew + 8) * w * Pg; Ml = instrument(P, Wl_, Wl_ if inA else None); Mq = instrument(P, Wq_, Wq_ if inA else None); r = Ml / Mq; ok = abs(r - 1.235) < 0.018; hits += ok
+                print('   w = %.2f, слабые поля %s, поля в α %s: лептон/кварк %.4f %s' % (w, 'да ' if ew else 'нет', 'да ' if inA else 'нет', r, '✓' if ok else '✗ (%.0f σ)' % (abs(r - 1.235) / 0.009)))
+    print('попаданий в 2σ: %d из 8; все восемь — от 1.08 до 1.21: знак и порядок сдвига глюоны дают, точное число — нет' % hits if hits == 0 else 'попаданий в 2σ: %d из 8' % hits)
     print('зерно от глюонов: готово')
