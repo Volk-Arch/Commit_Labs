@@ -39,12 +39,12 @@ def lorentz(rs, eta_max):
 
 if __name__ == '__main__':
     T0 = time.time(); rho = float(os.environ.get('RHO', '1.0')); ell = rho ** -0.25; L = float(os.environ.get('LT', '12')); nseed = int(os.environ.get('NS', '8')); D = float(os.environ.get('DD', '3'))
-    eta = float(os.environ.get('ETA', '0.6')); res = {}
+    eta = float(os.environ.get('ETA', '0.6')); res = {}; S0 = int(os.environ.get('S0', '0'))
     for kind in os.environ.get('KINDS', 'poisson,crystal').split(','):
         Ns, On = [], []
         for s in range(nseed):
-            rs = np.random.default_rng(100 + s); Lam = lorentz(rs, eta); E = math.cosh(eta) + math.sinh(eta); R0 = (L / 2 + D + 2) * E + D * E
-            box = [(-R0, R0)] * 4; X = world(kind, rho, box, seed=s + 1); Y = X @ Lam.T; Y[:, 0] -= rs.uniform(0, 1)       # Σ: t′ = сдвиг (не слой кристалла)
+            rs = np.random.default_rng(100 + S0 + s); Lam = lorentz(rs, eta); E = math.cosh(eta) + math.sinh(eta); R0 = (L / 2 + D + 2) * E + D * E
+            box = [(-R0, R0)] * 4; X = world(kind, rho, box, seed=S0 + s + 1); Y = X @ Lam.T; Y[:, 0] -= rs.uniform(0, 1)       # Σ: t′ = сдвиг (не слой кристалла)
             sel = (Y[:, 0] < 0) & (Y[:, 0] > -D - 0.5) & (np.abs(Y[:, 1]) < D + 1) & (np.abs(Y[:, 2:]).max(1) < L / 2 + D + 1); Y = Y[sel]
             N, ones, nc = count(Y, D, L); Ns.append(N); On.append(ones)
         A = L * L / ell ** 2; n = np.mean(Ns) / A; dn = np.std(Ns) / math.sqrt(nseed) / A; res[kind] = (n, dn)
