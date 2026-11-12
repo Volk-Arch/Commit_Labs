@@ -13,7 +13,7 @@ from goldlab.world.core import crystal, r_for_density
 from scipy.integrate import quad
 from scipy.interpolate import interp1d
 T, c, tol, CAP = (float(os.environ.get(k, v)) for k, v in (('T', 7), ('C', 3.5), ('TOL', 0.15), ('CAP', 2.8)))
-X = crystal([(-1e-9, T)] + [(-(c + T + 0.3), c + T + 0.3)] * 3, r_for_density(1.0, 4))
+X = crystal([(-1e-9, T)] + [(-(c + T + 0.3), c + T + 0.3)] * 3, r_for_density(float(os.environ.get('RHO', '1.0')), 4))
 S = np.nonzero((np.abs(X[:, 0]) < 1e-9) & np.all(np.abs(X[:, 1:]) <= c, 1))[0]; F = X[X[:, 0] > 1e-9]; P = X[S, 1:]; n = len(S)
 D = np.zeros((n, len(F)), bool)
 for s in range(0, n, 100): D[s:s + 100] = F[None, :, 0] ** 2 - ((F[None, :, 1:] - P[s:s + 100, None, :]) ** 2).sum(2) > 1e-12      # порядок ядра: потомки
