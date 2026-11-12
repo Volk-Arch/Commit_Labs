@@ -5,7 +5,7 @@
 import os, sys, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.world import mir
-L = float(os.environ.get('LL', 600)); x, s, r = mir.chain(L); n = len(x); k = mir.depth(s, r); x0 = x.mean(); A = 1e-3; AE = 1e-4   # электрическое слабее: лёгкий пакет не должен разогнаться до скорости света за время опыта
+L = float(os.environ.get('LL', 600)); x, s, r = mir.chain(L); n = len(x); k = mir.depth(s, r); x0 = x.mean(); A = float(os.environ.get('AG', 1e-3)); AE = float(os.environ.get('AE', 1e-4))   # электрическое слабее: лёгкий пакет не должен разогнаться до скорости света за время опыта
 T = np.arange(0, 101, 5.0); WP = float(os.environ.get('WP', 40)); X = np.kron(x - x0, [1, 1])
 def accel(H, psi0):
     e, W = np.linalg.eigh(H); c = W.conj().T @ psi0; xs = [np.real(np.vdot(p, X * p)) for p in (W @ (np.exp(-1j * e * t) * c) for t in T)]
