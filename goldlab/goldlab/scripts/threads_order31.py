@@ -85,7 +85,7 @@ g_ = np.sort([Dh[a, b] for a, b in E2]); cut_ = np.nonzero(np.diff(g_) > 0.05)[0
 print('   классы шага по счёту из (2):', ', '.join('%.3f–%.3f' % c_ for c_ in CL))
 TAU = (1 + 5 ** .5) / 2
 def golden(dv): return any(lo <= dv <= hi for lo, hi in CL) or any(CL[-1][0] * TAU ** k <= dv <= CL[-1][1] * TAU ** k for k in (1, 2))   # свои классы как есть; старший — ещё ×τ, ×τ²
-def clean(a, c): return not np.any((Dh[a] + Dh[c] - Dh[a, c] < tol) & (ar != a) & (ar != c) & (Dh[a] < Dh[a, c]) & (Dh[c] < Dh[a, c]))
+def clean(a, c): return not np.any((Dh[a] + Dh[c] - Dh[a, c] < tol / max(Dh[a, c], 1.0)) & (ar != a) & (ar != c) & (Dh[a] < Dh[a, c]) & (Dh[c] < Dh[a, c]))   # «между» = на прямой: допуск — смещение поперёк, общее для всех длин (§433)
 def hyp(a, c, E):
     """звено a–c — гипотенуза прямоугольного треугольника из уже найденных звеньев a–b, b–c (диагональ квадрата), а не нить"""
     nbA = {v for u, v in E if u == a} | {u for u, v in E if v == a}; nbC = {v for u, v in E if u == c} | {u for u, v in E if v == c}
