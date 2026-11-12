@@ -1,67 +1,55 @@
-"""СЦЕНЫ ЛАБОРАТОРИИ (опыты) на честном движке — только мир из world/mir.py (правило окна, глубина ×τ, шаг уголком, поле — счёт).
-Две частицы — одна амплитуда на парах мест ψ[c₁, c₂, x₁, x₂] (не среднее поле: каждая видит другую там, где та есть в этой ветви).
-Поле между ними в 1+1 — счёт событий другой в прошлом конусе; его установившаяся часть — ½·g·|x₁ − x₂| (в 1+1 у поля нет своих волн, это точно).
-Знак: одноимённые расталкиваются (энергия −½·g·|r|), разноимённые стянуты нитью (+½·g·|r|)."""
+"""СЦЕНЫ ЛАБОРАТОРИИ (опыты) на честном движке: срез 1+1 из ядра (world/mir.py) — события по правилу окна, масса β·θ на глубоких событиях,
+оператор порядка на цепочке, море — знак спектра. Две частицы — одна амплитуда на парах мест (не среднее поле): каждая живёт по тому же оператору,
+поле между ними — счёт, его установившаяся часть ½·g·|r| (в 1+1 точно). Античастица — дырка моря, ей отвечает положительный уровень с обратным зарядом."""
 import numpy as np
 from goldlab.world import mir
-from goldlab.world.mir import step2
 from goldlab.physics.reference import pair_on_string as reference
 
-def world(p=89, q=55, theta=0.2, kmin=1):
-    x, s, r, L = mir.chain(p, q); k = mir.depth(s, r); return np.where(k >= kmin, theta, 0.0)
+def world(theta=0.2, kmin=1, L=200.0):
+    x, s, r = mir.chain(L); k = mir.depth(s, r); e, W = mir.bands(mir.operator(x, np.where(k >= kmin, theta, 0.0)))
+    return x, e, W, float(np.abs(e).min())
 
-def ring(n):
-    j = np.arange(n); d = np.abs(j[:, None] - j[None, :]); return np.minimum(d, n - d)
-
-def particle(turn, x0, k0, w=6.0, sign=+1):
-    """пакет частицы у места x₀ с импульсом k₀ — проекция на верхнюю зону (выше щели). Античастица — такая же частица с обратным зарядом
-    (дырка моря, ей отвечает тот же положительный уровень; знак заряда входит только в поле)."""
-    n = len(turn); j = np.arange(n); d = (j - x0 + n / 2) % n - n / 2
-    g = np.exp(-d ** 2 / (2 * w * w) + 1j * k0 * d); E, V, _ = mir.sea(turn); B = V[:, sign * E > 0]
-    Q, _ = np.linalg.qr(B); f = Q @ (Q.conj().T @ np.concatenate([g, g])); f /= np.linalg.norm(f); return f.reshape(2, n)
+def particle(x, e, W, x0, k0=0.0, w=6.0):
+    """пакет частицы у x₀ с импульсом k₀ — проекция на верхнюю зону (выше щели)."""
+    g = np.exp(-(x - x0) ** 2 / (2 * w * w) + 1j * k0 * (x - x0)); P = W[:, e > 0]; f = P @ (P.conj().T @ np.kron(g, [1, 0])); return f / np.linalg.norm(f)
 
 def pair(f1, f2, fermions=False):
-    psi = np.einsum('ai,bj->abij', f1, f2)
-    if fermions: psi = psi - np.einsum('abij->baji', psi)
+    psi = np.outer(f1, f2)
+    if fermions: psi = psi - psi.T
     return psi / np.linalg.norm(psi)
 
-def collide(g=0.02, k0=0.3, gap=60, steps=100, like=True, theta=0.2):
-    """столкновение: две частицы летят навстречу (одноимённые — две частицы, Паули; разноимённые — частица и античастица).
-    Возвращает t, среднее расстояние между ними и долю «отскочивших» (каждая осталась на своей стороне)."""
-    turn = world(theta=theta); n = len(turn); R = ring(n); c = n // 2
-    f1 = particle(turn, c - gap // 2, +k0); f2 = particle(turn, c + gap // 2, -k0)
-    q = -1.0 if like else +1.0; V = 0.5 * g * q * R; psi = pair(f1, f2, fermions=like); ts, ds = [], []
-    for t in range(steps + 1):
-        P = (np.abs(psi) ** 2).sum((0, 1)); ts.append(t); ds.append(float((P * R).sum()))
-        psi = step2(psi, turn, V)
-    j = np.arange(n); left = (j < c)[:, None] & (j >= c)[None, :]; right = (j >= c)[:, None] & (j < c)[None, :]
-    back = float(P[left].sum() + (P[right].sum() if like else 0.0))   # одноимённые неразличимы: «отскок» — по одной с каждой стороны в любом порядке
-    return np.array(ts), np.array(ds), back
+def run(psi, e, W, V, steps, probe=None):
+    out = []
+    for t in range(steps):
+        if probe is not None: out.append(probe(psi))
+        psi = mir.pair_step(psi, e, W, V)
+    return psi, out
 
-def bound(g=0.02, steps=4096, r0=0, w=3.0, theta=0.2):
-    """связанная пара (частица и античастица, стянутые нитью ½·g·|r|): начальное состояние — обе выше щели, близко друг к другу, без общего
-    движения (одно и то же по всему кольцу); спектр автокорреляции ⟨ψ₀|ψ(t)⟩ — уровни пары (вместе с 2m)."""
-    turn = world(theta=theta); n = len(turn); R = ring(n); V = 0.5 * g * R; j = np.arange(n)
-    E, Vv, _ = mir.sea(turn); Q, _ = np.linalg.qr(Vv[:, E > 0]); Pp = Q @ Q.conj().T
-    d = (j[None, :] - j[:, None] - r0 + n / 2) % n - n / 2; M = np.kron(np.ones((2, 2)), np.exp(-d ** 2 / (2 * w * w)))
-    psi0 = (Pp @ M @ Pp.T).reshape(2, n, 2, n).transpose(0, 2, 1, 3); psi0 /= np.linalg.norm(psi0); psi = psi0.copy(); C = np.zeros(steps, complex)
-    for t in range(steps): C[t] = np.vdot(psi0, psi); psi = step2(psi, turn, V)
-    win = np.hanning(2 * steps)[steps:]; om = np.linspace(0, np.pi, 6001); S = np.abs(np.exp(1j * np.outer(om, np.arange(steps))) @ (C * win))
-    return om, S / S.max(), float(np.abs(E).min())
+def collide(g=0.02, k0=0.3, gap=60, steps=100, like=True, theta=0.2):
+    """столкновение: навстречу; одноимённые — два фермиона (антисимметрия), разноимённые — частица и античастица. Возвращает t, среднее расстояние."""
+    x, e, W, m = world(theta); c = x.mean(); f1 = particle(x, e, W, c - gap / 2, +k0); f2 = particle(x, e, W, c + gap / 2, -k0)
+    V = mir.coulomb(x, -1, -1 if like else +1, g); R = np.abs(np.kron(x, [1, 1])[:, None] - np.kron(x, [1, 1])[None, :])
+    _, d = run(pair(f1, f2, fermions=like), e, W, V, steps + 1, lambda p: float((np.abs(p) ** 2 * R).sum()))
+    return np.arange(steps + 1), np.array(d)
+
+def spectrum(C, top=np.pi, npts=6001):
+    steps = len(C); win = np.hanning(2 * steps)[steps:]; om = np.linspace(0, top, npts)
+    S = np.abs(np.exp(1j * np.outer(om, np.arange(steps))) @ (np.asarray(C) * win)); return om, S / S.max()
 
 def peaks(om, S, lo, thr=0.05):
     return [om[i] for i in range(1, len(om) - 1) if S[i] > S[i - 1] and S[i] > S[i + 1] and S[i] > thr and om[i] > lo]
 
-def breaking(g=0.01, D=60, steps=4096, theta=0.2):
-    """разрыв струны целой парой (без среднего поля): заряды +1 и −1 неподвижны на расстоянии D; из моря может выйти одна пара — электрон и позитрон,
-    одна амплитуда на их местах. Энергия всей картины (счёт в 1+1): U = ½g·[|x₁ − x₂| + |x₁ − X₁| − |x₁ − X₂| − |x₂ − X₁| + |x₂ − X₂| + D].
-    Без пары энергия — струна ½g·D; с парой — нижний уровень этого сектора (спектр ⟨ψ₀|ψ(t)⟩; начало — электрон у +, позитрон у −)."""
-    turn = world(theta=theta); n = len(turn); R = ring(n); c = n // 2; X1, X2 = c - D // 2, c + D - D // 2; j = np.arange(n)
-    d1, d2 = R[:, X1], R[:, X2]; V = 0.5 * g * (R + d1[:, None] - d2[:, None] - d1[None, :] + d2[None, :] + D)
-    E, Vv, _ = mir.sea(turn); m = float(np.abs(E).min()); low = []
-    for a, b in ((X1, X2),):
-        psi0 = pair(particle(turn, a, 0.0, w=4.0), particle(turn, b, 0.0, w=4.0)); psi = psi0.copy(); C = np.zeros(steps, complex)
-        for t in range(steps): C[t] = np.vdot(psi0, psi); psi = step2(psi, turn, V)
-        win = np.hanning(2 * steps)[steps:]; om = np.linspace(0, 1.5, 6001); S = np.abs(np.exp(1j * np.outer(om, np.arange(steps))) @ (C * win)); S /= S.max()
-        low += peaks(om, S, 1.5 * m, 0.2)[:1]
-    return min(low), 0.5 * g * D, m
+def bound(g=0.01, steps=4096, r0=0.0, w=3.0, theta=0.2):
+    """связанная пара (частица и античастица на нити): обе выше щели, близко, без общего движения; спектр ⟨ψ₀|ψ(t)⟩ — уровни пары (с 2m)."""
+    x, e, W, m = world(theta); V = mir.coulomb(x, -1, +1, g); P = W[:, e > 0] @ W[:, e > 0].conj().T
+    M = np.kron(np.exp(-(x[None, :] - x[:, None] - r0) ** 2 / (2 * w * w)) * np.exp(-((x[:, None] + x[None, :]) / 2 - x.mean()) ** 2 / (2 * 40.0 ** 2)), [[1, 0], [0, 0]])
+    psi0 = P @ M @ P.T; psi0 /= np.linalg.norm(psi0); _, C = run(psi0, e, W, V, steps, lambda p: np.vdot(psi0, p))
+    om, S = spectrum(C); return om, S, m
+
+def breaking(g=0.01, D=60, steps=2048, theta=0.2):
+    """разрыв струны целой парой: заряды +1 и −1 неподвижны на расстоянии D; из моря может выйти одна пара (электрон и позитрон, одна амплитуда).
+    Энергия по счёту: U = ½g·[|x₁ − x₂| + |x₁ − X₁| − |x₁ − X₂| − |x₂ − X₁| + |x₂ − X₂| + D]; без пары — струна ½g·D. Возвращает (уровень пары, струна, m)."""
+    x, e, W, m = world(theta); c = x.mean(); X1, X2 = c - D / 2, c + D / 2; a = lambda X: np.abs(x - X)
+    U = 0.5 * g * (np.abs(x[:, None] - x[None, :]) + a(X1)[:, None] - a(X2)[:, None] - a(X1)[None, :] + a(X2)[None, :] + D); V = np.kron(U, np.ones((2, 2)))
+    psi0 = pair(particle(x, e, W, X1, 0.0, 4.0), particle(x, e, W, X2, 0.0, 4.0)); _, C = run(psi0, e, W, V, steps, lambda p: np.vdot(psi0, p))
+    om, S = spectrum(C, 1.5); return peaks(om, S, 1.5 * m, 0.2)[0], 0.5 * g * D, m
