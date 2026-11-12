@@ -40,7 +40,7 @@ def lorentz(rs, eta_max):
 if __name__ == '__main__':
     T0 = time.time(); rho = float(os.environ.get('RHO', '1.0')); ell = rho ** -0.25; L = float(os.environ.get('LT', '12')); nseed = int(os.environ.get('NS', '8')); D = float(os.environ.get('DD', '3'))
     eta = float(os.environ.get('ETA', '0.6')); res = {}
-    for kind in ('poisson', 'crystal'):
+    for kind in os.environ.get('KINDS', 'poisson,crystal').split(','):
         Ns, On = [], []
         for s in range(nseed):
             rs = np.random.default_rng(100 + s); Lam = lorentz(rs, eta); E = math.cosh(eta) + math.sinh(eta); R0 = (L / 2 + D + 2) * E + D * E
@@ -50,6 +50,7 @@ if __name__ == '__main__':
         A = L * L / ell ** 2; n = np.mean(Ns) / A; dn = np.std(Ns) / math.sqrt(nseed) / A; res[kind] = (n, dn)
         print('А1. %s, ρ = %g, %d миров со случайным бустом (быстрота ≤ %.1f) и поворотом, поперечник %g ℓ: молекул горизонта на площадь n = %.4f ± %.4f (по мирам: %s); почти-максимальных снаружи на площадь %.3f   %.0f с'
               % ('посев' if kind == 'poisson' else 'кристалл', rho, nseed, eta, L, n, dn, ' '.join(str(v) for v in Ns), np.mean(On) / A, time.time() - T0), flush=True)
+    if len(res) < 2: sys.exit(0)
     (np_, dp), (nc_, dc) = res['poisson'], res['crystal']
     print('А1-итог. посев: n = %.4f ± %.4f (точно √3/10 = 0.1732: прибор верен); кристалл: n = %.4f ± %.4f (отношение %.2f ± %.2f) ⇒ если энтропия горизонта = числу молекул (гипотеза Доу — Соркина), '
           'S = n·A/ℓ² = A/(4ℓ_P²) ⇒ шаг кристалла ℓ = 2√n·ℓ_P = %.3f ± %.3f ℓ_P (у посева %.3f)' % (np_, dp, nc_, dc, nc_ / np_, nc_ / np_ * math.hypot(dc / max(nc_, 1e-9), dp / np_), 2 * math.sqrt(nc_), dc / math.sqrt(max(nc_, 1e-9)), 2 * math.sqrt(np_)), flush=True)
