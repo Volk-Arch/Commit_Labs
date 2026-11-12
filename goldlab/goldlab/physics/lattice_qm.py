@@ -1,6 +1,7 @@
 """ИЗВЕСТНАЯ КВАНТОВАЯ МЕХАНИКА НА РЕШЁТКЕ СЧЁТА — атом водорода, Дирак — Паули, два электрона, излучение, рассеяние, эталоны (разделы [решатель] и [эталон] прежнего instruments31).
 Уравнения взяты готовыми; порядок задаёт только решётку."""
 import os, sys, math, numpy as np
+from goldlab.instruments.slice import W
 import scipy.fft as sf
 from scipy.optimize import linear_sum_assignment
 from scipy.sparse.linalg import LinearOperator, eigsh, minres, cg
@@ -287,3 +288,56 @@ def scatter_ref(m, g, mu, k0, s_par, edges, dOm):
     fa = np.sum(fs, 0); nb = len(dOm)
     ds = np.array([np.trapezoid(fa[(tg >= edges[i]) & (tg <= edges[i + 1])] * np.sin(tg[(tg >= edges[i]) & (tg <= edges[i + 1])]), tg[(tg >= edges[i]) & (tg <= edges[i + 1])]) * 2 * math.pi / dOm[i] for i in range(nb)])
     return stot, ds
+
+def two_slit(Nx, Ny, Nz, m, k0, d, w, hgt, z_wall, z_screen, s_perp, s_par, z0, V0=60.0, dt=0.05, absorb=10, nframes=0, open_=(1, 1), wall_t=2, marker=None):
+    """[решётка + решатель] двухщелевой опыт на решётке счёта: пакет (импульс k₀ вдоль z) идёт на стенку z ∈ [z_wall, z_wall + wall_t) высоты V₀ (точный импульс решётки нелокален — сквозь тонкую стенку «прыгает»: толщина — условие опыта) с двумя
+    прямоугольными щелями (ширина w по x, высота hgt по y, центры x = ±d/2). Кинетика — точный импульс решётки, шаг — расщепление; на краях окна — поглощающий
+    слой −iη (ширина absorb, условие опыта: экран бесконечен). Экран — плоскость z_screen: копим поток j_z = Im(ψ* ∂_zψ)/m по всему времени ⇒ картина I(x, y).
+    open_ = (левая, правая): 1 — щель открыта (контроль: одна щель — полос нет). Возвращает картину, кадры |ψ|², прошедшую долю.
+    marker = θ: «наблюдатель» — у частицы спин (метка пути), в левой щели поле поворачивает его вокруг x на угол θ (Ω = θv/толщина, время пролёта щели);
+    правая щель метку не трогает. Тогда на экране копится матрица потока F_ab(x, y) (a, b — компоненты спина): картина без чтения метки — tr F,
+    с чтением метки в базисе e — e†Fe (стиратель: метку читают вдоль y)."""
+    x = np.arange(Nx) - Nx // 2; y = np.arange(Ny) - Ny // 2; z = np.arange(Nz) - Nz // 2
+    X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
+    px = 2 * np.pi * np.fft.fftfreq(Nx); py = 2 * np.pi * np.fft.fftfreq(Ny); pz = 2 * np.pi * np.fft.fftfreq(Nz)
+    Tk = (px[:, None, None] ** 2 + py[None, :, None] ** 2 + pz[None, None, :] ** 2) / (2 * m)
+    wall = (Z >= z_wall) & (Z < z_wall + wall_t); hole = (((np.abs(X + d / 2) <= w / 2) & bool(open_[0])) | ((np.abs(X - d / 2) <= w / 2) & bool(open_[1]))) & (np.abs(Y) <= hgt / 2)
+    V = np.where(wall & ~hole, V0, 0.0).astype(complex)
+    def ramp(c, N):                                                                                             # поглощение у краёв окна
+        e = np.maximum(0, np.abs(c) - (N // 2 - absorb)) / absorb; return e ** 2
+    eta = 2.0 * (ramp(X, Nx) + ramp(Y, Ny) + ramp(Z, Nz)); V = V - 1j * eta
+    psi = np.exp(-(X ** 2 + Y ** 2) / (4 * s_perp ** 2) - (Z - z0) ** 2 / (4 * s_par ** 2) + 1j * k0 * Z); psi /= np.sqrt((np.abs(psi) ** 2).sum())
+    eV = np.exp(-0.5j * dt * V); eT = np.exp(-1j * dt * Tk); v = k0 / m; ns = int(round((z_screen - z0 + 3 * s_par + 10) / v / dt))
+    iz = int(np.argmin(np.abs(z - z_screen))); I = np.zeros((Nx, Ny)); frames = []; every = max(1, ns // nframes) if nframes else 0
+    if marker is not None:                                                                                      # спинор: метка пути
+        Ml = (wall & (np.abs(X + d / 2) <= w / 2) & (np.abs(Y) <= hgt / 2)).astype(float); a = dt * (marker * v / wall_t) / 4
+        cM, sM = np.cos(a * Ml), np.sin(a * Ml); ps = np.stack([psi, np.zeros_like(psi)]); F = np.zeros((Nx, Ny, 2, 2), complex)
+        def half(q): q = eV * q; return np.stack([cM * q[0] - 1j * sM * q[1], cM * q[1] - 1j * sM * q[0]])        # e^{−i dt/2 (V + (Ω/2)σ_x M)}
+        for it in range(ns):
+            if every and it % every == 0: frames.append((it * dt, (np.abs(ps) ** 2).sum(0)))
+            ps = half(ps); ps = np.stack([sf.ifftn(eT * sf.fftn(q, workers=W), workers=W) for q in ps]); ps = half(ps)
+            sl = ps[:, :, :, iz]; dz = np.stack([sf.ifft(1j * pz[None, None, :] * sf.fft(q, axis=2, workers=W), axis=2, workers=W)[:, :, iz] for q in ps])
+            F += (np.einsum('axy,bxy->xyab', sl.conj(), dz) - np.einsum('axy,bxy->xyab', dz.conj(), sl)) / (2j * m) * dt
+        if every: frames.append((ns * dt, (np.abs(ps) ** 2).sum(0)))
+        I = np.einsum('xyaa->xy', F).real
+        return dict(I=I, F=F, x=x, y=y, frames=frames, through=float(I.sum()), left=float((np.abs(ps) ** 2).sum()), steps=ns, wall=(wall & ~hole))
+    for it in range(ns):
+        if every and it % every == 0: frames.append((it * dt, np.abs(psi) ** 2))
+        psi = eV * sf.ifftn(eT * sf.fftn(eV * psi, workers=W), workers=W)
+        dz = sf.ifft(1j * pz[None, None, :] * sf.fft(psi, axis=2, workers=W), axis=2, workers=W)[:, :, iz]          # ∂_z точным импульсом
+        I += (np.conj(psi[:, :, iz]) * dz).imag / m * dt
+    if every: frames.append((ns * dt, np.abs(psi) ** 2))
+    return dict(I=I, x=x, y=y, frames=frames, through=float(I.sum()), left=float((np.abs(psi) ** 2).sum()), steps=ns, wall=(wall & ~hole))
+
+def line_packet(N, m, Vb, wb, x0, k0, s, t, dt=0.05, snaps=None):
+    """[решётка + решатель] одна частица на прямой решётки счёта (ось среза): пакет из x0 с импульсом k₀ через барьер высоты Vb ширины wb у x = 0
+    (делитель пучка — условие опыта), кинетика — точный импульс решётки, шаг — расщепление. Возвращает x и ψ(x, t). Двухчастичная задача без взаимодействия
+    собирается из одночастичных: ψ(x1, x2) = u_A(x1)u_B(x2) ± u_B(x1)u_A(x2) (обмен — симметрия по перестановке, бозоны «+», фермионы «−»)."""
+    x = np.arange(N) - N // 2; p = 2 * np.pi * np.fft.fftfreq(N); V = np.where(np.abs(x) < wb / 2, Vb, 0.0)
+    psi = np.exp(-(x - x0) ** 2 / (4 * s * s) + 1j * k0 * x).astype(complex); psi /= np.linalg.norm(psi)
+    eV = np.exp(-0.5j * dt * V); eT = np.exp(-1j * dt * p * p / (2 * m)); n = int(round(t / dt))
+    want = {int(round(ts / dt)): ts for ts in (snaps or [])}; out = []                              # snaps — моменты, в которые сохранить ψ
+    for it in range(n + 1):
+        if it in want: out.append(psi.copy())
+        if it < n: psi = eV * np.fft.ifft(eT * np.fft.fft(eV * psi))
+    return (x, psi, out) if snaps is not None else (x, psi)
