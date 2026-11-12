@@ -51,3 +51,17 @@ def bound(g=0.02, steps=4096, r0=0, w=3.0, theta=0.2):
 
 def peaks(om, S, lo, thr=0.05):
     return [om[i] for i in range(1, len(om) - 1) if S[i] > S[i - 1] and S[i] > S[i + 1] and S[i] > thr and om[i] > lo]
+
+def breaking(g=0.01, D=60, steps=4096, theta=0.2):
+    """разрыв струны целой парой (без среднего поля): заряды +1 и −1 неподвижны на расстоянии D; из моря может выйти одна пара — электрон и позитрон,
+    одна амплитуда на их местах. Энергия всей картины (счёт в 1+1): U = ½g·[|x₁ − x₂| + |x₁ − X₁| − |x₁ − X₂| − |x₂ − X₁| + |x₂ − X₂| + D].
+    Без пары энергия — струна ½g·D; с парой — нижний уровень этого сектора (спектр ⟨ψ₀|ψ(t)⟩; начало — электрон у +, позитрон у −)."""
+    turn = world(theta=theta); n = len(turn); R = ring(n); c = n // 2; X1, X2 = c - D // 2, c + D - D // 2; j = np.arange(n)
+    d1, d2 = R[:, X1], R[:, X2]; V = 0.5 * g * (R + d1[:, None] - d2[:, None] - d1[None, :] + d2[None, :] + D)
+    E, Vv, _ = mir.sea(turn); m = float(np.abs(E).min()); low = []
+    for a, b in ((X1, X2),):
+        psi0 = pair(particle(turn, a, 0.0, w=4.0), particle(turn, b, 0.0, w=4.0)); psi = psi0.copy(); C = np.zeros(steps, complex)
+        for t in range(steps): C[t] = np.vdot(psi0, psi); psi = step2(psi, turn, V)
+        win = np.hanning(2 * steps)[steps:]; om = np.linspace(0, 1.5, 6001); S = np.abs(np.exp(1j * np.outer(om, np.arange(steps))) @ (C * win)); S /= S.max()
+        low += peaks(om, S, 1.5 * m, 0.2)[:1]
+    return min(low), 0.5 * g * D, m

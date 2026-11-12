@@ -20,3 +20,8 @@ def pair_on_string(g, m, n=6, N=2048, box=400.0):
     Уровни по очереди: чётный, нечётный, … (начальное состояние без сдвига будит только чётные)."""
     r = (np.arange(N) - N // 2) * box / N; k = 2 * np.pi * np.fft.fftfreq(N, box / N); F = np.fft.fft(np.eye(N), axis=0)
     H = np.fft.ifft(2 * np.sqrt(k ** 2 + m * m)[:, None] * F, axis=0).real + np.diag(0.5 * g * np.abs(r)); return np.linalg.eigvalsh((H + H.T) / 2)[:n]
+
+def one_on_string(g, m, n=3, N=2048, box=400.0):
+    """одна частица массы m у неподвижного заряда на нити σ|x|, H = √(p² + m²) + σ|x|, σ = g/2 (непрерывно, только сверка)."""
+    r = (np.arange(N) - N // 2) * box / N; k = 2 * np.pi * np.fft.fftfreq(N, box / N); F = np.fft.fft(np.eye(N), axis=0)
+    H = np.fft.ifft(np.sqrt(k ** 2 + m * m)[:, None] * F, axis=0).real + np.diag(0.5 * g * np.abs(r)); return np.linalg.eigvalsh((H + H.T) / 2)[:n]
