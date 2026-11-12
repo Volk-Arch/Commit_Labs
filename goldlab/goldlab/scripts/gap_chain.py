@@ -200,21 +200,6 @@ def h0_count(xs, m):
     return np.block([[-1j * Dm, m * np.eye(n)], [m * np.eye(n), 1j * Dm]])
 
 
-if __name__ == '__main__':
-    os.environ.setdefault('H0V', 'slac'); os.environ.setdefault('VX', 'ruler'); T0 = time.time()
-    xs = layer(4.0, float(os.environ.get('LL', '22')), float(os.environ.get('SC', '0.29'))); d = np.diff(xs)
-    print('срез кристалла ρ = 4: %d событий, длина %.2f, расстояния %s (среднее %.3f); единицы γ = 1, g = √2' % (len(xs), xs[-1] - xs[0], np.unique(np.round(d, 4)).tolist(), d.mean()), flush=True)
-    o = run_order(xs, 0.0, rpa_ok=False, coord='count'); print('m = 0, кварк по счёту: конденсат/N = %+.4f (Житницкий −1/√6 = −0.4082), невязка щели %.0e   %.0f с' % (o['cond'], o['res'], time.time() - T0), flush=True)
-    for mg in [float(v) for v in os.environ.get('MS', '0.5').split(',')]:
-        o = run_order(xs, mg, rpa_ok=False, td=True, T=float(os.environ.get('TT', '80')), coord='count')
-        print('m/g = %.2f, кварк по счёту: мезон (низшая частота отклика)/g = %.4f; конденсат − свободный = %+.4f   %.0f с' % (mg, o['td'][0][0], o['cond'] - o['condf'], time.time() - T0), flush=True)
-    if os.environ.get('RULER', '1') == '1':
-        os.environ['H0V'] = '2'; o = run_order(xs, 0.5, rpa_ok=False, td=True, T=float(os.environ.get('TT', '80')), coord='ruler'); os.environ['H0V'] = 'slac'
-        print('m/g = 0.50, кварк ПО ЛИНЕЙКЕ (знак ядра на настоящих x): мезон/g = %.4f   %.0f с' % (o['td'][0][0], time.time() - T0), flush=True)
-    if os.environ.get('GOLD', '1') == '1':
-        x2 = layer(4.0, 14, 0.46); o = run_order(x2, 0.0, rpa_ok=True, coord='count')
-        print('m = 0, RPA на срезе %d событий: низшие ω/g = %s (голдстоун — первая)   %.0f с' % (len(x2), ' '.join('%.4f' % v for v in o['rpa']), time.time() - T0), flush=True)
-
 def h0_fourier(xs, m, M=8192):
     """Вариант Г (канон с 20 окт., §65): ни синка, ни лапласиана руками. На счётной цепочке (шаг ā) берутся:
     • направление моря n̂(k) — Фурье-образ (по счёту) ЯДРА ВАКУУМА ПОРЯДКА на этой цепочке: p/E → (i m/π)K1·sign r, m/E → (m/π)K0 (выборка как есть, нормировка);
@@ -235,6 +220,23 @@ def h0_fourier(xs, m, M=8192):
     Hp = hp[dj] * a; Hm = hm[dj] * a                                                  # матрицы (базис — события с весом ā)
     Hp = 0.5 * (Hp + Hp.conj().T); Hm = 0.5 * (Hm + Hm.conj().T)
     return np.block([[Hp, Hm], [Hm, -Hp]])
+
+
+if __name__ == '__main__':
+    os.environ.setdefault('H0V', 'slac'); os.environ.setdefault('VX', 'ruler'); T0 = time.time()
+    xs = layer(4.0, float(os.environ.get('LL', '22')), float(os.environ.get('SC', '0.29'))); d = np.diff(xs)
+    print('срез кристалла ρ = 4: %d событий, длина %.2f, расстояния %s (среднее %.3f); единицы γ = 1, g = √2' % (len(xs), xs[-1] - xs[0], np.unique(np.round(d, 4)).tolist(), d.mean()), flush=True)
+    o = run_order(xs, 0.0, rpa_ok=False, coord='count'); print('m = 0, кварк по счёту: конденсат/N = %+.4f (Житницкий −1/√6 = −0.4082), невязка щели %.0e   %.0f с' % (o['cond'], o['res'], time.time() - T0), flush=True)
+    for mg in [float(v) for v in os.environ.get('MS', '0.5').split(',')]:
+        o = run_order(xs, mg, rpa_ok=False, td=True, T=float(os.environ.get('TT', '80')), coord='count')
+        print('m/g = %.2f, кварк по счёту: мезон (низшая частота отклика)/g = %.4f; конденсат − свободный = %+.4f   %.0f с' % (mg, o['td'][0][0], o['cond'] - o['condf'], time.time() - T0), flush=True)
+    if os.environ.get('RULER', '1') == '1':
+        os.environ['H0V'] = '2'; o = run_order(xs, 0.5, rpa_ok=False, td=True, T=float(os.environ.get('TT', '80')), coord='ruler'); os.environ['H0V'] = 'slac'
+        print('m/g = 0.50, кварк ПО ЛИНЕЙКЕ (знак ядра на настоящих x): мезон/g = %.4f   %.0f с' % (o['td'][0][0], time.time() - T0), flush=True)
+    if os.environ.get('GOLD', '1') == '1':
+        x2 = layer(4.0, 14, 0.46); o = run_order(x2, 0.0, rpa_ok=True, coord='count')
+        print('m = 0, RPA на срезе %d событий: низшие ω/g = %s (голдстоун — первая)   %.0f с' % (len(x2), ' '.join('%.4f' % v for v in o['rpa']), time.time() - T0), flush=True)
+
 
 def rpa_fluct(H0, D, sig, Pi, xs, wmin=1e-3):
     """Поправка 1/N к конденсату от колебаний моря (мезоны как бозоны, RPA): ⟨a†_p a_p'⟩ = Σ_ν Σ_h Y*_{ph}Y_{p'h}, ⟨a†_h a_h'⟩ − δ = −Σ_ν Σ_p Y*_{ph'}Y_{ph};
