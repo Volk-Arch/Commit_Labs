@@ -1,6 +1,6 @@
 """САМОПРОВЕРКА: прогоняет опыты пресетом «как в документе» (или «быстро» с --quick) и сверяет с эталонами из документов.
 Эталоны сняты при параметрах документа; в быстром режиме окна короче и часть чисел законно уходит в ≈/✗ (разрешение спектра).
-Запуск: python -m goldlab.selftest [--quick] [--only id1,id2]. Каждый прогон сохраняется в runs/ (тег selftest)."""
+Запуск: python -m goldlab.selftest [--quick] [--only id1,id2] [--all — и архив]. По умолчанию — витрина, рабочие опыты, конструктор. Каждый прогон сохраняется в runs/ (тег selftest)."""
 import sys, time
 from . import experiments as E, store
 
@@ -16,6 +16,7 @@ def main():
     print(f'самопроверка goldlab, пресет «{preset}»' + ('' if full else ' — эталоны документа сняты на длинных окнах, ≈/✗ здесь ожидаемы у спектров'), flush=True)
     for eid in ORDER:
         if only and eid not in only: continue
+        if not only and '--all' not in sys.argv and E.REG.get(eid, {}).get('block', '').startswith('Архив'): continue      # архив — только с --all
         if not full and not only and eid in QUICK_SKIP: print(f'  — {eid}: пропущен (долгий; --only {eid})', flush=True); continue
         e = E.REG[eid]; pr = dict(e['presets'].get(preset, {}))
         try:

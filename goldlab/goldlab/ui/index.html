@@ -233,12 +233,12 @@ function bestStatus(expId) {
 }
 function renderCatalog() {
   const blocks = []; S.cat.forEach(e => { if (!blocks.includes(e.block)) blocks.push(e.block); });
-  /* витрина — сразу; «Исследование» и архив — свёрнуто (раскрыто, если выбранный опыт там) */
+  /* витрина, рабочие и конструктор — сразу; архив — свёрнуто (раскрыто, если выбранный опыт там) */
   const one = b => `<div class="blk">${esc(b)}</div>` + S.cat.filter(e => e.block === b).map(e =>
     `<button class="exp ${S.exp && S.exp.id === e.id ? 'on' : ''}" data-id="${e.id}"><span class="dotst ${bestStatus(e.id)}"></span>${esc(e.showcase ? e.showcase.charAt(0).toUpperCase() + e.showcase.slice(1) : e.title)}<small>${esc(e.cost || '')} · ${esc(e.honesty || ('руками: ' + (e.hand || []).length))}</small></button>`).join('');
-  const show = blocks.filter(b => b.startsWith('Витрина')), rest = blocks.filter(b => !b.startsWith('Витрина'));
-  const nRest = S.cat.filter(e => !e.block.startsWith('Витрина')).length, open = S.exp && !S.exp.block.startsWith('Витрина');
-  $('cat').innerHTML = (show.length ? show.map(one).join('') + `<details class="rest" ${open || S.restOpen ? 'open' : ''}><summary class="blk">Исследование и архив (${nRest}) — поиск, модели, тупики</summary>${rest.map(one).join('')}</details>` : blocks.map(one).join(''));
+  const SHOWN = b => /^(Витрина|Рабочие|Конструктор)/.test(b); const show = blocks.filter(SHOWN), rest = blocks.filter(b => !SHOWN(b));
+  const nRest = S.cat.filter(e => !SHOWN(e.block)).length, open = S.exp && !SHOWN(S.exp.block);
+  $('cat').innerHTML = (show.length ? show.map(one).join('') + `<details class="rest" ${open || S.restOpen ? 'open' : ''}><summary class="blk">Архив (${nRest}) — пройденный путь, тупики, проверки тяжёлой физикой; итог каждого — в журнале по §</summary>${rest.map(one).join('')}</details>` : blocks.map(one).join(''));
   const det = $('cat').querySelector('details.rest'); if (det) det.ontoggle = () => { S.restOpen = det.open; };
   $('cat').querySelectorAll('.exp').forEach(b => b.onclick = () => { hideInstr(); selectExp(b.dataset.id); });
 }
