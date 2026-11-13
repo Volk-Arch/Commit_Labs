@@ -97,11 +97,15 @@ def run31(d, progress=None):
     if 'поле ядра (закон 1/r на расстоянии из порядка)' in c: U = U + L.field(c['поле ядра (закон 1/r на расстоянии из порядка)'], 0.75, 'σ̂')
     if 'тяготение ядра (темп)' in c: rate = 1.0 + L.field(c['тяготение ядра (темп)'], 0.75, 'счёт') / m
     if progress: progress(0.6)
-    if len(d.get('items', [])) >= 2:                                   # две вставленные частицы: частица и античастица, связаны счётом (уровни пары)
-        a = c.get('поле ядра (закон 1/r на расстоянии из порядка)', c.get('поле ядра (счёт по его цепочке)', 0.6)); ev, M = L.pair_levels(m, m, a, 0.75, 1.5, 4)
+    if len(d.get('items', [])) >= 2:                                   # две вставленные частицы: одна амплитуда на парах событий среза; знак связи — из зарядов битов
+        its = d['items'][:2]; P2 = [Particle(it['name'], anti=bool(it.get('anti'))) for it in its]; q1, q2 = P2[0].charge, P2[1].charge
+        nuc = [k for k in c if k.startswith('поле ядра')]; a = c[nuc[0]] if nuc else 0.6
+        Un = [L.field(-q * a, 0.75, 'σ̂') if nuc else None for q in (q1, q2)]                  # ядро (заряд +) притягивает отрицательные, отталкивает положительные
+        ev, M = L.pair_levels(m, m, -q1 * q2 * a, 0.75, 1.5, 4, Un[0], Un[1])
+        what = ('%s и %s%s: заряды %+g и %+g из битов — %s' % (P2[0], P2[1], ' в поле ядра' if nuc else '', q1, q2, 'притягиваются' if q1 * q2 < 0 else ('отталкиваются' if q1 * q2 > 0 else 'не видят друг друга')))
         return dict(name='срез 3+1: две частицы', N=1, a0=None, t=[0], tm=list(range(len(ev))), frames=_b64(np.zeros((1, 1, 1), np.uint8)), shape=[1, 1, 1], nuclei=[[]],
-                    series={'уровни пары − 2m': [float(e) for e in ev]}, about=describe31(d)[:1] + ['Две вставленные частицы (частица и античастица, масса 1), одна амплитуда на парах событий среза; поле между ними — установившаяся часть счёта на расстоянии из порядка, α = %g; мод %d.' % (a, M),
-                    'Уровни пары − 2m: ' + ' '.join('%.4f' % e for e in ev) + ' (первые возбуждения — движение центра масс).'])
+                    series={'уровни пары − 2m': [float(e) for e in ev]}, about=describe31(d)[:1] + ['Две вставленные частицы (масса на срезе 1), одна амплитуда на парах событий среза: ' + what + '; поле — установившаяся часть счёта на расстоянии из порядка, α = %g; мод %d.' % (a, M),
+                    'Уровни пары − 2m: ' + ' '.join('%.4f' % e for e in ev) + '.'])
     it = (d.get('items') or [{}])[0]; v = np.array([float(x) for x in (it.get('vel') or [0, 0, 0])][:3]); x0 = np.array([float(x) for x in (it.get('pos') or [0, 0, 0])][:3])
     if np.any(v != 0): return _flight31(d, L, m, U, rate, x0, v, progress)
     E, r, S = L.levels(m, U if np.ndim(U) else None, rate, nlev=6)

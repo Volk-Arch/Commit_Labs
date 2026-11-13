@@ -106,13 +106,15 @@ class Lab31:
         else: S = Vb.T @ (np.sqrt(rate)[:, None] * Vb); Hb = S @ (E[:, None] * S) + Vb.T @ (Uw[:, None] * Vb)
         ev, EV = np.linalg.eigh(Hb); EV = Vb @ EV[:, :nlev]; return ev[:nlev] - m, (EV ** 2 * self.rA[:, None]).sum(0), EV
 
-    def pair_levels(self, m1, m2, coupling, lamg=0.75, Kmax=1.5, k=3):
-        """две частицы на срезе (одна амплитуда на парах событий, без симметрии — частица и античастица): H = E₁ ⊗ 1 + 1 ⊗ E₂ + U(σ̂_ab) + стенки;
-        U — установившаяся часть счёта на расстоянии из порядка между событиями среза (law.static31); моды до Kmax. Возвращает нижние уровни − (m₁ + m₂)."""
+    def pair_levels(self, m1, m2, coupling, lamg=0.75, Kmax=1.5, k=3, U1=None, U2=None):
+        """две частицы на срезе — одна амплитуда на парах событий: H = h₁ ⊗ 1 + 1 ⊗ h₂ + U(σ̂_ab), h = E(k) + U₁ (поле ядра, если есть) + стенка;
+        U — установившаяся часть счёта на расстоянии из порядка между событиями среза (law.static31): coupling > 0 — притяжение (частица и античастица),
+        < 0 — отталкивание (два одноимённых заряда); моды до Kmax. Возвращает нижние уровни − (m₁ + m₂) и число мод."""
         from scipy.sparse.linalg import LinearOperator, eigsh
         sel = self.k <= Kmax; Vb = self.Vb[:, sel]; kk = self.k[sel]; M = Vb.shape[1]; D = self.W['Dord']
-        D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan))); U = law.static31(D, coupling, lamg, self.g) + self.wall[:, None] + self.wall[None, :]
-        E1, E2 = np.sqrt(kk ** 2 + m1 * m1), np.sqrt(kk ** 2 + m2 * m2)
+        D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan))); U = law.static31(D, coupling, lamg, self.g)
+        h1 = Vb.T @ ((self.wall + (0 if U1 is None else U1))[:, None] * Vb) + np.diag(np.sqrt(kk ** 2 + m1 * m1))
+        h2 = Vb.T @ ((self.wall + (0 if U2 is None else U2))[:, None] * Vb) + np.diag(np.sqrt(kk ** 2 + m2 * m2))
         def mv(v):
-            C = v.reshape(M, M); S = Vb @ C @ Vb.T; return (E1[:, None] * C + C * E2[None, :] + Vb.T @ (U * S) @ Vb).ravel()
+            C = v.reshape(M, M); S = Vb @ C @ Vb.T; return (h1 @ C + C @ h2.T + Vb.T @ (U * S) @ Vb).ravel()
         ev = eigsh(LinearOperator((M * M, M * M), matvec=mv, dtype=float), k=k, which='SA', tol=1e-8)[0]; return np.sort(ev) - m1 - m2, M
