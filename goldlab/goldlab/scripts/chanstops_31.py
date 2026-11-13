@@ -4,8 +4,9 @@ C = U ⊗ X ограничен парами тонких компонент сп
 import os, numpy as np, scipy.linalg as la
 _D = os.path.dirname(os.path.abspath(__file__)); os.chdir(_D)
 os.environ.setdefault('DTH', '2'); os.environ.setdefault('PQ', '5/3'); os.environ.setdefault('NB', '16')
-src = open('perstops_31.py', encoding='utf-8').read(); src = src[:src.index("for nb in [int(x)")]
-g = {'__file__': os.path.abspath('perstops_31.py'), '__name__': 'chan'}; exec(compile(src, 'perstops_31.py', 'exec'), g)
+import sys; sys.path.insert(0, os.path.join(_D, '..', '..'))
+from goldlab.instruments.periodic import build
+g = build()
 n, wid, PW, IDX, U, Xc, off, dt, V, S2, y2, R2, TAU = (g[k] for k in ('n', 'wid', 'PW', 'IDX', 'U', 'Xc', 'off', 'dt', 'V', 'S2', 'y2', 'R2', 'TAU'))
 bit = lambda s, j: (s >> (2 - j)) & 1
 print('сопряжение U связывает компоненты:', sorted({(a, b) for a, b in zip(*np.nonzero(np.abs(U) > 1e-9))}))
