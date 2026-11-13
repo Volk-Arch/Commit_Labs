@@ -1,0 +1,78 @@
+"""ЛАБОРАТОРИЯ — один движок: мир из файла (world/store.py) + вставленные частицы (world/particle.py) → движение и взаимодействие (журнал track31-doc §514).
+Своих правил здесь нет: оператор — оператор порядка на цепочке мира (world/threads.py), масса — поворот β·θ на глубоких событиях (θ — из сорта: отношения масс
+кристалла), поле — счёт (world/law.py), тяготение — темп событий от вставленной массы. Античастица — та же частица с перевёрнутыми битами (заряд обратный),
+она живёт по тому же оператору (положительные уровни) — моря нет.
+  Lab11 — срез 1+1 (цепочка мира11): одна и две частицы (одна амплитуда на парах мест), электрическое поле и тяготение между ними.
+  Lab31 — срез 3+1 (мир31): моды среза из порядка, энергия √(k² + m²), ядро — вставленная частица (самая длинная цепочка мира), поле и тяготение из счёта."""
+import math
+import numpy as np
+from goldlab.world import store, law
+from goldlab.world.threads import order_op
+from goldlab.world.mir import cheb, c_exp
+
+# =====================================================================  1+1
+class Lab11:
+    def __init__(self, L=200.0, kmin=1):
+        self.x, self.s, self.r, self.depth = store.chain(L); self.n = len(self.x); self.kmin = kmin; self._b = {}
+        self.X2 = np.kron(self.x, [1, 1])
+    # ---- частица: сорт → угол поворота θ (щель сетки с отношением масс кристалла) ----
+    def H0(self, theta): return order_op(self.x[:, None], [0], np.where(self.depth >= self.kmin, theta, 0.0)).toarray()
+    def bands(self, theta):
+        key = round(float(theta), 12)
+        if key not in self._b: e, W = np.linalg.eigh(self.H0(theta)); self._b[key] = (e, W, float(np.abs(e).min()))
+        return self._b[key]
+    def theta_for_gap(self, gap):
+        lo, hi = 0.0, 1.5
+        for _ in range(40):
+            mid = (lo + hi) / 2; lo, hi = (mid, hi) if self.bands(mid)[2] < gap else (lo, mid)
+        return (lo + hi) / 2
+    def insert(self, particles, top=0.3):
+        """вставить частицы: каждой — θ своего сорта (щели с отношениями масс кристалла, тяжёлому — top), пакет у места x с импульсом k (выше щели)."""
+        from goldlab.world.particle import grid_masses
+        gaps = grid_masses(particles, top); out = []
+        for p, gp in zip(particles, gaps):
+            th = self.theta_for_gap(gp); e, W, m = self.bands(th); out.append(dict(p=p, theta=th, e=e, W=W, m=m, f=self.packet(e, W, p.x, p.k, p.width)))
+        return out
+    def packet(self, e, W, x0, k0=0.0, w=6.0):
+        g = np.exp(-(self.x - x0) ** 2 / (2 * w * w) + 1j * k0 * (self.x - x0)); P = W[:, e > 0]; f = P @ (P.conj().T @ np.kron(g, [1, 0])); return f / np.linalg.norm(f)
+    # ---- две частицы ----
+    def pair(self, a, b):
+        psi = np.outer(a['f'], b['f'])
+        if a['p'].sort == b['p'].sort and a['p'].anti == b['p'].anti: psi = psi - psi.T          # одинаковые фермионы
+        return psi / np.linalg.norm(psi)
+    def field(self, a, b, g):
+        """электрическое поле пары — счёт (law.coulomb11) с зарядами из сортов."""
+        return law.coulomb11(self.x, a['p'].charge, b['p'].charge, g)
+    def step(self, psi, a, b, V, dt=1.0):
+        """шаг без тяготения: ½ поля, каждая частица по своему оператору (точно в своём базисе), ½ поля."""
+        h = np.exp(-0.5j * V * dt); psi = h * psi; c = a['W'].conj().T @ psi @ b['W'].conj(); c *= np.exp(-1j * (a['e'][:, None] + b['e'][None, :]) * dt)
+        return h * (a['W'] @ c @ b['W'].T)
+    def gravity_op(self, a, b, kappa, V=None):
+        """оператор пары с тяготением: H = √N₁(H₁⊗1)√N₁ + √N₂(1⊗H₂)√N₂ + V; N — темп от массы другой частицы (её щель — энергия поворотов)."""
+        N1, N2 = law.pair_rates11(self.x, a['m'], b['m'], kappa); S1, S2 = np.sqrt(N1), np.sqrt(N2); H1 = self.H0(a['theta']); H2 = self.H0(b['theta'])
+        def mul(v): out = S1 * (H1 @ (S1 * v)) + S2 * ((S2 * v) @ H2.T); return out if V is None else out + V * v
+        R = 1.05 * (max(np.abs(a['e']).max(), np.abs(b['e']).max()) * 2 * float(max(N1.max(), N2.max()))) + (0 if V is None else float(np.abs(V).max()))
+        return mul, R
+    def evolve_op(self, psi, mul, R, steps, dt=1.0, probe=None):
+        c = c_exp(R, dt); out = []
+        for _ in range(steps):
+            if probe is not None: out.append(probe(psi))
+            psi = cheb(mul, R, c, psi)
+        return psi, out
+    def run(self, psi, a, b, V, steps, dt=1.0, probe=None):
+        out = []
+        for _ in range(steps):
+            if probe is not None: out.append(probe(psi))
+            psi = self.step(psi, a, b, V, dt)
+        return psi, out
+    # ---- приборы, которыми смотрят на пару (только чтение) ----
+    def separation(self, psi): return float((np.abs(psi) ** 2 * np.abs(self.X2[:, None] - self.X2[None, :])).sum())
+    def positions(self, psi):
+        w = np.abs(psi) ** 2; return float((w.sum(1) * self.X2).sum()), float((w.sum(0) * self.X2).sum())
+
+def spectrum(C, top=np.pi, npts=6001):
+    steps = len(C); win = np.hanning(2 * steps)[steps:]; om = np.linspace(0, top, npts)
+    S = np.abs(np.exp(1j * np.outer(om, np.arange(steps))) @ (np.asarray(C) * win)); return om, S / S.max()
+
+def peaks(om, S, lo, thr=0.05):
+    return [om[i] for i in range(1, len(om) - 1) if S[i] > S[i - 1] and S[i] > S[i + 1] and S[i] > thr and om[i] > lo]

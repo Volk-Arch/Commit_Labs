@@ -28,20 +28,21 @@ def numbers(lo, hi, rlo, rhi):
     if not C: return np.empty(0), np.empty(0)
     return np.concatenate(C), np.concatenate(Cp)
 
-def crystal(box, r, shift=None):
+def crystal(box, r, shift=None, shadow=False):
     """ФОРМУЛА МИРА. box = [(t_lo, t_hi), (x_lo, x_hi), ...] — где смотрим (1+1, 2+1, 3+1 — одно и то же правило).
     Возвращает события (t, x, …), у которых |тень − shift|² = (√|τ′|·t′ − s₀)² + (x′ − s₁)² + … ≤ r².
-    shift — центр шара тени («сдвиг фазона»: тот же закон, другие события; по умолчанию 0)."""
+    shift — центр шара тени («сдвиг фазона»: тот же закон, другие события; по умолчанию 0). shadow=True — ещё и тени событий (те же оси, время × √|τ′|)."""
     (tl, th), *space = box; s = [0.0] * len(box) if shift is None else list(shift)
-    c, cp = numbers(tl / ST, th / ST, (s[0] - r) / SI, (s[0] + r) / SI); axes = [(c * ST, (cp * SI - s[0]) ** 2)]
+    c, cp = numbers(tl / ST, th / ST, (s[0] - r) / SI, (s[0] + r) / SI); axes = [(c * ST, (cp * SI - s[0]) ** 2, cp * SI)]
     for k, (lo, hi) in enumerate(space, 1):
-        c, cp = numbers(lo, hi, s[k] - r, s[k] + r); axes.append((c, (cp - s[k]) ** 2))
-    P = np.zeros((1, len(box))); W = np.zeros(1)
-    for k, (c, w2) in enumerate(axes):                       # перебор по осям, сразу выкидывая то, чья тень уже вне шара
-        P = np.repeat(P, len(c), 0); W = np.repeat(W, len(c))
-        P[:, k] = np.tile(c, len(P) // len(c)); W += np.tile(w2, len(W) // len(c))
-        keep = W <= r * r; P, W = P[keep], W[keep]
-    return P[np.argsort(P[:, 0], kind='stable')]
+        c, cp = numbers(lo, hi, s[k] - r, s[k] + r); axes.append((c, (cp - s[k]) ** 2, cp))
+    P = np.zeros((1, len(box))); S = np.zeros((1, len(box))); W = np.zeros(1)
+    for k, (c, w2, cs) in enumerate(axes):                   # перебор по осям, сразу выкидывая то, чья тень уже вне шара
+        P = np.repeat(P, len(c), 0); S = np.repeat(S, len(c), 0); W = np.repeat(W, len(c))
+        P[:, k] = np.tile(c, len(P) // len(c)); S[:, k] = np.tile(cs, len(S) // len(c)); W += np.tile(w2, len(W) // len(c))
+        keep = W <= r * r; P, S, W = P[keep], S[keep], W[keep]
+    o = np.argsort(P[:, 0], kind='stable')
+    return (P[o], S[o]) if shadow else P[o]
 
 def precedes(X):
     """ПОРЯДОК. C[i, j] = True, если i раньше j (j − i во внутреннем конусе)."""
