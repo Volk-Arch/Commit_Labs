@@ -56,9 +56,24 @@ def corner_respond_general(X, Ufun, dUev, m, rho, f, side=1, ins=1.0, k=6):
 
 
 # ---------- вакуум из порядка: Соркин — Джонстон (SJ) на нашем пропагаторе ----------
-def sj_wightman(C, n, h, d, m, a=0.5):
-    """W₊ = положительная часть i(K − Kᵀ), K — счёт J0(mτ̂) на сравнимой паре (= A_d·(□ + m²)^{−d/2} запаздывающий), τ̂ — счётом. В 3+1 ожидание
-    вне конуса: W = A_4·(−∂W₊/∂m²) = 8π·K0(mσ)/(8π²) = K0(mσ)/π — без свободных чисел (§502). Плотная матрица n × n: n ≲ 6000."""
-    Cf = C.astype(np.float32); N = Cf @ Cf; tau = np.where(C, 2 * h * ((N + a) / n) ** (1.0 / d), 0.0); del N
-    K = np.where(C, j0(m * tau), 0.0); w, V = np.linalg.eigh(1j * (K - K.T)); P = w > 0
-    return (V[:, P] * w[P]) @ V[:, P].conj().T
+def interval_tau(C, n, h, d, a=0.5):
+    """τ̂ на всех сравнимых парах (0 вне): τ̂ = 2h·((N + a)/n)^{1/d}, N = (C·C) — событий строго между (float32, память n²)."""
+    Cf = C.astype(np.float32); N = Cf @ Cf; del Cf
+    return np.where(C, (2 * h * ((N + a) / n) ** (1.0 / d)).astype(np.float32), np.float32(0))
+def sj_wightman(C, n, h, d, m, a=0.5, rows=None, tau=None, gpu=False):
+    """Вакуум Соркина — Джонстона на нашем пропагаторе: W₊ = положительная часть i(K − Kᵀ), K — счёт J0(mτ̂) на сравнимой паре
+    (= A_d·(□ + m²)^{−d/2} запаздывающий), τ̂ — счётом. В 3+1 ожидание вне конуса: W = K0(mσ)/π — без свободных чисел (§502).
+    Счёт через вещественную матрицу: A = K − Kᵀ антисимметрична ⇒ Re W = ½·√(AᵀA), Im W = ½·A — одно разложение вещественной симметричной
+    матрицы вместо комплексной (вчетверо дешевле). rows — номера событий, для которых нужен W (подматрица rows × rows); иначе весь.
+    gpu=True — cupy (float64), если есть. Память ~ 4·n²·8 байт."""
+    if tau is None: tau = interval_tau(C, n, h, d, a)
+    A = np.where(C, j0(m * tau.astype(np.float64)), 0.0); A = A - A.T
+    if gpu:
+        import cupy as cp
+        Ag = cp.asarray(A); del A; S = Ag.T @ Ag; w, V = cp.linalg.eigh(S); del S
+        w = cp.sqrt(cp.maximum(w, 0)); Vr = V if rows is None else V[cp.asarray(rows)]
+        Re = 0.5 * cp.asnumpy((Vr * w) @ Vr.T); Im = 0.5 * cp.asnumpy(Ag if rows is None else Ag[cp.ix_(cp.asarray(rows), cp.asarray(rows))])
+        return Re + 1j * Im
+    S = A.T @ A; w, V = np.linalg.eigh(S); del S; w = np.sqrt(np.maximum(w, 0)); Vr = V if rows is None else V[rows]
+    Re = 0.5 * (Vr * w) @ Vr.T; Im = 0.5 * (A if rows is None else A[np.ix_(rows, rows)])
+    return Re + 1j * Im

@@ -1907,7 +1907,7 @@ def exp_edgemol_31(p, region=None):
     params=[P('world', 'Мир', 'кристалл', choices=['кристалл', 'пуассоновский посев'])], presets={'как в документе': {'world': 'кристалл'}}, ref='track31-doc §502', cost='~2.5 мин (n ≈ 4000, полное разложение)')
 def exp_vacuum31(p, region=None):
     import re
-    out = _run_script(_S('vacuum31.py'), {'POIS': '1'} if p['world'] != 'кристалл' else {}); rows = re.findall(r'^\s+([0-9.]+)\s+([-0-9.]+)\s+([0-9.]+)\s+([-0-9.]+)$', out, re.M)
+    out = _run_script(_S('vacuum31.py'), {'POIS': '1'} if p['world'] != 'кристалл' else {}); rows = re.findall(r'^\s+([0-9.]+)\s+([-0-9.]+)\s+([0-9.]+)\s+([-0-9.]+)\s+\d+$', out, re.M)
     nums = []
     if rows:
         nums.append(num('r0', 'W/(K0(mσ)/π) в первой корзине (σ ≈ 0.4)', float(rows[0][3]), 1.0, 0.12, fmt='{:.3f}'))
