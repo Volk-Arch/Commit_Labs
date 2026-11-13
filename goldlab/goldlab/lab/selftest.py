@@ -5,7 +5,7 @@ import sys, time
 from goldlab import experiments as E
 from goldlab.lab import store
 
-QUICK_SKIP = {'ymtube31', 'clockshow31', 'pair31', 'fall11', 'nopair11', 'scatter11', 'disp11', 'vacuum11', 'color11', 'baryon11', 'slice11', 'gap11', 'chiral11', 'cov11', 'lightq11', 'adcolor_31', 'atom3d31', 'bell31', 'chanstops_31', 'dirac31', 'h2show31', 'latcheck31', 'levels31', 'li_ci31', 'lithium31', 'observer31', 'orbit_31', 'pairs31', 'poisson31', 'qcd11_31', 'qcdmps_31', 'rad31', 'rim3sea_31', 'scat31', 'schwed_31', 'schwmps_31', 'seaprof_31', 'twobody31', 'twoe31', 'twoslit31', 'wave31', 'zeeman31'}                       # долгие опыты; в быстром режиме пропускаются
+QUICK_SKIP = {'eos', 'constructor', 'ymtube31', 'clockshow31', 'pair31', 'fall11', 'nopair11', 'scatter11', 'disp11', 'vacuum11', 'color11', 'baryon11', 'slice11', 'gap11', 'chiral11', 'cov11', 'lightq11', 'adcolor_31', 'atom3d31', 'bell31', 'chanstops_31', 'dirac31', 'h2show31', 'latcheck31', 'levels31', 'li_ci31', 'lithium31', 'observer31', 'orbit_31', 'pairs31', 'poisson31', 'qcd11_31', 'qcdmps_31', 'rad31', 'rim3sea_31', 'scat31', 'schwed_31', 'schwmps_31', 'seaprof_31', 'twobody31', 'twoe31', 'twoslit31', 'wave31', 'zeeman31'}                       # долгие опыты; в быстром режиме пропускаются
 
 def main():
     full = '--quick' not in sys.argv; only = None
