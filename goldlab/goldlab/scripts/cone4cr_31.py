@@ -3,9 +3,8 @@
 радиуса R_t с Дирихле. Оператор — K_конус ⊗ 1 + 1 ⊗ K_попер (обе части — котангенсные, в нормировке массами): ln det = Σ_ij ln(μ_i + λ_j + m²). Свободная энергия на единицу поперечной площади,
 ΔF(k) = F_k − (k/4)F_4, 1/G = 8π·(−ΔF/δ) (линейная часть); край поперечного круга убирается подгонкой по 1/R_t. Сравнение: квадратные поперечные оси — 0.0511 (§129), всё квадратное — 0.0528."""
 import os, sys, math, time, numpy as np, scipy.linalg as la
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cone31 import points, geometry
-from cone4_31 import spectrum
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.cone import points, geometry, spectrum
 def transverse(Rt):
     P = points(os.environ.get('TKIND', 'crystal'), Rt + 3); W, A = geometry(P); inner = np.hypot(P[:, 0], P[:, 1]) <= Rt; ii = np.nonzero(inner)[0]; mp = -np.ones(len(P), int); mp[ii] = np.arange(len(ii))
     K = np.zeros((len(ii), len(ii)))

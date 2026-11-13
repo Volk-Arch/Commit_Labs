@@ -10,7 +10,8 @@ Q_k^a = φ†_k T^a φ_k — цветной заряд узла (T^a — ген�
 import os, sys, time, numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla
 from itertools import combinations
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from schwed_31 import fib_lengths
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.physics.gauge11 import fib_lengths, CF, fit_sigma
 T0 = time.time(); LAM = 4.0
 pc = lambda x: np.bitwise_count(x).astype(np.int64)
 class Chain:
@@ -67,9 +68,8 @@ class Chain:
         return sp.csr_matrix((np.concatenate(V), (np.concatenate(R), np.concatenate(Cc))), shape=(s.dim, s.dim))
     def corr(s, v, k, l):
         R, Cc, V = [], [], []; s.QQ(k, l, 1.0, R, Cc, V); O = sp.csr_matrix((np.concatenate(V), (np.concatenate(R), np.concatenate(Cc))), shape=(s.dim, s.dim)); return float(v @ (O @ v))
-def low(H, k=1):
-    w, V = sla.eigsh(H, k=k, which='SA', tol=1e-9); o = np.argsort(w); return w[o], V[:, o]
-CF = {2: 0.75, 3: 4 / 3}
+from goldlab.physics.gauge11 import low as _low
+def low(H, k=1): return _low(H, k, 1e-9)
 def gens(Nc):
     """генераторы T^a фундаментального представления, Tr T^aT^b = ½δ (Паули/2, Гелл-Манн/2)"""
     out = []
@@ -109,10 +109,6 @@ def string(Nc, S, abar, m, crystal, ds, prof=False):
         cl = sum(ch.corr(v, kq, k) for k in range(max(0, i - 1), min(S, i + 2))) / CF[Nc]          # «облако»: динамические узлы рядом со статическим кварком
         out.append(dict(d=float(a[i:j].sum()), V=float(e[0] - E0), qq=qq, cloud=cl, i=i, j=j, prof=pr))
     return out
-def fit_sigma(r):
-    """натяжение — наклон V(d) по точкам, где струна цела (⟨Q_q·Q_q̄⟩ < −½ C_F)"""
-    x = [t['d'] for t in r if t['qq'] < -0.5]; y = [t['V'] for t in r if t['qq'] < -0.5]
-    return np.polyfit(x, y, 1)[0] if len(x) >= 2 else float('nan')
 def hadrons(Nc, S, abar, m, crystal):
     vac = Chain(Nc, S, abar, m, crystal); e, _ = low(vac.H(), 3); bar = Chain(Nc, S, abar, m, crystal, extra=Nc); eb, _ = low(bar.H(), 1)
     return e[1] - e[0], eb[0] - e[0], vac.dim, bar.dim

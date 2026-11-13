@@ -14,8 +14,9 @@ from tenpy.models.model import MPOModel
 from tenpy.networks.mpo import MPOGraph
 from tenpy.networks.mps import MPS
 from tenpy.algorithms import dmrg
-from schwed_31 import fib_lengths
-T0 = time.time(); LAM = 4.0; UST = 20.0; CF = {2: 0.75, 3: 4 / 3}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.physics.gauge11 import fib_lengths, CF, fit_sigma
+T0 = time.time(); LAM = 4.0; UST = 20.0
 ACT = int(os.environ.get('ACT', '1'))                    # 1 — одноузловой DMRG с миксером (в 8 раз быстрее двухузлового; энергия до ~10⁻⁴)
 def color_site(Nc):
     """событие с N_c цветовыми модами: состояние s = Σ_c n_c 2^c; знак внутри события — по порядку цветов"""
@@ -119,9 +120,6 @@ def string(Nc, S, abar, m, crystal, ds, chi=200, prof=False):
         out.append(dict(d=float(a[i:j].sum()), V=float(E - E0), qq=qq, cloud=cl, i=i, j=j, prof=pr, chi=int(max(psi.chi))))
         print('      d = %.2f: V = %.4f, ⟨Q_q·Q_q̄⟩/C_F = %+.2f, с морем рядом %+.2f, χ = %d   %.0f с' % (out[-1]['d'], out[-1]['V'], qq, cl, out[-1]['chi'], time.time() - T0), flush=True)
     return out
-def fit_sigma(r):
-    x = [t['d'] for t in r if t['qq'] < -0.5]; y = [t['V'] for t in r if t['qq'] < -0.5]
-    return float(np.polyfit(x, y, 1)[0]) if len(x) >= 2 else float('nan')
 if __name__ == '__main__':
     if os.environ.get('CHECK', '1') == '1':
         from qcd11_31 import Chain as EDChain, low

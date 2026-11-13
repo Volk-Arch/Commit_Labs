@@ -16,24 +16,14 @@ from scipy.special import jv
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.world import core
 from goldlab.world.threads import gammas, order_op
+from goldlab.world.mir import cheb, c_exp, c_win
+from goldlab.world.mir31 import ring, Lattice
 try:
     if os.environ.get('NOGPU'): raise ImportError
     import cupy as xp; GPU = True
 except Exception:
     xp = np; GPU = False
 DT, MARG = 0.25, 0.25
-
-# ---------- ряд Чебышёва: e^{−iHt}·v и окно по энергии; mul(v) — умножение на H, R — оценка наибольшего |E| ----------
-def cheb(mul, R, c, v):
-    t0 = v; t1 = mul(v) / R; out = c[0] * t0 + c[1] * t1
-    for n in range(2, len(c)): t0, t1 = t1, 2 * mul(t1) / R - t0; out = out + c[n] * t1
-    return out
-def c_exp(R, t, tol=1e-11):
-    z = R * t; n = max(8, int(abs(z) + 12 + 6 * abs(z) ** (1 / 3))); c = np.array([(2 - (k == 0)) * (-1j) ** k * jv(k, z) for k in range(n)]); return c[:max(2, np.nonzero(np.abs(c) > tol)[0].max() + 1)]
-def c_win(R, a, b, deg):
-    """индикатор a < E < b со сглаживанием Джексона (без колебаний Гиббса); ширина края ≈ πR/deg"""
-    ta, tb = math.acos(max(-1, min(1, b / R))), math.acos(max(-1, min(1, a / R))); n = np.arange(1, deg + 1); c = np.concatenate([[(tb - ta) / math.pi], 2 * (np.sin(n * tb) - np.sin(n * ta)) / (n * math.pi)])
-    N = deg + 1; k = np.arange(N); return c * ((N - k + 1) * np.cos(math.pi * k / (N + 1)) + np.sin(math.pi * k / (N + 1)) / math.tan(math.pi / (N + 1))) / (N + 1)
 
 # ---------- часть 1: срез с нитями «равные прочие координаты» ----------
 def literal(C, m=0.3, nr=6, deg=2400, log=print):
@@ -70,26 +60,6 @@ def literal_pairs(Cx, Cp, m, fields, nr=8, DK=1.0, deg=300, log=print):
     return out
 
 # ---------- часть 2: решётка счёта ----------
-def ring(n, r):
-    x, s = core.numbers(0.0, n / (2 * r / 5 ** .5) + 4, -r, r); o = np.argsort(x); return x[o][:n], s[o][:n]
-class Lattice:
-    """кольца nx × ny × nz событий; H(Φ) = Σ Γ_a·k_a + β·m, k_x сдвинут потоком Φ (производная по счёту на замкнутой нити)"""
-    def __init__(self, nx, ny, nz, mass, kind='все', rho=1.0):
-        self.shape = (nx, ny, nz); self.N = nx * ny * nz; r = core.r_for_density(rho, 4); ax = [ring(n, r) for n in (nx, ny, nz)]
-        s2 = ax[0][1][:, None, None] ** 2 + ax[1][1][None, :, None] ** 2 + ax[2][1][None, None, :] ** 2; self.deep = s2 <= (r / core.TAU) ** 2
-        m = np.full(self.shape, float(mass)) if kind == 'все' else np.where(self.deep, float(mass), 0.0); self.mmax = float(np.abs(m).max())
-        self.k = [xp.asarray(2 * np.pi * np.fft.fftfreq(n)) for n in (nx, ny, nz)]; self.R = math.pi * math.sqrt(3) + self.mmax + 1e-6; self.m3 = xp.asarray(m)[..., None]
-        G = gammas(4); self.gp = [[int(np.argmax(np.abs(g[c]))) for c in range(4)] for g in G]; self.gc = [[complex(g[c, self.gp[a][c]]) for c in range(4)] for a, g in enumerate(G)]   # Γ — по одному числу в строке
-    def mul(self, v, phi=0.0):
-        """H(Φ)·v; v — массив (nx, ny, nz, 4, векторы)"""
-        f = xp.fft.fftn(v, axes=(0, 1, 2)); kx = ((self.k[0] + phi / self.shape[0] + np.pi) % (2 * np.pi) - np.pi)[:, None, None, None]; ky = self.k[1][None, :, None, None]; kz = self.k[2][None, None, :, None]; g = xp.empty_like(f)
-        for c in range(4): g[:, :, :, c, :] = (self.gc[0][c] * kx) * f[:, :, :, self.gp[0][c], :] + (self.gc[1][c] * ky) * f[:, :, :, self.gp[1][c], :] + (self.gc[2][c] * kz) * f[:, :, :, self.gp[2][c], :]
-        out = xp.fft.ifftn(g, axes=(0, 1, 2))
-        for c in range(4): out[:, :, :, c, :] += (self.gc[3][c] * self.m3) * v[:, :, :, self.gp[3][c], :]
-        return out
-    def step(self, v, phi): return cheb(lambda u: self.mul(u, phi), self.R, c_exp(self.R, DT), v)
-    def window(self, v, a, b, phi=0.0, deg=600): return cheb(lambda u: self.mul(u, phi), self.R, c_win(self.R, a, b, deg), v)
-
 def pulse_pairs(L, Ef, sea, gap, dkr=0.3, p1=0.2, p2=0.6):
     """два импульса (включение, плато p1 или p2 в единицах сдвига импульса, выключение); пары после выключения в окне (0, ε_окна); возвращает (n1, n2, скорость на место)"""
     DK = 2 * dkr + p2; ew = gap + DK + MARG; nx = L.shape[0]; R = max(4, int(round(2 * dkr / Ef / DT))); up = np.sin(np.pi / 2 * (np.arange(R) + 0.5) / R) ** 2 * Ef

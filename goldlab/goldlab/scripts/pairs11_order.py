@@ -12,33 +12,10 @@
 Сверка — Швингер 1+1: пар на событие и единицу времени (E/2π)·e^{−π·щель²/E}; контроль — ровная масса с той же щелью.
 Запуск: python pairs11_order.py N θ (глубокие|все) E1,E2,...   (переменные: DKR — сдвиг на включение, P1, P2 — сдвиги на коротком и длинном плато; FLOOR=1 — показать «пол» без меры; INST=1 — вторая мера: рост на плато в базисе текущего поля)."""
 import os, sys, math, time, numpy as np
-from scipy.special import jv
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.world import mir
+from goldlab.world.mir import Ring, chain_ring
 DT = 0.25; MARG = 0.25
-
-class Ring:
-    """кольцо из N событий цепочки ядра; H(Φ) = σ_x·k(Φ) + σ_z·масса, k — производная по счёту на замкнутой нити"""
-    def __init__(self, N, mass):
-        self.N = N; self.mass = np.asarray(mass, float); self.n = np.fft.fftfreq(N) * N; self.R = math.pi + float(np.abs(self.mass).max()) + 1e-9
-    def k(self, phi): return (2 * np.pi * self.n / self.N + phi / self.N + np.pi) % (2 * np.pi) - np.pi
-    def mul(self, v, phi):
-        """H(Φ)·v; v — массив (N, 2, …)"""
-        d = np.fft.ifft(self.k(phi).reshape((-1,) + (1,) * (v.ndim - 1)) * np.fft.fft(v, axis=0), axis=0); m = self.mass.reshape((-1,) + (1,) * (v.ndim - 2))
-        return np.stack([d[:, 1] + m * v[:, 0], d[:, 0] - m * v[:, 1]], 1)
-    def dense(self, phi):
-        F = np.exp(2j * np.pi * np.outer(np.arange(self.N), self.n) / self.N) / math.sqrt(self.N); D = (F * self.k(phi)) @ F.conj().T     # тот же знак, что в mul (обратное БПФ)
-        return np.kron(D, [[0, 1], [1, 0]]) + np.kron(np.diag(self.mass), [[1, 0], [0, -1]])
-    def step(self, v, phi, dt=DT):
-        """e^{−iH(Φ)dt}·v рядом Чебышёва (коэффициенты Бесселя) — точно до 10⁻¹²"""
-        z = self.R * dt; c = [(2 - (j == 0)) * (-1j) ** j * jv(j, z) for j in range(40)]; t0 = v; t1 = self.mul(v, phi) / self.R; out = c[0] * t0 + c[1] * t1
-        for j in range(2, 40):
-            if abs(c[j]) < 1e-13: break
-            t0, t1 = t1, 2 * self.mul(t1, phi) / self.R - t0; out = out + c[j] * t1
-        return out
-
-def chain_ring(N, theta, kind):
-    x, s, r = mir.chain(N + 0.5); s = s[:N]; deep = mir.depth(s, r) >= 1; return Ring(N, np.where(deep, theta, 0.0) if kind == 'глубокие' else np.full(N, theta)), deep
 
 def sea(ring, cut=None):
     e, W = np.linalg.eigh(ring.dense(0.0)); keep = (e < 0) & ((e > -cut) if cut is not None else True); return float(np.abs(e).min()), W[:, keep].reshape(ring.N, 2, -1)

@@ -11,7 +11,8 @@ from tenpy.models.lattice import Chain
 from tenpy.models.model import CouplingMPOModel
 from tenpy.networks.mps import MPS
 from tenpy.algorithms import dmrg
-from schwed_31 import fib_lengths
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.physics.gauge11 import fib_lengths
 T0 = time.time()
 class Schwinger(CouplingMPOModel):
     def init_sites(self, p): return SpinHalfSite(conserve='Sz')
@@ -37,7 +38,7 @@ def run(N, abar, m, crystal, chi=120):
     return E0 + M.Ediag_const, E1 - E0
 if __name__ == '__main__':
     if os.environ.get('CHECK', '1') == '1':
-        from schwed_31 import hamiltonian, low
+        from goldlab.physics.gauge11 import hamiltonian, low
         for cr in (False, True):
             H, _ = hamiltonian(14, 0.6, 0.0, cr); e, _ = low(H, 2); E0, g = run(14, 0.6, 0.0, cr)
             print('сверка N = 14, ā = 0.6, %s: E₀ точно %.6f / DMRG %.6f; щель %.6f / %.6f   %.0f с' % ('кристалл' if cr else 'однородно', e[0], E0, e[1] - e[0], g, time.time() - T0), flush=True)

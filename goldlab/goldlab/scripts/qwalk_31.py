@@ -4,29 +4,10 @@
 Здесь повороты разрешены только на подмножестве событий плотности p: (а) «глубокие» — {jτ} < p (окно тени, гипероднородно; вложенные окна p_k = p₀τ^{−k}); (б) случайные той же плотности.
 Масса — щель квазиэнергий у нуля (кольцо L); скорость — групповая, из движения волнового пакета с импульсом k₀. Проверки: m ≈ θ·p (линейно по частоте поворотов);
 вложенные окна дают лестницу ×τ; структура против случайности (как dirac-doc §50); тяжелее ⇒ медленнее: v_g = cos θ_eff sin k / sin E."""
-import os, numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla, time
+import os, sys, numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla, time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.physics.coinwalk import walk_op, gap, vgroup
 TAU = (1 + 5 ** 0.5) / 2; T0 = time.time()
-def walk_op(theta):
-    L = len(theta); c, s = np.cos(theta), np.sin(theta)
-    # состояние: [R_0..R_{L-1}, L_0..L_{L-1}]; монета на месте, затем сдвиг
-    rows, cols, vals = [], [], []
-    for j in range(L):
-        jp, jm = (j + 1) % L, (j - 1) % L
-        rows += [jp, jp, L + jm, L + jm]; cols += [j, L + j, j, L + j]; vals += [c[j], -1j * s[j], -1j * s[j], c[j]]
-    return sp.csr_matrix((vals, (rows, cols)), shape=(2 * L, 2 * L))
-def gap(theta):                                                                           # U нормален ⇒ (U − U†)/2i эрмитов с собств. sin E; наименьшее |E| у нуля
-    E = np.angle(np.linalg.eigvals(walk_op(theta).toarray())); return float(np.abs(E).min())   # ветвь у E = π (удвоитель прогулки) — далеко от нуля
-def vgroup(theta, k0, m_eff, sig=60.0, T=None):
-    """пакет положительной энергии: огибающая × спинор однородной прогулки с θ = m_eff при импульсе k₀; скорость — наклон ⟨x⟩(t)."""
-    L = len(theta); x = np.arange(L); x0 = L // 4; T = T or L // 3
-    c, s = np.cos(m_eff), np.sin(m_eff); Uk = np.diag([np.exp(-1j * k0), np.exp(1j * k0)]) @ np.array([[c, -1j * s], [-1j * s, c]])
-    w, v = np.linalg.eig(Uk); E = -np.angle(w); spin = v[:, np.argmin(np.abs(E - np.arccos(np.clip(c * np.cos(k0), -1, 1))))]
-    env = np.exp(-(x - x0) ** 2 / (2 * sig ** 2)) * np.exp(1j * k0 * x); psi = np.concatenate([env * spin[0], env * spin[1]]); psi /= np.linalg.norm(psi)
-    U = walk_op(theta); xs = []
-    for t in range(T):
-        psi = U @ psi
-        if t % 10 == 0: pr = np.abs(psi[:L]) ** 2 + np.abs(psi[L:]) ** 2; xs.append((t, (pr * x).sum()))
-    t_, xm = np.array(xs).T; return np.polyfit(t_[len(t_) // 3:], xm[len(t_) // 3:], 1)[0]
 L = 1000; j = np.arange(L); frac = (j * TAU) % 1.0; rng = np.random.default_rng(1)
 th = 0.3
 print('кольцо L = %d, угол поворота θ = %.2f; масса = щель квазиэнергий у нуля' % (L, th))

@@ -4,19 +4,13 @@
 Приближение (названо): поле мгновенное — запаздывание отброшено (для неподвижного источника в 1+1 закон точен). Среднего поля нет: пара запутана как угодно.
 Проверки: (1) пара держится — разлёт ограничен, без притяжения — расползается; (2) уровни пары по автокорреляции ⟨ψ₀|ψ(t)⟩: разности E_n − E₁ против точной задачи
 p²/(2μ) + κ|r| (μ = m/2; чётные — нули Ai′, нечётные — нули Ai, масштаб (κ²/2μ)^{1/3}); (3) однородная масса θ·p везде против кристалла."""
-import os, time, numpy as np, scipy.sparse as sp
+import os, sys, time, numpy as np, scipy.sparse as sp
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.physics.coinwalk import walk_op, rest_packet
 from scipy.special import ai_zeros
 TAU = (1 + 5 ** .5) / 2; T0 = time.time()
 L = int(os.environ.get('L', '256')); p = 0.3; th = float(os.environ.get('TH', '0.34')); m = th * p; kap = float(os.environ.get('KAP', '2e-4')); NT = int(os.environ.get('NT', '8192'))
 j = np.arange(L)
-def walk_op(theta):
-    c, s = np.cos(theta), np.sin(theta); rows, cols, vals = [], [], []
-    for x in range(L):
-        xp, xm = (x + 1) % L, (x - 1) % L
-        rows += [xp, xp, L + xm, L + xm]; cols += [x, L + x, x, L + x]; vals += [c[x], -1j * s[x], -1j * s[x], c[x]]
-    return sp.csr_matrix((vals, (rows, cols)), shape=(2 * L, 2 * L))
-def packet(x0, sig):
-    env = np.exp(-(j - x0) ** 2 / (2 * sig ** 2)); psi = np.concatenate([env, env]) / np.sqrt(2); return psi / np.linalg.norm(psi)   # покой: спинор (1, 1)/√2
 dx = np.abs(((j[:, None] - j[None, :]) + L // 2) % L - L // 2)                   # |x_A − x_B| по кругу
 deep = ((j * TAU) % 1.0) < p
 mu = m / 2; sc = (kap ** 2 / (2 * mu)) ** (1 / 3)
@@ -24,7 +18,7 @@ a, ap, _, _ = ai_zeros(5); lev = np.sort(np.concatenate([-ap, -a])) * sc        
 print('m = θ·p = %.3f, κ = %.0e, L = %d; масштаб уровней (κ²/2μ)^⅓ = %.4f, размер пары (2μκ)^−⅓ = %.1f шага; точная задача: E_n − E₁ = %s'
       % (m, kap, L, sc, (2 * mu * kap) ** (-1 / 3), ', '.join('%.4f' % (x - lev[0]) for x in lev[1:5])), flush=True)
 for nm, theta in (('однородно (θ·p везде)', np.full(L, m)), ('кристалл (θ на глубоких)', th * deep)):
-    U = walk_op(theta); A = packet(L // 2, 15.0); B = packet(L // 2, 15.0); psi0 = np.outer(A, B)
+    U = walk_op(theta); A = rest_packet(L, L // 2, 15.0); B = rest_packet(L, L // 2, 15.0); psi0 = np.outer(A, B)
     for g, lab in ((kap, 'с притяжением'), (0.0, 'без притяжения')):
         ph = np.exp(-1j * g * np.tile(np.tile(dx, (1, 2)), (2, 1))); psi = psi0.copy(); ac = np.zeros(NT, complex); sep = []
         for t in range(NT):

@@ -16,6 +16,7 @@
 Большие миры на видеокарте (§373): PQ=34/21 LAYERS=4 TM=8192 TD=2048 и PQ=55/34 с теми же ключами."""
 import os, sys, time, math, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(_D, '..', '..'))
+from goldlab.physics.coinwalk import Uhom
 T0 = time.time(); TAU = (1 + 5 ** 0.5) / 2
 try:
     if os.environ.get('NOGPU'): raise ImportError
@@ -107,11 +108,6 @@ def slope(C):
     """энергия на шаг по наклону фазы автокорреляции на чётных шагах (состояние близко к собственному)"""
     ph = np.unwrap(np.angle(C[::2])); return -np.polyfit(np.arange(len(ph)), ph, 1)[0] / 2
 # однородная прогулка: точный оператор 4×4 двух шагов при импульсе k (в единицах счёта) и повороте m
-s1_, s2_, s3_ = np.array([[0, 1], [1, 0]], complex), np.array([[0, -1j], [1j, 0]]), np.diag([1, -1]).astype(complex); Z2 = np.zeros((2, 2))
-def Uhom(k, m):
-    Cn = np.block([[math.cos(m) * np.eye(2), -1j * math.sin(m) * np.eye(2)], [-1j * math.sin(m) * np.eye(2), math.cos(m) * np.eye(2)]])
-    S = [np.block([[e, Z2], [Z2, e.conj().T]]) for e in (math.cos(ka) * np.eye(2) - 1j * math.sin(ka) * sg for ka, sg in zip(k, (s1_, s2_, s3_)))]
-    return (S[0] @ S[1] @ S[2] @ Cn) @ (S[2] @ S[1] @ S[0] @ Cn)
 def branch(k, m):
     """положительная ветвь однородной прогулки: энергия на шаг и спинор (ближайший к спину вверх)"""
     w, v = np.linalg.eig(Uhom(k, m)); E = -np.angle(w) / 2; o = [i for i in np.argsort(E) if E[i] > 1e-12] or list(np.argsort(-E)[:2])

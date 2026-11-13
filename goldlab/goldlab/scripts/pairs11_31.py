@@ -2,15 +2,9 @@
 (A(t) = −∫E dt, плавно включается и выключается). Пары — заселённость верхней зоны после выключения; физические (k ≈ 0) и удвоители прогулки (k ≈ π) — по импульсу.
 Сверка — формула Швингера для 1+1: вероятность рождения на моду P = e^{−πm²/E}, наклон ln P по 1/E равен −πm². Запуск: python pairs11_31.py [L]."""
 TAU=(1+5**.5)/2
-import numpy as np, scipy.sparse as sp, time, sys
-def U_of(theta,A):
-    L=len(theta); c,s=np.cos(theta),np.sin(theta); j=np.arange(L); jp=(j+1)%L; jm=(j-1)%L
-    eR=np.exp(1j*A); eL=np.exp(-1j*A)
-    rows=np.concatenate([jp,jp,L+jm,L+jm]); cols=np.concatenate([j,L+j,j,L+j])
-    vals=np.concatenate([eR*c,eR*(-1j*s),eL*(-1j*s),eL*c])
-    return sp.csr_matrix((vals,(rows,cols)),shape=(2*L,2*L))
-def bands(theta,A):
-    w,V=np.linalg.eig(U_of(theta,A).toarray()); E=-np.angle(w); return E,V
+import os, numpy as np, scipy.sparse as sp, time, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.physics.coinwalk import walk_op as U_of, bands
 def run(theta,E_field,T):
     L=len(theta); E0,V0=bands(theta,0.0); sea=V0[:,E0<0]                       # заполненное море: нижняя зона
     U=None; Psi=sea.copy()

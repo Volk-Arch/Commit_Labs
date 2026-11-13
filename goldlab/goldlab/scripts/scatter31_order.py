@@ -12,47 +12,13 @@ import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.world import core
 from goldlab.world.threads import gammas
+from goldlab.world.mir31 import Lattice, switch
 try:
     if os.environ.get('NOGPU'): raise ImportError
     import cupy as xp; GPU = True
 except Exception:
     xp = np; GPU = False
 asnp = (lambda a: xp.asnumpy(a)) if GPU else (lambda a: a)
-
-def ring(n, r):
-    x, s = core.numbers(0.0, n / (2 * r / 5 ** .5) + 4, -r, r); o = np.argsort(x); return x[o][:n]
-
-def switch(r, Rc, w=6.0):
-    """гладкое обрезание поля: 1 при r < Rc − w, 0 при r > Rc"""
-    return np.where(r < Rc - w, 1.0, np.where(r > Rc, 0.0, np.cos(np.pi / 2 * (r - Rc + w) / w) ** 2))
-
-class Lattice:
-    def __init__(self, nx, ny, nz, m, rho=1.0):
-        self.shape = (nx, ny, nz); self.m = m; r = core.r_for_density(rho, 4); self.xw = [ring(n, r) for n in self.shape]; self.abar = float(np.mean([(x[-1] - x[0]) / (len(x) - 1) for x in self.xw]))
-        self.k = [xp.asarray(2 * np.pi * np.fft.fftfreq(n)) for n in self.shape]; kx, ky, kz = self.k[0][:, None, None], self.k[1][None, :, None], self.k[2][None, None, :]
-        self.eps = xp.sqrt(kx * kx + ky * ky + kz * kz + m * m)[..., None]; self.kk = (kx[..., None], ky[..., None], kz[..., None]); self.gm = []
-        for g in gammas(4): p = np.argmax(np.abs(g), 1); self.gm.append((xp.asarray(p), xp.asarray(g[np.arange(4), p])[None, None, None, :]))
-        self.c = tuple(n // 2 for n in self.shape)
-    def G(self, a, v): p, c = self.gm[a]; return v[..., p] * c
-    def Hk(self, f): return self.G(0, f) * self.kk[0] + self.G(1, f) * self.kk[1] + self.G(2, f) * self.kk[2] + self.m * self.G(3, f)
-    def free(self, psi, dt):
-        f = xp.fft.fftn(psi, axes=(0, 1, 2)); f = xp.cos(self.eps * dt) * f - 1j * xp.sin(self.eps * dt) / self.eps * self.Hk(f); return xp.fft.ifftn(f, axes=(0, 1, 2))
-    def packet(self, x0, b, p0, sigma, spin=0):
-        """пакет выше щели: центр (x0, b, 0) от мишени в шагах счёта, импульс p0 вдоль x, |ψ|² шириной σ по каждой оси; spin = 0 — спин вверх по z, 2 — вниз (Σ_z = ½σ_z⊗1)"""
-        d = [xp.asarray((np.arange(n) - c + n // 2) % n - n // 2, dtype=float) for n, c in zip(self.shape, self.c)]
-        g = xp.exp(-((d[0][:, None, None] - x0) ** 2 + (d[1][None, :, None] - b) ** 2 + d[2][None, None, :] ** 2) / (4 * sigma ** 2) + 1j * p0 * d[0][:, None, None])
-        psi = xp.zeros(self.shape + (4,), complex); psi[..., spin] = g; f = xp.fft.fftn(psi, axes=(0, 1, 2)); f = 0.5 * (f + self.Hk(f) / self.eps); psi = xp.fft.ifftn(f, axes=(0, 1, 2)); return psi / xp.linalg.norm(psi)
-    def potential(self, alpha, a=1.0, Rc=None, ideal=False):
-        """U = α·ā/√(r² + a²) по мировым местам (знак задаётся снаружи), обрезано на R_c шагов счёта; ideal — места ровно через ā (для проверки: сколько вносит неровность цепочки)"""
-        X = [(np.arange(len(x)) - c) * self.abar if ideal else x - x[c] for x, c in zip(self.xw, self.c)]; r = np.sqrt(X[0][:, None, None] ** 2 + X[1][None, :, None] ** 2 + X[2][None, None, :] ** 2); Rc = (min(self.shape) // 2 - 2) if Rc is None else Rc
-        return xp.asarray(alpha * self.abar / np.sqrt(r * r + a * a) * switch(r / self.abar, Rc))[..., None], Rc
-    def moments(self, psi):
-        """(средний импульс (3), доля отрицательных энергий, средние места (3) от мишени в шагах счёта)"""
-        f = xp.fft.fftn(psi, axes=(0, 1, 2)); w = (xp.abs(f) ** 2).sum(-1); W = float(w.sum()); p = [float((w * k[..., 0]).sum()) / W for k in self.kk]
-        neg = float((xp.abs(0.5 * (f - self.Hk(f) / self.eps)) ** 2).sum()) / W; rho = (xp.abs(psi) ** 2).sum(-1); R = float(rho.sum()); pos = []
-        for ax, (n, c) in enumerate(zip(self.shape, self.c)):
-            d = xp.asarray((np.arange(n) - c + n // 2) % n - n // 2, dtype=float); pos.append(float((rho.sum(tuple(i for i in range(3) if i != ax)) * d).sum()) / R)
-        return p, neg, pos
 
 def fly(L, U, sign, b, p0, sigma, x0, x1, dt=0.25, spin=0):
     """пролёт: пакет стартует в x0, летит, пока свободный центр не дойдёт до x1; возвращает угол поворота импульса в плоскости (x, y) и служебное"""

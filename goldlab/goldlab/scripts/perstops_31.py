@@ -6,9 +6,10 @@
 import os, sys, time, itertools, math, numpy as np, scipy.linalg as la, scipy.sparse as sp, scipy.sparse.linalg as sla
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); T0 = time.time()
 os.environ.setdefault('NLEV', '1')                                                       # NLEV = 2 — семейство + следующий уровень тонкого мира (башня)
-src = open(os.path.join(_D, 'transport_31.py'), encoding='utf-8').read(); src = src[:src.index('# цепочка событий')]
-g = {'__file__': os.path.join(_D, 'transport_31.py'), '__name__': 'tr'}; exec(compile(src, 'transport_31.py', 'exec'), g)
-WS, O, sh, edges, NW, R0, R2, TAU, y2, G = (g[k] for k in ('WS', 'O', 'sh', 'edges', 'NW', 'R0', 'R2', 'TAU', 'y2', 'G'))
+sys.path.insert(0, os.path.join(_D, '..', '..'))
+from goldlab.instruments.event_worlds import states, overlaps, sh, edges, NW, R0, R2, TAU, y2, G
+WS = states(int(os.environ['NLEV'])); print('состояния миров (NLEV = %d): %s   %.0f с' % (int(os.environ['NLEV']), ' '.join('%d' % len(w[0]) for w in WS), time.time() - T0), flush=True)
+O = overlaps(WS)
 p, q = [int(x) for x in os.environ.get('PQ', '5/3').split('/')]; Lp = q + p * p / q; NE = int(os.environ.get('NEIG', '32'))
 ax = sorted(set((round(a + b * p / q, 9), round(a - b * q / p, 9)) for a in range(-6 * int(Lp) - 10, 6 * int(Lp) + 10) for b in range(-6 * int(Lp) - 10, 6 * int(Lp) + 10)
                 if 0 <= a + b * p / q < Lp - 1e-9 and abs(a - b * q / p) < R0))

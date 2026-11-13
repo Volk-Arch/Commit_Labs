@@ -19,6 +19,7 @@ TC5=16 (шагов в сравнении правил встречи; 0 — пр
 SNAP5=12,20 (шаги, на которых снимаются импульсы рассеянной волны) DUMP5=файл.npz (счётчик детектора и ряды по шагам). Большой прогон на видеокарте (§373) — те же ключи без детектора."""
 import os, sys, time, math, gc, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); sys.path.insert(0, os.path.join(_D, '..', '..'))
+from goldlab.physics.coinwalk import Uhom
 T0 = time.time(); TAU = (1 + 5 ** 0.5) / 2; SQ = 1 / math.sqrt(2); QUICK = bool(os.environ.get('QUICK'))
 try:
     if os.environ.get('NOGPU'): raise ImportError
@@ -247,11 +248,6 @@ class Sparse:
         dA, dB = (((k - self.k0 + h) % NBa - h).astype(float) for k in (K[:, :3], K[:, 3:])); lim = (self.rdet / self.b) ** 2
         return dict(t=t, dA=dA, dB=dB, outA=(dA ** 2).sum(1) > lim, outB=(dB ** 2).sum(1) > lim, w=w, z=z, K=np.angle(cor[:, :3]), q=np.angle(cor[:, 3:]) / 2, seen=wn > 0, cohK=coh[:, :3].mean(1), cohq=coh[:, 3:].mean(1))
 # однородная прогулка: спинор положительной ветви при импульсе k и повороте m (как в walk3_31)
-s1_, s2_, s3_ = np.array([[0, 1], [1, 0]], complex), np.array([[0, -1j], [1j, 0]]), np.diag([1, -1]).astype(complex); Z2 = np.zeros((2, 2))
-def Uhom(k, m):
-    Cn = np.block([[math.cos(m) * np.eye(2), -1j * math.sin(m) * np.eye(2)], [-1j * math.sin(m) * np.eye(2), math.cos(m) * np.eye(2)]])
-    S = [np.block([[e, Z2], [Z2, e.conj().T]]) for e in (math.cos(ka) * np.eye(2) - 1j * math.sin(ka) * sg for ka, sg in zip(k, (s1_, s2_, s3_)))]
-    return (S[0] @ S[1] @ S[2] @ Cn) @ (S[2] @ S[1] @ S[0] @ Cn)
 def branch(k, m, spin=None):
     """энергия на шаг и спинор положительной ветви (ближайший к заданному спинору, по умолчанию — спин вверх)"""
     w, v = np.linalg.eig(Uhom(k, m)); E = -np.angle(w) / 2; o = [i for i in np.argsort(E) if E[i] > 1e-12][:2]; ref = np.array([1, 0, 1, 0]) if spin is None else np.asarray(spin)

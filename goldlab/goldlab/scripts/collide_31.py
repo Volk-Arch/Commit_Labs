@@ -3,21 +3,10 @@
 Проверки: (1) полный импульс K = k_A + k_B сохраняется? (кристалл не однороден — закон сохранения импульса не точный); (2) упругая кинематика 1+1 для равных масс: после столкновения импульсы —
 снова {+k₀, −k₀} (прошли или отразились), никаких других; (3) сравнение: повороты везде (однородная масса), на глубоких событиях (кристалл), в случайных местах той же плотности.
 Энергия (квазиэнергия) сохраняется точно — прогулка не зависит от времени."""
-import numpy as np, scipy.sparse as sp, time
+import os, sys, numpy as np, scipy.sparse as sp, time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.physics.coinwalk import walk_op, packet, kdist
 TAU = (1 + 5 ** .5) / 2; T0 = time.time()
-def walk_op(theta):
-    L = len(theta); c, s = np.cos(theta), np.sin(theta); rows, cols, vals = [], [], []
-    for j in range(L):
-        jp, jm = (j + 1) % L, (j - 1) % L
-        rows += [jp, jp, L + jm, L + jm]; cols += [j, L + j, j, L + j]; vals += [c[j], -1j * s[j], -1j * s[j], c[j]]
-    return sp.csr_matrix((vals, (rows, cols)), shape=(2 * L, 2 * L))
-def packet(L, x0, k0, m_eff, sig):
-    x = np.arange(L); c, s = np.cos(m_eff), np.sin(m_eff)
-    Uk = np.diag([np.exp(-1j * k0), np.exp(1j * k0)]) @ np.array([[c, -1j * s], [-1j * s, c]]); w, v = np.linalg.eig(Uk); E = -np.angle(w)
-    spin = v[:, np.argmin(np.abs(E - np.arccos(np.clip(c * np.cos(k0), -1, 1))))]
-    env = np.exp(-(x - x0) ** 2 / (2 * sig ** 2)) * np.exp(1j * k0 * x); psi = np.concatenate([env * spin[0], env * spin[1]]); return psi / np.linalg.norm(psi)
-def kdist(psi2, L):
-    a = psi2.reshape(2, L, 2, L); f = np.fft.fft(np.fft.fft(a, axis=1), axis=3); return (np.abs(f) ** 2).sum(axis=(0, 2))   # P(k_A, k_B)
 import os
 L = int(os.environ.get('L', '1200')); j = np.arange(L); p = 0.3; th = float(os.environ.get('TH', '0.17')); m = th * p; k0 = float(os.environ.get('K0', '0.1')); sig = L / 15; gamma = float(os.environ.get('GAMMA', str(np.pi / 2))); rng = np.random.default_rng(3)
 # физический режим: масса и импульс много меньше обратного шага (комптоновская длина 1/m ≈ 20 шагов, длина волны 2π/k₀ ≈ 60 шагов)

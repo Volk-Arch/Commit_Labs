@@ -3,11 +3,8 @@
 F_k = ½ ∫d²p/(2π)² Σ_i ln(μ_i + p̂² + m²), μ_i — спектр двумерного оператора конуса. Действие дефекта на единицу площади ΔF(k) = F_k − (k/4)F_4; Эйнштейн — Гильберт (евклидов):
 S = −δ·A/(8πG) ⇒ 1/(8πG_нав) = −ΔF/δ. Линейная часть — полуразность дефицита и избытка (δ = ±π/2). Сравнение — с запутанностью гамильтоновой решётки (§92): 1/G = 4s, s = 0.0242."""
 import os, sys, math, time, numpy as np, scipy.linalg as la
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cone31 import points, geometry, cone
-
-def spectrum(P, W, A, inner, k):
-    K, M, _ = cone(P, W, A, k, inner); s = 1 / np.sqrt(M); return la.eigvalsh(s[:, None] * K * s[None, :])
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.cone import points, geometry, cone, spectrum
 
 if __name__ == '__main__':
     T0 = time.time(); m = float(os.environ.get('MASS', '0.1')); Np = int(os.environ.get('NP', '48'))
