@@ -21,7 +21,8 @@ def sorts():
     return out
 
 COND11 = {'поле зарядов (счёт)': dict(what='каждое событие заряда даёт ±½ точке: энергия пары −½·g·q₁q₂·|r| (одноимённые расталкиваются, разноимённые стянуты нитью)', param=('g', 'связь g', 0.02)),
-          'тяготение (темп от масс)': dict(what='масса другой частицы замедляет темп событий: H = √N·H₀·√N, N = 1 + ½κM|r| — один знак у всех', param=('k', 'связь κ', 0.002))}
+          'тяготение (темп от масс)': dict(what='масса другой частицы замедляет темп событий: H = √N·H₀·√N, N = 1 + ½κM|r| — один знак у всех', param=('k', 'связь κ', 0.002)),
+          'поле E: рождение пар вершиной (без частиц)': dict(what='кольцо цепочки мира, поле — поток через кольцо; пара — вершина: событие забирает квант поля и выпускает частицу и античастицу (сумма по вершинам на пути ноги); моря нет', param=('E', 'поле E', 0.02))}
 COND31 = {'поле ядра (счёт по его цепочке)': dict(what='поле — счёт событий мировой линии ядра с весом пропагатора, Λ·зерно = 0.75', param=('alpha', 'связь α', 0.8)),
           'поле ядра (закон 1/r на расстоянии из порядка)': dict(what='установившаяся часть того же счёта, расстояние σ̂ — из общего будущего', param=('alpha', 'связь α', 0.8)),
           'тяготение ядра (темп)': dict(what='масса ядра замедляет темп событий: N = 1 + Φ, Φ — тот же счёт его цепочки, один знак; H = √N·H₀·√N', param=('kM', 'κ·M ядра', 0.8))}
@@ -44,6 +45,7 @@ def describe11(d):
             'Кадр — пространство-время: место → вправо, время ↑ (строка на шаг).']
 
 def run11(d, progress=None):
+    if 'поле E: рождение пар вершиной (без частиц)' in _cond(d, COND11): return pairs11(d, progress)
     from goldlab.world.lab import Lab11
     from goldlab.world import law
     its = d.get('items', [])[:2]
@@ -126,3 +128,30 @@ def _flight31(d, L, m, U, rate, x0, k0, progress=None, w=1.6, frames=40):
     about = describe31(d) + ['Пакет: место (%s), импульс (%s), ширина %.1f; в полосе мод — %.0f %% пакета (остальное — мельче разрешения среза).' % (', '.join('%g' % a for a in x0), ', '.join('%g' % a for a in k0), w, 100 * nrm ** 2 / float(np.linalg.norm(psi0)) ** 2)]
     return dict(name='срез 3+1: пакет во времени', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
                 series={'расстояние до ядра ⟨r⟩': dist}, about=about, note='срез через ядро, вид сверху; время → кадр')
+
+def pairs11(d, progress=None, N=233, theta=0.2, frames=60):
+    """рождение пар вершиной на кольце цепочки мира (как pairs11_order, §490): масса на глубоких событиях, поле — поток, ноги — отрицательные частоты без «дна»."""
+    from goldlab.world.mir import chain_ring
+    from goldlab.world import law
+    E = _cond(d, COND11)['поле E: рождение пар вершиной (без частиц)']; ring, deep = chain_ring(N, theta); dt = 0.25
+    T = {'короткое': 0.5, 'среднее': 1.0, 'длинное': 1.6}[d.get('duration', 'короткое')]                 # полный сдвиг импульса за импульс поля ΔK
+    nst = int(round(T / E / dt)); R = max(4, nst // 5); prof = np.ones(nst); prof[:R] = np.sin(np.pi / 2 * (np.arange(R) + 0.5) / R) ** 2; prof[-R:] = prof[:R][::-1]
+    e0, W0 = np.linalg.eigh(ring.dense(0.0)); gap = float(np.abs(e0).min()); DK = T; keep = (e0 < 0) & (e0 > -(np.pi - DK - 0.25)); legs = W0[:, keep].reshape(N, 2, -1)
+    window = gap + DK + 0.25; phis = []; ph = 0.0
+    for k in range(nst): phis.append(ph + prof[k] * E * dt * N / 2); ph += prof[k] * E * dt * N
+    every = max(1, nst // frames); counts = []; rows = []; v = legs; tm = []
+    for k, phk in enumerate(phis):
+        v = ring.step(v, phk)
+        if k % every == 0 or k == nst - 1:
+            ee, WW = np.linalg.eigh(ring.dense(phk)); up = (ee > 0) & (ee < window); A = WW[:, up].conj().T @ v.reshape(2 * N, -1)
+            counts.append(float((np.abs(A) ** 2).sum())); dens = (np.abs(WW[:, up] @ A) ** 2).sum(1).reshape(N, 2).sum(1); rows.append(dens); tm.append(k * dt)
+            if progress and progress((k + 1) / nst) is False: break
+    sch = E / (2 * np.pi) * np.exp(-np.pi * gap * gap / E) * N
+    img = np.array(rows); nt = len(rows); mx = max(float(img.max()), 1e-30); F = np.zeros((nt, N, nt), np.uint8)
+    for k in range(nt): F[k, :, :k + 1] = np.round(255 * np.sqrt(img[:k + 1] / mx)).T
+    about = ['Кольцо из %d событий цепочки мира, масса на глубоких событиях (θ = %g, щель %.4f); поле E = %g — поток через кольцо, импульс поля сдвигает импульсы на ΔK = %g.' % (N, theta, gap, E, DK),
+             'Пара — вершина: событие забирает квант поля и выпускает частицу и античастицу; амплитуда — сумма по вершинам на пути ноги (состояния отрицательной частоты, которые поле может перевернуть). Заполненного моря нет.',
+             'Пар в конце: %.4f; Швингер за то же время ≈ %.4f (формула для плато, без включения).' % (counts[-1], sch * nst * dt * float(prof.mean())),
+             'Кадр — пространство-время: событие кольца → вправо, время ↑; яркость — где частицы.']
+    return dict(name='рождение пар вершиной', N=N, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[] for _ in tm], series={'пар (частица + античастица)': counts}, about=about,
+                note='пространство-время кольца: событие → вправо, время ↑')

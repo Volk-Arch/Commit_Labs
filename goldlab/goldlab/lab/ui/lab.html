@@ -248,7 +248,8 @@ function drawInstr(){if(!ST.touched)ST.instr=suggest();const row=o=>`<label clas
   $('instr').querySelectorAll('input').forEach(e=>e.onchange=()=>{ST.touched=true;ST.instr=[...$('instr').querySelectorAll('input:checked')].map(x=>x.value);plan();});}
 function changed(){drawItems();drawInstr();plan();}
 function desc(){return {world:ST.world,N:ST.N,items:ST.items,conditions:Object.keys(ST.conds).filter(k=>ST.conds[k].on).map(k=>({name:k,F:ST.conds[k].F})),instruments:ST.instr,duration:ST.dur};}
-let pt=null;function plan(){clearTimeout(pt);pt=setTimeout(async()=>{if(!ST.items.length){$('plan').innerHTML='<span>Положите в мир хотя бы один предмет — здесь появится, что именно будет посчитано.</span>';$('go').disabled=true;return;}
+const PAIRS=()=>Object.keys(ST.conds).some(k=>ST.conds[k].on&&/рождение пар/.test(k));const READY=()=>ST.items.length>0||PAIRS();
+let pt=null;function plan(){clearTimeout(pt);pt=setTimeout(async()=>{if(!READY()){$('plan').innerHTML='<span>Положите в мир хотя бы один предмет — здесь появится, что именно будет посчитано.</span>';$('go').disabled=true;return;}
   $('go').disabled=!!ST.job;const r=await api('/api/lab/describe',desc());const e=r.est,tm=s=>s<90?Math.max(1,Math.round(s))+' с':s<5400?Math.round(s/60)+' мин':(s/3600).toFixed(1)+' ч';
   $('plan').innerHTML='<b>Что будет посчитано</b>'+(r.lines||[r.error]).map(l=>`<span>${l}</span>`).join('')+(e?`<span><b>На этом компьютере:</b> ≈ ${tm(e.run_s)}${e.missing.length?` + один раз собрать ${e.missing.join(', ')} для ${e.N}³ ≈ ${tm(e.build_s)}`:''}; память ≈ ${e.mem<1024?Math.round(e.mem)+' МБ':(e.mem/1024).toFixed(1)+' ГБ'}.</span>`:'');},150);}
 async function initBuild(){META=await api('/api/lab');
@@ -260,8 +261,8 @@ $('go').onclick=async()=>{const r=await api('/api/lab/run',desc());ST.job=r.job;
 $('stop').onclick=()=>{if(ST.job)api('/api/cancel/'+ST.job,{});};
 async function poll(){if(!ST.job)return;const j=await api('/api/job/'+ST.job);const pc=Math.round(100*(j.progress||0));
   $('status').textContent=j.status==='queued'?'в очереди…':j.status==='running'?`считается: ${pc} %${j.note?' — '+j.note:''}`:j.status==='done'?`готово за ${j.seconds} с`:j.status==='error'?'ошибка: '+j.error:'остановлено';$('prog').value=j.progress||0;
-  if(j.status==='done'){j.result.name=ST.items.map(i=>i.name).join(' + ')+' — своя сцена';MADE.unshift(j.result);VB.show(j.result);end();}else if(['error','cancelled'].includes(j.status))end();else setTimeout(poll,1000);}
-function end(){ST.job=null;$('stop').hidden=true;$('prog').hidden=true;$('go').disabled=!ST.items.length;}
+  if(j.status==='done'){j.result.name=(ST.items.map(i=>i.name).join(' + ')||j.result.name)+' — своя сцена';MADE.unshift(j.result);VB.show(j.result);end();}else if(['error','cancelled'].includes(j.status))end();else setTimeout(poll,1000);}
+function end(){ST.job=null;$('stop').hidden=true;$('prog').hidden=true;$('go').disabled=!READY();}
 
 // ---------- сцены ----------
 let SHOWS=[];
