@@ -5,6 +5,8 @@
 import numpy as np
 from goldlab.world.lab import Lab11, spectrum, peaks
 from goldlab.world.particle import Particle
+from goldlab.instruments.masses import use_in_world as _masses
+_masses()
 from goldlab.physics.reference import pair_on_string as reference
 
 GAP0 = 0.12328328157644715          # щель цепочки при θ = 0.2 (§464) — масштаб сетки сцен с одним сортом

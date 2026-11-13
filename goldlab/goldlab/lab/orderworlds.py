@@ -7,6 +7,8 @@
 import base64, math, time
 import numpy as np
 from goldlab.world.particle import Particle, SORTS, crystal_mass, from_bits, FAMILY
+from goldlab.instruments.masses import use_in_world as _masses
+_masses()
 
 WORLDS = [dict(name='решётка счёта 3D', what='атомы во времени: электроны — волны на решётке среза, ядра из битов; предметы выращены один раз'),
           dict(name='кристалл 1+1', what='цепочка мира, точный порядок: любые сорта из битов с массами кристалла; столкновения, связь, тяготение'),

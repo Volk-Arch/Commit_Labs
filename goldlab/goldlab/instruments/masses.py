@@ -79,3 +79,8 @@ def nine(lm, up, flep=1.0, a=None, b=None, lad=None):
     l = np.log(Y(lm) / np.concatenate([up[::-1], (lad * a)[::-1], flep * (lad * b)[::-1]])); w = 1 / err ** 2; k0 = (w * l).sum() / w.sum(); r = l - k0
     return np.exp(k0), np.exp(r), (r * r * w).sum(), np.sqrt((r * r).mean())
 k3 = np.array([2, 1, 0]); UP = (2 / 3) * 10.0 ** k3 * C
+
+def use_in_world():
+    """положить массы кристалла (ГэВ; нейтрино — из эВ) в world.particle — для вставки частиц по сорту."""
+    from goldlab.world import particle
+    if not particle.MASSES: m = spectrum()['masses']; particle.set_masses({k: float(v) * (1e-9 if k.startswith('ν') else 1.0) for k, v in m.items()})
