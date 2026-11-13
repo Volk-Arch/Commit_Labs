@@ -3,16 +3,9 @@
 Перекрёстное место пары копий (a, b): тонкое условие одной копии, толстое — другой: X(a ← b) = Σ_{y ∈ подмир a} N·P₁(r_b², R² − |y′|²). Два порядка (D1: тонкая глубже, D2: наоборот)
 и их среднее геометрическое (D3). Решающая проверка (§375): чтобы смешивание закрылось, нужно ρ = X/√(C_k C_{k+1}) ≈ 1 для пары 245–13 (Кабиббо = корень, §360) и ≈ 0.26 для пары
 5917–245 (V_cb в 3.8 раза слабее корня). Затем — полная текстура низа с перекрёстными местами: углы и массы (лестница автомата не должна сломаться)."""
-import os, sys, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
-from goldlab.instruments.masses import C, P1, Nt, t2, rk, R2
-r = [rk(k) for k in range(3)]
-X = lambda a, b: (Nt * (t2 < r[a]) * P1(r[b], R2 - t2)).sum()
-D1 = {(0, 1): X(1, 0), (1, 2): X(2, 1)}; D2 = {(0, 1): X(0, 1), (1, 2): X(1, 2)}; D3 = {k: np.sqrt(D1[k] * D2[k]) for k in D1}
-def texture(up, lo):
-    M = np.diag(C).astype(float); M[0, 1], M[1, 2], M[1, 0], M[2, 1] = up[(0, 1)], up[(1, 2)], lo[(0, 1)], lo[(1, 2)]
-    U, s, _ = np.linalg.svd(M); U = np.abs(U); return U[0, 1], U[1, 2], U[0, 2], s
+import os, sys, itertools, numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.mixing import C, D1, D2, D3, texture
 if __name__ == '__main__':
     print('места поворота C(k) = %s (копии 5917, 245, 13)' % ', '.join('%.3f' % x for x in C))
     need = {(0, 1): 0.26, (1, 2): 1.0}

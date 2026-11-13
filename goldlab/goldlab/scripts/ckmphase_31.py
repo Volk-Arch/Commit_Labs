@@ -2,9 +2,9 @@
 верх (зеркало): 3–2 — k = 1, 2–1 — k = 0. Фаза перехода φ(сорт, k); в сборке §378 физична только разность верх − низ в каждой паре.
 (а) Любое правило, где фаза зависит только от уровня k (одно для верха и низа), даёт разности (Δ, −Δ) — перебор Δ.
 (б) Правило «четверть оборота на шаг итератора у одного сорта»: φ_низ(k) = 90°·k, φ_верх = 0 и наоборот."""
-import os, sys, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mirrormix_31 import ckm, amps, EXP, fmt
+import os, sys, itertools, numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.mixing import ckm, amps, EXP_CKM as EXP, fmt
 a = amps('места', True)
 def rel(phi_u, phi_d):
     return np.radians(phi_u(0) - phi_d(1)), np.radians(phi_u(1) - phi_d(0))     # пары (2–1, 3–2): верх k = 0 / низ k = 1; верх k = 1 / низ k = 0

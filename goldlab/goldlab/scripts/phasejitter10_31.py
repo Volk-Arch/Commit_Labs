@@ -3,7 +3,7 @@
 Запуск: python phasejitter10_31.py RHO T1,T2,... NOBS."""
 import sys, math, numpy as np
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-from divergence_31 import crystal_sh
+from goldlab.instruments.jitter import crystal_sh, diamond
 from goldlab.world.iterate import thin_labels
 RHO=float(sys.argv[1]) if len(sys.argv)>1 else 0.24; TS=[float(x) for x in sys.argv[2].split(',')] if len(sys.argv)>2 else [2,4,6]; NOBS=int(sys.argv[3]) if len(sys.argv)>3 else 40
 Yw,Yp,r=thin_labels(RHO); y2=(Yp**2).sum(1); o=np.argsort(y2); Yp=Yp[o]; y2=y2[o]; L=len(y2)
@@ -23,9 +23,7 @@ for T in TS:
         if not len(P): continue
         i=np.argmin(((P-c)**2).sum(1)); po,oq=P[i],Q[i]
         okl=np.nonzero(y2 < r*r-(oq**2).sum())[0]; yo=Yp[rng.choice(okl)]       # метка наблюдателя (его событие должно быть в окне)
-        P,Q=crystal_sh([(po[0]-dt-0.2,po[0]+0.2),(po[1]-dx-hw,po[1]+hw),(po[2]-T/2-0.5,po[2]+T/2+0.5),(po[3]-T/2-0.5,po[3]+T/2+0.5)],r)
-        d=P-po; e=d+np.array([dt,dx,0,0])
-        m=(d[:,0]<0)&(d[:,0]**2-(d[:,1:]**2).sum(1)>1e-12)&(e[:,0]>0)&(e[:,0]**2-(e[:,1:]**2).sum(1)>1e-12)
+        P, Q, m, d = diamond(po, T, ETA, r)
         Q=Q[m]; R2=r*r-(Q**2).sum(1); cnt=np.searchsorted(y2,R2,side='left')         # меток, у которых это толстое место — событие
         N=cnt.sum(); Ns.append(N)
         for k in res:

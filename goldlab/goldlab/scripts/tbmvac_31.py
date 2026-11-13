@@ -8,22 +8,8 @@ PMNS = U_e†·U_ν. Массы нейтрино — автомат (отнош�
 Контроль «сколько пробовали»: Б — 3 перестановки Z₂ × 6 назначений столбцов = 18; А — ещё × 4 фазы U_e = 72; попадание — все три угла в 15 %.
 Опыт (NuFIT 5.x, нормальная иерархия): θ₁₂ 33.4 ± 0.8°, θ₂₃ 49 ± 1.3°, θ₁₃ 8.6 ± 0.1°."""
 import os, sys, itertools, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
-from goldlab.instruments.masses import C
-from mirrormix_31 import rot
-a, b = np.sqrt(C[1] / C[0]), np.sqrt(C[2] / C[1]); EXP = (33.4, 49.0, 8.6)
-def columns(pair):
-    """демократический, антисимметричный и симметричный по перестановке pair (индексы 0, 1, 2 = поколения 1, 2, 3)"""
-    dem = np.ones(3) / np.sqrt(3); i, j = pair; anti = np.zeros(3); anti[i], anti[j] = 1, -1; anti /= np.sqrt(2)
-    sym = np.cross(dem, anti); return {'демокр.': dem, 'антисимм.': anti, 'симм.': sym / np.linalg.norm(sym)}
-def angles(P):
-    s13 = abs(P[0, 2]); c13 = np.sqrt(1 - s13 ** 2); return np.degrees(np.arcsin(abs(P[0, 1]) / c13)), np.degrees(np.arcsin(abs(P[1, 2]) / c13)), np.degrees(np.arcsin(s13))
-def Ue(p21, p32): return rot(1, 2, a, p32) @ rot(0, 1, b, p21)
-UD = rot(1, 2, b, 0.0) @ rot(0, 1, a, np.pi / 2)                                 # дираковский поворот нейтрино = верх (§378, П6)
-def jarlskog(P): return np.imag(P[0, 1] * P[1, 2] * np.conj(P[0, 2]) * np.conj(P[1, 1]))
-PAIRS = {'зеркало 1 ↔ 3 (кристалл)': (0, 2), 'μ ↔ τ, 2 ↔ 3 (стандарт)': (1, 2), 'e ↔ μ, 1 ↔ 2': (0, 1)}
-PH = [(0, 0), (np.pi / 2, 0), (0, np.pi / 2), (np.pi / 2, np.pi / 2)]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.mixing import C, rot, columns, angles, Ue, UD, jarlskog, PMNS_PAIRS as PAIRS, PH, A_32 as a, B_21 as b, EXP_PMNS as EXP
 if __name__ == '__main__':
     print('a = √(C₁/C₀) = %.4f (%.2f°), b = √(C₂/C₁) = %.4f (%.2f°)' % (a, np.degrees(np.arcsin(a)), b, np.degrees(np.arcsin(b))))
     VL = Ue(np.pi / 2 * 0, 0).conj().T @ UD

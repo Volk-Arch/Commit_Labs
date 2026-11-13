@@ -2,7 +2,8 @@
 Для одного наблюдателя (без усреднения) — сумма битов Σ(−1)^m по вложенным ромбам T = 4 … 30 (в шагах ā). Запуск: python paritybit_31.py RHO номер_наблюдателя."""
 import sys, os, math, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-from divergence_31 import crystal_sh, r_for_density
+from goldlab.instruments.jitter import crystal_sh
+from goldlab.world.core import r_for_density
 RHO=float(sys.argv[1]); r=r_for_density(RHO,4); A=RHO**-0.25; rng=np.random.default_rng(int(sys.argv[2])); ETA=0.8
 c=rng.uniform(-1e4,1e4,4); P,Q=crystal_sh([(c[k]-1,c[k]+1) for k in range(4)],r); i=np.argmin(((P-c)**2).sum(1)); po,oq=P[i],Q[i]
 Tmax=30*A; dt,dx=Tmax*math.cosh(ETA),Tmax*math.sinh(ETA); hw=Tmax/2*math.exp(ETA)+0.5

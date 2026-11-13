@@ -6,12 +6,8 @@
 Счёт: (1) мера симметрии G; (2) собственные векторы G против μ ↔ τ-векторов; (3) PMNS = (лептонная CKM §378)·U_вакуум, где U_вакуум — демократический столбец + собственный вектор G,
 ортогонализованный к нему, + третий; перебор: 3 собственных вектора × 6 назначений столбцов массам × с CKM и без = 36; попадание — три угла в 15 %."""
 import os, sys, itertools, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
-from goldlab.instruments import thin_families as FM
-from tbmvac_31 import angles, Ue, UD, jarlskog
-EXP = (33.4, 49.0, 8.6)
-P = np.eye(3)[::-1]; Gg = P @ FM.G @ P                                          # индексы 0, 1, 2 = поколения 1, 2, 3
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.mixing import angles, Ue, UD, jarlskog, G_gen as Gg, EXP_PMNS as EXP
 if __name__ == '__main__':
     print('перекрытия семейств в поколениях: G₁₂ %.4f, G₁₃ %.4f, G₂₃ %.4f; G₂₂ = G₃₃ = %.4f' % (Gg[0, 1], Gg[0, 2], Gg[1, 2], Gg[1, 1]))
     sw = np.eye(3)[[0, 2, 1]]; print('нарушение μ ↔ τ: |G − S·G·S| / |G − 1| = %.3f (0 — точная симметрия)' % (np.linalg.norm(Gg - sw @ Gg @ sw) / np.linalg.norm(Gg - np.eye(3))))

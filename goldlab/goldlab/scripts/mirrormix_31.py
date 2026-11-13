@@ -5,27 +5,9 @@
 Левые повороты «от тяжёлого» (как вся ортогонализация проекта): U = R₂₃·R₁₂; V = U_верх†·U_низ. Единственное, что не задано, — фаза между поворотами верха и низа для каждой пары
 поколений (0 или четверть оборота, §360); перебираются все четыре. Контроль «сколько пробовали»: те же четыре фазы при другом порядке поворотов, по массам вместо мест и без зеркала —
 32 варианта; считается, сколько из них дают V_us и V_cb в пределах 10 %."""
-import os, sys, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
-from goldlab.instruments.masses import C
-from goldlab.instruments import masses as R
-u, d, e, _ = R.model()
-EXP = dict(us=0.2250, cb=0.0410, ub=0.00369, td=0.0086, ts=0.0403, J=3.08e-5)
-def rot(i, j, s, ph=0.0):
-    M = np.eye(3, dtype=complex); c = np.sqrt(1 - s * s); M[i, i] = M[j, j] = c; M[i, j] = s * np.exp(-1j * ph); M[j, i] = -s * np.exp(1j * ph); return M
-def ckm(d21, d32, u21, u32, p21, p32, heavy_first=True):
-    if heavy_first: Ud, Uu = rot(1, 2, d32) @ rot(0, 1, d21), rot(1, 2, u32, p32) @ rot(0, 1, u21, p21)
-    else: Ud, Uu = rot(0, 1, d21) @ rot(1, 2, d32), rot(0, 1, u21, p21) @ rot(1, 2, u32, p32)
-    V = Uu.conj().T @ Ud; J = np.imag(V[0, 1] * V[1, 2] * np.conj(V[0, 2]) * np.conj(V[1, 1]))
-    A = np.abs(V); return dict(us=A[0, 1], cb=A[1, 2], ub=A[0, 2], td=A[2, 0], ts=A[2, 1], J=abs(J))
-def amps(source, mirror):
-    if source == 'места': d21, d32 = np.sqrt(C[2] / C[1]), np.sqrt(C[1] / C[0]); m21, m32 = np.sqrt(C[1] / C[0]), np.sqrt(C[2] / C[1])
-    else: d21, d32 = np.sqrt(d[2] / d[1]), np.sqrt(d[1] / d[0]); m21, m32 = np.sqrt(d[1] / d[0]), np.sqrt(d[2] / d[1])
-    if not mirror: m21, m32 = (np.sqrt(u[2] / u[1]), np.sqrt(u[1] / u[0])) if source == 'массы' else (d21, d32)
-    return d21, d32, m21, m32
-PH = [(0, 0), (np.pi / 2, 0), (0, np.pi / 2), (np.pi / 2, np.pi / 2)]
-fmt = lambda r: '  '.join('%s %.4g (×%.2f)' % (k, r[k], r[k] / EXP[k]) for k in ('us', 'cb', 'ub', 'td', 'ts', 'J'))
+import os, sys, itertools, numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.mixing import C, rot, ckm, amps, PH, fmt, EXP_CKM as EXP
 if __name__ == '__main__':
     print('места копий C = %s ⇒ √(C₁/C₀) = %.4f, √(C₂/C₁) = %.4f' % (', '.join('%.3f' % c for c in C), np.sqrt(C[1] / C[0]), np.sqrt(C[2] / C[1])))
     print('ОСНОВНОЙ ВАРИАНТ: места, зеркало, «от тяжёлого»; фазы (2–1, 3–2):')
