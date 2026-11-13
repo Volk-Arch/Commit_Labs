@@ -10,7 +10,7 @@ sys.path.insert(0, _ROOT); sys.path.insert(0, _HERE)
 from goldlab.world import regions as Wd
 from scipy.linalg import solve_triangular
 from scipy.sparse.linalg import LinearOperator, gmres
-from order_vacuum import wplus_order, counts
+from goldlab.instruments.vacuum11 import wplus_order, counts
 rho = float(os.environ.get('RHO', '8')); L = float(os.environ.get('LL', '16')); kap = 0.25; m = math.sqrt(kap * rho)
 mu = float(os.environ.get('MU', '1.0')); g2 = float(os.environ.get('G2', '0.8')); PS = [float(v) for v in os.environ.get('PS', '0.6,0.9,1.2').split(',')]
 D0 = float(os.environ.get('D0', '4')); WID = float(os.environ.get('WID', '2')); T0 = time.time()

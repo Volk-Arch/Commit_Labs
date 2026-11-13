@@ -1,8 +1,5 @@
 """Малая полная КВ (детерминанты) для N электронов со спином в базисе ортонормированных орбиталей — одна машина для «гелия», «лития», H₂.
 E — одночастичные уровни (орбитали — собственные: h диагональна), eri[i,j,k,l] = (ij|kl) = Σ ρ_ij(x) V(x − x′) ρ_kl(x′) (химическая запись)."""
-import os as _os, sys as _sys
-_HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
-_sys.path[:0] = [_HERE, _ROOT]
 import numpy as np, itertools
 
 def fci(E, eri, N, Sz2=None, nroots=3):

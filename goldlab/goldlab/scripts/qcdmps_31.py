@@ -122,7 +122,7 @@ def string(Nc, S, abar, m, crystal, ds, chi=200, prof=False):
     return out
 if __name__ == '__main__':
     if os.environ.get('CHECK', '1') == '1':
-        from qcd11_31 import Chain as EDChain, low
+        from goldlab.physics.gauge11 import Chain as EDChain, low as _low; low = lambda H: _low(H, 1, 1e-9)
         for Nc, S, st in ((3, 6, [(1, 1), (4, 2)]), (2, 8, [(2, 1), (5, 1)])):
             ed = low(EDChain(Nc, S, 1.0, 0.2, True, st).H())[0][0]; M, kinds, _ = model(Nc, S, 1.0, 0.2, True, st); E, _ = ground(M, kinds, Nc)
             print('сверка SU(%d), %d событий + статические q, q̄, кристалл: точно %.6f / цепочки %.6f   %.0f с' % (Nc, S, ed, E, time.time() - T0), flush=True)

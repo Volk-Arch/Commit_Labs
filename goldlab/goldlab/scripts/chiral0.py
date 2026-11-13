@@ -7,8 +7,8 @@ _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_
 _sys.path[:0] = [_HERE, _ROOT]
 import os, math, time, numpy as np
 os.environ.setdefault('H0V', 'four'); os.environ.setdefault('VX', 'count')
-import gap_chain as G
-import slice_order as S
+from goldlab.physics import gap11 as G
+from goldlab.instruments import slice11 as S
 
 def chiral_angle(Pi, n, a):
     """киральный угол моря в середине среза: строка Π из центра → Фурье по счёту; компоненты «импульс»/«масса» → φ(k)."""

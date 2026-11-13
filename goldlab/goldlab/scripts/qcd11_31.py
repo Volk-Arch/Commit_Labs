@@ -11,74 +11,10 @@ import os, sys, time, numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sl
 from itertools import combinations
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-from goldlab.physics.gauge11 import fib_lengths, CF, fit_sigma
+from goldlab.physics.gauge11 import fib_lengths, CF, fit_sigma, Chain, gens, pc
 T0 = time.time(); LAM = 4.0
-pc = lambda x: np.bitwise_count(x).astype(np.int64)
-class Chain:
-    """S динамических узлов + статические [(место, число фермионов)]; моды: индекс c·M + k (k < S — динамические, дальше статические)."""
-    def __init__(s, Nc, S, abar, m, crystal=False, static=(), extra=0):
-        s.Nc, s.S, s.st_ = Nc, S, list(static); s.M = S + len(s.st_); M = s.M
-        a = fib_lengths(S - 1, abar) if crystal else np.full(S - 1, abar); s.w, J = 1 / (2 * a), a / 2
-        s.C = np.array([J[n:].sum() for n in range(S)]) + LAM                                 # C(i) = Σ_{n ≥ i} J_n (+ штраф: поле за краем ⇒ синглет)
-        s.pos = np.array(list(range(S)) + [p for p, _ in s.st_]); s.m = m
-        F = Nc * (S // 2) + sum(o for _, o in s.st_) + extra; assert F % Nc == 0; nc = F // Nc
-        per = np.array([sum(1 << i for i in c) for c in combinations(range(M), nc)], dtype=np.int64); x = per
-        for c in range(1, Nc): x = (x[:, None] | (per[None, :] << np.int64(c * M))).ravel()
-        for j, (_, o) in enumerate(s.st_):
-            mk = np.int64(sum(1 << (c * M + S + j) for c in range(Nc))); x = x[pc(x & mk) == o]
-        states = x
-        s.basis = np.array(sorted(states), dtype=np.int64); s.dim = len(s.basis)
-    def mode(s, c, k): return c * s.M + k
-    def occ(s, k):
-        return sum(((s.basis >> s.mode(c, k)) & 1) for c in range(s.Nc))
-    def _hop(s, st, a, b):
-        """φ†_a φ_b на массиве состояний: (маска допустимых, новые состояния, знак)"""
-        ok = ((st >> b) & 1).astype(bool) & ~(((st >> a) & 1).astype(bool) if a != b else np.zeros(len(st), bool))
-        x = st ^ (np.int64(1) << b); sg = 1 - 2 * (pc(st & ((np.int64(1) << b) - 1)) & 1)
-        y = x ^ (np.int64(1) << a); sg = sg * (1 - 2 * (pc(x & ((np.int64(1) << a) - 1)) & 1))
-        return ok, y, sg
-    def _add(s, R, Cc, V, st0, idx, ops, coef):
-        """коэффициент · (произведение φ†φ, справа налево) на всех состояниях базиса"""
-        st, sg, keep = st0, np.ones(len(st0)), np.ones(len(st0), bool)
-        for a, b in reversed(ops):
-            ok, st, g = s._hop(st, a, b); keep &= ok; sg = sg * g
-        st, sg, src = st[keep], sg[keep], idx[keep]; tgt = np.searchsorted(s.basis, st)
-        good = (tgt < s.dim); good[good] &= s.basis[tgt[good]] == st[good]
-        R.append(tgt[good]); Cc.append(src[good]); V.append(coef * sg[good])
-    def QQ(s, k, l, coef, R, Cc, V):
-        """coef · Q_k·Q_l (k ≠ l) = coef · [½ Σ_{c,c'} E_{cc'}(k) E_{c'c}(l) − (1/2N) n_k n_l]"""
-        st, idx, Nc = s.basis, np.arange(s.dim), s.Nc
-        diag = sum(((st >> s.mode(c, k)) & 1) * ((st >> s.mode(c, l)) & 1) for c in range(Nc)) * 0.5 - s.occ(k) * s.occ(l) / (2 * Nc)
-        R.append(idx); Cc.append(idx); V.append(coef * diag.astype(float))
-        for c in range(Nc):
-            for c2 in range(Nc):
-                if c != c2: s._add(R, Cc, V, st, idx, [(s.mode(c, k), s.mode(c2, k)), (s.mode(c2, l), s.mode(c, l))], 0.5 * coef)
-    def H(s):
-        st, idx, Nc, S = s.basis, np.arange(s.dim), s.Nc, s.S; R, Cc, V = [], [], []
-        diag = np.zeros(s.dim)
-        for k in range(S): diag += s.m * (-1) ** k * s.occ(k)
-        for k in range(s.M):                                                                  # на узле: Q_k² = Казимир Λⁿ = n(N−n)(N+1)/(2N)
-            n = s.occ(k); diag += s.C[s.pos[k]] * n * (Nc - n) * (Nc + 1) / (2 * Nc)
-        R.append(idx); Cc.append(idx); V.append(diag)
-        for k in range(s.M):
-            for l in range(k + 1, s.M): s.QQ(k, l, 2 * s.C[max(s.pos[k], s.pos[l])], R, Cc, V)
-        for n in range(S - 1):
-            for c in range(Nc):
-                s._add(R, Cc, V, st, idx, [(s.mode(c, n), s.mode(c, n + 1))], s.w[n]); s._add(R, Cc, V, st, idx, [(s.mode(c, n + 1), s.mode(c, n))], s.w[n])
-        return sp.csr_matrix((np.concatenate(V), (np.concatenate(R), np.concatenate(Cc))), shape=(s.dim, s.dim))
-    def corr(s, v, k, l):
-        R, Cc, V = [], [], []; s.QQ(k, l, 1.0, R, Cc, V); O = sp.csr_matrix((np.concatenate(V), (np.concatenate(R), np.concatenate(Cc))), shape=(s.dim, s.dim)); return float(v @ (O @ v))
 from goldlab.physics.gauge11 import low as _low
 def low(H, k=1): return _low(H, k, 1e-9)
-def gens(Nc):
-    """генераторы T^a фундаментального представления, Tr T^aT^b = ½δ (Паули/2, Гелл-Манн/2)"""
-    out = []
-    for i in range(Nc):
-        for j in range(i + 1, Nc):
-            X = np.zeros((Nc, Nc), complex); X[i, j] = X[j, i] = 0.5; out.append(X); Y = np.zeros((Nc, Nc), complex); Y[i, j], Y[j, i] = -0.5j, 0.5j; out.append(Y)
-    for k in range(1, Nc):
-        D = np.zeros((Nc, Nc), complex); D[:k, :k] = np.eye(k); D[k, k] = -k; out.append(D / np.sqrt(2 * k * (k + 1)))
-    return out
 def check_dense(Nc=2):
     """сверка с прямой сборкой через матрицы Йордана — Вигнера и генераторы T^a (SU(2): 4 узла, SU(3): 2 узла; статические кварк и антикварк)"""
     S = 4 if Nc == 2 else 2; st_ = [(1, 1), (S - 1, Nc - 1)]; ch = Chain(Nc, S, 0.8, 0.3, True, st_); M = ch.M; nm = Nc * M

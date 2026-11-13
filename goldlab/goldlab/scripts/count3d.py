@@ -16,12 +16,13 @@ _sys.path[:0] = [_HERE, _ROOT]
 import os, math, time, numpy as np
 from scipy.optimize import linear_sum_assignment
 from scipy.special import sici
-import slice3 as S3, slice4 as S4
+from goldlab.physics.reference import grid_levels, grid_xyz
+from goldlab.instruments.slice import slice_build
 
 
 if __name__ == '__main__':
     rho = float(os.environ.get('RHO', '1')); h = float(os.environ.get('HH', '12')); R = float(os.environ.get('RR', '9')); T = float(os.environ.get('TS', '3')); T0 = time.time()
-    B = S4.build(rho, h, R, T, os.environ.get('CACHE', '')); nA = int(B['nA']); ic = int(B['ic']); rho_s = float(B['rho_s']); D = B['Dord']; g = float(B['g'])
+    B = slice_build(rho, h, R, T, os.environ.get('CACHE', '')); nA = int(B['nA']); ic = int(B['ic']); rho_s = float(B['rho_s']); D = B['Dord']; g = float(B['g'])
     XA = B['XA']; xc = B['xc']; rtrue = np.linalg.norm(XA[:, 1:] - xc[1:], axis=1)
     # 1) шкалирование расстояний из порядка → x̂ (размерность — по спектру)
     D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan))); J = np.eye(nA) - 1.0 / nA; Bm = -0.5 * J @ (D ** 2) @ J
@@ -50,21 +51,21 @@ if __name__ == '__main__':
     # 4) атом: кинетика √(−Δ + m²), Кулон (−Δ)⁻¹ (граница Дирихле), эталон — та же полоса и Дирихле при R_D
     G = (Vb / np.maximum(kb, 1e-6) ** 2) @ Vb.T
     R_D = a * (3 * nA / (4 * math.pi)) ** (1 / 3)                         # радиус шара узлов
-    Gx = S3.grid_xyz(); rg = np.linalg.norm(Gx, axis=-1)
+    Gx = grid_xyz(); rg = np.linalg.norm(Gx, axis=-1)
     for st in os.environ.get('ATOMS', '1.0,0.8;1.0,0.5;0.6,0.8').split(';'):
         m_, al = map(float, st.split(',')); E_ = np.sqrt(kb ** 2 + m_ * m_)
         Uc = -4 * math.pi * al * rho_s * G[:, ic]
         ev, EVb = np.linalg.eigh(Vb.T @ (Uc[:, None] * Vb) + np.diag(E_)); EV = Vb @ EVb
         Uref = -al * (2 / math.pi * sici(Kb * np.maximum(rg, 1e-9))[0] / np.maximum(rg, 1e-9) - 1 / R_D); Uref[rg < 1e-9] = -al * (2 * Kb / math.pi - 1 / R_D)
         Uref = np.where(rg > R_D, 50.0, Uref)
-        eg = S3.grid_levels(lambda P2: np.where(P2 <= Kb ** 2, np.sqrt(P2 + m_ * m_), 50.0), Uref, k=6)[0]
-        eg0 = S3.grid_levels(lambda P2: np.sqrt(P2 + m_ * m_), -al / np.maximum(rg, 0.2) + np.where(rg > R_D, 50.0, 0.0) + al / R_D, k=2)[0]
+        eg = grid_levels(lambda P2: np.where(P2 <= Kb ** 2, np.sqrt(P2 + m_ * m_), 50.0), Uref, k=6)[0]
+        eg0 = grid_levels(lambda P2: np.sqrt(P2 + m_ * m_), -al / np.maximum(rg, 0.2) + np.where(rg > R_D, 50.0, 0.0) + al / R_D, k=2)[0]
         prof = ' '.join('%.3f/%.3f' % (np.median(Uc[(rtrue >= lo) & (rtrue < hi)]), np.median(-al * (2 / math.pi * sici(Kb * rtrue[(rtrue >= lo) & (rtrue < hi)])[0] / rtrue[(rtrue >= lo) & (rtrue < hi)] - 1 / R_D)))
                         for lo, hi in [(0.5, 1.5), (1.5, 3), (3, 5), (5, 7)])
         print('атом m = %g, α = %g: поле (срез/эталон по r 0.5–1.5, 1.5–3, 3–5, 5–7): %s; уровни E − m срез %s; эталон в той же полосе %s; без полосы 1s %.4f   %.0f с'
               % (m_, al, prof, ' '.join('%.4f' % (v - m_) for v in ev[:5]), ' '.join('%.4f' % (v - m_) for v in eg[:5]), eg0[0] - m_, time.time() - T0), flush=True)
     np.savez(os.environ.get('OUT', os.path.join(__import__('tempfile').gettempdir(), 'count3d.npz')), site=site, a=a, ic=ic)
-    import fci as FC
+    from goldlab.physics import fci as FC
     G2 = (Vb / np.maximum(kb, 1e-6) ** 4) @ Vb.T
     bandK = lambda r_: 2 / math.pi * sici(Kb * np.maximum(r_, 1e-9))[0] / np.maximum(r_, 1e-9)            # 4π·(1/4πr) в полосе
     wallg = np.where(rg > R_D, 50.0, 0.0); EK = lambda fun: (lambda P2: np.where(P2 <= Kb ** 2, fun(P2), 50.0))
@@ -89,7 +90,7 @@ if __name__ == '__main__':
         ev, EVb = np.linalg.eigh(Vb.T @ (U1[:, None] * Vb) + np.diag(E_)); Orb = Vb @ EVb[:, :nb]
         R_ = np.einsum('xi,xj->ijx', Orb, Orb).reshape(nb * nb, -1); eri = (R_ @ (4 * math.pi * a_ * rho_s * G) @ R_.T).reshape(nb, nb, nb, nb)
         Es = FC.fci(ev[:nb], eri, N, Sz2=N % 2, nroots=2)[0] if N > 1 else ev[:2]
-        Ug = -Z * a_ * (bandK(rg) - 1 / R_D) + wallg; eg, Vg = S3.grid_levels(EK(lambda P2: np.sqrt(P2 + m_ * m_)), Ug, k=nb)
+        Ug = -Z * a_ * (bandK(rg) - 1 / R_D) + wallg; eg, Vg = grid_levels(EK(lambda P2: np.sqrt(P2 + m_ * m_)), Ug, k=nb)
         Eg = (FC.fci(eg, eri_k(Vg, a_), N, Sz2=N % 2, nroots=2)[0] if N > 1 else eg[:2]) + (N * (N - 1) / 2) * a_ * Cd
         print('   %s: срез %s; эталон %s (E − Nm)   %.0f с' % (label, ' '.join('%.4f' % (v - N * m_) for v in Es[:2]), ' '.join('%.4f' % (v - N * m_) for v in Eg[:2]), time.time() - T0), flush=True)
         return Es[0] - N * m_, Eg[0] - N * m_
@@ -101,7 +102,7 @@ if __name__ == '__main__':
     if os.environ.get('H2', ''):
         par, Rs = os.environ['H2'].split(':'); m_, a_, nb = [float(v) for v in par.split(',')]; nb = int(nb); E_ = np.sqrt(kb ** 2 + m_ * m_)
         eH = np.linalg.eigvalsh(Vb.T @ ((-4 * math.pi * a_ * rho_s * G[:, ic])[:, None] * Vb) + np.diag(E_))[0]
-        egH = S3.grid_levels(EK(lambda P2: np.sqrt(P2 + m_ * m_)), -a_ * (bandK(rg) - 1 / R_D) + wallg, k=2)[0][0]
+        egH = grid_levels(EK(lambda P2: np.sqrt(P2 + m_ * m_)), -a_ * (bandK(rg) - 1 / R_D) + wallg, k=2)[0][0]
         print('H₂ на узлах счёта (m = %g, α = %g): атом H %.4f / %.4f' % (m_, a_, eH - m_, egH - m_), flush=True)
         for Rt in [int(v) for v in Rs.split(';')]:
             b_ = int(np.nonzero((site == np.array([Rt, 0, 0])).all(1))[0][0]); Rc = Rt * a; Rtr = np.linalg.norm(XA[b_, 1:] - xc[1:])
@@ -109,7 +110,7 @@ if __name__ == '__main__':
             R_ = np.einsum('xi,xj->ijx', Orb, Orb).reshape(nb * nb, -1); eri = (R_ @ (4 * math.pi * a_ * rho_s * G) @ R_.T).reshape(nb, nb, nb, nb)
             w2 = FC.fci(ev[:nb], eri, 2, Sz2=0, nroots=2)[0]; Vnn = 4 * math.pi * a_ * rho_s * G[ic, b_]
             rB = np.linalg.norm(Gx - np.array([Rc, 0, 0]), axis=-1)
-            eg, Vg = S3.grid_levels(EK(lambda P2: np.sqrt(P2 + m_ * m_)), -a_ * (bandK(rg) + bandK(rB) - 2 / R_D) + wallg, k=nb)
+            eg, Vg = grid_levels(EK(lambda P2: np.sqrt(P2 + m_ * m_)), -a_ * (bandK(rg) + bandK(rB) - 2 / R_D) + wallg, k=nb)
             wg2 = FC.fci(eg, eri_k(Vg, a_), 2, Sz2=0, nroots=2)[0] + a_ * Cd; Vnn_r = a_ * (bandK(np.array(Rc)) - 1 / R_D)
             print('   R = %d узлов = %.2f (настоящее %.2f): связь срез %+.4f / эталон %+.4f; триплет %+.4f / %+.4f   %.0f с'
                   % (Rt, Rc, Rtr, w2[0] + Vnn - 2 * eH, wg2[0] + Vnn_r - 2 * egH, w2[1] + Vnn - 2 * eH, wg2[1] + Vnn_r - 2 * egH, time.time() - T0), flush=True)
@@ -118,6 +119,6 @@ if __name__ == '__main__':
         U = (4 * als / 3) * (-4 * math.pi * rho_s * G[:, ic]) + sg_ * (-8 * math.pi * rho_s * G2[:, ic])
         ev = np.linalg.eigvalsh(Vb.T @ (U[:, None] * Vb) + np.diag(E_))
         Ug = -(4 * als / 3) * (bandK(rg) - 1 / R_D) + sg_ * (rg - rg ** 2 / (3 * R_D) - 2 * R_D / 3) + wallg
-        eg = S3.grid_levels(EK(lambda P2: 2 * np.sqrt(P2 + mq * mq)), Ug, k=8)[0]
+        eg = grid_levels(EK(lambda P2: 2 * np.sqrt(P2 + mq * mq)), Ug, k=8)[0]
         print('кварконий на узлах счёта (m_q = %g, α_s = %g, σ = %g; Кулон (−Δ)⁻¹, конфайнмент (−Δ)⁻²): срез %s; эталон %s   %.0f с'
               % (mq, als, sg_, ' '.join('%.4f' % (v - 2 * mq) for v in ev[:6]), ' '.join('%.4f' % (v - 2 * mq) for v in eg[:6]), time.time() - T0), flush=True)

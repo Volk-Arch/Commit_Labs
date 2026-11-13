@@ -7,28 +7,10 @@
 import os as _os, sys as _sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]
+from goldlab.physics.reference import schwinger_beta as beta_of, schwinger_lf as solve
 import numpy as np
 from scipy.optimize import brentq
 from scipy.linalg import eigh
-def beta_of(m):
-    if m == 0: return 0.0
-    f = lambda b: np.pi * b / np.tan(np.pi * b) - (1 - m * m)
-    return brentq(f, 1e-9, 0.999999)
-def solve(m, nb=14, nq=400, annihilation=True):
-    b = beta_of(m); th = (np.arange(nq) + 0.5) * np.pi / (2 * nq); xq = np.sin(th) ** 2; wq = np.sin(2 * th) * np.pi / (2 * nq)   # x = sin²θ — сгущение у концов
-    P = np.array([np.polynomial.legendre.Legendre.basis(k)(2 * xq - 1) for k in range(nb)]) * (xq * (1 - xq)) ** b      # nb × nq
-    S = (P * wq) @ P.T; W = 1 / xq + 1 / (1 - xq)
-    H = m * m * (P * wq * W) @ P.T
-    X, Y = np.meshgrid(xq, xq, indexing='ij'); D = X - Y; np.fill_diagonal(D, 1.0)
-    for k in range(nb):
-        dk = (P[k][:, None] - P[k][None, :]) / D
-        for n_ in range(k, nb):
-            dn = (P[n_][:, None] - P[n_][None, :]) / D
-            val = 0.5 * np.einsum('i,ij,j->', wq, dk * dn * (1 - np.eye(nq)), wq); H[k, n_] += val
-            if n_ != k: H[n_, k] += val
-    if annihilation:
-        a = P @ wq; H += np.outer(a, a)
-    return eigh(H, S, eigvals_only=True)[:3], b
 if __name__ == '__main__':
     print('единицы μ₀ = e/√π; m — масса фермиона в тех же единицах')
     for m in (0.0, 0.1, 0.25, 0.5, 1.0):

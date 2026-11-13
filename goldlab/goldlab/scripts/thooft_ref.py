@@ -6,13 +6,8 @@
 import os as _os, sys as _sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]
+from goldlab.physics.reference import thooft, salpeter_levels as levels
 import sys, math, numpy as np
-sys.path.insert(0, _HERE)
-from schwinger_lf import solve
-from salpeter_ref import levels
-def thooft(m, k=3, nb=16, nq=500):
-    """M_n (в единицах g) для равных масс; решатель возвращает три низших μ², чётные и нечётные по x ↔ 1 − x вместе."""
-    mu2, _ = solve(m, nb, nq, annihilation=False); return np.sqrt(np.maximum(mu2[:k], 0))
 if __name__ == '__main__':
     print('m — масса кварка в единицах g (у т’Хоофта голая масса m₀² = m² + g²: член −g² — кулоновская «самоэнергия» кварка, у пары «без пар» её нет)')
     print('m/g | т’Хоофт M₀, M₁, M₂ | M₀ − 2m: т’Хоофт / «без пар» (Солпитер, V = (π/2)g²|r|) | расхождение')

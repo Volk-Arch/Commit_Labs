@@ -13,20 +13,21 @@ _sys.path[:0] = [_HERE, _ROOT]
 import os, math, time, numpy as np
 from scipy.optimize import linear_sum_assignment
 from scipy.special import sici
-import slice4 as S4, count3d as C3
+from goldlab.physics.reference import grid_levels, grid_xyz
+from goldlab.instruments.slice import slice_build
 
 SX = np.array([[0, 1], [1, 0]], complex); SY = np.array([[0, -1j], [1j, 0]]); SZ = np.array([[1, 0], [0, -1]], complex)
 
 
 if __name__ == '__main__':
     rho = float(os.environ.get('RHO', '1')); h = float(os.environ.get('HH', '12')); R = float(os.environ.get('RR', '7')); T = float(os.environ.get('TS', '3')); T0 = time.time()
-    B = S4.build(rho, h, R, T, os.environ.get('CACHE', '')); site, a = count_sites(B); n = len(site); ic = int(B['ic']); rho_s = float(B['rho_s'])
+    B = slice_build(rho, h, R, T, os.environ.get('CACHE', '')); site, a = count_sites(B); n = len(site); ic = int(B['ic']); rho_s = float(B['rho_s'])
     L, P = lattice_ops(site, a); k2, V = np.linalg.eigh(L); G = (V / np.maximum(k2, 1e-9)) @ V.T; Kb = math.pi / a; R_D = a * (3 * n / (4 * math.pi)) ** (1 / 3)
     # полная кубическая решётка, содержащая узлы счёта: импульсы — Фурье (коммутируют точно); вне шара событий — стенка
     M = int(np.abs(site).max()) + 2; Ng = 2 * M + 1; Lb = Ng * a; idx = site + M
     print('узлы счёта: %d узлов, ā = %.3f, полоса π/ā = %.2f, радиус %.2f; полная решётка %d³ (импульсы — Фурье, коммутируют точно); обрезанные синк-импульсы не коммутировали: %.1e   %.0f с'
           % (n, a, Kb, R_D, Ng, np.linalg.norm(P[0] @ P[1] - P[1] @ P[0]) / np.linalg.norm(P[0] @ P[1]), time.time() - T0), flush=True)
-    Gx = S4.S3.grid_xyz(); rg = np.linalg.norm(Gx, axis=-1); bandK = lambda r_: 2 / math.pi * sici(Kb * np.maximum(r_, 1e-9))[0] / np.maximum(r_, 1e-9)
+    Gx = grid_xyz(); rg = np.linalg.norm(Gx, axis=-1); bandK = lambda r_: 2 / math.pi * sici(Kb * np.maximum(r_, 1e-9))[0] / np.maximum(r_, 1e-9)
     for st in os.environ.get('ATOMS', '1.0,0.8;1.0,0.5').split(';'):
         m, al = map(float, st.split(','))
         U = -4 * math.pi * al * rho_s * G[:, ic]

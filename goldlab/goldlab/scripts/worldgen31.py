@@ -229,7 +229,7 @@ if __name__ == '__main__':
     print('   перебор (d, k) [d — большие координаты, k — тонкие]: ' + '; '.join(tab) + ' ⇒ четыре условия (размерность 4 по порядку, две половины у тени, цвет вместе с лептоном, одно поколение без '
           'зеркальных) выполняются вместе только при (4, 6): дерево Z[τ]¹⁰, 4 больших + 6 тонких, окно — шар', flush=True)
     # ---------- В7 ----------
-    from holo31 import gen31
+    from goldlab.world.regions import gen31
     rho = 2.0; H = 10.0; r = r_for(rho, 4); X, S, A, B = gen31(H, r); C = order(X); Cf = C.astype(np.float32); Lk = C & ((Cf @ Cf) < 0.5); del Cf
     I, J = np.nonzero(Lk); D = S[J] - S[I]; v = D[:, 1:]; vn = np.linalg.norm(v, axis=1); keep = vn > 1e-9; u = v[keep] / vn[keep, None]
     cub = (u ** 4).sum(1).mean(); rs = np.random.default_rng(3); Ur = rs.normal(size=(200000, 3)); Ur /= np.linalg.norm(Ur, axis=1)[:, None]; cub0 = (Ur ** 4).sum(1).mean()

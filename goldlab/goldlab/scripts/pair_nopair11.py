@@ -12,7 +12,7 @@ from goldlab.world import regions as Wd
 from goldlab.physics import johnston as Pr
 from goldlab.world.core import numbers, ST, SI, TAU, r_for_density
 from scipy.linalg import solve_triangular
-from slices import fit_modes
+from goldlab.instruments.spectra import fit_modes
 L = float(os.environ.get('LL', '20')); rho = float(os.environ.get('RHO', '4')); kap = 0.25; F = float(os.environ.get('FF', '0.06')); kE = int(os.environ.get('KE', '2')); MODE = os.environ.get('MODE', 'geo'); T0 = time.time()
 if os.environ.get('WORLD') == 'grid':   # контроль: равномерная сетка (срезы времени через DT0, по x через 1/(ρ·DT0)), тот же ромб
     DT0 = float(os.environ.get('DT0', '0.5')); DX0 = 1 / (rho * DT0); tg_ = np.arange(-L, L + 1e-9, DT0); xg_ = np.arange(-L, L + 1e-9, DX0) + 0.5 * DX0 * float(os.environ.get('SHX', '0'))

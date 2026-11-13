@@ -48,7 +48,7 @@ def mesons(m, phi, p, h, A, gam=1.0, back=True, k=3):
 
 if __name__ == '__main__':
     sys = _sys; sys.path.insert(0, _HERE)
-    from thooft_ref import thooft
+    from goldlab.physics.reference import thooft
     P = float(os.environ.get('PMAX', '40')); h = float(os.environ.get('H', '0.05')); p, h, A = grid(P, h)
     print('сетка |p| ≤ %g, шаг %g (%d точек); единицы γ = 1, у т’Хоофта g = √2' % (P, h, len(p)), flush=True)
     print('m/g | т’Хоофт M₀/g | ПОЛНОЕ (вакуум + φ₋) | без φ₋ (одетый вакуум) | свободный вакуум + φ₋ | «без пар» (свободный вакуум, без φ₋) | |φ₋|/|φ₊| | конденсат ⟨ψ̄ψ⟩/N·√γ | M²/(m g)')

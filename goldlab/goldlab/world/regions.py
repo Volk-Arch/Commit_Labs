@@ -75,3 +75,21 @@ def gold11_shift(rho=4.0, L=12.0, c=(0.0, 0.0)):
     T = np.repeat(a * ST, len(b)); X = np.tile(b, len(a)); W = np.repeat((ap * SI - ct) ** 2, len(b)) + np.tile((bp - cx) ** 2, len(a))
     P = np.c_[T, X][W <= r * r]; P = P[np.abs(P[:, 0]) + np.abs(P[:, 1]) <= L]
     return World(P, 'gold11', rho, {'L': L, 'window_r': r, 'shift': (ct, cx)})
+
+
+def gen31(H, r, Rbig=None, shift=(0, 0, 0, 0), window=None):
+    """события 3+1 в ромбе высоты H с координатами Z[τ] (a, b по каждой оси), тенью и физикой; окно — шар радиуса r вокруг shift (или window(S) поверх шара Rbig)."""
+    hh = H / 2; R = Rbig or r; axes = []
+    for k in range(4):
+        if k == 0: c, cp = numbers(-hh / ST, hh / ST, (shift[0] - R) / SI, (shift[0] + R) / SI); x, s = c * ST, cp * SI
+        else: c, cp = numbers(-hh, hh, shift[k] - R, shift[k] + R); x, s = c, cp
+        b = np.round((c - cp) / 5 ** .5).astype(int); a = np.round(c - b * TAU).astype(int); axes.append((x, s, a, b))
+    X = np.zeros((1, 0)); S = np.zeros((1, 0)); A = np.zeros((1, 0), int); Bc = np.zeros((1, 0), int)
+    for x, s, a, b in axes:
+        n0, n1 = len(X), len(x)
+        X = np.hstack([np.repeat(X, n1, 0), np.tile(x, n0)[:, None]]); S = np.hstack([np.repeat(S, n1, 0), np.tile(s, n0)[:, None]])
+        A = np.hstack([np.repeat(A, n1, 0), np.tile(a, n0)[:, None]]); Bc = np.hstack([np.repeat(Bc, n1, 0), np.tile(b, n0)[:, None]])
+        keep = ((S - np.array(shift[:S.shape[1]])) ** 2).sum(1) <= R * R; X, S, A, Bc = X[keep], S[keep], A[keep], Bc[keep]
+    keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= hh
+    if window is not None: keep &= window(S - np.array(shift))
+    o = np.argsort(X[keep, 0], kind='stable'); return X[keep][o], S[keep][o], A[keep][o], Bc[keep][o]

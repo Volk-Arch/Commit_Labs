@@ -5,11 +5,8 @@
 import os as _os, sys as _sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]
+from goldlab.physics.reference import salpeter_levels as levels
 import sys, numpy as np
-def levels(F, ms, N=2048, Lb=120.0, k=3):
-    x = (np.arange(N) - N // 2) * (Lb / N); p = 2 * np.pi * np.fft.fftfreq(N, Lb / N)
-    T = sum(np.sqrt(p * p + m * m) for m in ms); Tm = np.fft.ifft(T[:, None] * np.fft.fft(np.eye(N), axis=0), axis=0).real
-    return np.linalg.eigvalsh(0.5 * (Tm + Tm.T) + np.diag(F * np.abs(x)))[:k]
 if __name__ == '__main__':
     m1, m2, F = map(float, sys.argv[1:4]); mu = m1 * m2 / (m1 + m2)
     e2 = levels(F, [m1, m2], N=1024, Lb=80.0); e1 = levels(F, [m2], N=1024, Lb=80.0); em = levels(F, [mu], N=1024, Lb=80.0)

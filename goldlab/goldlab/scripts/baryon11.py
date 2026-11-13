@@ -21,7 +21,7 @@ o = np.argsort(X[:, 0], kind='stable'); X = X[o]; t, x = X[:, 0], X[:, 1]; n = l
 dt_ = t[None, :] - t[:, None]; dx_ = x[None, :] - x[:, None]; Phi = 0.5 * ((dt_ > 1e-12) & (dt_ ** 2 - dx_ ** 2 > 1e-12)); del dt_, dx_
 K = solve_triangular(np.eye(n) + kap * Phi, Phi, lower=False, unit_diagonal=True); del Phi
 if os.environ.get('WORDER'):   # вакуум из порядка (§56)
-    import order_vacuum as OV; from order_vacuum import wplus_order
+    from goldlab.instruments import vacuum11 as OV; from goldlab.instruments.vacuum11 import wplus_order
     if os.environ.get('TAUX'): OV.EXACT_TAU = np.sqrt(np.maximum((t[None, :] - t[:, None]) ** 2 - (x[None, :] - x[:, None]) ** 2, 1e-9))   # контроль: τ точный, а не счётом
     Cb = (t[None, :] - t[:, None] > 1e-12) & ((t[None, :] - t[:, None]) ** 2 - (x[None, :] - x[:, None]) ** 2 > 1e-12); Wp = wplus_order(Cb, rho, m, float(os.environ.get('OA', '1'))); del Cb
 elif os.environ.get('WFRAME'):   # контроль (не из порядка): вакуум Минковского на событиях

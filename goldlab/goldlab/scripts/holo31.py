@@ -10,25 +10,10 @@
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
 from goldlab.world.core import numbers, TAU, TAU_, ST, SI
+from goldlab.world.regions import gen31
 
 S5 = 5 ** .5
 
-def gen31(H, r, Rbig=None, shift=(0, 0, 0, 0), window=None):
-    """события 3+1 в ромбе высоты H с координатами Z[τ] (a, b по каждой оси), тенью и физикой; окно — шар радиуса r вокруг shift (или window(S) поверх шара Rbig)."""
-    hh = H / 2; R = Rbig or r; axes = []
-    for k in range(4):
-        if k == 0: c, cp = numbers(-hh / ST, hh / ST, (shift[0] - R) / SI, (shift[0] + R) / SI); x, s = c * ST, cp * SI
-        else: c, cp = numbers(-hh, hh, shift[k] - R, shift[k] + R); x, s = c, cp
-        b = np.round((c - cp) / S5).astype(int); a = np.round(c - b * TAU).astype(int); axes.append((x, s, a, b))
-    X = np.zeros((1, 0)); S = np.zeros((1, 0)); A = np.zeros((1, 0), int); Bc = np.zeros((1, 0), int)
-    for x, s, a, b in axes:
-        n0, n1 = len(X), len(x)
-        X = np.hstack([np.repeat(X, n1, 0), np.tile(x, n0)[:, None]]); S = np.hstack([np.repeat(S, n1, 0), np.tile(s, n0)[:, None]])
-        A = np.hstack([np.repeat(A, n1, 0), np.tile(a, n0)[:, None]]); Bc = np.hstack([np.repeat(Bc, n1, 0), np.tile(b, n0)[:, None]])
-        keep = ((S - np.array(shift[:S.shape[1]])) ** 2).sum(1) <= R * R; X, S, A, Bc = X[keep], S[keep], A[keep], Bc[keep]
-    keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= hh
-    if window is not None: keep &= window(S - np.array(shift))
-    o = np.argsort(X[keep, 0], kind='stable'); return X[keep][o], S[keep][o], A[keep][o], Bc[keep][o]
 
 def Lq(q):                                            # левое умножение на кватернион q = (w, x, y, z) как матрица 4×4
     w, x, y, z = q; return np.array([[w, -x, -y, -z], [x, w, -z, y], [y, z, w, -x], [z, -y, x, w]])

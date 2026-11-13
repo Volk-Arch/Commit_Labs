@@ -6,41 +6,8 @@ import sys, math, time, numpy as np, scipy.sparse as sp
 import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.world import core
 from goldlab.world.threads import gammas, order_op
+from goldlab.world.mir31 import threads_by, op_global, op_seq, op_resc
 from goldlab.world.mir import cheb, c_win
-def threads_by(X, a):
-    oth = [b for b in range(X.shape[1]) if b != a]; key = {}
-    for i, v in enumerate(np.round(X[:, oth], 9)): key.setdefault(tuple(v), []).append(i)
-    return [np.array(sorted(g, key=lambda i: X[i, a])) for g in key.values() if len(g) > 1]
-def op_global(X, mass, cube_alpha=None):
-    """D_a — синк по ГЛОБАЛЬНОМУ номеру значения координаты в алфавите оси (общий счёт у всех нитей оси)"""
-    G = gammas(4); d = 4; N = len(X); H = sp.csr_matrix((N * d, N * d), dtype=complex); Ds = []
-    for a in range(3):
-        alph = np.unique(np.round(X[:, a], 9)); n = np.searchsorted(alph, np.round(X[:, a], 9)); r, c, v = [], [], []
-        for g in threads_by(X, a):
-            i, j = np.meshgrid(g, g, indexing='ij'); ok = i != j; dn = n[i[ok]] - n[j[ok]]
-            r.append(i[ok]); c.append(j[ok]); v.append((-1.0) ** dn / dn)
-        D = sp.csr_matrix((np.concatenate(v), (np.concatenate(r), np.concatenate(c))), shape=(N, N)); Ds.append(D)
-        H = H + sp.kron(1j * D, sp.csr_matrix(G[a]))
-    H = H + sp.kron(sp.diags(np.full(N, mass)), sp.csr_matrix(G[3])); return ((H + H.conj().T) / 2).tocsr(), Ds
-def op_seq(X, mass):
-    Ds = []
-    for a in range(3):
-        r, c, v = [], [], []
-        for g in threads_by(X, a):
-            i, j = np.meshgrid(np.arange(len(g)), np.arange(len(g)), indexing='ij'); ok = i != j
-            r.append(g[i[ok]]); c.append(g[j[ok]]); v.append((-1.0) ** (i[ok] - j[ok]) / (i[ok] - j[ok]))
-        Ds.append(sp.csr_matrix((np.concatenate(v), (np.concatenate(r), np.concatenate(c))), shape=(len(X), len(X))))
-    return order_op(X, [0, 1, 2], np.full(len(X), mass)), Ds
-def op_resc(X, mass):
-    """свой счёт у нити, но шаг нити — в единицах общего счёта оси: D_a × (событий нити / шагов алфавита на её длине)"""
-    G = gammas(4); N = len(X); H = sp.csr_matrix((N * 4, N * 4), dtype=complex); Ds = []
-    for a in range(3):
-        alph = np.unique(np.round(X[:, a], 9)); n = np.searchsorted(alph, np.round(X[:, a], 9)); r, c, v = [], [], []
-        for g in threads_by(X, a):
-            rho = (len(g) - 1) / max(1, n[g[-1]] - n[g[0]]); i, j = np.meshgrid(np.arange(len(g)), np.arange(len(g)), indexing='ij'); ok = i != j
-            r.append(g[i[ok]]); c.append(g[j[ok]]); v.append(rho * (-1.0) ** (i[ok] - j[ok]) / (i[ok] - j[ok]))
-        D = sp.csr_matrix((np.concatenate(v), (np.concatenate(r), np.concatenate(c))), shape=(N, N)); Ds.append(D); H = H + sp.kron(1j * D, sp.csr_matrix(G[a]))
-    H = H + sp.kron(sp.diags(np.full(N, mass)), sp.csr_matrix(G[3])); return ((H + H.conj().T) / 2).tocsr(), Ds
 def com(Ds, rng):
     u = rng.normal(size=Ds[0].shape[0]); a = Ds[0] @ (Ds[1] @ u); b = Ds[1] @ (Ds[0] @ u); return float(np.linalg.norm(a - b) / np.linalg.norm(a))
 def dos(H, N, X, C, m, nr=6, deg=2000, rng=None):
