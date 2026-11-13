@@ -53,7 +53,7 @@ def bench():
 def estimate(d):
     """оценка времени расчёта (с) и памяти (МБ) на этом компьютере; плюс время сборки недостающих предметов."""
     if d.get('world') == 'кристалл 1+1': return dict(N=200, box=200.0, run_s=(30.0 if len(d.get('items', [])) < 2 else 60.0) * (5 if any('тяготение' in c['name'] for c in d.get('conditions', [])) else 1), build_s=0.0, missing=[], mem=60.0, ms48=bench())
-    if d.get('world') == 'срез 3+1 из порядка': return dict(N=0, box=0.0, run_s=60.0, build_s=0.0, missing=[], mem=600.0, ms48=bench())
+    if d.get('world') == 'срез 3+1 из порядка': return dict(N=0, box=0.0, run_s=(480.0 if len(d.get('items', [])) >= 2 and any(any(float(v) != 0 for v in (it.get('vel') or [0])) for it in d['items']) else 60.0), build_s=0.0, missing=[], mem=900.0, ms48=bench())
     if _pairs(d) is not None: return dict(N=16, box=8.0, run_s=(300.0 if _light(d) else 90.0 * (1 + 3 * max(1.0, _alpha(d)) * (_alpha(d) > 0))), build_s=0.0, missing=[], mem=200.0, ms48=bench())
     spec = to_spec(d); N = spec['world']['N']; names = [it['name'] for it in d.get('items', [])]
     ne = max(1, sum({'водород': 1, 'электрон': 1, 'позитрон': 1, 'гелий': 2, 'молекула H₂': 2, 'литий': 3}.get(n, 0) for n in names)); nn = len([o for o in spec['objects'] if o['kind'] in ('ядро', 'протон', 'водород')]) + 2 * names.count('молекула H₂')

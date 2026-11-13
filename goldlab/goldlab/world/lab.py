@@ -118,7 +118,7 @@ class Lab31:
             C = v.reshape(M, M); S = Vb @ C @ Vb.T; return (h1 @ C + C @ h2.T + Vb.T @ (U * S) @ Vb).ravel()
         ev = eigsh(LinearOperator((M * M, M * M), matvec=mv, dtype=float), k=k, which='SA', tol=1e-8)[0]; return np.sort(ev) - m1 - m2, M
 
-    def pair_evolve(self, m1, m2, coupling, x1, k1, x2, k2, ts, lamg=0.75, Kmax=1.5, w1=1.6, w2=1.0, U1=None, U2=None):
+    def pair_evolve(self, m1, m2, coupling, x1, k1, x2, k2, ts, lamg=0.75, Kmax=1.5, w1=1.6, w2=1.0, U1=None, U2=None, dens=False, progress=None):
         """две частицы во времени на срезе — одна амплитуда на парах событий: ψ(t) = e^{−iHt}ψ₀, H как в pair_levels (энергии отсчитаны от m₁ + m₂);
         ψ₀ — произведение пакетов, вставленных в места x₁, x₂ с импульсами k₁, k₂ (место и импульс — вставка частицы; места событий — только для чтения).
         Возвращает средние места обеих частиц по времени (T × 2 × 3) и норму в полосе."""
@@ -130,8 +130,10 @@ class Lab31:
         def mv(C): S = Vb @ C @ Vb.T; return h1 @ C + C @ h2.T + Vb.T @ (U * S) @ Vb
         def pk(x0, k0, w): f = Vb.T @ np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * xa @ k0); return f / np.linalg.norm(f)
         C = np.outer(pk(np.asarray(x1, float), np.asarray(k1, float), w1), pk(np.asarray(x2, float), np.asarray(k2, float), w2))
-        R = float(np.abs(np.linalg.eigvalsh(h1)).max() + np.abs(np.linalg.eigvalsh(h2)).max() + np.abs(U).max()) * 1.05; out = []; t = 0.0
+        R = float(np.abs(np.linalg.eigvalsh(h1)).max() + np.abs(np.linalg.eigvalsh(h2)).max() + np.abs(U).max()) * 1.05; out = []; D_ = []; t = 0.0
         for tt in ts:
             if tt > t + 1e-12: C = cheb(mv, R, c_exp(R, tt - t), C); t = tt
             S = Vb @ C @ Vb.T; q = np.abs(S) ** 2; n = q.sum(); out.append(np.stack([q.sum(1) @ xa, q.sum(0) @ xa]) / n)
-        return np.array(out)
+            if dens: D_.append((q.sum(1) / n, q.sum(0) / n))
+            if progress and progress(len(out) / len(ts)) is False: break
+        return (np.array(out), D_) if dens else np.array(out)

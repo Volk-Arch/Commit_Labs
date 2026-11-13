@@ -102,8 +102,22 @@ def run31(d, progress=None):
         its = d['items'][:2]; P2 = [Particle(it['name'], anti=bool(it.get('anti'))) for it in its]; q1, q2 = P2[0].charge, P2[1].charge
         nuc = [k for k in c if k.startswith('поле ядра')]; an = c[nuc[0]] if nuc else 0.0; a = c.get('связь двух частиц (счёт)', 0.6)
         Un = [L.field(-q * an, 0.75, 'σ̂') if nuc else None for q in (q1, q2)]                 # ядро (заряд +) притягивает отрицательные, отталкивает положительные
+        nm = lambda p_: ('анти-' if p_.anti else '') + p_.sort
+        what = ('%s и %s%s: заряды %+g и %+g из битов — %s' % (nm(P2[0]), nm(P2[1]), ' в поле ядра' if nuc else '', q1, q2, 'притягиваются' if q1 * q2 < 0 else ('отталкиваются' if q1 * q2 > 0 else 'не видят друг друга')))
+        if any(any(float(v) != 0 for v in (it.get('vel') or [0])) for it in its):        # две частицы во времени (одна амплитуда на парах событий, ~5–10 мин)
+            ts = np.linspace(0, {'короткое': 8.0, 'среднее': 16.0, 'длинное': 24.0}[d.get('duration', 'короткое')], 13)
+            P_ = [np.array([float(x) for x in (it.get('pos') or [0, 0, 0])][:3]) for it in its]; K_ = [np.array([float(x) for x in (it.get('vel') or [0, 0, 0])][:3]) for it in its]
+            cen, Dn = L.pair_evolve(m, m, -q1 * q2 * a, P_[0], K_[0], P_[1], K_[1], ts, w2=1.6, U1=Un[0], U2=Un[1], dens=True, progress=progress)
+            xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; ng = 32; idx = np.clip(((xa[:, [0, 2]] + L.R) / (2 * L.R) * ng).astype(int), 0, ng - 1); F = []
+            for d1, d2 in Dn:
+                g_ = np.zeros((ng, ng)); np.add.at(g_, (idx[:, 0], idx[:, 1]), d1 + d2); F.append(g_)
+            F = np.array(F); F = np.round(255 * np.sqrt(F / max(F.max(), 1e-30))).astype(np.uint8); tm = [float(t) for t in ts[:len(F)]]
+            sep = [float(np.linalg.norm(c_[0] - c_[1])) for c_ in cen]
+            return dict(name='срез 3+1: две частицы во времени', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[] for _ in tm],
+                        series={'расстояние между центрами': sep, 'x первой': [float(c_[0][0]) for c_ in cen], 'x второй': [float(c_[1][0]) for c_ in cen]},
+                        about=describe31(d)[:1] + ['Две вставленные частицы во времени: ' + what + '; одна амплитуда на парах событий среза, связь α = %g на расстоянии из порядка%s.' % (a, (', ядро %g' % an) if nuc else ''),
+                               'Кадр — обе частицы на срезе (вид сверху).'], note='срез, вид сверху; время → кадр')
         ev, M = L.pair_levels(m, m, -q1 * q2 * a, 0.75, 1.5, 4, Un[0], Un[1])
-        what = ('%s и %s%s: заряды %+g и %+g из битов — %s' % (P2[0], P2[1], ' в поле ядра' if nuc else '', q1, q2, 'притягиваются' if q1 * q2 < 0 else ('отталкиваются' if q1 * q2 > 0 else 'не видят друг друга')))
         return dict(name='срез 3+1: две частицы', N=1, a0=None, t=[0], tm=list(range(len(ev))), frames=_b64(np.zeros((1, 1, 1), np.uint8)), shape=[1, 1, 1], nuclei=[[]],
                     series={'уровни пары − 2m': [float(e) for e in ev]}, about=describe31(d)[:1] + ['Две вставленные частицы (масса на срезе 1), одна амплитуда на парах событий среза: ' + what + '; поле — установившаяся часть счёта на расстоянии из порядка, α = %g%s; мод %d.' % (a, (', ядро %g' % an) if nuc else '', M),
                     'Уровни пары − 2m: ' + ' '.join('%.4f' % e for e in ev) + '.'])

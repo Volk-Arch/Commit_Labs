@@ -230,7 +230,7 @@ function drawItemsOrd(){const one=ST.world==='кристалл 1+1';$('items').i
 function drawCatalog(){const ord=ORD();$('gridbox').hidden=ord;$('worldh').hidden=!ord;$('instr').closest('.card').hidden=ord;
   $('worldh').textContent=(META.worlds.find(w=>w.name===ST.world)||{}).what||'';
   $('puth').textContent=!ord?'Каждая частица — из битов события (заряд считается из битов). Атомы собраны по правилам мира один раз. Положение — в радиусах атома a₀, скорость — в атомных единицах.':
-    ST.world==='кристалл 1+1'?'Сорт — из битов события: заряд и цвет считаются из битов, масса — с кристалла (отношения масс сохраняются, тяжёлому — щель сетки 0.2). Одна или две частицы.':'Одна частица — ядро в центре среза и пробная частица (уровни или пакет во времени); две частицы — частица и античастица на срезе, связанные счётом (уровни пары).';
+    ST.world==='кристалл 1+1'?'Сорт — из битов события: заряд и цвет считаются из битов, масса — с кристалла (отношения масс сохраняются, тяжёлому — щель сетки 0.2). Одна или две частицы.':'Одна частица — ядро в центре среза и пробная частица (уровни или пакет во времени); две частицы — видят друг друга счётом (знак — из зарядов битов): импульсы нулевые — уровни пары, иначе — обе во времени (~5–10 мин).';
   if(!ord){const groups={};META.catalog.forEach(c=>(groups[c.group]=groups[c.group]||[]).push(c));
     $('catalog').innerHTML=Object.entries(groups).map(([g,a])=>a.map(c=>`<button class="opt" data-n="${c.name}" title="${c.what}"><b>${c.name}</b><span>заряд ${c.Q}${c.group==='атомы'?' · атом':''}</span></button>`).join('')).join('');
     $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const k=ST.items.length;ST.items.push({name:b.dataset.n,pos:[k?4*k:0,0,0],vel:[0,0,0]});changed();});}
