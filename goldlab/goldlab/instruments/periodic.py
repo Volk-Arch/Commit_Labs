@@ -57,7 +57,7 @@ def build(T0=None):
         Xv = v.reshape(NT, dt); return (sum(Ah[mu] @ Xv @ GTt[mu] for mu in range(DT)) + Ed[:, None] * Xv).ravel()
     FD = np.complex64 if os.environ.get('FP32') else complex; GTt = [g_.astype(FD) for g_ in GTt]
     op = sla.LinearOperator((N, N), matvec=lambda v: Hmv(Hmv(v.astype(FD))), dtype=FD)
-    w, V = sla.eigsh(op, k=NE, which='SA', ncv=int(os.environ.get('NCV', max(4 * NE, 80))), tol=(1e-5 if os.environ.get('FP32') else 1e-10), maxiter=100000); V = V.astype(complex); o = np.argsort(w); E = np.sqrt(np.clip(w[o], 0, None)); V = V[:, o]
+    w, V = sla.eigsh(op, k=NE, which='SA', ncv=int(os.environ.get('NCV', max(4 * NE, 80))), tol=(1e-5 if os.environ.get('FP32') else 1e-10), maxiter=100000); V = V.astype(complex); o = np.argsort(w); E = np.sqrt(np.clip(w[o], 0, None)); V = V[:, o]; V = np.linalg.qr(V)[0]   # ARPACK в вырожденном нуле отдаёт неортогональные векторы (§488) — ортонормировка по порядку |E| сохраняет каждое собственное подпространство
     print('низшие |E|: %s   %.0f с' % (' '.join('%.4f' % x for x in E), time.time() - T0), flush=True)
     def Umat(eps):
         for rr in range(7):
