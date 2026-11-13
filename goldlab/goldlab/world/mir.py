@@ -27,10 +27,11 @@ def evolve(psi, e, W, t):
     """одна частица: ψ(t) = e^{−iHt} ψ."""
     return W @ (np.exp(-1j * e * t) * (W.conj().T @ psi))
 
-def pair_step(psi, e, W, V, dt=1.0):
-    """две частицы, шаг dt: ½ поля, обе по своему оператору, ½ поля. ψ — матрица [место⊗спин частицы 1, место⊗спин частицы 2]."""
-    h = np.exp(-0.5j * V * dt); psi = h * psi; a = W.conj().T @ psi @ W.conj(); a *= np.exp(-1j * (e[:, None] + e[None, :]) * dt)
-    return h * (W @ a @ W.T)
+def pair_step(psi, e, W, V, dt=1.0, e2=None, W2=None):
+    """две частицы, шаг dt: ½ поля, каждая по своему оператору (у второй свой, если сорт другой), ½ поля. ψ — матрица [место⊗спин частицы 1, место⊗спин частицы 2]."""
+    e2, W2 = (e, W) if e2 is None else (e2, W2)
+    h = np.exp(-0.5j * V * dt); psi = h * psi; a = W.conj().T @ psi @ W2.conj(); a *= np.exp(-1j * (e[:, None] + e2[None, :]) * dt)
+    return h * (W @ a @ W2.T)
 
 def coulomb(x, q1, q2, g):
     """энергия пары зарядов в 1+1 по счёту: −½·g·q₁q₂·|x₁ − x₂| (одноимённые расталкиваются, разноимённые стянуты нитью); на (место⊗спин)²."""

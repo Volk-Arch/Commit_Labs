@@ -15,11 +15,12 @@ def kg_levels_linear(F, m=1.0, parity='odd', Emax=2.6, n=1500):
     Es = np.linspace(m + 1e-4, Emax, n); v = [tail(e) for e in Es]
     return [float(brentq(tail, Es[i], Es[i + 1])) for i in range(len(Es) - 1) if np.sign(v[i]) != np.sign(v[i + 1])]
 
-def pair_on_string(g, m, n=6, N=2048, box=400.0):
-    """две частицы массы m на нити σ|r| в непрерывном пространстве, H = 2√(p² + m²) + σ|r|, σ = g/2.
+def pair_on_string(g, m, n=6, N=2048, box=400.0, m2=None):
+    """две частицы масс m и m2 (по умолчанию равных) на нити σ|r| в непрерывном пространстве, H = √(p² + m²) + √(p² + m2²) + σ|r|, σ = g/2.
     Уровни по очереди: чётный, нечётный, … (начальное состояние без сдвига будит только чётные)."""
     r = (np.arange(N) - N // 2) * box / N; k = 2 * np.pi * np.fft.fftfreq(N, box / N); F = np.fft.fft(np.eye(N), axis=0)
-    H = np.fft.ifft(2 * np.sqrt(k ** 2 + m * m)[:, None] * F, axis=0).real + np.diag(0.5 * g * np.abs(r)); return np.linalg.eigvalsh((H + H.T) / 2)[:n]
+    m2 = m if m2 is None else m2
+    H = np.fft.ifft((np.sqrt(k ** 2 + m * m) + np.sqrt(k ** 2 + m2 * m2))[:, None] * F, axis=0).real + np.diag(0.5 * g * np.abs(r)); return np.linalg.eigvalsh((H + H.T) / 2)[:n]
 
 def one_on_string(g, m, n=3, N=2048, box=400.0):
     """одна частица массы m у неподвижного заряда на нити σ|x|, H = √(p² + m²) + σ|x|, σ = g/2 (непрерывно, только сверка)."""

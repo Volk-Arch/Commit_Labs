@@ -859,24 +859,27 @@ def exp_mir_31(p, region=None):
 
 @experiment(id='scene_collide', block='Лаборатория: мир из 50 строк', title='Сцена: столкновение двух частиц на кристалле — одна амплитуда на парах мест, поле — счёт событий другой (½·g·|r|)',
     what='Две частицы выше щели летят навстречу по цепочке из ядра (точное τ, 200 событий); оператор порядка, масса β·θ на глубоких событиях; одноимённые — два фермиона (антисимметрия, расталкиваются), разноимённые — частица и античастица (стянуты нитью). Без среднего поля.',
-    params=[P('g', 'Заряд g', 0.02, 0.0, 0.06, 0.005), P('like', 'Заряды', 'одноимённые', choices=['одноимённые', 'разноимённые']), P('k0', 'Импульс k₀', 0.3, 0.1, 0.5, 0.05)],
-    presets={'отталкивание': {'like': 'одноимённые', 'g': 0.02}, 'нить': {'like': 'разноимённые', 'g': 0.02}, 'свободно': {'g': 0.0}}, ref='track31-doc §464, §466', cost='~20 с')
+    params=[P('g', 'Заряд g', 0.02, 0.0, 0.06, 0.005), P('like', 'Заряды', 'одноимённые', choices=['одноимённые', 'разноимённые']), P('k0', 'Импульс k₀', 0.3, 0.1, 0.5, 0.05), P('sorts', 'Сорта (массы с кристалла)', 'одинаковые, θ = 0.2', choices=['одинаковые, θ = 0.2', 'τ и μ', 'b и τ', 'b и c', 'τ и τ'])],
+    presets={'отталкивание': {'like': 'одноимённые', 'g': 0.02}, 'нить': {'like': 'разноимённые', 'g': 0.02}, 'свободно': {'g': 0.0}, 'τ и μ̄ на нити': {'like': 'разноимённые', 'g': 0.02, 'sorts': 'τ и μ'}}, ref='track31-doc §464, §466, §481', cost='~20 с')
 def exp_scene_collide(p, region=None):
     from goldlab.experiments import scenes as Sc
-    like = p['like'] == 'одноимённые'; t, d = Sc.collide(g=p['g'], like=like, k0=p['k0']); t0, d0 = Sc.collide(g=0.0, like=like, k0=p['k0'])
-    m = Sc.world()[3]
+    like = p['like'] == 'одноимённые'; srt = None if p['sorts'].startswith('одинаковые') else tuple(p['sorts'].split(' и '))
+    t, d = Sc.collide(g=p['g'], like=like, k0=p['k0'], sorts=srt); t0, d0 = Sc.collide(g=0.0, like=like, k0=p['k0'], sorts=srt)
+    m = Sc.world()[3] if srt is None else Sc.species(list(dict.fromkeys(srt)))[srt[1]][0]
     return {'numbers': [num('dmin', 'ближе всего (среднее расстояние)', float(d.min()), None, None, fmt='{:.1f}'), num('dmin0', 'ближе всего без поля', float(d0.min()), None, None, fmt='{:.1f}'),
-                        num('dend', 'расстояние в конце', float(d[-1]), None, None, fmt='{:.1f}'), num('m', 'щель m (масса)', m, None, None)],
+                        num('dend', 'расстояние в конце', float(d[-1]), None, None, fmt='{:.1f}'), num('m', 'щель второй частицы (масса)', m, None, None)],
             'series': [{'title': 'Расстояние между частицами', 'xlabel': 'шаг', 'lines': [{'name': 'g = %.3f' % p['g'], 'x': t.tolist(), 'y': d.tolist()}, {'name': 'без поля', 'x': t0.tolist(), 'y': d0.tolist()}]}],
             'notes': ['Поле в 1+1 своих волн не имеет, поэтому счёт событий другой частицы сводится к ½·g·|r| точно.', 'Движок — оператор порядка на цепочке из ядра (world/mir.py), не прогулка с монетой.']}
 
 @experiment(id='scene_bound', block='Лаборатория: мир из 50 строк', title='Сцена: связанная пара — частица и античастица на нити; уровни из шага мира против двух релятивистских частиц на нити σ|r| (готовая физика)',
     what='Пара выше щели без общего движения; спектр автокорреляции ⟨ψ₀|ψ(t)⟩ за 2048 шагов. Сверка — H = 2√(p² + m²) + σ|r| в непрерывном пространстве при той же щели m.',
-    params=[P('g', 'Заряд g', 0.01, 0.005, 0.03, 0.005)], presets={'как в документе': {'g': 0.01}}, ref='track31-doc §464, §466', cost='~3 мин')
+    params=[P('g', 'Заряд g', 0.01, 0.005, 0.03, 0.005), P('sorts', 'Сорта: частица и античастица (массы с кристалла)', 'одинаковые, θ = 0.2', choices=['одинаковые, θ = 0.2', 'b и τ', 'b и c', 'τ и τ'])],
+    presets={'как в документе': {'g': 0.01}, 'b и τ̄': {'g': 0.01, 'sorts': 'b и τ'}, 'b и c̄': {'g': 0.01, 'sorts': 'b и c'}}, ref='track31-doc §464, §466, §481', cost='~3 мин')
 def exp_scene_bound(p, region=None):
     from goldlab.experiments import scenes as Sc
-    om, S0, m = Sc.bound(g=p['g'], r0=0, steps=2048); _, S1, _ = Sc.bound(g=p['g'], r0=3, steps=2048); ref = Sc.reference(p['g'], m)
-    got = sorted(set(np.round(Sc.peaks(om, S0, 1.8 * m)[:6] + Sc.peaks(om, S1, 1.8 * m)[:6], 4)))
+    srt = None if p['sorts'].startswith('одинаковые') else tuple(p['sorts'].split(' и '))
+    om, S0, m, m2 = Sc.bound(g=p['g'], r0=0, steps=2048, sorts=srt); _, S1, _, _ = Sc.bound(g=p['g'], r0=3, steps=2048, sorts=srt); ref = Sc.reference(p['g'], m, m2=m2)
+    got = sorted(set(np.round(Sc.peaks(om, S0, 0.9 * (m + m2))[:6] + Sc.peaks(om, S1, 0.9 * (m + m2))[:6], 4)))
     nums = []
     for i, e in enumerate(ref[:6]):
         near = min(got, key=lambda z: abs(z - e)) if got else np.nan; nums.append(num('E%d' % i, 'уровень %d (непрерывный %.4f)' % (i + 1, e), near, e, 0.02, rel=True))

@@ -18,18 +18,25 @@ def pair(f1, f2, fermions=False):
     if fermions: psi = psi - psi.T
     return psi / np.linalg.norm(psi)
 
-def run(psi, e, W, V, steps, probe=None):
+def run(psi, e, W, V, steps, probe=None, e2=None, W2=None):
     out = []
     for t in range(steps):
         if probe is not None: out.append(probe(psi))
-        psi = mir.pair_step(psi, e, W, V)
+        psi = mir.pair_step(psi, e, W, V, e2=e2, W2=W2)
     return psi, out
 
-def collide(g=0.02, k0=0.3, gap=60, steps=100, like=True, theta=0.2):
-    """столкновение: навстречу; одноимённые — два фермиона (антисимметрия), разноимённые — частица и античастица. Возвращает t, среднее расстояние."""
-    x, e, W, m = world(theta); c = x.mean(); f1 = particle(x, e, W, c - gap / 2, +k0); f2 = particle(x, e, W, c + gap / 2, -k0)
+def two(sorts, theta, top=0.3):
+    """миры двух частиц: сорта с отношением масс кристалла (instruments.masses) или один условный угол θ."""
+    if sorts is None: w = world(theta); return w, w
+    sp = species(list(dict.fromkeys(sorts)), top); return world(sp[sorts[0]][1]), world(sp[sorts[1]][1])
+
+def collide(g=0.02, k0=0.3, gap=60, steps=100, like=True, theta=0.2, sorts=None):
+    """столкновение: навстречу; одноимённые — два фермиона (антисимметрия, если сорт один), разноимённые — частица и античастица.
+    sorts = (сорт₁, сорт₂) — частицы с отношением масс кристалла. Возвращает t, среднее расстояние."""
+    (x, e, W, m), (_, e2, W2, m2) = two(sorts, theta); c = x.mean(); f1 = particle(x, e, W, c - gap / 2, +k0); f2 = particle(x, e2, W2, c + gap / 2, -k0)
+    same = sorts is None or sorts[0] == sorts[1]
     V = mir.coulomb(x, -1, -1 if like else +1, g); R = np.abs(np.kron(x, [1, 1])[:, None] - np.kron(x, [1, 1])[None, :])
-    _, d = run(pair(f1, f2, fermions=like), e, W, V, steps + 1, lambda p: float((np.abs(p) ** 2 * R).sum()))
+    _, d = run(pair(f1, f2, fermions=like and same), e, W, V, steps + 1, lambda p: float((np.abs(p) ** 2 * R).sum()), e2, W2)
     return np.arange(steps + 1), np.array(d)
 
 def spectrum(C, top=np.pi, npts=6001):
@@ -39,12 +46,14 @@ def spectrum(C, top=np.pi, npts=6001):
 def peaks(om, S, lo, thr=0.05):
     return [om[i] for i in range(1, len(om) - 1) if S[i] > S[i - 1] and S[i] > S[i + 1] and S[i] > thr and om[i] > lo]
 
-def bound(g=0.01, steps=4096, r0=0.0, w=3.0, theta=0.2):
-    """связанная пара (частица и античастица на нити): обе выше щели, близко, без общего движения; спектр ⟨ψ₀|ψ(t)⟩ — уровни пары (с 2m)."""
-    x, e, W, m = world(theta); V = mir.coulomb(x, -1, +1, g); P = W[:, e > 0] @ W[:, e > 0].conj().T
+def bound(g=0.01, steps=4096, r0=0.0, w=3.0, theta=0.2, sorts=None):
+    """связанная пара (частица и античастица на нити): обе выше щели, близко, без общего движения; спектр ⟨ψ₀|ψ(t)⟩ — уровни пары (с m₁ + m₂).
+    sorts = (сорт₁, сорт₂) — частица и античастица разных сортов с отношением масс кристалла. Возвращает (ω, спектр, m₁, m₂)."""
+    (x, e, W, m), (_, e2, W2, m2) = two(sorts, theta); V = mir.coulomb(x, -1, +1, g)
+    P = W[:, e > 0] @ W[:, e > 0].conj().T; P2 = W2[:, e2 > 0] @ W2[:, e2 > 0].conj().T
     M = np.kron(np.exp(-(x[None, :] - x[:, None] - r0) ** 2 / (2 * w * w)) * np.exp(-((x[:, None] + x[None, :]) / 2 - x.mean()) ** 2 / (2 * 40.0 ** 2)), [[1, 0], [0, 0]])
-    psi0 = P @ M @ P.T; psi0 /= np.linalg.norm(psi0); _, C = run(psi0, e, W, V, steps, lambda p: np.vdot(psi0, p))
-    om, S = spectrum(C); return om, S, m
+    psi0 = P @ M @ P2.T; psi0 /= np.linalg.norm(psi0); _, C = run(psi0, e, W, V, steps, lambda p: np.vdot(psi0, p), e2, W2)
+    om, S = spectrum(C); return om, S, m, m2
 
 def breaking(g=0.01, D=60, steps=2048, theta=0.2):
     """разрыв струны целой парой: заряды +1 и −1 неподвижны на расстоянии D; из моря может выйти одна пара (электрон и позитрон, одна амплитуда).
