@@ -2162,7 +2162,7 @@ def exp_constructor(p, region=None):
     sep = g['series']['расстояние между частицами']; T = np.arange(len(sep)); acc = 2 * np.polyfit(T, sep, 2)[0]
     pr = OW.run11(dict(world='кристалл 1+1', items=[], conditions=[dict(name='поле E: рождение пар вершиной (без частиц)', F=0.0174)], duration='среднее'))
     at = OW.run31(dict(world='срез 3+1 из порядка', items=[dict(name='e')], conditions=[dict(name='поле ядра (счёт по его цепочке)', F=0.8)]))
-    he = OW.run31(dict(world='срез 3+1 из порядка', items=[dict(name='e'), dict(name='e')], conditions=[dict(name='поле ядра (закон 1/r на расстоянии из порядка)', F=0.4)]))
+    he = OW.run31(dict(world='срез 3+1 из порядка', items=[dict(name='e'), dict(name='e')], conditions=[dict(name='поле ядра (закон 1/r на расстоянии из порядка)', F=0.8), dict(name='связь двух частиц (счёт)', F=0.4)]))
     import re
     sch = float(re.search(r'Швингер за то же время ≈ ([0-9.]+)', ' '.join(pr['about'])).group(1))
     return {'numbers': [num('fall', '1+1: две массы — относительное ускорение (< 0: падают друг на друга)', float(acc), None, None, fmt='{:.2e}'),
