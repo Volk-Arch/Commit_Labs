@@ -4,7 +4,7 @@
   2. Калибровочные связи, две петли: СМ от M_Z (A0), цепочки лево-правая и Пати — Салама с условиями на шаге (chain_lr, chain_ps, meet_lr, meet_ps) и цепочка
      Пати — Салама с самосогласованным масштабом Калуцы — Клейна M = M_P/(2√α₄⁻¹) (ps_chain; составы полей ломки PS_FIELDS, PS_SETS — §113).
   3. Юкавы трёх поколений, одна петля, диагонально (yukawa_masses — m(μ) = y(μ)·v/√2, §299).
-  4. Топ и самодействие λ, две петли (ведущие члены), входы при μ = m_t и переводы λ ↔ M_h, y_t ↔ M_t — Buttazzo и др. 2013 (mh_for, mh_pole, lam_zero_scale; §471).
+  4. Топ и самодействие λ: полные две петли и ведущие три (NNLO), входы при μ = M_t — подгонки Buttazzo и др. 2013 (beta_sm, run_sm, lam_at, mh_pole, lam_zero_scale; §471, §506).
   5. Топ на одной петле в одношаговых калибровочных связях (yt_down) и две оценки масштаба слабой ломки от обрезки Λ (weak_scale; §444).
   6. Оператор Вайнберга от M_R до M_Z (weinberg_ratio; §483).
   7. Опытная таблица бегущих юкав СМ (две петли, M_Z … 10¹⁶ ГэВ — Antusch, Maurer 2013): lg, T, err, Y, Yx, vMZ, mMZ."""
@@ -171,39 +171,55 @@ def yukawa_masses(mu):
     y = solve_ivp(_rhs_yuk, (0, np.log(mu / MZ)), y0, rtol=1e-10, atol=1e-14).y[:, -1]
     return dict(zip(UQ + DQ + EL, y[3:] * V_EW / np.sqrt(2)))
 
-# ---------- 4. топ и λ, две петли ----------
-_K = 1 / (16 * np.pi ** 2); MT_REF = 172.57
-_G0_MT = [np.sqrt(5 / 3) * 0.35830, 0.64779, 1.1666]                                     # g₁ (GUT), g₂, g₃ в MS-bar при μ = m_t (Buttazzo 2013, M_t = 173.1)
-def beta_tl(t, y, two):
-    g1, g2, g3, yt, l = y; K = _K                                                       # V = λ|H|⁴, m_H² = 2λv²
-    b = [41 / 10 * g1 ** 3, -19 / 6 * g2 ** 3, -7 * g3 ** 3, yt * (9 / 2 * yt ** 2 - 8 * g3 ** 2 - 9 / 4 * g2 ** 2 - 17 / 20 * g1 ** 2),
-         24 * l ** 2 - 6 * yt ** 4 + 12 * l * yt ** 2 - 3 * l * (3 * g2 ** 2 + 3 / 5 * g1 ** 2) + 3 / 8 * (2 * g2 ** 4 + (g2 ** 2 + 3 / 5 * g1 ** 2) ** 2)]
-    b = [K * v for v in b]
-    if two:
-        b[0] += K * K * g1 ** 3 * (199 / 50 * g1 ** 2 + 27 / 10 * g2 ** 2 + 44 / 5 * g3 ** 2 - 17 / 10 * yt ** 2)
-        b[1] += K * K * g2 ** 3 * (9 / 10 * g1 ** 2 + 35 / 6 * g2 ** 2 + 12 * g3 ** 2 - 3 / 2 * yt ** 2)
-        b[2] += K * K * g3 ** 3 * (11 / 10 * g1 ** 2 + 9 / 2 * g2 ** 2 - 26 * g3 ** 2 - 2 * yt ** 2)
-        b[3] += K * K * yt * (-12 * yt ** 4 + yt ** 2 * (36 * g3 ** 2 + 225 / 16 * g2 ** 2 + 131 / 80 * g1 ** 2 - 12 * l) + 6 * l ** 2 - 108 * g3 ** 4 + 9 * g2 ** 2 * g3 ** 2
-                              + 19 / 15 * g1 ** 2 * g3 ** 2 - 23 / 4 * g2 ** 4 - 9 / 20 * g1 ** 2 * g2 ** 2 + 1187 / 600 * g1 ** 4)
-        b[4] += K * K * (-312 * l ** 3 - 144 * l ** 2 * yt ** 2 - 3 * l * yt ** 4 + 30 * yt ** 6 - 32 * g3 ** 2 * yt ** 4 + 80 * g3 ** 2 * l * yt ** 2)
-    return b
-def run_tl(lam_mt, yt0, mu1, two=True):
-    return solve_ivp(beta_tl, [np.log(MT_REF), np.log(mu1)], _G0_MT + [yt0, lam_mt], args=(two,), rtol=1e-9, atol=1e-12, dense_output=True)
-def lam_zero_scale(lam_mt, yt0, two=True):
-    s = run_tl(lam_mt, yt0, 1e19, two); ts = np.linspace(np.log(MT_REF), np.log(1e19), 4000); l = s.sol(ts)[4]
-    i = np.where(l < 0)[0]; return np.exp(ts[i[0]]) if len(i) else None
-def _lam_for(L, yt0, two):
-    lo, hi = 0.02, 0.3
-    for _ in range(60):
-        m = (lo + hi) / 2; s = run_tl(m, yt0, L, two); lo, hi = (m, hi) if s.y[4][-1] < 0 else (lo, m)
-    return m
-def mh_for(L, yt0=0.93690, two=True):
-    """M_h (без перевода в полюсную), если λ(Λ = L) = 0."""
-    return np.sqrt(2 * _lam_for(L, yt0, two)) * V_EW
-def mh_pole(L, Mt=MT_REF, two=True):
-    """полюсная M_h при λ(L) = 0 и полюсной M_t (переводы — Buttazzo 2013, NNLO)."""
-    yt0 = 0.93690 + 0.00556 * (Mt - 173.10) - 0.00042 * (0.1180 - 0.1184) / 0.0007; m = _lam_for(L, yt0, two)
-    return 125.15 + (m - 0.12604 + 0.00004 * (Mt - 173.10)) / 0.00206
+# ---------- 4. топ и λ: полные две петли и ведущие три (NNLO, Buttazzo и др. 2013) ----------
+# V = λ|H|⁴, m_h² = 2λv². Переменные: g′ (= g_Y), g, g_s, y_t, λ. Две петли — полностью (Machacek — Vaughn; запись arXiv:1210.3624, прил.),
+# три петли — члены с g_s, y_t, λ и чисто калибровочная g_s (Chetyrkin — Zoller 2012; числа — Buttazzo 2013, прил. B). Входы при μ = M_t — подгонки Buttazzo 2013
+# (опорные M_t = 173.34, α_s = 0.1184, M_W = 80.384); прежняя версия брала опору 173.10 и неполные две петли (§471 → §506).
+_K = 1 / (16 * np.pi ** 2); MT_REF = 172.57; AS_REF = 0.1180; MW_REF = 80.369
+def inputs_mt(Mh=125.20, Mt=MT_REF, a_s=AS_REF, Mw=MW_REF):
+    """MS-bar g_Y, g, g_s, y_t, λ при μ = M_t (Buttazzo 2013, ур. 55–60)."""
+    dt, da, dw = Mt - 173.34, (a_s - 0.1184) / 0.0007, (Mw - 80.384) / 0.014
+    return [0.35830 + 0.00011 * dt - 0.00020 * dw, 0.64779 + 0.00004 * dt + 0.00011 * dw, 1.1666 + 0.00314 * da - 0.00046 * dt,
+            0.93690 + 0.00556 * dt - 0.00042 * da, 0.12604 + 0.00206 * (Mh - 125.15) - 0.00004 * dt]
+def beta_sm(t, y, loops=3):
+    gp, g, gs, yt, l = y; K = _K; gp2, g2, gs2, yt2 = gp * gp, g * g, gs * gs, yt * yt
+    bgp = K * 41 / 6 * gp ** 3; bg = -K * 19 / 6 * g ** 3; bgs = -K * 7 * gs ** 3
+    byt = K * yt * (9 / 2 * yt2 - 8 * gs2 - 9 / 4 * g2 - 17 / 12 * gp2)
+    bl = K * (24 * l * l - 6 * yt2 ** 2 + 3 / 8 * (2 * g2 * g2 + (g2 + gp2) ** 2) + l * (12 * yt2 - 9 * g2 - 3 * gp2))
+    if loops >= 2:
+        K2 = K * K
+        bgp += K2 * gp ** 3 * (199 / 18 * gp2 + 9 / 2 * g2 + 44 / 3 * gs2 - 17 / 6 * yt2)
+        bg += K2 * g ** 3 * (3 / 2 * gp2 + 35 / 6 * g2 + 12 * gs2 - 3 / 2 * yt2)
+        bgs += K2 * gs ** 3 * (11 / 6 * gp2 + 9 / 2 * g2 - 26 * gs2 - 2 * yt2)
+        byt += K2 * yt * (-23 / 4 * g2 * g2 - 3 / 4 * g2 * gp2 + 1187 / 216 * gp2 * gp2 + 9 * g2 * gs2 + 19 / 9 * gp2 * gs2 - 108 * gs2 * gs2
+                          + (225 / 16 * g2 + 131 / 16 * gp2 + 36 * gs2) * yt2 + 6 * (-2 * yt2 * yt2 - 2 * yt2 * l + l * l))
+        bl += K2 * (1 / 48 * (915 * g2 ** 3 - 289 * g2 * g2 * gp2 - 559 * g2 * gp2 * gp2 - 379 * gp2 ** 3) + 30 * yt2 ** 3 - yt2 * yt2 * (8 / 3 * gp2 + 32 * gs2 + 3 * l)
+                    + l * (-73 / 8 * g2 * g2 + 39 / 4 * g2 * gp2 + 629 / 24 * gp2 * gp2 + 108 * g2 * l + 36 * gp2 * l - 312 * l * l)
+                    + yt2 * (-9 / 4 * g2 * g2 + 21 / 2 * g2 * gp2 - 19 / 4 * gp2 * gp2 + l * (45 / 2 * g2 + 85 / 6 * gp2 + 80 * gs2 - 144 * l)))
+    if loops >= 3:
+        K3 = K ** 3
+        bgs += K3 * gs ** 3 * (65 / 2 * gs2 * gs2 + yt2 * (15 * yt2 - 40 * gs2))
+        byt += K3 * yt * (-619.35 * gs2 ** 3 + 363.764 * gs2 * gs2 * yt2 - 157 * gs2 * yt2 * yt2 + 58.6028 * yt2 ** 3 + 198 * l * yt2 * yt2 + 16 * gs2 * l * yt2 + 15 / 4 * l * l * yt2 - 36 * l ** 3)
+        bl += K3 * (6011.35 * l ** 4 + 873 * l ** 3 * yt2 + l * l * yt2 * (1768.26 * yt2 + 160.77 * gs2) + l * yt2 * yt2 * (-223.382 * yt2 - 662.866 * gs2)
+                    + yt2 ** 3 * (-243.149 * yt2 + 250.494 * gs2) - 50.201 * gs2 * gs2 * yt2 * yt2)
+    return [bgp, bg, bgs, byt, bl]
+def run_sm(y0, mu0, mu1, loops=3):
+    return solve_ivp(beta_sm, [np.log(mu0), np.log(mu1)], y0, args=(loops,), rtol=1e-10, atol=1e-13, dense_output=True)
+def lam_at(L, Mh=125.20, Mt=MT_REF, a_s=AS_REF, loops=3):
+    """λ(μ = L) при полюсных M_h, M_t."""
+    return run_sm(inputs_mt(Mh, Mt, a_s), Mt, L, loops).y[4][-1]
+def lam_zero_scale(Mh=125.20, Mt=MT_REF, a_s=AS_REF, loops=3):
+    """масштаб, где λ впервые проходит через ноль (ГэВ) или None."""
+    s = run_sm(inputs_mt(Mh, Mt, a_s), Mt, 1e19, loops); ts = np.linspace(np.log(Mt), np.log(1e19), 6000); l = s.sol(ts)[4]
+    i = np.where(l < 0)[0]; return float(np.exp(ts[i[0]])) if len(i) else None
+def mh_pole(L, Mt=MT_REF, a_s=AS_REF, loops=3):
+    """полюсная M_h, при которой λ(L) = 0 (входы и переводы — Buttazzo 2013, NNLO)."""
+    from scipy.optimize import brentq
+    return brentq(lambda Mh: lam_at(L, Mh, Mt, a_s, loops), 100.0, 160.0, xtol=1e-4)
+def mh_for(L, loops=2):
+    """то же без перевода в полюсную: m_h = √(2λ(M_t))·v при λ(L) = 0 (для сравнения с прежней записью)."""
+    from scipy.optimize import brentq
+    Mh = mh_pole(L, loops=loops); return float(np.sqrt(2 * inputs_mt(Mh)[4]) * V_EW)
 
 # ---------- 5. топ на одной петле и масштаб слабой ломки ----------
 _g0_ew = np.array([np.sqrt(4 * np.pi / 127.95 / (1 - s2)), np.sqrt(4 * np.pi / 127.95 / s2), np.sqrt(4 * np.pi * 0.1180)]); _B_ew = np.array([41 / 6, -19 / 6, -7.0])
