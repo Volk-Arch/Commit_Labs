@@ -1819,6 +1819,7 @@ HAND = {
     'ckmphase_31': ['вид правила фазы (перебор четырёх и правил «только от уровня»)'],
     'ewscale_31': ['оценки готовой физики (Пейджелс — Стокар, бег y_t), массы фермионов'],
     'lambdaunit_31': ['связь frozen-doc и дрожь ν'],
+    'bivector_31': ['элементарный поворот на событии — один бивектор (определение)'],
     'edgemol_31': ['молекула — определение Доу — Соркина, как для единицы (§468)', 'высоты T и глубина слоя D — условия счёта'],
     'lambdaedge_31': ['ΔV·ΔΛ ≳ 4πℓ_P² с ½ — из alpha-doc', 'плотность молекул n — Риндлер (§468), перенесена на кромку прошлого конуса', 'космология ΛCDM Planck 2018 (готовая физика)'],
     'jitter_31': ['ничего: правило мира, ромб и сдвиги окна'],
@@ -1913,6 +1914,22 @@ def exp_vacuum31(p, region=None):
         nums.append(num('r1', 'то же при σ ≈ 1.2 — превышение конечного ромба (журнал 1.65; посев 1.50)', float(rows[3][3]), 1.65, 0.2, fmt='{:.3f}'))
     ser = [{'title': 'Re W вне конуса', 'xlabel': 'σ', 'lines': [{'name': 'счёт', 'x': [float(r[0]) for r in rows], 'y': [float(r[1]) for r in rows]}, {'name': 'K0(mσ)/π', 'x': [float(r[0]) for r in rows], 'y': [float(r[2]) for r in rows]}]}] if rows else []
     return {'numbers': nums, 'series': ser, 'notes': ['Превышение на больших σ есть и у пуассоновского посева — известное свойство SJ в конечной области; для сцен нужен мир больше или сглаженный SJ.']}
+
+@experiment(id='bivector_31', block='Рабочие: правила масс (почему такие)', title='Элементарный поворот на тонком спиноре (exp одного бивектора Γ_aΓ_b): внутри одной плоскости — ни одного перевёрнутого бита, между двумя — ровно два; F плоскостей различия = F/2 поворотов, 10F = 20·(F/2) — то же основание 20',
+    what='instruments.spinor10: все 45 бивекторов, поворот на угол 0.7, для каждого из 32 состояний — в какие состояния уходит амплитуда и сколько битов при этом меняется.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §503', cost='< 1 с')
+def exp_bivector_31(p, region=None):
+    import itertools
+    from scipy.linalg import expm
+    from goldlab.instruments.spinor10 import G
+    same, diff = set(), set()
+    for a, b in itertools.combinations(range(10), 2):
+        R = expm(0.35 * G[a] @ G[b])
+        for i in range(32):
+            for j in np.nonzero(np.abs(R[:, i]) > 1e-9)[0]:
+                if j != i: (same if a // 2 == b // 2 else diff).add(bin(i ^ j).count('1'))
+    return {'numbers': [num('s', 'битов меняет поворот внутри одной плоскости (наибольшее)', float(max(same) if same else 0), 0.0, 0.01, fmt='{:.0f}'),
+                        num('d', 'битов меняет поворот между двумя плоскостями (единственное значение)', float(min(diff)) if len(diff) == 1 else float('nan'), 2.0, 0.01, fmt='{:.0f}')], 'series': [], 'notes': []}
 
 # ======================= ЯРУСЫ: витрина (с честной меткой) и рабочие (только под пункты плана) =======================
 _LAT = 'известная физика на решётке счёта: обычная квантовая механика, события среза на узлах ровной решётки (latcheck31: не портится с размером)'
@@ -2011,7 +2028,7 @@ def _honesty(e):
     a = [w for p_, w in _APPROX if _re.search(p_, e['title'] + ' ' + h, _re.I)]
     return ('приближение: ' + '; '.join(dict.fromkeys(a))) if a else ('не размечено' if not h else 'не размечено (в списке «взято руками» флагов нет)')
 WORK = {
-    'Рабочие: правила масс (почему такие)': ['transfer_31', 'updown_31', 'swapcol_31', 'ckmphase_31', 'ewscale_31', 'lambdaunit_31', 'lambdaedge_31', 'edgemol_31', 'jitter_31', 'divergence_31', 'equiv11_31', 'copyturn_31', 'meet2_31', 'mirror_31', 'vacladder_31', 'vacuum_31', 'dz_31', 'rimsign_31', 'rim3sea_31', 'seaprof_31', 'scale_31'],
+    'Рабочие: правила масс (почему такие)': ['transfer_31', 'updown_31', 'swapcol_31', 'ckmphase_31', 'ewscale_31', 'lambdaunit_31', 'lambdaedge_31', 'edgemol_31', 'bivector_31', 'jitter_31', 'divergence_31', 'equiv11_31', 'copyturn_31', 'meet2_31', 'mirror_31', 'vacladder_31', 'vacuum_31', 'dz_31', 'rimsign_31', 'rim3sea_31', 'seaprof_31', 'scale_31'],
     'Рабочие: сдвиг лептонов': ['lepnu_31', 'leptshift_31', 'orbit_31', 'adcolor_31', 'chanstops_31'],
     'Рабочие: нити и встреча цепочек': ['threads_order31', 'meetmass_31', 'aggregate_31'],
     'Рабочие: смешивание': ['crossmix_31', 'mirrormix_31', 'ckmsplit_31', 'sortdepth_31', 'tbmvac_31', 'mutau_31'],
