@@ -52,6 +52,8 @@ def bench():
 
 def estimate(d):
     """оценка времени расчёта (с) и памяти (МБ) на этом компьютере; плюс время сборки недостающих предметов."""
+    if d.get('world') == 'кристалл 1+1': return dict(N=200, box=200.0, run_s=(30.0 if len(d.get('items', [])) < 2 else 60.0) * (5 if any('тяготение' in c['name'] for c in d.get('conditions', [])) else 1), build_s=0.0, missing=[], mem=60.0, ms48=bench())
+    if d.get('world') == 'срез 3+1 из порядка': return dict(N=0, box=0.0, run_s=60.0, build_s=0.0, missing=[], mem=600.0, ms48=bench())
     if _pairs(d) is not None: return dict(N=16, box=8.0, run_s=(300.0 if _light(d) else 90.0 * (1 + 3 * max(1.0, _alpha(d)) * (_alpha(d) > 0))), build_s=0.0, missing=[], mem=200.0, ms48=bench())
     spec = to_spec(d); N = spec['world']['N']; names = [it['name'] for it in d.get('items', [])]
     ne = max(1, sum({'водород': 1, 'электрон': 1, 'гелий': 2, 'молекула H₂': 2}.get(n, 0) for n in names)); nn = len([o for o in spec['objects'] if o['kind'] in ('ядро', 'протон', 'водород')]) + 2 * names.count('молекула H₂')
@@ -77,6 +79,9 @@ def _alpha(d):
 
 def describe(d):
     """что будет посчитано — простыми словами."""
+    from goldlab.lab import orderworlds as OW
+    if d.get('world') == 'кристалл 1+1': return OW.describe11(d)
+    if d.get('world') == 'срез 3+1 из порядка': return OW.describe31(d)
     if _pairs(d) is not None:
         return ['Срез t = 0 кристалла 3+1 (куб ±4, около 490 событий) — мир ядра, без решётки счёта.', 'Как считается: оператор на нитях (lab.core.order_op) с поворотом на каждом событии (масса κ = 0.3); вакуум — заполненное море; импульс поля E = %g вдоль x; точная эволюция.' % _pairs(d),
                 'Что увидим: из пустоты рождаются частица и античастица и разлетаются в разные стороны; после выключения поля остаются только настоящие пары.'] + (
@@ -99,6 +104,9 @@ def describe(d):
     return lines
 
 def run(d, progress=None):
+    from goldlab.lab import orderworlds as OW
+    if d.get('world') == 'кристалл 1+1': return OW.run11(d, progress)
+    if d.get('world') == 'срез 3+1 из порядка': return OW.run31(d, progress)
     if _pairs(d) is not None: return crystal_pairs(A=3.0 if _light(d) else 4.0, E=_pairs(d), alpha=_alpha(d) or (1.0 if _light(d) else 0.0), light=_light(d), progress=progress)
     spec = to_spec(d); rec, sc, hist = S.record(spec, d.get('title') or 'своя сцена', progress=progress); rec['about'] = describe(d); return rec
 

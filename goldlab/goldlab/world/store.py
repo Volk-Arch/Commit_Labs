@@ -13,7 +13,7 @@ from goldlab.world.core import TAU
 ROOT = os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work'))
 DIR = os.path.join(ROOT, 'world')
 W11 = dict(L=2400.0, rho=1.0)                         # мир11: 2400 событий цепочки (сцены берут первые L)
-W31 = dict(rho=1.0, h=12.0, R=9.0, T=2.0)             # мир31: ромб полувысоты 12, срез радиуса 9, слой 2 (как atom31s, mol31s, scatter31_slice)
+W31 = dict(rho=1.0, h=12.0, R=9.0, T=3.0)             # мир31: ромб полувысоты 12, срез радиуса 9, слой 3 (как atom31s, mol31s)
 
 def depth(S2, r, kmax=12):
     """глубина события: сколько шагов ×τ его тень переживает в окне (|тень|² < r²·τ^{−2k})."""

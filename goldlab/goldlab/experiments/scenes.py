@@ -49,11 +49,11 @@ def breaking(g=0.01, D=60, steps=2048, theta=None):
     psi0 = np.outer(a['f'], b['f']); psi0 /= np.linalg.norm(psi0); _, C = L.run(psi0, a, b, V, steps, probe=lambda p: np.vdot(psi0, p))
     om, S = spectrum(C, 1.5); return peaks(om, S, 1.5 * a['m'], 0.2)[0], 0.5 * g * D, a['m']
 
-def gravity(sorts=('b', 'τ'), kappa=2e-3, D=60.0, steps=100, dt=1.0, top=0.3, w=8.0):
+def gravity(sorts=('b', 'τ'), kappa=2e-3, D=60.0, steps=100, dt=1.0, top=0.3, w=8.0, L=200.0):
     """тяготение вставленных масс: две частицы покоятся на расстоянии D, каждая идёт с темпом, который задаёт масса другой (счёт, law.pair_rates11).
     Ускорение каждой — из ⟨x⟩(t), нечётная по κ часть (дрейф пакетов на кристалле вычитается). Ньютон 1+1: a₁ = κ·M₂ к другой, a₂ = κ·M₁ — от своей массы не зависит.
     Возвращает (a₁/(κM₂), a₂/(κM₁), M₁, M₂)."""
-    L = lab(); c = L.x.mean(); P = [Particle(sorts[0], c - D / 2, width=w), Particle(sorts[1], c + D / 2, width=w)]; a, b = L.insert(P, top)
+    L = lab(L); c = L.x.mean(); P = [Particle(sorts[0], c - D / 2, width=w), Particle(sorts[1], c + D / 2, width=w)]; a, b = L.insert(P, top)
     T = np.arange(steps) * dt
     def acc(kap):
         mul, R = L.gravity_op(a, b, kap); psi = np.outer(a['f'], b['f']); psi /= np.linalg.norm(psi)
@@ -63,3 +63,19 @@ def gravity(sorts=('b', 'τ'), kappa=2e-3, D=60.0, steps=100, dt=1.0, top=0.3, w
     return a1 / (kappa * b['m']), -a2 / (kappa * a['m']), a['m'], b['m']
 
 def theta_for_gap(gap, kmin=1, L=200.0): return lab(L).theta_for_gap(gap)
+
+def fall(tests=('c', 'b', 'τ'), source='t', kappa=1e-3, L=600.0, w=40.0, steps=101, dt=1.0, top=0.3, D=200.0):
+    """падение пробных частиц на вставленную массу (сорт source): масса источника замедляет темп событий вокруг себя, N(x) = 1 + κ·M·|x − X| (law.rate11, тот же счёт),
+    пробная частица живёт по H = √N·H₀·√N. Источник тяжёлый — стоит. Ускорение — из ⟨x⟩(t), нечётная по κ часть. Ньютон: a = κ·M у всех (тяжёлая масса = инертная).
+    Пробные — сорта с отношениями масс кристалла между собой (самому тяжёлому — щель top); источник — его масса M в единицах щели самого тяжёлого пробного.
+    Возвращает [(сорт, щель, a/(κM))]."""
+    from goldlab.world import law
+    Lb = lab(L); c = Lb.x.mean(); X0 = c + D; T = np.arange(steps) * dt; P = [Particle(t, c, width=w) for t in tests]; q = Lb.insert(P, top)
+    M = top * Particle(source).mass / max(p.mass for p in P); out = []
+    for p, a in zip(P, q):
+        H = Lb.H0(a['theta']); f = a['f']
+        def acc(k):
+            S = np.sqrt(np.kron(law.rate11(Lb.x, X0, M, k), [1, 1])); e, W = np.linalg.eigh(S[:, None] * H * S[None, :]); cc = W.conj().T @ f
+            xs = [np.real(np.vdot(ps, Lb.X2 * ps)) for ps in (W @ (np.exp(-1j * e * t) * cc) for t in T)]; return 2 * np.polyfit(T, xs, 2)[0]
+        kap = kappa / M; acc_ = (acc(kap) - acc(-kap)) / 2; out.append((p.sort, a['m'], acc_ / (kap * M)))
+    return out, M

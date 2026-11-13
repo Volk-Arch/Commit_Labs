@@ -104,16 +104,8 @@ def build_states(N=80, m=1.0, kap=0.25, k=5, save=True, Z=1.0):
     return U.reshape(W.sh + (k,)), obj
 
 
-# ---------- правило «5 битов» кодом (§60, §64а): частица = чётный набор из 5 битов (r, g, b | u, d) на левом спиноре ----------
-from fractions import Fraction as _F
-_NAMES = {(0, 0): 'ν^c', (2, 0): 'u^c', (1, 1): 'Q', (0, 2): 'e^c', (3, 1): 'L', (2, 2): 'd^c'}
-
-def particle(bits):
-    """bits — 5 битов (r, g, b, u, d), число «да» чётно. Возвращает тип, гиперзаряд Y = −n_цвет/3 + n_слаб/2, T₃ и заряд Q = T₃ + Y (всё — из битов, без таблиц)."""
-    assert len(bits) == 5 and sum(bits) % 2 == 0, 'правило: чётное число «да»'
-    nc, nw = sum(bits[:3]), sum(bits[3:]); Y = _F(-nc, 3) + _F(nw, 2)
-    T3 = _F(1, 2) if (bits[3] and not bits[4]) else (_F(-1, 2) if (bits[4] and not bits[3]) else _F(0))
-    return dict(kind=_NAMES[(nc, nw)], Y=Y, T3=T3, Q=T3 + Y)
+# ---------- правило «5 битов» (§60, §64а) — в мире: world/particle.py ----------
+from goldlab.world.particle import from_bits as particle
 
 def charge(name):
     """заряды предметов движка из битов: электрон — L с битом d, протон — uud (кварк Q с битом u ×2 и с битом d), нейтрон — udd."""

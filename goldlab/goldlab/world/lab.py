@@ -76,3 +76,32 @@ def spectrum(C, top=np.pi, npts=6001):
 
 def peaks(om, S, lo, thr=0.05):
     return [om[i] for i in range(1, len(om) - 1) if S[i] > S[i - 1] and S[i] > S[i + 1] and S[i] > thr and om[i] > lo]
+
+# =====================================================================  3+1
+class Lab31:
+    """срез 3+1 из порядка (мир31): моды — оператор «общее будущее» Q, энергия √(k² + m²) (в полосе разрешения по закону Вейля);
+    вставленная частица-ядро — самая длинная цепочка мира от нижней вершины к центру среза (её мировая линия); поле — счёт событий ядра (law.count_field31)
+    или его установившаяся часть на расстоянии из порядка σ̂ (law.static31); тяготение — темп N = 1 + Φ, H = √N·H₀·√N."""
+    def __init__(self, wall=5.0, wallw=1.0):
+        W = self.W = store.load('мир31'); self.A = W['A']; self.R = float(W['R']); self.g = float(W['g'])
+        self.inb = W['kk'] <= float(W['Kres']); self.Vb = W['V'][:, self.inb]; self.k = W['kk'][self.inb]
+        self.ic = int(W['ic']); sig = W['Dord'][:, self.ic]; self.sigma = np.where(np.isfinite(sig), sig, np.nanmax(np.where(np.isfinite(sig), sig, np.nan)))
+        self.rA = np.linalg.norm(W['XA'][:, 1:] - W['xc'][1:], axis=1); self.wall = np.where(W['rhA'] > self.R - wallw, wall, 0.0); self._chain = None
+    def nucleus(self):
+        """мировая линия ядра: самая длинная цепочка от нижней вершины мира к центру среза (индексы событий мира) и число событий в её интервале."""
+        if self._chain is None:
+            from goldlab.world.slice import rel_rows, longest_chain
+            X = self.W['X']; n = len(X); c = int(self.A[self.ic]); p0 = int(np.argmin(self.W['th']))
+            Iv = np.nonzero(rel_rows(X, np.array([p0]))[0] & rel_rows(X, np.arange(n), np.array([c]))[:, 0])[0]; Iv = np.r_[p0, Iv]
+            ch = Iv[longest_chain(X[Iv], rel_rows(X, Iv, Iv))]; self._chain = (ch[ch != c], len(Iv) - 1)
+        return self._chain
+    def field(self, coupling, lamg=0.75, how='счёт'):
+        """поле ядра на событиях среза: 'счёт' — по его цепочке; 'σ̂' — установившаяся часть на расстоянии из порядка."""
+        if how == 'счёт': ch, ni = self.nucleus(); return law.count_field31(self.W, ch, ni, coupling, lamg)
+        return law.static31(self.sigma, coupling, lamg, self.g)
+    def levels(self, m, U=None, rate=None, nlev=8):
+        """уровни частицы массы m: H = √N·H₀·√N + U + стенка в полосе мод; возвращает (E − m, ⟨r⟩, состояния на событиях среза)."""
+        Vb, E = self.Vb, np.sqrt(self.k ** 2 + m * m); Uw = self.wall + (0 if U is None else U)
+        if rate is None: Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
+        else: S = Vb.T @ (np.sqrt(rate)[:, None] * Vb); Hb = S @ (E[:, None] * S) + Vb.T @ (Uw[:, None] * Vb)
+        ev, EV = np.linalg.eigh(Hb); EV = Vb @ EV[:, :nlev]; return ev[:nlev] - m, (EV ** 2 * self.rA[:, None]).sum(0), EV

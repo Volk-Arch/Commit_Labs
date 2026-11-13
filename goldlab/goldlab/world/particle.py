@@ -1,38 +1,49 @@
-"""ЧАСТИЦА — единственное, что в мир вставляется руками (журнал track31-doc §513–§514).
-Вставка = (сорт, место, импульс). Всё остальное у частицы — из сорта, не числами опыта:
-  биты — пять битов спинора тени SO(10) (по одному на плоскость, instruments.spinor10): первые три — цвет, последние два — слабые;
-  заряд — Q = Σ qᵢ·nᵢ − 1, q = (⅓, ⅓, ⅓, 1, 0) (заряд спинора: Σ qᵢ(nᵢ − ½)); цвет — есть, если цветовые биты не все равны;
-  античастица — все пять битов перевёрнуты (C спинора): заряд и цвет обратные;
-  масса — с кристалла (instruments.masses: повороты на местах C(k), показатель n, единица); на сетке опыта сохраняются отношения масс,
+"""ЧАСТИЦА ИЗ БИТОВ — единственное, что в мир кладётся руками (журнал track31-doc §60, §64а, §513–§514).
+Событие несёт 5 битов (r, g, b | u, d) — половина спинора тени. Частица — чётный набор битов (16 одного поколения); всё остальное — из битов, без таблиц:
+  гиперзаряд Y = −n_цвет/3 + n_слаб/2, T₃ = ±½ по слабым битам, заряд Q = T₃ + Y; цвет — есть, если цветовые биты не все равны;
+  античастица — заряды обратные; поколение — глубина в окне (сколько шагов ×τ метка переживает): 1, 2, 3;
+  масса — с кристалла (instruments.masses: повороты на местах C(k), показатель n, единица) — на сетке опыта сохраняются отношения масс,
   абсолютный масштаб (щель самого тяжёлого) — разрешение сетки, условие опыта.
-Поколение — глубина в окне (сколько шагов ×τ метка переживает): 3 → 1 для e/μ/τ, u/c/t, d/s/b, ν₁/ν₂/ν₃."""
-import numpy as np
+Вставка = (сорт, место, импульс)."""
+from fractions import Fraction as _F
+import itertools
 
-Q_PLANE = (1 / 3, 1 / 3, 1 / 3, 1.0, 0.0)
-FAMILY = {'e': (0, 0, 0, 0, 0), 'ν': (0, 0, 0, 1, 1), 'u': (1, 1, 0, 1, 1), 'd': (1, 1, 0, 0, 0)}     # представитель сорта (цвет — третий бит пустой)
+_NAMES = {(0, 0): 'ν^c', (2, 0): 'u^c', (1, 1): 'Q', (0, 2): 'e^c', (3, 1): 'L', (2, 2): 'd^c'}
+
+def from_bits(bits):
+    """bits — 5 битов (r, g, b, u, d), число «да» чётно. Тип, гиперзаряд Y, T₃ и заряд Q (всё — из битов)."""
+    assert len(bits) == 5 and sum(bits) % 2 == 0, 'правило: чётное число «да»'
+    nc, nw = sum(bits[:3]), sum(bits[3:]); Y = _F(-nc, 3) + _F(nw, 2)
+    T3 = _F(1, 2) if (bits[3] and not bits[4]) else (_F(-1, 2) if (bits[4] and not bits[3]) else _F(0))
+    return dict(kind=_NAMES[(nc, nw)], Y=Y, T3=T3, Q=T3 + Y, colour=len(set(bits[:3])) > 1)
+
+def generation():
+    """все 16 частиц одного поколения (чётные наборы 5 битов)."""
+    return [dict(bits=''.join(map(str, b)), **from_bits(b)) for b in itertools.product((0, 1), repeat=5) if sum(b) % 2 == 0]
+
+# сорта: биты представителя (цвет — первый бит) и поколение
+E_BITS, NU_BITS, U_BITS, D_BITS = (1, 1, 1, 0, 1), (1, 1, 1, 1, 0), (1, 0, 0, 1, 0), (1, 0, 0, 0, 1)
+FAMILY = {'e': E_BITS, 'ν': NU_BITS, 'u': U_BITS, 'd': D_BITS}
 SORTS = {'e': ('e', 1), 'μ': ('e', 2), 'τ': ('e', 3), 'ν1': ('ν', 1), 'ν2': ('ν', 2), 'ν3': ('ν', 3),
          'u': ('u', 1), 'c': ('u', 2), 't': ('u', 3), 'd': ('d', 1), 's': ('d', 2), 'b': ('d', 3)}
 
-def charge(bits): return round(sum(q * n for q, n in zip(Q_PLANE, bits)) - 1, 6)
-def coloured(bits): return len(set(bits[:3])) > 1
-
 _MASS = {}
 def crystal_mass(sort):
-    """масса сорта с кристалла (ГэВ; нейтрино — пересчёт из эВ) — instruments.masses.spectrum (один раз)."""
+    """масса сорта с кристалла (ГэВ; нейтрино — из эВ) — instruments.masses.spectrum (один раз)."""
     if not _MASS:
         from goldlab.instruments.masses import spectrum
         m = spectrum()['masses']; _MASS.update({k: float(v) * (1e-9 if k.startswith('ν') else 1.0) for k, v in m.items()})
     return _MASS[sort]
 
 class Particle:
-    """вставленная частица: сорт, место x (1+1 — число, 3+1 — вектор), импульс k; anti — античастица (биты перевёрнуты)."""
+    """вставленная частица: сорт, место x (1+1 — число, 3+1 — вектор), импульс k; anti — античастица (заряды обратные)."""
     def __init__(self, sort, x=0.0, k=0.0, anti=False, width=6.0):
-        fam, gen = SORTS[sort]; b = FAMILY[fam]; self.sort, self.gen, self.anti, self.x, self.k, self.width = sort, gen, anti, x, k, width
-        self.bits = tuple(1 - v for v in b) if anti else b
+        fam, gen = SORTS[sort]; self.sort, self.gen, self.anti, self.x, self.k, self.width = sort, gen, anti, x, k, width; self.bits = FAMILY[fam]
+        self.q = from_bits(self.bits)
     @property
-    def charge(self): return charge(self.bits)
+    def charge(self): return float(-self.q['Q'] if self.anti else self.q['Q'])
     @property
-    def colour(self): return coloured(self.bits)
+    def colour(self): return self.q['colour']
     @property
     def mass(self): return crystal_mass(self.sort)
     def __repr__(self): return '%s%s(x=%s, k=%s, Q=%+.3g)' % ('анти-' if self.anti else '', self.sort, self.x, self.k, self.charge)

@@ -102,14 +102,16 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:12px;ba
   <div style="display:flex;flex-direction:column;gap:12px">
     <div class="card">
       <div class="step"><i>1</i><h2>Мир</h2></div>
-      <p class="hint">Кусок среза кристалла, на котором считаются электроны. Больше — просторнее (волна дольше не упирается в края) и медленнее; атом в любом куске одного размера (a₀ = 4 шага).</p>
+      <div class="opts" id="worlds"></div>
+      <div id="gridbox"><p class="hint">Кусок среза кристалла, на котором считаются электроны. Больше — просторнее (волна дольше не упирается в края) и медленнее; атом в любом куске одного размера (a₀ = 4 шага).</p>
       <div class="ctrls"><input type="range" id="grid" min="0" max="0" value="1" aria-label="Размер куска мира" style="flex:1 1 200px;accent-color:var(--gold)"><b id="gridv" style="font:600 15px var(--mono);min-width:5ch"></b></div>
-      <div class="hint" id="gridh"></div>
+      <div class="hint" id="gridh"></div></div>
+      <p class="hint" id="worldh" hidden></p>
       <details><summary>Правила мира — что фиксировано</summary><div id="rules" class="hint" style="margin-top:6px"></div></details>
     </div>
     <div class="card">
       <div class="step"><i>2</i><h2>Что положить</h2></div>
-      <p class="hint">Каждая частица — из битов события (заряд считается из битов). Атомы собраны по правилам мира один раз. Положение — в радиусах атома a₀, скорость — в атомных единицах.</p>
+      <p class="hint" id="puth">Каждая частица — из битов события (заряд считается из битов). Атомы собраны по правилам мира один раз. Положение — в радиусах атома a₀, скорость — в атомных единицах.</p>
       <div class="opts" id="catalog"></div>
       <div class="items" id="items"></div>
       <div id="conds" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -172,7 +174,8 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:12px;ba
 const $=id=>document.getElementById(id), css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
 let META=null, SCENES=[], MADE=[];
-const ST={N:48,items:[],conds:{},instr:null,touched:false,dur:'короткое',job:null};
+const ST={N:48,world:'решётка счёта 3D',items:[],conds:{},instr:null,touched:false,dur:'короткое',job:null};
+const ORD=()=>ST.world!=='решётка счёта 3D';
 
 // ---------- вкладки ----------
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
@@ -213,29 +216,45 @@ function names(){return ST.items.map(i=>i.name).concat(Object.keys(ST.conds).fil
 function suggest(){const n=names(),nh=n.filter(x=>x==='водород').length,nn=n.filter(x=>['водород','протон','ядро гелия','гелий'].includes(x)).length+2*n.filter(x=>x==='молекула H₂').length;const o=['норма'];
   if(n.includes('водород'))o.push('населённости уровней атома');if(n.includes('внешнее поле'))o.push('среднее положение электрона');if(nn>=2&&!n.includes('молекула H₂'))o.push('заселённость у второго ядра');
   if(n.includes('молекула H₂'))o.push('расстояние между ядрами','полная энергия (с отдачей)');if(nh>=2)o.push('фаза обмена спинов φ','CHSH (наибольшее)');return o;}
-function drawItems(){$('items').innerHTML=ST.items.map((it,i)=>`<div class="item"><span class="nm">${it.name}</span><button class="x" data-i="${i}" aria-label="Убрать">✕</button>
+function drawItems(){if(ORD())return drawItemsOrd();$('items').innerHTML=ST.items.map((it,i)=>`<div class="item"><span class="nm">${it.name}</span><button class="x" data-i="${i}" aria-label="Убрать">✕</button>
   <div class="xyz">место (a₀) ${[0,1,2].map(k=>`<input type="number" step="0.5" data-i="${i}" data-k="p${k}" value="${it.pos[k]}" aria-label="координата ${'xyz'[k]}">`).join('')}</div>
   <div class="xyz">скорость (ат. ед.) ${[0,1,2].map(k=>`<input type="number" step="0.5" data-i="${i}" data-k="v${k}" value="${it.vel[k]}" aria-label="скорость ${'xyz'[k]}">`).join('')}</div></div>`).join('')||'<p class="hint">Пока пусто — нажмите на предмет выше.</p>';
   $('items').querySelectorAll('.x').forEach(b=>b.onclick=()=>{ST.items.splice(+b.dataset.i,1);changed();});
   $('items').querySelectorAll('input').forEach(e=>e.onchange=()=>{const it=ST.items[+e.dataset.i],k=e.dataset.k;(k[0]==='p'?it.pos:it.vel)[+k[1]]=+e.value;plan();});}
+
+function drawItemsOrd(){const one=ST.world==='кристалл 1+1';$('items').innerHTML=ST.items.map((it,i)=>`<div class="item"><span class="nm">${it.anti?'анти-':''}${it.name}</span><button class="x" data-i="${i}" aria-label="Убрать">✕</button>
+  ${one?`<div class="xyz"><label class="chk" style="font-size:13px"><input type="checkbox" data-i="${i}" data-k="anti" ${it.anti?'checked':''}> античастица</label></div>
+  <div class="xyz">место (событие 0…200) <input type="number" step="5" data-i="${i}" data-k="p0" value="${it.pos[0]}"> импульс <input type="number" step="0.05" data-i="${i}" data-k="v0" value="${it.vel[0]}"></div>`:'<div class="xyz hint">пробная частица: уровни в поле ядра (масса на срезе — 1)</div>'}</div>`).join('')||`<p class="hint">Пока пусто — нажмите на сорт выше.${one?'':' Ядро уже лежит в центре среза.'}</p>`;
+  $('items').querySelectorAll('.x').forEach(b=>b.onclick=()=>{ST.items.splice(+b.dataset.i,1);changed();});
+  $('items').querySelectorAll('input').forEach(e=>e.onchange=()=>{const it=ST.items[+e.dataset.i],k=e.dataset.k;if(k==='anti')it.anti=e.checked;else (k[0]==='p'?it.pos:it.vel)[+k[1]]=+e.value;drawItems();plan();});}
+function drawCatalog(){const ord=ORD();$('gridbox').hidden=ord;$('worldh').hidden=!ord;$('instr').closest('.card').hidden=ord;
+  $('worldh').textContent=(META.worlds.find(w=>w.name===ST.world)||{}).what||'';
+  $('puth').textContent=!ord?'Каждая частица — из битов события (заряд считается из битов). Атомы собраны по правилам мира один раз. Положение — в радиусах атома a₀, скорость — в атомных единицах.':
+    ST.world==='кристалл 1+1'?'Сорт — из битов события: заряд и цвет считаются из битов, масса — с кристалла (отношения масс сохраняются, тяжёлому — щель сетки 0.2). Одна или две частицы.':'Ядро — вставленная частица в центре среза; пробная частица — одна, её уровни считаются в поле ядра.';
+  if(!ord){const groups={};META.catalog.forEach(c=>(groups[c.group]=groups[c.group]||[]).push(c));
+    $('catalog').innerHTML=Object.entries(groups).map(([g,a])=>a.map(c=>`<button class="opt" data-n="${c.name}" title="${c.what}"><b>${c.name}</b><span>заряд ${c.Q}${c.group==='атомы'?' · атом':''}</span></button>`).join('')).join('');
+    $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const k=ST.items.length;ST.items.push({name:b.dataset.n,pos:[k?4*k:0,0,0],vel:[0,0,0]});changed();});}
+  else{const ss=ST.world==='кристалл 1+1'?META.sorts:META.sorts.filter(x=>x.Q==='-1');const fm=v=>v>=1?v.toFixed(2)+' ГэВ':v>=1e-4?(v*1e3).toFixed(v>=1e-3?1:2)+' МэВ':v>=1e-7?(v*1e6).toFixed(0)+' кэВ':(v*1e9).toFixed(3)+' эВ';
+    $('catalog').innerHTML=ss.map(c=>`<button class="opt" data-n="${c.name}" title="биты ${c.bits}, поколение ${c.gen}"><b>${c.name}</b><span>заряд ${c.Q}${c.colour?' · цвет':''} · ${fm(c.mass)}</span></button>`).join('');
+    $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const n=ST.world==='кристалл 1+1'?2:1;if(ST.items.length>=n)ST.items.shift();const k=ST.items.length;ST.items.push({name:b.dataset.n,anti:false,pos:[k?130:70,0,0],vel:[k?-0.3:0.3,0,0]});changed();});}
+  drawConds();}
+function drawConds(){const list=!ORD()?META.conditions:ST.world==='кристалл 1+1'?META.cond11:META.cond31;ST.conds={};
+  $('conds').innerHTML='<p class="hint" style="margin:4px 0 0">Условия опыта (ставит экспериментатор, не мир):</p>'+list.map(c=>`<label class="chk"><input type="checkbox" data-c="${c.name}"><span>${c.name}<small>${c.what}</small></span></label>${c.param?`<div class="xyz hint" data-cp="${c.name}" hidden>${c.param[1]} <input type="number" step="0.005" value="${c.param[2]}" data-cv="${c.name}" style="width:80px;font:13px var(--mono)"></div>`:''}`).join('');
+  $('conds').querySelectorAll('input[data-c]').forEach(e=>e.onchange=()=>{const n=e.dataset.c;ST.conds[n]=ST.conds[n]||{F:+(($('conds').querySelector(`[data-cv="${n}"]`)||{}).value||0)};ST.conds[n].on=e.checked;const p=$('conds').querySelector(`[data-cp="${n}"]`);if(p)p.hidden=!e.checked;changed();});
+  $('conds').querySelectorAll('input[data-cv]').forEach(e=>e.onchange=()=>{const n=e.dataset.cv;ST.conds[n]=ST.conds[n]||{};ST.conds[n].F=+e.value;plan();});}
 function drawInstr(){if(!ST.touched)ST.instr=suggest();const row=o=>`<label class="chk"><input type="checkbox" value="${o.name}" ${ST.instr.includes(o.name)?'checked':''}><span>${o.name}<small>${o.what}${o.when?' · нужно: '+o.when:''}</small></span></label>`;
   const on=META.instruments.filter(o=>ST.instr.includes(o.name)),off=META.instruments.filter(o=>!ST.instr.includes(o.name)),open=$('instr').querySelector('details')?.open?' open':'';
   $('instr').innerHTML=on.map(row).join('')+(off.length?`<details${open}><summary>ещё приборы (${off.length})</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${off.map(row).join('')}</div></details>`:'');
   $('instr').querySelectorAll('input').forEach(e=>e.onchange=()=>{ST.touched=true;ST.instr=[...$('instr').querySelectorAll('input:checked')].map(x=>x.value);plan();});}
 function changed(){drawItems();drawInstr();plan();}
-function desc(){return {N:ST.N,items:ST.items,conditions:Object.keys(ST.conds).filter(k=>ST.conds[k].on).map(k=>({name:k,F:ST.conds[k].F})),instruments:ST.instr,duration:ST.dur};}
+function desc(){return {world:ST.world,N:ST.N,items:ST.items,conditions:Object.keys(ST.conds).filter(k=>ST.conds[k].on).map(k=>({name:k,F:ST.conds[k].F})),instruments:ST.instr,duration:ST.dur};}
 let pt=null;function plan(){clearTimeout(pt);pt=setTimeout(async()=>{if(!ST.items.length){$('plan').innerHTML='<span>Положите в мир хотя бы один предмет — здесь появится, что именно будет посчитано.</span>';$('go').disabled=true;return;}
   $('go').disabled=!!ST.job;const r=await api('/api/lab/describe',desc());const e=r.est,tm=s=>s<90?Math.max(1,Math.round(s))+' с':s<5400?Math.round(s/60)+' мин':(s/3600).toFixed(1)+' ч';
   $('plan').innerHTML='<b>Что будет посчитано</b>'+(r.lines||[r.error]).map(l=>`<span>${l}</span>`).join('')+(e?`<span><b>На этом компьютере:</b> ≈ ${tm(e.run_s)}${e.missing.length?` + один раз собрать ${e.missing.join(', ')} для ${e.N}³ ≈ ${tm(e.build_s)}`:''}; память ≈ ${e.mem<1024?Math.round(e.mem)+' МБ':(e.mem/1024).toFixed(1)+' ГБ'}.</span>`:'');},150);}
 async function initBuild(){META=await api('/api/lab');
   const g=$('grid');g.max=META.grid.length-1;g.value=META.grid.indexOf(48);const gs=()=>{ST.N=META.grid[+g.value];$('gridv').textContent=ST.N+'³';$('gridh').textContent=`куб со стороной ${ST.N/4} a₀ · ${(ST.N**3/1e6).toFixed(2)} млн узлов`;};g.oninput=()=>{gs();plan();};gs();opt($('durs'),META.durations.map(d=>({name:d.name,what:`${d.au.toFixed(0)} ат. ед. времени`})),ST.dur,n=>ST.dur=n);
   $('rules').innerHTML='<p style="margin:0 0 6px">Из кристалла: решётка счёта — срез кристалла (шаг ā), поле заряда — тот же оператор, заряды частиц — из битов.</p>'+META.hand.filter(h=>/кинетика|масштаб/.test(h[0])).map(h=>`<p style="margin:0 0 4px">Руками: <b>${h[0]}</b> — ${h[1]}</p>`).join('');
-  const groups={};META.catalog.forEach(c=>(groups[c.group]=groups[c.group]||[]).push(c));
-  $('catalog').innerHTML=Object.entries(groups).map(([g,a])=>a.map(c=>`<button class="opt" data-n="${c.name}" title="${c.what}"><b>${c.name}</b><span>заряд ${c.Q}${c.group==='атомы'?' · атом':''}</span></button>`).join('')).join('');
-  $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const k=ST.items.length;ST.items.push({name:b.dataset.n,pos:[k?4*k:0,0,0],vel:[0,0,0]});changed();});
-  $('conds').innerHTML='<p class="hint" style="margin:4px 0 0">Условия опыта (ставит экспериментатор, не мир):</p>'+META.conditions.map(c=>`<label class="chk"><input type="checkbox" data-c="${c.name}"><span>${c.name}<small>${c.what}</small></span></label>${c.param?`<div class="xyz hint" data-cp="${c.name}" hidden>${c.param[1]} <input type="number" step="0.005" value="${c.param[2]}" data-cv="${c.name}" style="width:80px;font:13px var(--mono)"></div>`:''}`).join('');
-  $('conds').querySelectorAll('input[data-c]').forEach(e=>e.onchange=()=>{const n=e.dataset.c;ST.conds[n]=ST.conds[n]||{F:+(($('conds').querySelector(`[data-cv="${n}"]`)||{}).value||0)};ST.conds[n].on=e.checked;const p=$('conds').querySelector(`[data-cp="${n}"]`);if(p)p.hidden=!e.checked;changed();});
-  $('conds').querySelectorAll('input[data-cv]').forEach(e=>e.onchange=()=>{const n=e.dataset.cv;ST.conds[n]=ST.conds[n]||{};ST.conds[n].F=+e.value;plan();});
+  opt($('worlds'),META.worlds,ST.world,n=>{ST.world=n;ST.items=[];drawCatalog();changed();});drawCatalog();
   $('gen').innerHTML=META.generation.map(g=>`<div><code>${g.bits}</code><br>${g.kind} · Q = ${g.Q}</div>`).join('');changed();}
 $('go').onclick=async()=>{const r=await api('/api/lab/run',desc());ST.job=r.job;$('go').disabled=true;$('stop').hidden=false;$('prog').hidden=false;$('prog').value=0;poll();};
 $('stop').onclick=()=>{if(ST.job)api('/api/cancel/'+ST.job,{});};

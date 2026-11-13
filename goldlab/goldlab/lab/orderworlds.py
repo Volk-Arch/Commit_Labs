@@ -1,0 +1,100 @@
+"""КОНСТРУКТОР НА САМОМ ПОРЯДКЕ (журнал track31-doc §514): два куска мира из файла (world/store.py), частицы вставляются по сорту из битов (world/particle.py),
+движутся и взаимодействуют одним движком (world/lab.py). Руками — только что положить, куда и с каким импульсом, и связи g, α, κ.
+  «кристалл 1+1» — цепочка мира11 (200 событий), оператор порядка, масса — поворот на глубоких событиях с отношением масс кристалла; одна или две частицы
+    (одна амплитуда на парах мест); поле зарядов — счёт (½·g·|r|), тяготение — темп событий от масс (H = √N·H₀·√N). Кадр — пространство-время: строки — время.
+  «срез 3+1 из порядка» — мир31: моды «общего будущего», энергия √(k² + m²); ядро — вставленная частица, её мировая линия — самая длинная цепочка мира;
+    его поле — счёт событий цепочки; тяготение ядра — темп. Кадры — уровни (плотность на срезе, вид сверху)."""
+import base64, math, time
+import numpy as np
+from goldlab.world.particle import Particle, SORTS, crystal_mass, from_bits, FAMILY
+
+WORLDS = [dict(name='решётка счёта 3D', what='атомы во времени: электроны — волны на решётке среза, ядра из битов; предметы выращены один раз'),
+          dict(name='кристалл 1+1', what='цепочка мира, точный порядок: любые сорта из битов с массами кристалла; столкновения, связь, тяготение'),
+          dict(name='срез 3+1 из порядка', what='мир 3+1 из файла: моды из порядка, ядро — вставленная частица (её цепочка); уровни, поле и тяготение счётом')]
+
+def sorts():
+    out = []
+    for s, (fam, gen) in SORTS.items():
+        q = from_bits(FAMILY[fam]); out.append(dict(name=s, gen=gen, Q=str(q['Q']), colour=q['colour'], kind=q['kind'], mass=crystal_mass(s), bits=''.join(map(str, FAMILY[fam]))))
+    return out
+
+COND11 = {'поле зарядов (счёт)': dict(what='каждое событие заряда даёт ±½ точке: энергия пары −½·g·q₁q₂·|r| (одноимённые расталкиваются, разноимённые стянуты нитью)', param=('g', 'связь g', 0.02)),
+          'тяготение (темп от масс)': dict(what='масса другой частицы замедляет темп событий: H = √N·H₀·√N, N = 1 + ½κM|r| — один знак у всех', param=('k', 'связь κ', 0.002))}
+COND31 = {'поле ядра (счёт по его цепочке)': dict(what='поле — счёт событий мировой линии ядра с весом пропагатора, Λ·зерно = 0.75', param=('alpha', 'связь α', 0.8)),
+          'поле ядра (закон 1/r на расстоянии из порядка)': dict(what='установившаяся часть того же счёта, расстояние σ̂ — из общего будущего', param=('alpha', 'связь α', 0.8)),
+          'тяготение ядра (темп)': dict(what='масса ядра замедляет темп событий: N = 1 + Φ, Φ — тот же счёт его цепочки, один знак; H = √N·H₀·√N', param=('kM', 'κ·M ядра', 0.8))}
+
+def _cond(d, table):
+    out = {}
+    for cd in d.get('conditions', []):
+        if cd['name'] in table: k, _, v0 = table[cd['name']]['param']; out[cd['name']] = float(cd.get('F', v0) if cd.get('F') not in (None, 0) else v0)
+    return out
+
+def _b64(a): return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
+
+# ---------------- 1+1 ----------------
+def describe11(d):
+    its = d.get('items', []); c = _cond(d, COND11)
+    parts = ['%s%s в месте %g, импульс %g' % ('анти-' if it.get('anti') else '', it['name'], float(it.get('pos', [100])[0]), float(it.get('vel', [0])[0])) for it in its]
+    return ['Кусок мира: цепочка кристалла 1+1 из файла (200 событий, точное τ); оператор порядка, масса — поворот на глубоких событиях с отношением масс кристалла (тяжёлому — щель 0.2).',
+            'Что лежит: ' + ('; '.join(parts) if parts else 'ничего') + '.',
+            'Связи: ' + (', '.join('%s = %g' % (k, v) for k, v in c.items()) if c else 'нет — частицы свободны') + '. ' + ('Две частицы — одна амплитуда на парах мест.' if len(its) == 2 else ''),
+            'Кадр — пространство-время: место → вправо, время ↑ (строка на шаг).']
+
+def run11(d, progress=None):
+    from goldlab.world.lab import Lab11
+    from goldlab.world import law
+    its = d.get('items', [])[:2]
+    if not its: raise ValueError('положите частицу')
+    L = Lab11(200.0); c = _cond(d, COND11); g = c.get('поле зарядов (счёт)', 0.0); kap = c.get('тяготение (темп от масс)', 0.0)
+    P = [Particle(it['name'], float(it.get('pos', [100])[0]), float(it.get('vel', [0])[0]), anti=bool(it.get('anti')), width=float(it.get('w', 6.0))) for it in its]
+    q = L.insert(P, 0.2); T = {'короткое': 60, 'среднее': 120, 'длинное': 200}[d.get('duration', 'короткое')]; X2 = L.X2; nb = 100; edges = np.linspace(L.x.min(), L.x.max() + 1e-9, nb + 1)
+    rows, sep, x1s, x2s, tm = [], [], [], [], []
+    def hist(w): return np.histogram(X2, edges, weights=w)[0]
+    if len(q) == 1:
+        a = q[0]; f = a['f']; e, W = a['e'], a['W']; c0 = W.conj().T @ f
+        for t in range(T):
+            ps = W @ (np.exp(-1j * e * t) * c0); w = np.abs(ps) ** 2; rows.append(hist(w)); x1s.append(float((w * X2).sum())); tm.append(t)
+            if progress and progress((t + 1) / T) is False: break
+        series = {'место частицы': x1s}
+    else:
+        a, b = q; psi = L.pair(a, b); V = L.field(a, b, g) if g else np.zeros((2 * L.n, 2 * L.n))
+        if kap:
+            mul, R = L.gravity_op(a, b, kap, V if g else None); from goldlab.world.mir import cheb, c_exp; cc = c_exp(R, 1.0)
+            step = lambda p: cheb(mul, R, cc, p)
+        else: step = lambda p: L.step(p, a, b, V, 1.0)
+        for t in range(T):
+            w = np.abs(psi) ** 2; w1, w2 = w.sum(1), w.sum(0); rows.append(hist(w1) + hist(w2)); x1s.append(float((w1 * X2).sum())); x2s.append(float((w2 * X2).sum()))
+            sep.append(L.separation(psi)); tm.append(t)
+            if progress and progress((t + 1) / T) is False: break
+            psi = step(psi)
+        series = {'расстояние между частицами': sep, 'место первой': x1s, 'место второй': x2s}
+    img = np.array(rows); nt = len(rows); mx = max(float(img.max()), 1e-30); F = np.zeros((nt, nb, nt), np.uint8)
+    for k in range(nt): F[k, :, :k + 1] = np.round(255 * np.sqrt(img[:k + 1] / mx)).T
+    about = describe11(d) + ['Щели на сетке: ' + ', '.join('%s %.4f (θ = %.3f)' % (p.sort, x['m'], x['theta']) for p, x in zip(P, q)) + '; заряды из битов: ' + ', '.join('%s %+g' % (p.sort, p.charge) for p in P) + '.']
+    return dict(name='кристалл 1+1', N=nb, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[] for _ in tm], series=series, about=about,
+                note='пространство-время: место → вправо, время ↑')
+
+# ---------------- 3+1 ----------------
+def describe31(d):
+    its = d.get('items', []); c = _cond(d, COND31)
+    return ['Кусок мира: мир31 из файла — ромб 3+1 (44 тыс. событий), срез — антицепь из порядка (≈4 тыс. событий в r̂ < 9), моды — «общее будущее» в слое 3.',
+            'Ядро — вставленная частица в центре среза: её мировая линия — самая длинная цепочка мира. Пробная частица — %s (масса на срезе 1).' % (its[0]['name'] if its else 'e'),
+            'Поле: ' + (', '.join('%s, %g' % (k, v) for k, v in c.items()) if c else 'нет') + '. Кадры — уровни частицы (плотность на срезе, вид сверху).']
+
+def run31(d, progress=None):
+    from goldlab.world.lab import Lab31
+    L = Lab31(); c = _cond(d, COND31); m = 1.0; U = 0.0; rate = None
+    if progress: progress(0.1)
+    if 'поле ядра (счёт по его цепочке)' in c: U = U + L.field(c['поле ядра (счёт по его цепочке)'], 0.75, 'счёт')
+    if 'поле ядра (закон 1/r на расстоянии из порядка)' in c: U = U + L.field(c['поле ядра (закон 1/r на расстоянии из порядка)'], 0.75, 'σ̂')
+    if 'тяготение ядра (темп)' in c: rate = 1.0 + L.field(c['тяготение ядра (темп)'], 0.75, 'счёт') / m
+    if progress: progress(0.6)
+    E, r, S = L.levels(m, U if np.ndim(U) else None, rate, nlev=6)
+    xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; ng = 32; Rg = L.R; idx = np.clip(((xa[:, [0, 2]] + Rg) / (2 * Rg) * ng).astype(int), 0, ng - 1); F = []
+    for k in range(S.shape[1]):
+        gimg = np.zeros((ng, ng)); np.add.at(gimg, (idx[:, 0], idx[:, 1]), S[:, k] ** 2); F.append(gimg / max(gimg.max(), 1e-30))
+    F = np.round(255 * np.sqrt(np.array(F))).astype(np.uint8); tm = list(range(len(E)))
+    about = describe31(d) + ['Уровни E − m: ' + ' '.join('%.4f' % e for e in E) + '; ⟨r⟩: ' + ' '.join('%.2f' % v for v in r) + '.']
+    return dict(name='срез 3+1 из порядка', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
+                series={'E − m (уровень)': [float(e) for e in E], '⟨r⟩ (уровень)': [float(v) for v in r]}, about=about, note='уровень → кадр; срез через ядро, вид сверху')

@@ -3,17 +3,16 @@
 Y = −n_цвет/3 + n_слаб/2, T₃ = ±½ по слабым битам, Q = T₃ + Y. Составные частицы — из частиц; атомы — связанные состояния, собранные по правилам мира один раз."""
 import itertools
 from fractions import Fraction
-from goldlab.physics import engine31 as E
+from goldlab.world.particle import from_bits as _fb, generation as _gen, E_BITS, U_BITS, D_BITS
 
 def from_bits(bits):
     """биты события → частица: тип и заряды (без таблиц)."""
-    p = E.particle(list(bits)); return dict(bits=''.join(map(str, bits)), kind=p['kind'], Q=p['Q'], Y=p['Y'], T3=p['T3'])
+    p = _fb(list(bits)); return dict(bits=''.join(map(str, bits)), kind=p['kind'], Q=p['Q'], Y=p['Y'], T3=p['T3'])
 
 def generation():
     """все 16 частиц одного поколения (чётные наборы 5 битов)."""
     return [from_bits(b) for b in itertools.product((0, 1), repeat=5) if sum(b) % 2 == 0]
 
-E_BITS, U_BITS, D_BITS = (1, 1, 1, 0, 1), (1, 0, 0, 1, 0), (1, 0, 0, 0, 1)
 
 def _q(parts): return sum((from_bits(b)['Q'] for b in parts), Fraction(0))
 

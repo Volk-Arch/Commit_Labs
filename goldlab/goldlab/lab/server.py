@@ -51,7 +51,9 @@ def lab_meta():
     from goldlab.lab import numbers as C, particles as P, instruments as I, world as LW
     gen = [dict(bits=g['bits'], kind=g['kind'], Q=str(g['Q']), Y=str(g['Y'])) for g in P.generation()]
     cat = [dict(name=k, what=v['what'], Q=v['Q'], group=v['group'], made=[''.join(map(str, b)) for b in v['made']]) for k, v in P.CATALOG.items()]
-    return dict(numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=cat, conditions=[dict(name=k, what=v['what'], param=v['param']) for k, v in P.CONDITIONS.items()],
+    from goldlab.lab import orderworlds as OW
+    ow = dict(worlds=OW.WORLDS, sorts=OW.sorts(), cond11=[dict(name=k, **v) for k, v in OW.COND11.items()], cond31=[dict(name=k, **v) for k, v in OW.COND31.items()])
+    return dict(ow, numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=cat, conditions=[dict(name=k, what=v['what'], param=v['param']) for k, v in P.CONDITIONS.items()],
                 instruments=I.available(), sizes=[dict(name=k, **v) for k, v in LW.SIZES.items()], grid=LW.NS, durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
 
 SHOWS = ['twoslit31', 'observer31', 'hom31', 'atom3d31', 'h2show31', 'scatshow31', 'clockshow31', 'ymtube31', 'pairs31']
