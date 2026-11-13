@@ -7,7 +7,8 @@
 это известное несхождение b и τ в СМ (бег b от сильного взаимодействия)?"""
 import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from masses11_31 import Nt, t2, rk, R2, tau
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.masses import Nt, t2, rk, R2, tau
 lt = lambda x: np.log(x) / np.log(tau)
 def P1(r, rho): u = np.minimum(r / rho, 1.0); return 2 * u - u * u
 def P2(r, rho):

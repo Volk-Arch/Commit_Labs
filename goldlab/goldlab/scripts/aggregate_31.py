@@ -23,7 +23,8 @@ def part_a(L=160):
         print('   θ = %.2f: 2D щель/θ = %.4f (⟨f⟩ = %.4f, min f = %.3f); нижние уровни 2D / ровная масса: %s; цепочки порознь: щель/θ от %.3f до %.3f'
               % (th, e[0] / th, deep.mean(), f.min(), ' '.join('%.3f' % v for v in (e / e0)[::2]), min(g1) / th, max(g1) / th))
 def part_b():
-    from fam3_31 import R2, Nt, t2, rk, amp
+    import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+    from goldlab.instruments.thin_families import R2, Nt, t2, rk, amp
     P1 = lambda a, r2: (lambda u: 2 * u - u * u)(np.clip(a / r2, 0, 1)); f = lambda k: (t2 < rk(k)) * P1(rk(k), R2 - t2); N = lambda k: (Nt * (t2 < rk(k))).sum()
     rows = (('A', 'среднее по меткам', lambda k: (Nt * f(k)).sum() / N(k)), ('D', 'диагональ, нуль семейства', lambda k: (Nt * amp[k] ** 2 * f(k)).sum()),
             ('S', 'сумма по меткам (канон C(k))', lambda k: (Nt * f(k)).sum()), ('Ru', 'ранг один, ровный профиль', lambda k: (Nt * np.sqrt(f(k))).sum() ** 2 / N(k)),

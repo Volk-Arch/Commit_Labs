@@ -53,3 +53,15 @@ def breaking(g=0.01, D=60, steps=2048, theta=0.2):
     U = 0.5 * g * (np.abs(x[:, None] - x[None, :]) + a(X1)[:, None] - a(X2)[:, None] - a(X1)[None, :] + a(X2)[None, :] + D); V = np.kron(U, np.ones((2, 2)))
     psi0 = pair(particle(x, e, W, X1, 0.0, 4.0), particle(x, e, W, X2, 0.0, 4.0)); _, C = run(psi0, e, W, V, steps, lambda p: np.vdot(psi0, p))
     om, S = spectrum(C, 1.5); return peaks(om, S, 1.5 * m, 0.2)[0], 0.5 * g * D, m
+
+def theta_for_gap(gap, kmin=1, L=200.0):
+    """угол поворота β·θ на событиях глубины ≥ kmin, при котором щель цепочки равна gap (щель растёт с θ монотонно)."""
+    lo, hi = 0.0, 1.5
+    for _ in range(40):
+        mid = (lo + hi) / 2; m = world(theta=mid, kmin=kmin, L=L)[3]; lo, hi = (mid, hi) if m < gap else (lo, mid)
+    return (lo + hi) / 2
+
+def species(names, top=0.3, kmin=1):
+    """сорта частиц для сцены: щели с отношениями масс кристалла (instruments.masses.gaps_for), самому тяжёлому — top; возвращает {сорт: (щель, θ)}."""
+    from goldlab.instruments.masses import gaps_for
+    return {s: (g, theta_for_gap(g, kmin)) for s, g in gaps_for(names, top).items()}

@@ -3,7 +3,8 @@
 Вопрос: даёт ли точный кристалл сдвиг около 0.45 шага (множитель 1.24 у бесцветных — заряженных лептонов и пары ν^cν^c)?"""
 import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from masses11_31 import Nt, t2, rk, R2, tau
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.masses import Nt, t2, rk, R2, tau
 lt = lambda x: np.log(x) / np.log(tau)
 V = lambda k, R2x=R2: (Nt * (t2 < rk(k, R2x)) * np.clip(rk(k, R2x) - t2, 0, None) ** 2).sum()
 N = lambda k, R2x=R2: (Nt * (t2 < rk(k, R2x))).sum()

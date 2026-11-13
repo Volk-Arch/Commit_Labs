@@ -9,7 +9,8 @@
 4D-регуляторы двигают её на ±9 %, отношение не трогают, §361). Контроли: одно зерно (автомат), другие чтения §361 (3: 0.714, 4: 1.728), дирак ν по своим компонентам (бесцветное)."""
 import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import rules_31 as R
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments import masses as R
 G_ALL, G_COL, G_CL = 6.515e17, 6.844e17, 8.445e17                     # §361, adcolor_31: все моды, цветные, бесцветные (чтение 2)
 names = 'u c t d s b e μ τ'.split(); M3 = 0.0501
 def sector(grain):

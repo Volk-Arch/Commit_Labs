@@ -6,7 +6,8 @@
 у верха 0 → 1 (заполняет), у низа 1 → 0 (опустошает); цвет не меняется. Если «пусто» отсчитывать от |11111⟩ (пара другого мультиплета), верх и низ меняются местами."""
 import os, sys, itertools
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-from pairing_31 import G, C, bits
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.spinor10 import G, C, bits
 S16 = [i for i in range(32) if sum(bits[i]) % 2 == 0]                     # мультиплет, где лежит |00000⟩ = ν^c
 def name(b):
     w, c = b[:2], b[2:]; lep = sum(c) in (0, 3)

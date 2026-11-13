@@ -5,14 +5,15 @@
 в майорановском члене, §330), качели m₃ = m_t²/M_R и бег оператора Вайнберга вниз.
 Вопрос: связаны ли эти две недостачи. Зерно при сравнении сокращается: канон даёт (пара вакуума M_R/2) : (уровень первого поколения, часть 10) = τ⁸⁰ — четыре ступени вакуума (n = 20·(1 + F),
 F = 4, §325). Уровень первого поколения — по лептонам (L) и по кваркам (Q); уровень пары (N) — из опытного m₃. Всё в ступенях τ, от зерна ничего не зависит.
-Опыт: бегущие юкавы arXiv:2510.01312 (как `masses11_31`), Δm²₃₁ = 2.507·10⁻³ эВ², Δm²₂₁ = 7.41·10⁻⁵ эВ²; бег оператора Вайнберга — одна петля СМ с юкавами из той же таблицы (как §324).
-Запуск: python lepnu_31.py   [секунды после fam3_31]"""
+Опыт: бегущие юкавы arXiv:2510.01312 (как `instruments.masses`), Δm²₃₁ = 2.507·10⁻³ эВ², Δm²₂₁ = 7.41·10⁻⁵ эВ²; бег оператора Вайнберга — одна петля СМ с юкавами из той же таблицы (как §324).
+Запуск: python lepnu_31.py   [секунды после первого счёта семейств]"""
 import os, sys, numpy as np
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-from fam3_31 import tau, lt, Ftex
-from masses11_31 import C, Fd, Fl, Y, T, err
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.thin_families import tau, lt, Ftex
+from goldlab.instruments.masses import C, Fd, Fl, Y, T, err
 L = lambda x: np.log(x) / lt; v = 246.22; vv = v / np.sqrt(2); MZ = 91.1876; k3 = np.array([2, 1, 0]); MIR = tau ** 4 * (tau ** 20 * C[2] / C[0]) ** (k3 - 1.0) * C   # верх по зеркалу §349
 def Yx(lm): return Y(lm) if lm <= 16 else np.exp(np.log(T[-1]) + (lm - 16) / 4 * np.log(T[-1] / T[-2]))      # выше 10¹⁶ — по последнему отрезку таблицы
 sg = np.sqrt(err[[5, 4, 3]] ** 2 + err[[8, 7, 6]] ** 2); w3 = 1 / sg ** 2

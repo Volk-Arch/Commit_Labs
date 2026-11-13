@@ -5,7 +5,8 @@ L — обратный шаг итератора на метках: (L f)(y) = f
 (4) пары «метка → её образ при ×τ» — матрица перехода между копиями."""
 import os, sys, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-from fam3_31 import tau, R2, Yw, Yp, R0, Nt, t2, rk
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.thin_families import tau, R2, Yw, Yp, R0, Nt, t2, rk
 lt = np.log(tau); n = len(Yw); yp = (Yp ** 2).sum(1)
 P1 = lambda a, r2: (lambda u: 2 * u - u * u)(np.clip(a / r2, 0, 1))
 key = {tuple(np.round(v, 6)): i for i, v in enumerate(Yw)}

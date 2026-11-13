@@ -7,8 +7,9 @@
 32 варианта; считается, сколько из них дают V_us и V_cb в пределах 10 %."""
 import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from masses11_31 import C
-import rules_31 as R
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.masses import C
+from goldlab.instruments import masses as R
 u, d, e, _ = R.model()
 EXP = dict(us=0.2250, cb=0.0410, ub=0.00369, td=0.0086, ts=0.0403, J=3.08e-5)
 def rot(i, j, s, ph=0.0):

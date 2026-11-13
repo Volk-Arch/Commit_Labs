@@ -8,7 +8,8 @@
 Сверка: (P, E, I) воспроизводит §333 (`winprof_31`, кусок 5/3: верх 1.10, 6.94; низ 0.85, 4.47; лептоны 0.88, 4.53); (W, L, C) у низа и лептонов — это C(k) (§338)."""
 import os, sys, itertools, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-from fam3_31 import tau, lt, R2, y2, ypl, rk, n
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.thin_families import tau, lt, R2, y2, ypl, rk, n
 rho2 = R2 - y2
 P1 = lambda a: (lambda u: 2 * u - u * u)(np.clip(a / rho2, 0, 1))                                   # одна слабая плоскость в круге
 P4 = lambda a: np.clip(a / rho2, 0, 1) ** 2                                                         # обе слабые плоскости в 4-шаре

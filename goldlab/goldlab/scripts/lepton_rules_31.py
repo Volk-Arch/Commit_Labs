@@ -1,12 +1,13 @@
-"""§356: перебор правил лептона в автомате масс (`rules_31`, §355). Сдвиг один на три поколения и на пару вакуума (§354, §355): лептоны и пара ν^cν^c — в 1.24 раза тяжелее, чем дают правила кварков.
+"""§356: перебор правил лептона в автомате масс (`instruments.masses`, §355). Сдвиг один на три поколения и на пару вакуума (§354, §355): лептоны и пара ν^cν^c — в 1.24 раза тяжелее, чем дают правила кварков.
 Каждое правило — целиком, ничего не подбирается; смотрим девять масс и нейтрино сразу. Структурные правила (меняют счёт) и «простые числа» (для честности печатаются отдельно).
 (а) лептон считает места иначе: бикруг (обе слабые плоскости), 4-шар, без толстого условия (только метки); (б) пара вакуума и лептон — уровень на полступени выше (τ^½);
 (в) 2/τ (замечено расчётной сессией); (г) √(3/2) (клебш лептона, §342); (д) зерно лептона = зерно из α отдельно от G (вилка §205: 4.8 и 6.5·10¹⁷)."""
 import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import rules_31 as R
-from masses11_31 import Nt, t2, rk, R2, P1, P4
-from fam3_31 import tau, Ftex
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments import masses as R
+from goldlab.instruments.masses import Nt, t2, rk, R2, P1, P4
+from goldlab.instruments.thin_families import tau, Ftex
 lgR = R.lgMG - 20 * np.log10(tau)
 def P2(r, rho):
     rho = np.maximum(rho, 1e-12); r = np.minimum(r, rho); a = np.where(2 * r <= rho, r * r, r * r - (2 * r - rho) ** 2 / 2); return a / (rho * rho / 2)

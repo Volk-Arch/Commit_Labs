@@ -1,21 +1,20 @@
-"""§337: семейства трёх миров (5917, 245, 13 меток) и текстура лептон/низ — точно, без диагонального приближения.
-Семейство мира — восемь нулей оператора §192 (нити по осям в метках мира, синк-производная по номеру, H = Σ_a Γ_a ⊗ iD_a). Проверяется, что каждый нуль — скаляр a_k(метка) × унитарная
-рамка (все 8 сингулярных чисел блока нулей на метке равны, плотность постоянна на типе метки) ⇒ вся текстура — таблица «семейство × тип метки» (19 типов), матрица любого профиля
-p(тип): c_ij = Σ_тип N_тип·p·a_i·a_j. Часть 10 — ровная (c = G, матрица Грама семейств); часть 15 = клебш × (обода): последние оболочки трёх миров, знак чередуется по уровню —
-3.000 (−), 1.146 (+), 0.382 (−), вес 1 (§291, §316); клебш лептон +3/2, кварк −1/2. Семейства не ортогональны ⇒ массы при сильной иерархии — отношения главных миноров c и G
-(ортогонализация от тяжёлого, дополнения Шура): F₃ = c₀₀/G₀₀, F₂ = (det c₂/c₀₀)/(det G₂/G₀₀), F₁ = (det c/det c₂)/(det G/det G₂).
-Импортируется сценариями `masses11_31`, `meet2_31`, `rim3sea_31`. Первый запуск ~90 с (нули мира 5917 по 64 секторам поворотов), затем кэш work/fam3_31.npz."""
-import os, sys, time, numpy as np, scipy.linalg as la, scipy.sparse as sp
-_D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-from k10_31 import thin_set_r, r_of_rho
-from worldgen31 import gammas
-WORK = os.environ.get('GOLDLAB_WORK', os.path.join(_D, '..', '..', 'work')); os.makedirs(WORK, exist_ok=True)
-tau = (1 + 5 ** .5) / 2; lt = np.log(tau); R0 = r_of_rho(0.24); R2 = R0 * R0
-_, cw, cp, I, _ = thin_set_r(R0, k=6, rax=R0); Yw = cw[I]; Yp = cp[I]; ypl = np.stack([(Yp[:, 2 * j:2 * j + 2] ** 2).sum(1) for j in range(3)], 1); y2 = ypl.sum(1); n = len(I); d = 8
+"""ТОНКИЙ МИР И СЕМЕЙСТВА (читает мир; бывший сценарий fam3_31, §337). Тонкие метки — правило окна на шести тонких осях (самодуальный куб |y|, |y′| ≤ r и шар тени, ρ* = 0.24 — 5917 меток),
+поколения — подмиры |y′|² < r²τ⁻²ᵏ (5917, 245, 13). Семейство мира — восемь нулей оператора на нитях (world.threads: H = Σ_a Γ_a ⊗ iD_a по меткам мира); нуль — скаляр a_k(метка) × рамка,
+поэтому вся текстура — таблица «семейство × тип метки» (19 типов). Часть 10 — ровная (G — матрица Грама семейств); часть 15 — обода трёх миров (3.000, 1.146, 0.382) со знаками и клебшем;
+массы при сильной иерархии — дополнения Шура (ортогонализация от тяжёлого).
+Первый счёт ~90 с (нули мира 5917 по 64 секторам поворотов на 90°), затем кэш work/thin_families.npz."""
+import os, numpy as np, scipy.linalg as la, scipy.sparse as sp
+from goldlab.world.core import TAU, numbers
+from goldlab.world.iterate import r_window
+from goldlab.world.threads import gammas
+WORK = os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')); os.makedirs(WORK, exist_ok=True)
+tau = TAU; lt = np.log(tau); R0 = r_window(0.24); R2 = R0 * R0
+cw, cp = numbers(-R0, R0, -R0, R0); _o = np.argsort(cw); cw, cp = cw[_o], cp[_o]
+I = np.indices((len(cw),) * 6).reshape(6, -1).T; I = I[(cp[I] ** 2).sum(1) < R2]; Yw = cw[I]; Yp = cp[I]; ypl = np.stack([(Yp[:, 2 * j:2 * j + 2] ** 2).sum(1) for j in range(3)], 1); y2 = ypl.sum(1); n = len(I); d = 8
 typ = [tuple(sorted(np.round(np.abs(v), 6))) for v in Yp]; types = sorted(set(typ), key=lambda t: (round(sum(x * x for x in t), 6), t)); tix = {t: i for i, t in enumerate(types)}
 lab = np.array([tix[t] for t in typ]); nt = len(types); Nt = np.bincount(lab, minlength=nt); t2 = np.array([sum(x * x for x in t) for t in types])
 rk = lambda k, R2x=R2: R2x * tau ** (-2 * k); Nk = np.array([Nt[t2 < rk(k)].sum() for k in range(4)])
-G6 = [np.array(g, complex) for g in gammas(6)[0]]
+G6 = [np.array(g, complex) for g in gammas(6)]
 
 def thin_H(ls):
     """оператор §192 на метках ls: H = Σ_a Γ_a ⊗ iD_a — нити по осям в метках мира, синк-производная по номеру"""
@@ -81,7 +80,7 @@ def _density(ls):
     return (np.abs(Z) ** 2).sum((1, 2)) / 8
 
 def families():
-    fn = os.path.join(WORK, 'fam3_31.npz')
+    fn = os.path.join(WORK, 'thin_families.npz')
     if os.path.exists(fn): return np.load(fn)['amp']
     amp = np.zeros((3, nt))
     for k in range(3):
@@ -101,19 +100,3 @@ def Ftex(kap, signs=(-1.0, 1.0, -1.0), mode='schur'):
     """множители текстуры (третье, второе, первое поколение): 'schur' — дополнения Шура, 'naive' — диагональ в базисе семейств (как §316), 'gs' — диагональ после ортогонализации"""
     c = cmat(kap, signs); return schur(c) if mode == 'schur' else np.abs(np.diag(c)) if mode == 'naive' else np.abs(np.diag(Li @ c @ Li.T))
 
-if __name__ == '__main__':
-    T0 = time.time(); thr = []
-    for k in range(4):
-        Is = I[y2 < rk(k)]; thr.append(sum(sum(1 for mm in __import__('collections').Counter(map(tuple, np.delete(Is, a, 1))).values() if mm >= 2) for a in range(6)))
-    print('тонкий мир: R² = %.4f, меток %d, типов меток %d; подмиры глубины 0…3: %s меток; нитей %s' % (R2, n, nt, ' → '.join(str(x) for x in Nk), ' → '.join(str(x) for x in thr)))
-    print('перекрытия семейств G: 5917–245 %.4f, 245–13 %.4f, 5917–13 %.4f' % (G[0, 1], G[1, 2], G[0, 2]))
-    a1 = amp[1][Nt * (amp[1] > 0) > 0]; print('мир 13: амплитуды центр : обод = 1 : %.4f, вес обода %.8f (48/49 = %.8f); мир 245: амплитуды по оболочкам × 73 = %s'
-                                              % (amp[2, 1] / amp[2, 0], RB[2, 2], 48 / 49, ' : '.join('%.3f' % (73 * x / a1[0]) for x in a1)))
-    print('веса на ободах: семейство 5917 — 3.000: %.5f, 1.146: %.5f, 0.382: %.5f; семейство 245 — 1.146: %.5f, 0.382: %.5f; семейство 13 — 0.382: %.5f' % (RC[0, 0], RA[0, 0], RB[0, 0], RA[1, 1], RB[1, 1], RB[2, 2]))
-    for nm, sg, mode in (('диагональ, два обода (§316)', (0, 1, -1), 'naive'), ('Шур, два обода', (0, 1, -1), 'schur'), ('Шур, три обода', (-1, 1, -1), 'schur')):
-        Fd, Fl = Ftex(-.5, sg, mode), Ftex(1.5, sg, mode)
-        print('%-28s F низ %s | F лептон %s | лептон/низ %s | (F_μ/F_e)/(F_s/F_d) = %.2f (опыт 10.61 ± 0.2)' % (nm + ':', ' '.join('%.4f' % x for x in Fd), ' '.join('%.4f' % x for x in Fl), ' '.join('%.4f' % x for x in Fl / Fd), (Fl[1] / Fl[2]) / (Fd[1] / Fd[2])))
-    ce = Li @ cmat(-.5) @ Li.T
-    print('смешивание: у верха текстура в базисе «от тяжёлого» единична; у низа |c₀₁/c₀₀| = %.3f, |c₁₂/c₁₁| = %.3f, |c₀₂/c₀₀| = %.3f — потолок углов (опыт 0.045, 0.227, 0.004): Кабиббо нет'
-          % (abs(ce[0, 1] / ce[0, 0]), abs(ce[1, 2] / ce[1, 1]), abs(ce[0, 2] / ce[0, 0])))
-    print('семейства и текстура: готово   %.0f с' % (time.time() - T0))

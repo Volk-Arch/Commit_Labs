@@ -12,7 +12,8 @@
 Ничего не подбирается: R² и метки — те же, что у автомата масс."""
 import os, sys, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-from fam3_31 import tau, R2, Nt, t2, rk
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.thin_families import tau, R2, Nt, t2, rk
 lt = np.log(tau)
 P1 = lambda a, r2: (lambda u: 2 * u - u * u)(np.clip(a / r2, 0, 1))       # доля 4-шара радиуса² r2, у которой одна плоскость в круге радиуса² a
 P4 = lambda a, r2: np.clip(a / r2, 0, 1) ** 2                              # доля 4-шара внутри 4-шара радиуса² a

@@ -9,7 +9,8 @@ PMNS = U_e†·U_ν. Массы нейтрино — автомат (отнош�
 Опыт (NuFIT 5.x, нормальная иерархия): θ₁₂ 33.4 ± 0.8°, θ₂₃ 49 ± 1.3°, θ₁₃ 8.6 ± 0.1°."""
 import os, sys, itertools, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from masses11_31 import C
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.masses import C
 from mirrormix_31 import rot
 a, b = np.sqrt(C[1] / C[0]), np.sqrt(C[2] / C[1]); EXP = (33.4, 49.0, 8.6)
 def columns(pair):

@@ -27,7 +27,8 @@ def shells(planes):
     d = depth(planes); cop = [d < r for r in rk[:4]]
     return [(cop[k] & ~cop[k + 1]).astype(float) for k in range(3)]                  # поколение 3, 2, 1
 if __name__ == '__main__':
-    from masses11_31 import C
+    import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+    from goldlab.instruments.masses import C
     print('меток %d, толстых проб на метку %d; места автомата C(k) = %s' % (n, M, ', '.join('%.2f' % c for c in C)))
     P = {s: places(s) for s in SORT}
     for s in SORT: print('   места %-5s по правилу: %s;  к C(k) автомата: %s' % (s, ', '.join('%.3f' % c for c in P[s]), ', '.join('%.3f' % r for r in P[s] / C)))

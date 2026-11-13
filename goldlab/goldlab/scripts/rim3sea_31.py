@@ -4,12 +4,13 @@
 Вопрос: какую расстановку знаков (s₀, s₁, s₂) на трёх ободах выбирает море при фазе 0° — чередование (−, +, −) или внешний обод того же знака, что 1.146.
 Попарные связи: при знаках ±1 энергия раскладывается точно, E = E₀ + Σ J_XY·s_X·s_Y (J > 0 — паре выгоден противоположный знак). Обод 3.000 — два типа меток: (τ, τ⁻¹) — 120 меток
 (на них 98 % веса семейства 5917 на ободе; стоят на одной нити с метками обода 0.382) и (1, 1, 1) — 160 меток; знаки типов берутся и порознь (восемь расстановок): какой тип несёт связь.
-Вторая часть: для каждой расстановки — лептон/низ (дополнения Шура, `fam3_31`) и множитель лептонов, нужный при 10^13.57, по поколениям: уходит ли он.
+Вторая часть: для каждой расстановки — лептон/низ (дополнения Шура, `instruments.thin_families`) и множитель лептонов, нужный при 10^13.57, по поколениям: уходит ли он.
 Запуск: python rim3sea_31.py   [A=0.3 BETA=1 PHASES=0,90; ~20 мин; PHASES=0 — ~11 мин; PHASES=0 A=0.1 — проверка при слабом спаривании]"""
 import os, sys, time, itertools, numpy as np, scipy.linalg as la, scipy.sparse as sp
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); T0 = time.time()
-from fam3_31 import tau, n, d, y2, G6, rk, thin_H, sectors, Ftex, amp, Nt, t2, types, lab, G, RA, RB, schur
-from masses11_31 import Y
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.thin_families import tau, n, d, y2, G6, rk, thin_H, sectors, Ftex, amp, Nt, t2, types, lab, G, RA, RB, schur
+from goldlab.instruments.masses import Y
 def Umat(eps):
     for r in range(7):
         for S in itertools.combinations(range(6), r):

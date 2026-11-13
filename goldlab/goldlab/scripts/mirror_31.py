@@ -6,13 +6,14 @@
   П3  c/s₁₀ = τ⁴ — во втором поколении верх тяжелее низа на цену зрителя (§318).
 Отсюда t = d₁₀·τ²⁴, c = s₁₀·τ⁴, u = b₁₀·τ⁻¹⁶: верх поколения g — это низ зеркального поколения 4 − g, сдвинутый на 4 + 20·(g − 2) ступеней.
 То же иначе: y_верх(k) = τ⁴·q^(1−k)·κ·C(k), q = τ²⁰·C₂/C₀ = 10.05 — «10» и «2/3» из §339 — это q и τ⁴/q.
-Опыт — бегущие юкавы (arXiv:2510.01312, как `masses11_31`). От масштаба сравнения не зависят произведения (t/u)(b/d), (t/c)(b/s), (c/u)(s/d): бег верха и низа в них сокращается.
-Запуск: python mirror_31.py   [секунды после fam3_31]"""
+Опыт — бегущие юкавы (arXiv:2510.01312, как `instruments.masses`). От масштаба сравнения не зависят произведения (t/u)(b/d), (t/c)(b/s), (c/u)(s/d): бег верха и низа в них сокращается.
+Запуск: python mirror_31.py   [секунды после первого счёта семейств]"""
 import os, sys, numpy as np
 from scipy.optimize import minimize_scalar
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-from fam3_31 import tau, lt, R2, Ftex
-from masses11_31 import C, Cof, Fd, Fl, Y, err, nine, bestMC, UP
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.thin_families import tau, lt, R2, Ftex
+from goldlab.instruments.masses import C, Cof, Fd, Fl, Y, err, nine, bestMC, UP
 L = lambda x: np.log(x) / lt; eu, ec, et, ed, es, eb = err[:6]; k3 = np.array([2, 1, 0]); h = lambda *e: np.sqrt(sum(x * x for x in e)) / lt
 q = tau ** 20 * C[2] / C[0]; dl = L(C[1] ** 2 / (C[0] * C[2])); lmC = bestMC(Fd, Fl, C); MIR = tau ** 4 * q ** (k3 - 1.0) * C
 print('лестница низа (части 10): (b/s)₁₀ = C₀/C₁ = ×%.2f (τ^%.3f), (s/d)₁₀ = C₁/C₂ = ×%.2f (τ^%.3f), вся — ×%.1f (τ^%.3f)' % (C[0] / C[1], L(C[0] / C[1]), C[1] / C[2], L(C[1] / C[2]), C[0] / C[2], L(C[0] / C[2])))
@@ -30,8 +31,8 @@ print('   от масштаба не зависят: (t/c)(b/s)₁₀ = τ^%.2f 
       % (r['i1'], h(et, ec, eb, es), 20 - dl, r['i2'], h(ec, eu, es, ed), 20 + dl, dl))
 print('   те же ступени без зеркала (канон: 20 и 20): %.2f и %.2f — отклонение ∓Δ; множитель на поколение по опыту, не зависящий от масштаба: q₁ = (t/c)(b/s)₁₀/(C₀/C₁)² = %.2f, q₂ = (c/u)(s/d)₁₀/(C₁/C₂)² = %.2f (закон %.3f)'
       % (r['i1'], r['i2'], tau ** r['i1'] / (C[0] / C[1]) ** 2, tau ** r['i2'] / (C[1] / C[2]) ** 2, q))
-from fam3_31 import Nt, t2, Nk, rk
-from masses11_31 import P1, P4
+from goldlab.instruments.thin_families import Nt, t2, Nk, rk
+from goldlab.instruments.masses import P1, P4
 de = h(et, ec, eb, es, ec, eu, es, ed) / 2; alts = (('число меток N_k', Nk[:3].astype(float)), ('τ⁸ канона', np.array([tau ** 16, tau ** 8, 1.0])), ('4-шар вместо круга', Cof(fun=P4)),
                                                    ('события без нормы на метку', np.array([(Nt * (t2 < rk(k)) * P1(rk(k), R2 - t2) * (R2 - t2) ** 2).sum() for k in range(3)])),
                                                    ('круг в окне R без шара метки', np.array([Nk[k] * (2 * tau ** (-2.0 * k) - tau ** (-4.0 * k)) for k in range(3)])))

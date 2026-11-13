@@ -9,8 +9,9 @@
 Запуск: python seaprof_31.py   [~3 мин; EXACT=all — точная сверка второго порядка на всех 19 типах при весе 1, ещё ~10 мин]"""
 import os, sys, time, itertools, numpy as np, scipy.linalg as la, scipy.sparse as sp
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); T0 = time.time()
-from fam3_31 import tau, n, d, y2, G6, rk, thin_H, sectors, lab, types, t2, Nt, nt, I, cw, Yw, amp, G, schur
-from masses11_31 import Y
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.thin_families import tau, n, d, y2, G6, rk, thin_H, sectors, lab, types, t2, Nt, nt, I, cw, Yw, amp, G, schur
+from goldlab.instruments.masses import Y
 A = float(os.environ.get('A', '0.3'))
 def Umat(eps):
     for r in range(7):
