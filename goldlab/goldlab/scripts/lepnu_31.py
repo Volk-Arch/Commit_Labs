@@ -13,9 +13,10 @@ from scipy.optimize import brentq
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
 from goldlab.instruments.thin_families import tau, lt, Ftex
-from goldlab.instruments.masses import C, Fd, Fl, Y, T, err
+from goldlab.instruments.masses import C, Fd, Fl
+from goldlab.physics.sm_running import Yx, err, weinberg_ratio as rnu, LAM_MZ as lam0, g2_oneloop as g2of
+k16 = 1 / (16 * np.pi ** 2)
 L = lambda x: np.log(x) / lt; v = 246.22; vv = v / np.sqrt(2); MZ = 91.1876; k3 = np.array([2, 1, 0]); MIR = tau ** 4 * (tau ** 20 * C[2] / C[0]) ** (k3 - 1.0) * C   # верх по зеркалу §349
-def Yx(lm): return Y(lm) if lm <= 16 else np.exp(np.log(T[-1]) + (lm - 16) / 4 * np.log(T[-1] / T[-2]))      # выше 10¹⁶ — по последнему отрезку таблицы
 sg = np.sqrt(err[[5, 4, 3]] ** 2 + err[[8, 7, 6]] ** 2); w3 = 1 / sg ** 2
 def fgen(lm, a=Fd, b=Fl):
     """множитель лептонов по поколениям (третье, второе, первое): (лептон/F_лептон)/(низ/F_низ); общий — с весами ошибок; χ² общности"""
@@ -25,14 +26,6 @@ def bases(lm, a=Fd, b=Fl):
     y = Yx(lm) * vv; ll = np.log(y[6:] / ((C * b)[::-1] / C[2])); l3 = np.log(y[3:6] / ((C * a)[::-1] / C[2])); wd = 1 / err[3:6] ** 2
     l6 = np.log(y[:6] / (np.concatenate([MIR[::-1], (C * a)[::-1]]) / C[2])); w6 = 1 / err[:6] ** 2
     return np.exp(ll.mean()), np.exp(ll[0]), np.exp((wd * l3).sum() / wd.sum()), np.exp((w6 * l6).sum() / w6.sum()), np.exp(ll - ll.mean())
-a1, a2, a3 = 1 / 59.0, 1 / 29.6, 0.1181; bb = np.array([41 / 10, -19 / 6, -7.0]); k16 = 1 / (16 * np.pi ** 2); lam0 = 0.5 * (125.25 / v) ** 2
-g2of = lambda t: 4 * np.pi / (np.array([1 / a1, 1 / a2, 1 / a3]) - bb / (2 * np.pi) * t)                    # g_i² при t = ln(μ/M_Z), одна петля
-def rnu(MR, lam=lam0, c4=4.0):
-    """κ(M_Z)/κ(M_R) оператора Вайнберга: 16π²·dlnκ/dt = −3g₂² + 4λ + 2·(3y_t² + 3y_b² + y_τ²), V = λ(H†H)²"""
-    def rhs(t, z):
-        y = Yx((t + np.log(MZ)) / np.log(10)); yt, yb, yl = y[2], y[5], y[8]; g1, g2, g3 = g2of(t); gp = 3 / 5 * g1; Tr = 3 * yt ** 2 + 3 * yb ** 2 + yl ** 2
-        return [k16 * (24 * z[0] ** 2 - 6 * yt ** 4 + 12 * z[0] * yt ** 2 - 3 * z[0] * (3 * g2 + gp) + 3 / 8 * (2 * g2 ** 2 + (g2 + gp) ** 2)), k16 * (-3 * g2 + c4 * z[0] + 2 * Tr)]
-    return np.exp(-solve_ivp(rhs, (0, np.log(MR / MZ)), [lam, 0.0], rtol=1e-9, atol=1e-12).y[1, -1])
 r32, r21 = tau ** 20 / (C[1] / C[2]) ** 2, tau ** 20 / (C[0] / C[1]) ** 2; m3x = np.sqrt(2.507e-3 + 0.0005 ** 2)   # лестница нейтрино (§349); опытное m₃ при m₁ = 0.5 мэВ
 def m3(MR, yt=None):
     """качели: m₃ = r·m_D²/M_R, эВ; дираковская масса — t на масштабе M_R (или заданная юкава)"""

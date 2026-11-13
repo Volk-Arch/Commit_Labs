@@ -12,10 +12,10 @@
 Запуск: python orbit_31.py   [QUICK=1 — по одной конфигурации связей, короче по времени; NOGPU=1; NCONF=3 TMAX=20]"""
 import os, sys, math, time, numpy as np, scipy.linalg as la, scipy.sparse as sp, scipy.sparse.linalg
 from scipy.special import jv
-_D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
-from worldgen31 import gammas
+_D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); sys.path.insert(0, os.path.join(_D, '..', '..'))
+from goldlab.world.threads import gammas
 T0 = time.time(); QUICK = bool(os.environ.get('QUICK')); NCONF = int(os.environ.get('NCONF', '1' if QUICK else '3')); TMAX = float(os.environ.get('TMAX', '10' if QUICK else '20'))
-G, _ = gammas(6); G = [np.array(g, complex) for g in G]; I8 = np.eye(8); NAMES = ['%d%d%d' % (s >> 2 & 1, s >> 1 & 1, s & 1) for s in range(8)]; LEP = [0, 7]; QRK = [1, 2, 3, 4, 5, 6]; C3 = [4, 2, 1]; C3B = [3, 5, 6]
+G = [np.array(g, complex) for g in gammas(6)]; I8 = np.eye(8); NAMES = ['%d%d%d' % (s >> 2 & 1, s >> 1 & 1, s & 1) for s in range(8)]; LEP = [0, 7]; QRK = [1, 2, 3, 4, 5, 6]; C3 = [4, 2, 1]; C3B = [3, 5, 6]
 A = [(G[2 * j] + 1j * G[2 * j + 1]) / 2 for j in range(3)]; Nn = [a.conj().T @ a for a in A]                 # a_j понижает бит плоскости j; a_j†a_j — сам бит
 assert all(np.allclose(np.diag(Nn[j]).real, [(s >> (2 - j)) & 1 for s in range(8)]) and np.allclose(Nn[j], np.diag(np.diag(Nn[j]))) for j in range(3)), 'базис спинора — не базис битов'
 E = lambda j, k: A[j].conj().T @ A[k]
@@ -62,7 +62,7 @@ if __name__ == '__main__':
     ok1 = sorted(len(o) for o in res1['{T, SU(3)}']) == [2, 6] and sorted(len(o) for o in res1['{T, SU(4)}']) == [8]
     print('   ожидание §383 — 6 + 2 под {T, SU(3)} и 8 под {T, SU(4)}: %s' % ('✓' if ok1 else '✗'))
     # (2) динамика: мир 5917 меток, оператор §192, связи на нитях
-    from k10_31 import thin_set
+    from goldlab.instruments.thin_families import thin_set
     r, c, cp, I, w = thin_set(0.24); n = len(I); m = len(c); key = {tuple(v): i for i, v in enumerate(I)}; N = 8 * n; threads = []
     for a in range(6):
         seen = set()
@@ -133,10 +133,9 @@ if __name__ == '__main__':
             ts = [1, 2, 4, len(times) - 1]; print('      по шагам, зонд 000: ' + '; '.join('t = %.1f: 000 %.3f, 3 %.3f, 3̄ %.3f, 111 %.3f' % (times[i], Pt[i][0, 0], Pt[i][C3, 0].sum(), Pt[i][C3B, 0].sum(), Pt[i][7, 0]) for i in ts), flush=True)
             print('      по шагам, зонд 100: ' + '; '.join('t = %.1f: 000 %.3f, 100 %.3f, остальные из 3 %.3f, 3̄ %.3f, 111 %.3f' % (times[i], Pt[i][0, 4], Pt[i][4, 4], Pt[i][[2, 1], 4].sum(), Pt[i][C3B, 4].sum(), Pt[i][7, 4]) for i in ts), flush=True)
     # (3), (4) зерно по динамическим орбитам: прибор adcolor_31 (чтение 2 §361), доля компонент k = число участия / 8
-    src = open(os.path.join(_D, 'adcolor_31.py'), encoding='utf-8').read().split('# доли компонент')[0]; ns = {'__file__': os.path.join(_D, 'adcolor_31.py'), '__name__': 'adcolor_head'}
-    import io, contextlib
-    with contextlib.redirect_stdout(io.StringIO()): exec(compile(src, 'adcolor_31.py', 'exec'), ns)
-    grain, Pall, M0 = ns['grain'], ns['P'], ns['M0']; Mk = lambda k: grain(Pall, k, k)[3]; ideal = Mk(2 / 8) / Mk(6 / 8)
+    from goldlab.instruments import unit as U
+    _lam, _chi, _P8 = U.tower(); _, grain = U.induced(_lam); Pall = _P8.sum(1); M0 = grain(Pall)[3]
+    Mk = lambda k: grain(Pall, k, k)[3]; ideal = Mk(2 / 8) / Mk(6 / 8)
     print('(3) зерно по орбитам (прибор `adcolor_31`, чтение 2 §361; все моды — %.4e ГэВ): орбиты §383 руками, k = 2/8 и 6/8 — бесцветное/цветное = %.4f (опыт: лептон/кварк 1.235 ± 0.009)' % (M0, ideal), flush=True)
     for nm in res2:
         pl, pq = res2[nm][:, 0], res2[nm][:, 4]; kl, kq = part(pl) / 8, part(pq) / 8; hl, hq = (pl >= pl.max() / 2).sum() / 8, (pq >= pq.max() / 2).sum() / 8

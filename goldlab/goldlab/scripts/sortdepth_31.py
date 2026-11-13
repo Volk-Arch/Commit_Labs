@@ -10,8 +10,8 @@
     (тонкое — все три цветовые плоскости, толстое — одна слабая), поэтому вопрос — что правило делает с местами низа.
 (2) Смешивание: волна L-состояния поколения — оболочка его копии (k без k + 1) по его L-пустым плоскостям; V_ij = ⟨верх_L,i | низ_L,j⟩. У верха и низа общие c₂, c₃, различие — w₂ против w₁."""
 import os, sys, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from k10_31 import thin_set_r, r_of_rho
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.thin_families import thin_set_r, r_of_rho
 tau = (1 + 5 ** .5) / 2; R0 = r_of_rho(0.24); R2 = R0 * R0
 _, cw, cp, I, _ = thin_set_r(R0, k=6, rax=R0); Yp = cp[I]; n = len(Yp)
 sc = np.stack([(Yp[:, 2 * j:2 * j + 2] ** 2).sum(1) for j in range(3)], 1); A = R2 - sc.sum(1)

@@ -2,23 +2,21 @@
 журнал track31-doc §337–§356, §391–§414, §458–§478).
   1. Тонкие метки и поколения — instruments.thin_families (из world.iterate, world.threads): 5917 → 245 → 13 → 1.
   2. Места поворота C(k) — встречи с поперечными нитями, глубокими в плоскости движения: C(k) = Σ_{метки подмира k} P₁(r_k², R² − |y′|²).
-  3. Единица — молекулы горизонта n = 0.1219 ± 0.0014 на ā² (§468), каждая метка — свой вид (§400): ā₄/ℓ_P, зерно M_P/(ā₄·3.38).
+  3. Единица — instruments.unit: молекулы горизонта n = 0.1219 ± 0.0014 на ā² (§468), каждая метка — свой вид (§400): ā₄/ℓ_P, зерно M_P/(ā₄·3.38).
   4. Показатель поворота n = 20·(1 + a) + 10·F + (4 − 2a)·f (§478): две копии на ступень поколения, одна на плоскость различия (F из алгебры — instruments.spinor10),
      заполнение; у первого поколения (a = 2, F = 4) n = 100.
   5. Выборы канона (названы, §355): П4 — зеркало верха m_u(k) = τ^(24−20k)·m_d,10(2−k); П5 — три обода (часть 15, клебш −1/2 у низа, +3/2 у лептона);
      П6 — нейтрино-качели, дираковская = верх, M_R(k) = 2·M_зерна·τ⁻²⁰·τ⁻²⁰ᵏ; П7′ — массы читаются на ступень ниже зерна.
   7. Лептонный сектор (§382, §484): вдоль цепочки тонкая метка постоянна (§395), поэтому внутреннее состояние частицы меняют только поворот T и цвет SU(3) — орбиты 2 + 6 (§386);
-     зерно, которое наводит своя орбита (чтение 2 §361, adcolor_31): бесцветные 8.445·10¹⁷, цветные 6.844·10¹⁷ ГэВ ⇒ заряженные лептоны и M_R × λ_L = 1.234.
-  6. Сверка — бегущие юкавы СМ (physics.reference, опыт).
+     зерно, которое наводит своя орбита (чтение 2 §361, instruments.unit.orbit_grains): бесцветные 8.445·10¹⁷, цветные 6.844·10¹⁷ ГэВ ⇒ заряженные лептоны и M_R × λ_L = 1.234.
+  6. Сверка — бегущие юкавы СМ (physics.sm_running, опыт).
 Для симулятора: spectrum() — двенадцать масс; gaps_for(сорта) — щели на сетке с теми же отношениями (тяжёлому — разрешимая щель)."""
 import math, os
 import numpy as np
 from scipy.optimize import minimize_scalar
-from goldlab.world.core import numbers
-from goldlab.world.iterate import r_window
 from goldlab.instruments.thin_families import tau, lt, R2, Nt, t2, Nk, rk, Li, cmat, Ftex
 from goldlab.instruments.spinor10 import F_of_form
-from goldlab.physics.reference import lg, T, err, Y, vMZ, mMZ
+from goldlab.physics.sm_running import lg, T, err, Y, Yx, vMZ, mMZ
 
 # ---------- 2. места поворота ----------
 P1 = lambda a, r2: (lambda u: 2 * u - u * u)(np.clip(a / r2, 0, 1))                  # доля 4-шара радиуса² r2 с плоскостью в круге радиуса² a
@@ -27,15 +25,8 @@ def Cof(R2x=R2, fun=P1): return np.array([(Nt * (t2 < rk(k, R2x)) * fun(rk(k, R2
 C = Cof()                                                                           # третье, второе, первое поколение
 Fd, Fl = Ftex(-.5), Ftex(1.5)                                                       # три обода: низ (клебш −1/2), лептон (+3/2)
 
-# ---------- 3. единица и зерно ----------
-N_MOL, DN_MOL = 0.1219, 0.0014                                                      # молекулы горизонта на ā² (§468: 2800 миров)
-def unit(rho=0.24, w=None, n4=N_MOL, dn4=DN_MOL):
-    """ā₄/ℓ_P из молекул горизонта: (ā₄/ℓ_P)² = 4n·Σ√ρ_y/√(Σρ_y) по меткам y (§400)."""
-    r = r_window(rho); w = 2 * r if w is None else w; c, cp = numbers(-w / 2, w / 2, -r, r); m = len(c)
-    I = np.indices((m,) * 6).reshape(6, -1).T; Y2 = (cp[I] ** 2).sum(1); Rr = r * r - Y2[Y2 < r * r]; ry = (math.pi ** 2 / 2) * Rr ** 2 / 25
-    S = np.sqrt(ry).sum() / np.sqrt(ry.sum()); x = math.sqrt(4 * n4 * S)
-    return dict(r=r, alph=m, labels=len(Rr), neff=S * S, a=x, da=x * 0.5 * dn4 / n4, a4=ry.sum() ** -0.25)
-def grain(rho=0.24): return 1.22e19 / (unit(rho)['a'] * 3.38)                       # ГэВ
+# ---------- 3. единица и зерно (instruments.unit) ----------
+from goldlab.instruments.unit import N_MOL, DN_MOL, unit, grain, LAMBDA_L
 MG = float(os.environ['MG']) if 'MG' in os.environ else grain(); lgMG = math.log10(MG); v = 246.22
 LREAD = lgMG - 20 * math.log10(tau)                                                 # П7′: ступень ниже зерна
 
@@ -49,7 +40,6 @@ N_FIRST = ladder(F_DIRAC[0], 6, 2)                                              
 # ---------- 5. автомат канона ----------
 RIMS = {'нет': (0, 0, 0), 'внешний': (-1, 0, 0), 'два': (0, 1, -1), 'три': (-1, 1, -1)}
 names = 'u c t d s b e μ τ'.split()
-def Yx(lm): return Y(lm) if lm <= 16 else np.exp(np.log(T[-1]) + (lm - 16) / 4 * np.log(T[-1] / T[-2]))
 def model(up='зеркало', rims='три'):
     """массы на зерне (ГэВ), поколения (третье, второе, первое): верх, низ, лептон и низ части 10."""
     m1 = MG * tau ** -N_FIRST; d10 = m1 * C / C[2]
@@ -61,7 +51,6 @@ def compare(lm, u, d, e):
     """модель/опыт по девяти массам при масштабе 10^lm: (отношения, среднее, разброс, худшее)."""
     pred = np.concatenate([u[::-1], d[::-1], e[::-1]]); expm = Yx(lm) * v / np.sqrt(2); r = pred / expm; l = np.log(r)
     return r, np.exp(l.mean()), np.exp(l.std()), np.exp(np.abs(l).max())
-LAMBDA_L = 8.445 / 6.844                                                            # зерно бесцветной орбиты / цветной (adcolor_31, §361, §484)
 def neutrinos(u, lread=LREAD, lam=1.0):
     """качели: m₃, m₂, m₁ (эВ), Δm²₃₁, Δm²₂₁; lam — множитель лептонного сектора у M_R."""
     MR = 2 * MG * tau ** -20 * lam; Mk = MR * tau ** (-20 * np.arange(3)); lMR = np.log10(MR)

@@ -15,6 +15,22 @@ typ = [tuple(sorted(np.round(np.abs(v), 6))) for v in Yp]; types = sorted(set(ty
 lab = np.array([tix[t] for t in typ]); nt = len(types); Nt = np.bincount(lab, minlength=nt); t2 = np.array([sum(x * x for x in t) for t in types])
 rk = lambda k, R2x=R2: R2x * tau ** (-2 * k); Nk = np.array([Nt[t2 < rk(k)].sum() for k in range(4)])
 G6 = [np.array(g, complex) for g in gammas(6)]
+G7 = np.eye(d, dtype=complex)
+for _g in G6: G7 = G7 @ _g
+G7 = G7 * (1j ** 3); G7 = G7 / np.sqrt(np.abs((G7 @ G7)[0, 0]))                              # Γ₇ тонкого спинора (±1)
+
+def r_of_rho(rho): return r_window(rho)                                                  # радиус окна 10D при плотности ρ
+def rho_of_r(r): return r ** 10 * (np.pi ** 5 / 120) / 5 ** 5
+def thin_set(rho, k=6):
+    """метки окна тонких осей при плотности ρ: (r, алфавит c, его тень c′, индексы I, вес меток w = (r² − |y′|²)², нормированный)."""
+    r = r_of_rho(rho); c, cq = numbers(-r, r, -r, r); o = np.argsort(c); c, cq = c[o], cq[o]; m = len(c)
+    Ii = np.indices((m,) * k).reshape(k, -1).T; Q = (cq[Ii] ** 2).sum(1); ok = Q < r * r; Ii = Ii[ok]; w = (r * r - Q[ok]) ** 2
+    return r, c, cq, Ii, w / w.sum()
+def thin_set_r(rb, k=6, rax=None):
+    """тонкий мир события с толстой тенью x′: куб по осям |y|, |y′| ≤ rax (по умолчанию r при ρ* = 0.24) и шар тени радиуса rb = √(R² − |x′|²) (§101, §180)."""
+    rax = R0 if rax is None else rax; c, cq = numbers(-rax, rax, -rax, rax); o = np.argsort(c); c, cq = c[o], cq[o]; m = len(c)
+    Ii = np.indices((m,) * k).reshape(k, -1).T; Q = (cq[Ii] ** 2).sum(1); ok = Q < rb * rb; Ii = Ii[ok]; w = (rb * rb - Q[ok]) ** 2
+    return rb, c, cq, Ii, w / w.sum()
 
 def thin_H(ls):
     """оператор §192 на метках ls: H = Σ_a Γ_a ⊗ iD_a — нити по осям в метках мира, синк-производная по номеру"""

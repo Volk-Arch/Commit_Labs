@@ -7,13 +7,13 @@ iD_толст — та же синк-производная по номеру н
 Без проекций руками: при NLEV → все состояния это точный оператор 1 + 6. Выход: число состояний N(E) у нуля против одного свободного октета на той же цепочке (сколько «лёгких ветвей»
 и какова скорость), локализация низших мод (число участвующих событий), из каких миров они собраны."""
 import os, sys, time, subprocess, numpy as np, scipy.linalg as la
-_D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); T0 = time.time()
-from k10_31 import thin_set_r, r_of_rho
-from worldgen31 import gammas
+_D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D); sys.path.insert(0, os.path.join(_D, '..', '..')); T0 = time.time()
+from goldlab.instruments.thin_families import thin_set_r, r_of_rho, thin_H, sectors
+from goldlab.world.threads import gammas
 TAU = (1 + 5 ** 0.5) / 2; R0 = r_of_rho(0.24); R2 = R0 * R0
 NLEV = int(os.environ.get('NLEV', '1')); XMAX = float(os.environ.get('XMAX', '400'))
 _, c, cp, I, _ = thin_set_r(R0, k=6, rax=R0); y2 = (cp[I] ** 2).sum(1); n = len(I); Y = c[I]
-G, _ = gammas(6); G = [np.array(g, complex) for g in G]; d = 8
+G = [np.array(g, complex) for g in gammas(6)]; d = 8
 G7 = np.eye(d, dtype=complex)
 for g_ in G: G7 = G7 @ g_
 G7 = G7 / np.sqrt(complex((G7 @ G7)[0, 0])); G7 = (G7 + G7.conj().T) / 2
@@ -44,16 +44,10 @@ def world_states(i, nlev):
         e, V = la.eigh((H + H.conj().T) / 2); e, V = pick(e, V, nlev)
         P = np.zeros((n, d, V.shape[1]), complex); P[ls] = V.reshape(m, d, -1)
     else:
-        out = os.path.join(WORK, 'transport_tmp.npz'); rb = float(np.sqrt((lo + hi) / 2))
-        code = ("import os,sys,numpy as np,scipy.linalg as la; sys.path.insert(0,%r)\n" % _D +
-                "s_=open(os.path.join(%r,'b7p_31.py'),encoding='utf-8').read(); s_=s_[:s_.index('E0, _ = E_of')]\n" % _D +
-                "g_={'__file__':os.path.join(%r,'b7p_31.py'),'__name__':'b7p'}; exec(compile(s_,'b7p_31.py','exec'),g_)\n" % _D +
-                "E=[];Z=[]\nfor k,h in g_['hb'].items():\n e,U=la.eigh(h); o=np.argsort(np.abs(e))[:%d]\n E.append(e[o]); Z.append(g_['Bs'][k]@U[:,o])\n" % (8 * nlev + 8) +
-                "E=np.concatenate(E); Z=np.concatenate(Z,1); np.savez(%r, E=E, Z=Z, Y=g_['c'][g_['I']])\n" % out)
-        subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=dict(os.environ, RTHIN=repr(rb)), check=True)
-        z = np.load(out); e, V = pick(z['E'], z['Z'], nlev); Yw = z['Y']; mw = len(Yw); V = V.reshape(mw, d, -1)
-        P = np.zeros((n, d, V.shape[2]), complex)
-        for j in range(mw): P[key0[tuple(np.round(Yw[j], 6))]] = V[j]
+        H = thin_H(ls); E, Z = [], []                                                          # большой мир — по секторам поворотов на 90° (instruments.thin_families)
+        for kk, B in sectors(ls, H).items():
+            h = (B.conj().T @ (H @ B)).toarray(); ee, U = la.eigh((h + h.conj().T) / 2); o = np.argsort(np.abs(ee))[:8 * nlev + 8]; E.append(ee[o]); Z.append(np.asarray(B @ U[:, o]))
+        e, V = pick(np.concatenate(E), np.concatenate(Z, 1), nlev); P = np.zeros((n, d, V.shape[1]), complex); P[ls] = V.reshape(m, d, -1)
     np.savez(fn, e=e, P=P); return e, P
 NW = len(sh)
 if os.environ.get('ONLYW'): world_states(int(os.environ['ONLYW']), NLEV); sys.exit(0)        # заготовка одного мира в отдельном процессе (память)

@@ -4,7 +4,8 @@
 и с качелями нейтрино (дираковская ν₃ = верх × |1 + 1.5·x₁| с x₁ = 0.131, §316)."""
 import os, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__))
-src = open(os.path.join(_D, 'running_31.py'), encoding='utf-8').read(); g = {}; exec(src[:src.index('ref16 =')], g); masses, U, D, E = g['masses'], g['U'], g['D'], g['E']
+import sys; sys.path.insert(0, os.path.join(_D, '..', '..'))
+from goldlab.physics.sm_running import yukawa_masses as masses, UQ as U, DQ as D, EL as E
 tau = (1 + 5 ** .5) / 2; lt = lambda x: np.log(x) / np.log(tau); x = [0.131, 0.905, -0.980]
 def kappa(mu):
     m = masses(mu); mod = {}

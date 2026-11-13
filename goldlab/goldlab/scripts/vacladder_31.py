@@ -27,7 +27,7 @@ p2 = cases['вакуум: P₂·P₂ (оба состояния, обе слаб
 print('ступень вакуума в точном счёте (R² = 3.07): %s против τ²⁰ закона зеркала; сплошной предел с общей меткой — не больше 6 + 2·4 = 14; ровно 20 — только если цвет у каждого состояния свой (6 + 4) × 2 и окно не насыщается'
       % ', '.join('%.2f' % lt(c[k] / c[k + 1]) for k in range(3)))
 print('лестница вакуума: готово')
-src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'running_31.py'), encoding='utf-8').read(); g = {}; exec(src[:src.index('ref16 =')], g); m = g['masses']
+from goldlab.physics.sm_running import yukawa_masses as m
 Ft = 1.19
 for lm in (8.42, 10, 12, 13.57, 16):
     x = m(10 ** lm); tb = x['τ'] / x['b']; print('(2) lg μ = %5.2f: τ/b в СМ %.3f ⇒ множитель лептонов = (τ/b)/1.19 = %.3f' % (lm, tb, tb / Ft))

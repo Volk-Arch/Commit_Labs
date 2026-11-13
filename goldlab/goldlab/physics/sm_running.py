@@ -1,0 +1,246 @@
+"""БЕГ СТАНДАРТНОЙ МОДЕЛИ И ПАТИ — САЛАМА — готовая физика одним модулем (вместо копий в k5b_31, b2_31, b7_31, running_31, higgs_lambda0_31, ewscale_31, ytop31, lepnu_31 и таблицы physics/reference).
+Здесь нет ни одного числа кристалла: только известные уравнения бега и опытные входы. Кристалл приходит снаружи — масштабом обрезки или составом полей.
+  1. Коэффициенты бета-функций из состава полей (Мачачек — Вон; вейлевские фермионы и комплексные скаляры): coeffs.
+  2. Калибровочные связи, две петли: СМ от M_Z (A0), цепочки лево-правая и Пати — Салама с условиями на шаге (chain_lr, chain_ps, meet_lr, meet_ps) и цепочка
+     Пати — Салама с самосогласованным масштабом Калуцы — Клейна M = M_P/(2√α₄⁻¹) (ps_chain; составы полей ломки PS_FIELDS, PS_SETS — §113).
+  3. Юкавы трёх поколений, одна петля, диагонально (yukawa_masses — m(μ) = y(μ)·v/√2, §299).
+  4. Топ и самодействие λ, две петли (ведущие члены), входы при μ = m_t и переводы λ ↔ M_h, y_t ↔ M_t — Buttazzo и др. 2013 (mh_for, mh_pole, lam_zero_scale; §471).
+  5. Топ на одной петле в одношаговых калибровочных связях (yt_down) и две оценки масштаба слабой ломки от обрезки Λ (weak_scale; §444).
+  6. Оператор Вайнберга от M_R до M_Z (weinberg_ratio; §483).
+  7. Опытная таблица бегущих юкав СМ (две петли, M_Z … 10¹⁶ ГэВ — Antusch, Maurer 2013): lg, T, err, Y, Yx, vMZ, mMZ."""
+import math
+import numpy as np
+from fractions import Fraction as Fr
+from scipy.integrate import solve_ivp
+from scipy.optimize import fsolve, brentq
+
+# ---------- 1. коэффициенты из состава полей ----------
+def casimir_su(N, rep):
+    return {'1': (0, 0), 'F': (Fr(N * N - 1, 2 * N), Fr(1, 2)), 'A': (Fr(N), Fr(N)), 'S2': (Fr((N - 1) * (N + 2), N), Fr(N + 2, 2))}[rep]   # (C2, индекс Дынкина)
+
+def coeffs(groups, fermions, scalars):
+    """groups: [('SU', N) | ('U1', норм)]; поле: (кратность, [rep_i или заряд для U1]); возвращает b, B (dα⁻¹/dt = −b/2π − Σ B_ij α_j/8π²)."""
+    n = len(groups); b = np.zeros(n); B = np.zeros((n, n))
+    def CS(i, r):
+        kind, N = groups[i]
+        if kind == 'U1': y = Fr(r) * N; return y * y, y * y
+        return casimir_su(N, r)
+    def dim(i, r):
+        kind, N = groups[i]
+        if kind == 'U1': return 1
+        return {'1': 1, 'F': N, 'A': N * N - 1, 'S2': N * (N + 1) // 2}[r]
+    CG = [Fr(0) if g[0] == 'U1' else Fr(g[1]) for g in groups]
+    for i in range(n): b[i] += float(Fr(-11, 3) * CG[i]); B[i, i] += float(Fr(-34, 3) * CG[i] ** 2)
+    for mult, reps, w in [(m, r, 'f') for m, r in fermions] + [(m, r, 's') for m, r in scalars]:
+        for i in range(n):
+            C_i, S_i = CS(i, reps[i]); Sfull = S_i * np.prod([dim(j, reps[j]) for j in range(n) if j != i])
+            if w == 'f': b[i] += float(Fr(2, 3) * Sfull * mult); B[i, i] += float(Fr(10, 3) * CG[i] * Sfull * mult)
+            else: b[i] += float(Fr(1, 3) * Sfull * mult); B[i, i] += float(Fr(2, 3) * CG[i] * Sfull * mult)
+            for j in range(n):
+                C_j, _ = CS(j, reps[j]); B[i, j] += float((2 if w == 'f' else 4) * C_j * Sfull * mult)
+    return b, B
+SM = [('U1', Fr(3, 5)), ('SU', 2), ('SU', 3)]                                             # заряд Y в обычной нормировке; √(3/5) — в группе
+SMf = [(3, [Fr(1, 6), 'F', 'F']), (3, [Fr(-2, 3), '1', 'F']), (3, [Fr(1, 3), '1', 'F']), (3, [Fr(-1, 2), 'F', '1']), (3, [Fr(1), '1', '1'])]
+SMs = [(1, [Fr(1, 2), 'F', '1'])]
+
+# ---------- 2. калибровочные связи, две петли ----------
+MZ, ainv, s2, a3 = 91.1876, 127.951, 0.23122, 0.1180
+A0 = np.array([0.6 * (1 - s2) * ainv, s2 * ainv, 1 / a3])                               # α₁⁻¹ (норм. 5/3), α₂⁻¹, α₃⁻¹ при M_Z
+bSM = np.array([41 / 10, -19 / 6, -7]); BSM = np.array([[199 / 50, 27 / 10, 44 / 5], [9 / 10, 35 / 6, 12], [11 / 10, 9 / 2, -26]])
+MP = 1.22089e19
+
+def run(ai0, t0, t1, b, B):
+    """α⁻¹ от t0 до t1 (t = ln(μ/M_Z)), две петли."""
+    f = lambda t, ai: -(b + B @ (1 / ai) / (4 * math.pi)) / (2 * math.pi)
+    return solve_ivp(f, (t0, t1), ai0, rtol=1e-10, atol=1e-12).y[:, -1]
+
+def lr_coeffs(breaker, bidoublet):
+    """лево-правая ступень: группы [U(1)_{B−L} (норм. 3/8), SU(2)_L, SU(2)_R, SU(3)]; поле ломки SU(2)_R — дублет или триплет."""
+    G = [('U1', Fr(1)), ('SU', 2), ('SU', 2), ('SU', 3)]
+    F = [(3, [Fr(1, 3), 'F', '1', 'F']), (3, [Fr(-1, 3), '1', 'F', 'F']), (3, [Fr(-1), 'F', '1', '1']), (3, [Fr(1), '1', 'F', '1'])]
+    S = [(bidoublet, [Fr(0), 'F', 'F', '1'])]
+    S.append((1, [Fr(1), '1', 'F', '1']) if breaker == 'дублет' else (1, [Fr(2), '1', 'A', '1']))
+    b, B = coeffs(G, F, S); k = 3 / 8; b[0] *= k; B[0, :] *= k; B[:, 0] *= k
+    return b, B
+
+def ps_coeffs(breaker, bidoublet):
+    G = [('SU', 4), ('SU', 2), ('SU', 2)]; F = [(3, ['F', 'F', '1']), (3, ['F', '1', 'F'])]
+    S = [(bidoublet, ['1', 'F', 'F'])] + ([(1, ['F', '1', 'F'])] if breaker == 'дублет' else [(1, ['S2', '1', 'A'])])
+    return coeffs(G, F, S)
+
+def chain_lr(tS, breaker, bid):
+    """СМ до M_R, лево-правая до шага tS; условия на шаге α_L = α_R и α₃ = α̃_BL ⇒ (M_R, [α̃_BL⁻¹, α_L⁻¹, α_R⁻¹, α₃⁻¹] на шаге)."""
+    b, B = lr_coeffs(breaker, bid)
+    def eqs(v):
+        tR, aR = v; a = run(A0, 0, tR, bSM, BSM); aBL = (a[0] - 0.6 * aR) / 0.4
+        x = run(np.array([aBL, a[1], aR, a[2]]), tR, tS, b, B); return [x[1] - x[2], x[3] - x[0]]
+    best = None
+    for tR0 in np.linspace(5, tS - 1, 12):
+        for aR0 in (20.0, 40.0, 60.0):
+            sol, info, ier, msg = fsolve(eqs, [tR0, aR0], full_output=True)
+            if ier == 1 and 0 < sol[0] < tS and np.max(np.abs(eqs(sol))) < 1e-6: best = sol; break
+        if best is not None: break
+    if best is None: return None
+    tR, aR = best; a = run(A0, 0, tR, bSM, BSM); aBL = (a[0] - 0.6 * aR) / 0.4; x = run(np.array([aBL, a[1], aR, a[2]]), tR, tS, b, B)
+    return MZ * math.exp(tR), x
+
+def chain_ps(tS, breaker, bid):
+    """СМ до M_R, Пати — Салам до шага tS; условие α_L = α_R на шаге ⇒ (M_R, [α₄⁻¹, α_L⁻¹, α_R⁻¹] на шаге)."""
+    b, B = ps_coeffs(breaker, bid)
+    def at(tR):
+        a = run(A0, 0, tR, bSM, BSM); a4 = a[2]; aL = a[1]; aR = (a[0] - 0.4 * a4) / 0.6
+        return run(np.array([a4, aL, aR]), tR, tS, b, B)
+    ts = np.linspace(2, tS - 0.5, 60); v = [at(t)[1] - at(t)[2] for t in ts]
+    for i in range(len(ts) - 1):
+        if v[i] * v[i + 1] <= 0:
+            tR = brentq(lambda t: at(t)[1] - at(t)[2], ts[i], ts[i + 1]); return MZ * math.exp(tR), at(tR)
+    return None
+
+def meet_lr(breaker, bid):
+    """лево-правая, три условия на шаге (α_L = α_R, α₃ = α̃_BL, α₃ = α_L) ⇒ (M_R, M_шаг, α⁻¹ на шаге) — без входов, кроме опыта при M_Z."""
+    b, B = lr_coeffs(breaker, bid)
+    def eqs(v):
+        tR, aR, tS = v; a = run(A0, 0, tR, bSM, BSM); aBL = (a[0] - 0.6 * aR) / 0.4
+        x = run(np.array([aBL, a[1], aR, a[2]]), tR, tS, b, B); return [x[1] - x[2], x[3] - x[0], x[3] - x[1]]
+    for tR0 in np.linspace(5, 35, 13):
+        for tS0 in (30.0, 34.0, 38.0):
+            for aR0 in (30.0, 50.0):
+                sol, info, ier, msg = fsolve(eqs, [tR0, aR0, tS0], full_output=True)
+                if ier == 1 and 0 < sol[0] < sol[2] < 50 and max(abs(e) for e in eqs(sol)) < 1e-6:
+                    tR, aR, tS = sol; a = run(A0, 0, tR, bSM, BSM); aBL = (a[0] - 0.6 * aR) / 0.4; x = run(np.array([aBL, a[1], aR, a[2]]), tR, tS, b, B)
+                    return MZ * math.exp(tR), MZ * math.exp(tS), x[1]
+    return None
+
+def meet_ps(breaker, bid):
+    b, B = ps_coeffs(breaker, bid)
+    def at(tR, tS):
+        a = run(A0, 0, tR, bSM, BSM); a4 = a[2]; aL = a[1]; aR = (a[0] - 0.4 * a4) / 0.6; return run(np.array([a4, aL, aR]), tR, tS, b, B)
+    def eqs(v): x = at(*v); return [x[1] - x[2], x[0] - x[1]]
+    for tR0 in np.linspace(5, 35, 13):
+        for tS0 in (30.0, 34.0, 38.0):
+            sol, info, ier, msg = fsolve(eqs, [tR0, tS0], full_output=True)
+            if ier == 1 and 0 < sol[0] < sol[1] < 50 and max(abs(e) for e in eqs(sol)) < 1e-6:
+                return MZ * math.exp(sol[0]), MZ * math.exp(sol[1]), at(*sol)[0]
+    return None
+
+PS_FIELDS = {'(4,1,2)': ['F', '1', 'F'], '(4,2,1)': ['F', 'F', '1'], '(10,1,3)': ['S2', '1', 'A'], '(10,3,1)': ['S2', 'A', '1'], '(15,2,2)': ['A', 'F', 'F']}
+PS_SETS = {'A': ['(4,1,2)'], 'B': ['(10,1,3)'], 'C': ['(4,1,2)', '(4,2,1)'], 'D': ['(10,1,3)', '(10,3,1)'], 'E': ['(4,1,2)', '(10,1,3)'], 'F': ['(10,1,3)', '(10,3,1)', '(15,2,2)']}
+PS_GROUPS = [('SU', 4), ('SU', 2), ('SU', 2)]; PS_FERMIONS = [(3, ['F', 'F', '1']), (3, ['F', '1', 'F'])]
+def ps_scalars(fields): return [(Fr(1, 2), ['1', 'F', 'F'])] + [(1, PS_FIELDS[f]) for f in fields]      # вещественный бидублет (тень x*) + поля ломки
+
+def ps_chain(fields):
+    """Пати — Салам от M_R до масштаба ломки M = M_P/(2√α₄⁻¹) (Калуца — Клейн, самосогласованно), условие α_L = α_R на шаге ⇒ (M_R, M, [α₄⁻¹, α_L⁻¹, α_R⁻¹] на шаге)."""
+    b, Bm = coeffs(PS_GROUPS, PS_FERMIONS, ps_scalars(fields)); M = 8e17
+    for it in range(60):
+        tS = math.log(M / MZ)
+        def at(tR):
+            a = run(A0, 0, tR, bSM, BSM); a4 = a[2]; aL = a[1]; aR = (a[0] - 0.4 * a4) / 0.6
+            return run(np.array([a4, aL, aR]), tR, tS, b, Bm)
+        ts = np.linspace(4, tS - 0.5, 50); v = [at(t)[1] - at(t)[2] for t in ts]; tR = None
+        for i in range(len(ts) - 1):
+            if v[i] * v[i + 1] <= 0: tR = brentq(lambda t: at(t)[1] - at(t)[2], ts[i], ts[i + 1]); break
+        if tR is None: return None
+        x = at(tR); Mn = MP / (2 * math.sqrt(x[0]))
+        if abs(Mn / M - 1) < 1e-7: break
+        M = Mn
+    return MZ * math.exp(tR), M, x
+
+def ps_runner(fields=PS_SETS['D']):
+    """α₄⁻¹(μ) и α_L⁻¹(μ) выше M_R по цепочке ps_chain (две петли): функции a4(μ), aL(μ) и (M_R, M_шаг)."""
+    MR, Mst, xst = ps_chain(fields); b, B = coeffs(PS_GROUPS, PS_FERMIONS, ps_scalars(fields))
+    a4 = lambda M: run(np.array(xst), math.log(Mst / MZ), math.log(M / MZ), b, B)[0]
+    aL = lambda M: run(np.array(xst), math.log(Mst / MZ), math.log(M / MZ), b, B)[1]
+    return a4, aL, (MR, Mst)
+
+# ---------- 3. юкавы трёх поколений, одна петля ----------
+V_EW = 246.22
+M_MZ = {'u': 1.38e-3, 'c': 0.638, 't': 172.1, 'd': 2.82e-3, 's': 0.057, 'b': 2.86, 'e': 0.4866e-3, 'μ': 0.1027, 'τ': 1.746}   # бегущие массы при M_Z, ГэВ (Син, Чжан, Чжоу 2012)
+UQ, DQ, EL = ['u', 'c', 't'], ['d', 's', 'b'], ['e', 'μ', 'τ']
+_g1loop = [np.sqrt(4 * np.pi * a) for a in (1 / 59.0, 1 / 29.6, 0.1181)]                 # α₁ (норма 5/3), α₂, α_s при M_Z
+_b1 = np.array([41 / 10, -19 / 6, -7.0])
+def _rhs_yuk(t, y):
+    g = y[:3]; yu, yd, ye = y[3:6], y[6:9], y[9:12]; k = 1 / (16 * np.pi ** 2)
+    Y2 = 3 * (yu ** 2).sum() + 3 * (yd ** 2).sum() + (ye ** 2).sum(); g1, g2, g3 = g
+    dyu = k * yu * (1.5 * (yu ** 2 - yd ** 2) + Y2 - (17 / 20 * g1 ** 2 + 9 / 4 * g2 ** 2 + 8 * g3 ** 2))
+    dyd = k * yd * (1.5 * (yd ** 2 - yu ** 2) + Y2 - (1 / 4 * g1 ** 2 + 9 / 4 * g2 ** 2 + 8 * g3 ** 2))
+    dye = k * ye * (1.5 * ye ** 2 + Y2 - (9 / 4 * g1 ** 2 + 9 / 4 * g2 ** 2))
+    return np.concatenate([k * _b1 * g ** 3, dyu, dyd, dye])
+def yukawa_masses(mu):
+    """бегущие массы девяти фермионов при μ, ГэВ (одна петля от M_Z)."""
+    y0 = np.concatenate([_g1loop, [np.sqrt(2) * M_MZ[q] / V_EW for q in UQ + DQ + EL]])
+    y = solve_ivp(_rhs_yuk, (0, np.log(mu / MZ)), y0, rtol=1e-10, atol=1e-14).y[:, -1]
+    return dict(zip(UQ + DQ + EL, y[3:] * V_EW / np.sqrt(2)))
+
+# ---------- 4. топ и λ, две петли ----------
+_K = 1 / (16 * np.pi ** 2); MT_REF = 172.57
+_G0_MT = [np.sqrt(5 / 3) * 0.35830, 0.64779, 1.1666]                                     # g₁ (GUT), g₂, g₃ в MS-bar при μ = m_t (Buttazzo 2013, M_t = 173.1)
+def beta_tl(t, y, two):
+    g1, g2, g3, yt, l = y; K = _K                                                       # V = λ|H|⁴, m_H² = 2λv²
+    b = [41 / 10 * g1 ** 3, -19 / 6 * g2 ** 3, -7 * g3 ** 3, yt * (9 / 2 * yt ** 2 - 8 * g3 ** 2 - 9 / 4 * g2 ** 2 - 17 / 20 * g1 ** 2),
+         24 * l ** 2 - 6 * yt ** 4 + 12 * l * yt ** 2 - 3 * l * (3 * g2 ** 2 + 3 / 5 * g1 ** 2) + 3 / 8 * (2 * g2 ** 4 + (g2 ** 2 + 3 / 5 * g1 ** 2) ** 2)]
+    b = [K * v for v in b]
+    if two:
+        b[0] += K * K * g1 ** 3 * (199 / 50 * g1 ** 2 + 27 / 10 * g2 ** 2 + 44 / 5 * g3 ** 2 - 17 / 10 * yt ** 2)
+        b[1] += K * K * g2 ** 3 * (9 / 10 * g1 ** 2 + 35 / 6 * g2 ** 2 + 12 * g3 ** 2 - 3 / 2 * yt ** 2)
+        b[2] += K * K * g3 ** 3 * (11 / 10 * g1 ** 2 + 9 / 2 * g2 ** 2 - 26 * g3 ** 2 - 2 * yt ** 2)
+        b[3] += K * K * yt * (-12 * yt ** 4 + yt ** 2 * (36 * g3 ** 2 + 225 / 16 * g2 ** 2 + 131 / 80 * g1 ** 2 - 12 * l) + 6 * l ** 2 - 108 * g3 ** 4 + 9 * g2 ** 2 * g3 ** 2
+                              + 19 / 15 * g1 ** 2 * g3 ** 2 - 23 / 4 * g2 ** 4 - 9 / 20 * g1 ** 2 * g2 ** 2 + 1187 / 600 * g1 ** 4)
+        b[4] += K * K * (-312 * l ** 3 - 144 * l ** 2 * yt ** 2 - 3 * l * yt ** 4 + 30 * yt ** 6 - 32 * g3 ** 2 * yt ** 4 + 80 * g3 ** 2 * l * yt ** 2)
+    return b
+def run_tl(lam_mt, yt0, mu1, two=True):
+    return solve_ivp(beta_tl, [np.log(MT_REF), np.log(mu1)], _G0_MT + [yt0, lam_mt], args=(two,), rtol=1e-9, atol=1e-12, dense_output=True)
+def lam_zero_scale(lam_mt, yt0, two=True):
+    s = run_tl(lam_mt, yt0, 1e19, two); ts = np.linspace(np.log(MT_REF), np.log(1e19), 4000); l = s.sol(ts)[4]
+    i = np.where(l < 0)[0]; return np.exp(ts[i[0]]) if len(i) else None
+def _lam_for(L, yt0, two):
+    lo, hi = 0.02, 0.3
+    for _ in range(60):
+        m = (lo + hi) / 2; s = run_tl(m, yt0, L, two); lo, hi = (m, hi) if s.y[4][-1] < 0 else (lo, m)
+    return m
+def mh_for(L, yt0=0.93690, two=True):
+    """M_h (без перевода в полюсную), если λ(Λ = L) = 0."""
+    return np.sqrt(2 * _lam_for(L, yt0, two)) * V_EW
+def mh_pole(L, Mt=MT_REF, two=True):
+    """полюсная M_h при λ(L) = 0 и полюсной M_t (переводы — Buttazzo 2013, NNLO)."""
+    yt0 = 0.93690 + 0.00556 * (Mt - 173.10) - 0.00042 * (0.1180 - 0.1184) / 0.0007; m = _lam_for(L, yt0, two)
+    return 125.15 + (m - 0.12604 + 0.00004 * (Mt - 173.10)) / 0.00206
+
+# ---------- 5. топ на одной петле и масштаб слабой ломки ----------
+_g0_ew = np.array([np.sqrt(4 * np.pi / 127.95 / (1 - s2)), np.sqrt(4 * np.pi / 127.95 / s2), np.sqrt(4 * np.pi * 0.1180)]); _B_ew = np.array([41 / 6, -19 / 6, -7.0])
+def gauge_1loop(t): return 1 / np.sqrt(1 / _g0_ew ** 2 - 2 * _B_ew * t / (16 * np.pi ** 2))  # g′, g, g_s при t = ln(μ/M_Z)
+def _rhs_yt(t, y):
+    G1, G2, G3 = gauge_1loop(t); return [y[0] / (16 * np.pi ** 2) * (4.5 * y[0] ** 2 - 8 * G3 ** 2 - 2.25 * G2 ** 2 - 17 / 12 * G1 ** 2)]
+def yt_down(L, yt_L, mt=163.0):
+    """y_t(m_t) при y_t(L) = yt_L (одна петля)."""
+    return solve_ivp(_rhs_yt, [np.log(L / MZ), np.log(mt / MZ)], [yt_L], rtol=1e-9, atol=1e-12).y[0, -1]
+MS_EW = {'t': (172.7, 3), 'b': (4.18, 3), 'c': (1.27, 3), 'τ': (1.777, 1), 's': (0.093, 3), 'μ': (0.1057, 1)}   # массы и число цветов
+def weak_scale(L):
+    """две оценки v от обрезки L: (а) главный логарифм v² = Σ N_c m² ln(L²/m²)/4π²; (б) составность y_t(L) → ∞, v = √2·m_t/y_t(m_t). Возвращает (v_а, v_б, доля топа в (а), g₂)."""
+    v2 = {k: N * m * m * np.log(L * L / m / m) / (4 * np.pi ** 2) for k, (m, N) in MS_EW.items()}; va = np.sqrt(sum(v2.values()))
+    mt = 163.0; vb = np.sqrt(2) * mt / yt_down(L, 30.0, mt)
+    return va, vb, v2['t'] / sum(v2.values()), _g0_ew[1]
+
+# ---------- 7. опыт: бегущие юкавы СМ (MS-bar, две петли) при M_Z … 10¹⁶ ГэВ — Antusch, Maurer 2013 ----------
+lg = np.array([np.log10(91.188), 3, np.log10(3e3), 4, 5, 7, 9, 12, 16])                 # масштабы таблицы; столбцы: y_u y_c y_t y_d y_s y_b y_e y_μ y_τ
+T = np.array([[7.04e-6, 3.56e-3, 0.967, 1.54e-5, 3.06e-4, 1.630e-2, 2.77713e-6, 5.85042e-4, 0.99378e-2], [6.15e-6, 3.11e-3, 0.8616, 1.35e-5, 2.68e-4, 1.401e-2, 2.8227e-6, 5.9465e-4, 1.0101e-2],
+              [5.84e-6, 2.95e-3, 0.8242, 1.28e-5, 2.54e-4, 1.321e-2, 2.8402e-6, 5.9833e-4, 1.0163e-2], [5.54e-6, 2.80e-3, 0.7880, 1.22e-5, 2.42e-4, 1.246e-2, 2.8492e-6, 6.0022e-4, 1.0196e-2],
+              [5.07e-6, 2.57e-3, 0.7309, 1.12e-5, 2.22e-4, 1.130e-2, 2.8637e-6, 6.0327e-4, 1.0248e-2], [4.39e-6, 2.22e-3, 0.6462, 0.97e-5, 1.93e-4, 0.961e-2, 2.8681e-6, 6.0421e-4, 1.0264e-2],
+              [3.90e-6, 1.98e-3, 0.5838, 0.87e-5, 1.72e-4, 0.844e-2, 2.8508e-6, 6.0056e-4, 1.0201e-2], [3.37e-6, 1.71e-3, 0.5138, 0.75e-5, 1.50e-4, 0.719e-2, 2.7978e-6, 5.8939e-4, 1.0012e-2],
+              [2.87e-6, 1.45e-3, 0.4454, 0.65e-5, 1.29e-4, 0.606e-2, 2.6935e-6, 5.6745e-4, 0.9639e-2]])
+err = np.array([0.023, 0.018, 0.009, 0.015, 0.014, 0.009, 0.005, 0.005, 0.005])       # относительные ошибки (у лептонов — порог точности модели 0.5 %)
+Y = lambda lm: np.exp(np.array([np.interp(lm, lg, np.log(T[:, j])) for j in range(9)]))
+vMZ = 248.401; mMZ = T[0] * vMZ / np.sqrt(2) * 1e3                                      # бегущие массы при M_Z, МэВ
+def Yx(lm):
+    """таблица юкав при 10^lm; выше 10¹⁶ — по последнему отрезку таблицы."""
+    return Y(lm) if lm <= 16 else np.exp(np.log(T[-1]) + (lm - 16) / 4 * np.log(T[-1] / T[-2]))
+
+# ---------- 6. оператор Вайнберга ----------
+_bb = np.array([41 / 10, -19 / 6, -7.0]); _ai = np.array([59.0, 29.6, 1 / 0.1181]); LAM_MZ = 0.5 * (125.25 / V_EW) ** 2
+def g2_oneloop(t): return 4 * np.pi / (_ai - _bb / (2 * np.pi) * t)                          # g_i² при t = ln(μ/M_Z), одна петля
+def weinberg_ratio(MR, lam=LAM_MZ, c4=4.0):
+    """κ(M_Z)/κ(M_R) оператора Вайнберга: 16π²·dlnκ/dt = −3g₂² + 4λ + 2·(3y_t² + 3y_b² + y_τ²), V = λ(H†H)²; юкавы — по таблице."""
+    k16 = _K
+    def rhs(t, z):
+        y = Yx((t + np.log(MZ)) / np.log(10)); yt, yb, yl = y[2], y[5], y[8]; g1, g2, g3 = g2_oneloop(t); gp = 3 / 5 * g1; Tr = 3 * yt ** 2 + 3 * yb ** 2 + yl ** 2
+        return [k16 * (24 * z[0] ** 2 - 6 * yt ** 4 + 12 * z[0] * yt ** 2 - 3 * z[0] * (3 * g2 + gp) + 3 / 8 * (2 * g2 ** 2 + (g2 + gp) ** 2)), k16 * (-3 * g2 + c4 * z[0] + 2 * Tr)]
+    return np.exp(-solve_ivp(rhs, (0, np.log(MR / MZ)), [lam, 0.0], rtol=1e-9, atol=1e-12).y[1, -1])
