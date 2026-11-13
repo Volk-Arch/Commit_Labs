@@ -8,6 +8,7 @@
   CHECK=1 — сверка: счёт по мирам этим путём и прибором (`unit.molecules_edge`, `unit.molecules`) — должен совпасть мир в мир (до 20 миров на размер).
   ETA=<число> — у всех миров быстрота буста заданная (направление, поворот, сдвиг окна, сдвиг времени — те же): разброс при известной скорости наблюдателя.
   FRAME=<номер мира> — у всех миров оси наблюдателя одни (буст, поворот и сдвиг времени мира с этим номером), свой у каждого только сдвиг окна: незнание одной тени.
+  DIR=x,y,z — направление буста в осях кристалла у всех миров (иначе своё у каждого); вместе с ETA — густота вдоль оси и у золотого буста η₀ = 1.0613.
   PHASE=1 — сдвиг времени u и временная часть сдвига окна разыграны равномерно по всем неэквивалентным положениям среза среди слоёв времени кристалла
             (в приборе: u — на (0, 1), сдвиг окна — в шаре 0.9·r; при бусте, близком к нулю, от этого зависят и среднее, и разброс).
   Итог — work/edgeslab31[_eta<η>][_frame<s>][_phase].npz: счёт по мирам (edge_<T>, rind_<L>) и параметры миров (par_edge, par_rind: η, сдвиг времени u, направление буста (3), сдвиг окна (4)).
@@ -23,12 +24,14 @@ TS = [float(v) for v in os.environ.get('TS', '6,10,14').split(',') if v]; LS = [
 NSEED = int(os.environ.get('NSEED', '120')); PROC = int(os.environ.get('PROC', str(os.cpu_count() or 1))); CHUNK = 10; ETA_MAX = 0.6
 ETA = os.environ.get('ETA'); ETA = None if ETA in (None, '') else float(ETA); CHECK = bool(os.environ.get('CHECK')); EBOX = math.exp(max(ETA_MAX, ETA or 0))
 FRAME = os.environ.get('FRAME'); FRAME = None if FRAME in (None, '') else int(FRAME); PHASE = bool(os.environ.get('PHASE'))
+DIR = os.environ.get('DIR'); DIR = None if DIR in (None, '') else np.array([float(v) for v in DIR.split(',')]) / np.linalg.norm([float(v) for v in DIR.split(',')])   # направление буста в осях кристалла (задание B, §516)
 WORK = os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')); os.makedirs(WORK, exist_ok=True)
 
 # ---------- мир: те же случайные числа и те же формулы, что в приборе unit (lorentz, world), но события — только в слое под срезом ----------
 def frame(seed, eta_fix=None):
     """буст и поворот мира (как unit.lorentz), затем сдвиг времени u; eta_fix подменяет быстроту. (Lam, u, η, направление буста)"""
     rs = np.random.default_rng(seed); n = rs.normal(size=3); n /= np.linalg.norm(n); eta = rs.uniform(0, ETA_MAX); eta = eta if eta_fix is None else eta_fix
+    if DIR is not None: n = DIR
     ch, sh = math.cosh(eta), math.sinh(eta); B = np.eye(4); B[0, 0] = ch; B[0, 1:] = sh * n; B[1:, 0] = sh * n; B[1:, 1:] += (ch - 1) * np.outer(n, n)
     q, _ = np.linalg.qr(rs.normal(size=(3, 3))); R = np.eye(4); R[1:, 1:] = q; return R @ B, rs.uniform(0, 1), eta, n
 def window_shift(seed, rho=1.0):
