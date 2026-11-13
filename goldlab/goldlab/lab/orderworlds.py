@@ -4,7 +4,7 @@
     (одна амплитуда на парах мест); поле зарядов — счёт (½·g·|r|), тяготение — темп событий от масс (H = √N·H₀·√N). Кадр — пространство-время: строки — время.
   «срез 3+1 из порядка» — мир31: моды «общего будущего», энергия √(k² + m²); ядро — вставленная частица, её мировая линия — самая длинная цепочка мира;
     его поле — счёт событий цепочки; тяготение ядра — темп. Кадры — уровни (плотность на срезе, вид сверху)."""
-import base64, math, time
+import base64
 import numpy as np
 from goldlab.world.particle import Particle, SORTS, crystal_mass, from_bits, FAMILY
 from goldlab.instruments.masses import use_in_world as _masses
@@ -126,7 +126,7 @@ def _flight31(d, L, m, U, rate, x0, k0, progress=None, w=1.6, frames=40):
     ev, EV = np.linalg.eigh(Hb); xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
     psi0 = np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * xa @ k0); c0 = EV.T @ (Vb.T @ psi0); nrm = float(np.linalg.norm(c0)); c0 = c0 / nrm
     Tm = float({'короткое': 12.0, 'среднее': 24.0, 'длинное': 48.0}[d.get('duration', 'короткое')]); ts = np.linspace(0, Tm, frames)
-    ng = 32; Rg = L.R; idx = np.clip(((xa[:, [0, 2]] + Rg) / (2 * Rg) * ng).astype(int), 0, ng - 1); F = []; dist = []; band = []
+    ng = 32; Rg = L.R; idx = np.clip(((xa[:, [0, 2]] + Rg) / (2 * Rg) * ng).astype(int), 0, ng - 1); F = []; dist = []
     for i, t in enumerate(ts):
         ps = Vb @ (EV @ (np.exp(-1j * ev * t) * c0)); w2 = np.abs(ps) ** 2; w2 /= w2.sum(); dist.append(float((w2 * L.rA).sum()))
         gimg = np.zeros((ng, ng)); np.add.at(gimg, (idx[:, 0], idx[:, 1]), w2); F.append(gimg)
@@ -139,20 +139,15 @@ def _flight31(d, L, m, U, rate, x0, k0, progress=None, w=1.6, frames=40):
 def pairs11(d, progress=None, N=233, theta=0.2, frames=60):
     """рождение пар вершиной на кольце цепочки мира (как pairs11_order, §490): масса на глубоких событиях, поле — поток, ноги — отрицательные частоты без «дна»."""
     from goldlab.world.mir import chain_ring
-    from goldlab.world import law
     E = _cond(d, COND11)['поле E: рождение пар вершиной (без частиц)']; ring, deep = chain_ring(N, theta); dt = 0.25
     T = {'короткое': 0.5, 'среднее': 1.0, 'длинное': 1.6}[d.get('duration', 'короткое')]                 # полный сдвиг импульса за импульс поля ΔK
     nst = int(round(T / E / dt)); R = max(4, nst // 5); prof = np.ones(nst); prof[:R] = np.sin(np.pi / 2 * (np.arange(R) + 0.5) / R) ** 2; prof[-R:] = prof[:R][::-1]
     e0, W0 = np.linalg.eigh(ring.dense(0.0)); gap = float(np.abs(e0).min()); DK = T; keep = (e0 < 0) & (e0 > -(np.pi - DK - 0.25)); legs = W0[:, keep].reshape(N, 2, -1)
     window = gap + DK + 0.25; phis = []; ph = 0.0
     for k in range(nst): phis.append(ph + prof[k] * E * dt * N / 2); ph += prof[k] * E * dt * N
-    every = max(1, nst // frames); counts = []; rows = []; v = legs; tm = []
-    for k, phk in enumerate(phis):
-        v = ring.step(v, phk)
-        if k % every == 0 or k == nst - 1:
-            ee, WW = np.linalg.eigh(ring.dense(phk)); up = (ee > 0) & (ee < window); A = WW[:, up].conj().T @ v.reshape(2 * N, -1)
-            counts.append(float((np.abs(A) ** 2).sum())); dens = (np.abs(WW[:, up] @ A) ** 2).sum(1).reshape(N, 2).sum(1); rows.append(dens); tm.append(k * dt)
-            if progress and progress((k + 1) / nst) is False: break
+    from goldlab.world.law import pair_vertex
+    res = pair_vertex(ring.step, ring.dense, legs, phis, window, every=max(1, nst // frames), progress=progress)
+    tm = [k * dt for k, _, _ in res]; counts = [c_ for _, c_, _ in res]; rows = [r_ for _, _, r_ in res]
     sch = E / (2 * np.pi) * np.exp(-np.pi * gap * gap / E) * N
     img = np.array(rows); nt = len(rows); mx = max(float(img.max()), 1e-30); F = np.zeros((nt, N, nt), np.uint8)
     for k in range(nt): F[k, :, :k + 1] = np.round(255 * np.sqrt(img[:k + 1] / mx)).T

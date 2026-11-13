@@ -47,13 +47,16 @@ def static31(sigma, coupling, lamg, g):
     return np.where(sigma < 1e-9, -coupling * lam, U)
 
 # ---------- рождение пар — вершина, без моря (журнал track31-doc §490, §509, §514) ----------
-def pair_vertex(step, H_of, legs, phis, window):
+def pair_vertex(step, H_of, legs, phis, window, every=1, progress=None):
     """событие забирает квант поля и выпускает два: амплитуда пары (частица p, античастица q̄) — ⟨u_p(Φ)|U|v_q⟩, сумма по вершинам на всём пути ноги.
     Ноги — состояния отрицательной частоты, которые поле может перевернуть за время опыта (без «дна»: дальние ноги вершин не дают); заполненного моря нет.
-    step(v, Φ) — шаг ноги при потоке Φ; H_of(Φ) — оператор; phis — потоки по шагам; window — окно энергий частиц над щелью.
-    Возвращает (число пар после каждого шага, ноги в конце)."""
-    v = legs; out = []
-    for ph in phis:
-        v = step(v, ph); e, W = np.linalg.eigh(H_of(ph)); up = (e > 0) & (e < window)
-        out.append(float((np.abs(W[:, up].conj().T @ v.reshape(len(e), -1)) ** 2).sum()))
-    return out, v
+    step(v, Φ) — шаг ноги при потоке Φ; H_of(Φ) — оператор (2N × 2N); phis — потоки по шагам; window — окно энергий частиц над щелью; every — читать каждые столько шагов.
+    Возвращает [(шаг, число пар, где частицы — плотность по событиям)]."""
+    v = legs; out = []; n = len(phis)
+    for k, ph in enumerate(phis):
+        v = step(v, ph)
+        if k % every == 0 or k == n - 1:
+            e, W = np.linalg.eigh(H_of(ph)); up = (e > 0) & (e < window); A = W[:, up].conj().T @ v.reshape(len(e), -1)
+            out.append((k, float((np.abs(A) ** 2).sum()), (np.abs(W[:, up] @ A) ** 2).sum(1).reshape(-1, 2).sum(1)))
+            if progress and progress((k + 1) / n) is False: break
+    return out

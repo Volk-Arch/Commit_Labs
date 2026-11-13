@@ -5,7 +5,7 @@
           срез (world/slice.py): антицепь A, оператор «общее будущее» Q, моды V и k(λ), полоса разрешения, расстояния на срезе из порядка σ̂.
 Порядок между двумя событиями — одно сравнение координат (core.precedes), его не храним.
 Запуск: python -m goldlab.world.store — построить оба файла (мир31 ~5–10 мин один раз)."""
-import os, math, time
+import os, time
 import numpy as np
 from goldlab.world import core
 from goldlab.world.core import TAU
