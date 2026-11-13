@@ -27,6 +27,9 @@ for nm, kw in (('канон: зеркало + три обода', dict(up='зе�
     for lab, lm in (('на зерне', M.lgMG), ('на ступень ниже зерна', M.LREAD)):
         rr, mean, spr, worst = M.compare(lm, uq, d, e)
         print('   %-28s %-22s модель/опыт %s | среднее ×%.3f, разброс ×%.3f, худшее ×%.3f' % (nm, lab, ' '.join('%s %.2f' % (q, x) for q, x in zip(M.names, rr)), mean, spr, worst))
-s = M.spectrum(); print('8. нейтрино (канон): m₃ %.4f эВ, m₂ %.5f, m₁ %.6f; Δm²₂₁/Δm²₃₁ = %.4f (опыт 0.0295)' % (s['masses']['ν3'], s['masses']['ν2'], s['masses']['ν1'], s['dm21'] / s['dm31']))
+s0 = M.spectrum(lepton_orbit=False); s = M.spectrum()
+print('8. лептонный сектор — зерно своей орбиты 2 + 6 (λ_L = %.3f): модель/опыт %s | среднее ×%.3f, разброс ×%.3f, худшее ×%.3f' % (M.LAMBDA_L, ' '.join('%s %.2f' % kv for kv in s['ratio'].items()), s['mean'], s['spread'], s['worst']))
+for lab, q in (('одно зерно (без орбит)', s0), ('зерно своей орбиты', s)):
+    print('   нейтрино, %s: m₃ %.4f эВ (опыт 0.0501), m₂ %.5f, m₁ %.6f; Δm²₂₁/Δm²₃₁ = %.4f (опыт 0.0295)' % (lab, q['masses']['ν3'], q['masses']['ν2'], q['masses']['ν1'], q['dm21'] / q['dm31']))
 g = M.gaps_for(['t', 'b', 'τ', 'c', 'μ']); print('9. щели для симулятора (тяжёлому 0.3): ' + ', '.join('%s %.4f' % kv for kv in g.items()))
 print('массы с кристалла: готово')

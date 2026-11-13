@@ -7,6 +7,8 @@
      заполнение; у первого поколения (a = 2, F = 4) n = 100.
   5. Выборы канона (названы, §355): П4 — зеркало верха m_u(k) = τ^(24−20k)·m_d,10(2−k); П5 — три обода (часть 15, клебш −1/2 у низа, +3/2 у лептона);
      П6 — нейтрино-качели, дираковская = верх, M_R(k) = 2·M_зерна·τ⁻²⁰·τ⁻²⁰ᵏ; П7′ — массы читаются на ступень ниже зерна.
+  7. Лептонный сектор (§382, §484): вдоль цепочки тонкая метка постоянна (§395), поэтому внутреннее состояние частицы меняют только поворот T и цвет SU(3) — орбиты 2 + 6 (§386);
+     зерно, которое наводит своя орбита (чтение 2 §361, adcolor_31): бесцветные 8.445·10¹⁷, цветные 6.844·10¹⁷ ГэВ ⇒ заряженные лептоны и M_R × λ_L = 1.234.
   6. Сверка — бегущие юкавы СМ (physics.reference, опыт).
 Для симулятора: spectrum() — двенадцать масс; gaps_for(сорта) — щели на сетке с теми же отношениями (тяжёлому — разрешимая щель)."""
 import math, os
@@ -59,14 +61,16 @@ def compare(lm, u, d, e):
     """модель/опыт по девяти массам при масштабе 10^lm: (отношения, среднее, разброс, худшее)."""
     pred = np.concatenate([u[::-1], d[::-1], e[::-1]]); expm = Yx(lm) * v / np.sqrt(2); r = pred / expm; l = np.log(r)
     return r, np.exp(l.mean()), np.exp(l.std()), np.exp(np.abs(l).max())
-def neutrinos(u, lread=LREAD):
-    """качели: m₃, m₂, m₁ (эВ), Δm²₃₁, Δm²₂₁."""
-    MR = 2 * MG * tau ** -20; Mk = MR * tau ** (-20 * np.arange(3)); lMR = np.log10(MR)
+LAMBDA_L = 8.445 / 6.844                                                            # зерно бесцветной орбиты / цветной (adcolor_31, §361, §484)
+def neutrinos(u, lread=LREAD, lam=1.0):
+    """качели: m₃, m₂, m₁ (эВ), Δm²₃₁, Δm²₂₁; lam — множитель лептонного сектора у M_R."""
+    MR = 2 * MG * tau ** -20 * lam; Mk = MR * tau ** (-20 * np.arange(3)); lMR = np.log10(MR)
     mD = u * (Yx(lMR)[[2, 1, 0]] / Yx(lread)[[2, 1, 0]]); m = mD ** 2 / Mk * 1e9 * 0.752; m3, m2, m1 = m
     return m3, m2, m1, m3 ** 2 - m1 ** 2, m2 ** 2 - m1 ** 2
-def spectrum(lread=LREAD):
-    """двенадцать масс канона (ГэВ при масштабе чтения 10^lread; нейтрино — эВ) и сверка с опытом."""
-    u, d, e, _ = model(); r, mean, spr, worst = compare(lread, u, d, e); m3, m2, m1, D31, D21 = neutrinos(u, lread)
+def spectrum(lread=LREAD, lepton_orbit=True):
+    """двенадцать масс канона (ГэВ при масштабе чтения 10^lread; нейтрино — эВ) и сверка с опытом. lepton_orbit — зерно своей орбиты у лептонного сектора (× λ_L у e, μ, τ и M_R)."""
+    lam = LAMBDA_L if lepton_orbit else 1.0
+    u, d, e, _ = model(); e = e * lam; r, mean, spr, worst = compare(lread, u, d, e); m3, m2, m1, D31, D21 = neutrinos(u, lread, lam)
     out = {nm: float(x) for nm, x in zip(names, np.concatenate([u[::-1], d[::-1], e[::-1]]))}
     out.update({'ν1': m1, 'ν2': m2, 'ν3': m3})
     return dict(masses=out, ratio={nm: float(x) for nm, x in zip(names, r)}, mean=mean, spread=spr, worst=worst, dm31=D31, dm21=D21, grain=MG, lread=lread)
