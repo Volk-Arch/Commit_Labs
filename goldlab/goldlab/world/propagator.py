@@ -1,0 +1,27 @@
+"""ПРОПАГАТОР НА ЧИСТОМ ПОРЯДКЕ — частица как вес на каждую сравнимую пару (журнал track31-doc §3–§4; канон «частица», «алгебра порядка»). Ни нитей, ни среза.
+  Цепочки 1+1: ½ за шаг, −m²/ρ за остановку ⇒ K = Φ(I + (m²/ρ)Φ)⁻¹ = ½·J0(mτ) на сравнимой паре.
+  Одно правило для всех d: Σ_{сравнимые пары} J0(mτ̂) = A_d·(□ + m²)^{−d/2} — полюс (оболочка массы) один, размерность — только его кратность d/2.
+  3+1: частица = счёт, просуммированный по массам: ∫_{m²}^∞ dμ J0(√μ τ)/8π = G_ret; конус — безмассовый предел (связи), масса — хвост:
+       8π·(G_m − G_0) = −2m·J1(mτ̂)/τ̂ на сравнимой паре (конус сокращается).
+  Интервал пары — счётом: N = |{z : x ≺ z ≺ y}|; в мире-ромбе высоты 2h с n событиями τ̂ = 2h·((N + a)/n)^{1/d̂}; d̂ — из доли сравнимых пар (Мирхейм — Мейер)."""
+import math
+import numpy as np
+from scipy.special import j0, j1, gamma
+from scipy.optimize import brentq
+from goldlab.world.order import causal
+
+def mm_dim(C):
+    """размерность по доле сравнимых пар в ромбе: r = Γ(d+1)Γ(d/2)/(2Γ(3d/2)); (d̂, r)."""
+    n = len(C); r = C.sum() / (n * (n - 1) / 2); f = lambda d: math.exp(math.lgamma(d + 1) + math.lgamma(d / 2) - math.lgamma(1.5 * d)) / 2 - r
+    return brentq(f, 1.2, 8.0), r
+def A_d(d): return 2 ** (d - 1) * math.pi ** (d / 2 - 1) * gamma(d / 2)
+def pairs(X, C, src, Tmax):
+    """сравнимые пары источник → будущее до Tmax: (номер источника в src, номер события, Δt)."""
+    ii, jj = np.nonzero(C[src]); T = X[jj, 0] - X[src[ii], 0]; ok = T < Tmax; return ii[ok], jj[ok], T[ok]
+def tau_hat(C, src, ii, jj, n, h, d, a=0.5):
+    """интервал счётом: τ̂ = 2h·((N + a)/n)^{1/d}, N — событий строго между."""
+    Cf = C.astype(np.float32); N = (Cf[src] @ Cf)[ii, jj]; return 2 * h * ((N + a) / n) ** (1.0 / d)
+def weight(tau, m, kind='count'):
+    """вес пары: 'count' — J0(mτ̂) (1 на пару при m = 0); 'tail' — −2mJ1(mτ̂)/τ̂ = 8π(G_m − G_0) в 3+1."""
+    if kind == 'tail': return -2 * m * j1(m * tau) / tau
+    return j0(m * tau) if m > 0 else np.ones(len(tau))
