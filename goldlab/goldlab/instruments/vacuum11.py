@@ -3,10 +3,11 @@
   • несравнимые: объём ромба «встреча — слияние» |D| = P_i·P_j / P_ij − P_i − P_j + P_ij, где P_i = |прошлое i|, P_ij = |общее прошлое|
     (в ромбовом мире это точное тождество площадей; одни счёты), σ² = 2(|D| + a)/ρ.
 Затем W₊ = K0(mσ)/2π вне конуса, −¼Y0(mτ) + (i/4)·sgn(Δt)·J0(mτ) внутри. a — сдвиг счёта для ближайших пар (0 или 1; проверяется, что не важен).
-Масса m — та же, что в пропагаторе Джонстона (остановки −m²/ρ). Единственная «координата» — знак Δt, то есть само отношение «раньше».
+Масса m — та же, что в пропагаторе (world.propagator: остановки −m²/ρ). Единственная «координата» — знак Δt, то есть само отношение «раньше».
 (бывший сценарий order_vacuum; им пользуются slice_order, scatter11, baryon11)"""
 import numpy as np
 from scipy.special import k0, y0, j0
+from goldlab.world.propagator import chain_sum
 def counts(C):
     """C[a, b] = a ≺ b. Возвращает N (интервалы), D (ромбы для несравнимых), timelike-маску и знак."""
     Cf = C.astype(np.float32); N = Cf @ Cf; P = Cf.sum(0); Pij = Cf.T @ Cf; F = Cf.sum(1); Fij = Cf @ Cf.T
@@ -76,7 +77,7 @@ def form_from_commutator(C, rho, m, tau, K=None):
     from scipy.linalg import solve_triangular
     from scipy.optimize import least_squares
     n = C.shape[0]
-    if K is None: Phi = 0.5 * C.astype(float); K = solve_triangular(np.eye(n) + (m * m / rho) * Phi, Phi, lower=False, unit_diagonal=True)
+    if K is None: K = chain_sum(C, m, rho)
     tv = tau[C]; kv = K[C]; bins = np.linspace(0, tv.max() * 0.7, 60); idx = np.digitize(tv, bins); mid, mk = [], []
     for b in range(1, len(bins)):
         sel = idx == b

@@ -3,7 +3,9 @@
   Одно правило для всех d: Σ_{сравнимые пары} J0(mτ̂) = A_d·(□ + m²)^{−d/2} — полюс (оболочка массы) один, размерность — только его кратность d/2.
   3+1: частица = счёт, просуммированный по массам: ∫_{m²}^∞ dμ J0(√μ τ)/8π = G_ret; конус — безмассовый предел (связи), масса — хвост:
        8π·(G_m − G_0) = −2m·J1(mτ̂)/τ̂ на сравнимой паре (конус сокращается).
-  Интервал пары — счётом: N = |{z : x ≺ z ≺ y}|; в мире-ромбе высоты 2h с n событиями τ̂ = 2h·((N + a)/n)^{1/d̂}; d̂ — из доли сравнимых пар (Мирхейм — Мейер)."""
+  Интервал пары — счётом: N = |{z : x ≺ z ≺ y}|; в мире-ромбе высоты 2h с n событиями τ̂ = 2h·((N + a)/n)^{1/d̂}; d̂ — из доли сравнимых пар (Мирхейм — Мейер).
+  Поле: фаза e^{i∫U} вдоль светового уголка пары (corner_phase, corner_respond) — вставка поля в ту же сумму по цепочкам (бывший physics/johnston, §500).
+  Масса — остановки на глубоких событиях (канон «частица»): это наш пропагатор, а не принесённый готовым (у Джонстона та же формула, масса задана руками)."""
 import math
 import numpy as np
 from scipy.special import j0, j1, gamma
@@ -25,3 +27,30 @@ def weight(tau, m, kind='count'):
     """вес пары: 'count' — J0(mτ̂) (1 на пару при m = 0); 'tail' — −2mJ1(mτ̂)/τ̂ = 8π(G_m − G_0) в 3+1."""
     if kind == 'tail': return -2 * m * j1(m * tau) / tau
     return j0(m * tau) if m > 0 else np.ones(len(tau))
+
+# ---------- сумма по цепочкам (любая d) и поле на уголках (1+1) ----------
+def chain_sum(C, m, rho):
+    """K = Φ(I + (m²/ρ)Φ)⁻¹, Φ = ½·C (C[i, j] = i ≺ j, события по времени): ½ за шаг, −m²/ρ за остановку; в 1+1 K = ½J0(mτ) на сравнимой паре."""
+    from scipy.linalg import solve_triangular
+    n = C.shape[0]; Phi = 0.5 * C.astype(float); return solve_triangular(np.eye(n) + (m * m / rho) * Phi, Phi, lower=False, unit_diagonal=True)
+def corner_phase_general(Ufun, ty, xy, tx, xx, side=1, k=6):
+    """∫U dt вдоль светового уголка y → c → x для U(t, x) общего вида (Гаусс–Лежандр по k точек на каждом луче).
+    side = 1: c = (u_x, v_y) — сначала влево; side = −1: c = (u_y, v_x)."""
+    if side == 1: tc = 0.5 * ((ty + xy) + (tx - xx)); xc = 0.5 * ((ty + xy) - (tx - xx))
+    else: tc = 0.5 * ((tx + xx) + (ty - xy)); xc = 0.5 * ((tx + xx) - (ty - xy))
+    gx, gw = np.polynomial.legendre.leggauss(k); tot = 0.0
+    for (a0, b0, a1, b1) in ((ty, xy, tc, xc), (tc, xc, tx, xx)):
+        for g, wg in zip(gx, gw):
+            q = 0.5 * (g + 1); tot = tot + 0.5 * wg * Ufun(a0 + q * (a1 - a0), b0 + q * (b1 - b0)) * (a1 - a0)
+    return tot
+
+def corner_respond_general(X, Ufun, dUev, m, rho, f, side=1, ins=1.0, k=6):
+    """как corner_respond, но поле U(t, x) любое (вектор-функция), вставка −i·ins·U′ по значениям dUev в событиях."""
+    t, x = X[:, 0], X[:, 1]; n = len(X); phi = np.zeros(n, complex); src = np.asarray(f, complex).copy()
+    B = -(m * m - 1j * ins * np.asarray(dUev)) / rho
+    for j in range(n):
+        idx = np.nonzero(t[j] - t[:j] > np.abs(x[j] - x[:j]) + 1e-12)[0]
+        if len(idx): phi[j] = 0.5 * (np.exp(1j * corner_phase_general(Ufun, t[idx], x[idx], t[j], x[j], side, k)) * src[idx]).sum()
+        src[j] = src[j] + B[j] * phi[j]
+    return phi
+

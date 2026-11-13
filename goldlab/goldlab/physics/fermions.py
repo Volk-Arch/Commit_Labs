@@ -89,7 +89,7 @@ def crystal_orbitals(w, phi, levels, t0, t1, xmax=10.0):
 
 def helium_order(w, e2=0.2, Z=2.0, m=1.0, log=print):
     from goldlab.instruments import field as Fl
-    from goldlab.physics import johnston as Pr
+    from goldlab.world import propagator as Pr
     t, x, X = w.t, w.x, w.X; L = max(np.abs(t).max(), np.abs(x).max()); ts = -L + 10; be = e2 / 2; out = {}
     UN = lambda s: Z * e2 / 2 * np.abs(s); xg, Ec, _, dens, vec = dirac_orbitals(UN, 1.0, m, nlev=2, N=512, Lg=60, locmax=40); N = len(xg); h = xg[1] - xg[0]
     Kx = lambda a: -be * np.abs(a[:, None] - a[None])

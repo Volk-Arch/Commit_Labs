@@ -44,6 +44,26 @@ def count(X, D, L):
             ones += 1; j = past[np.nonzero(fut)[0][0]]
             if x[j] < t[j]: N += 1
     return N, ones, len(cand)
+def count_edge(X, T, D):
+    """молекулы через кромку ромба высоты T (низ — (−T/2, 0), срез Σ: t = 0, кромка — сфера r = T/2): p₋ ≺ p₊ в прошлом Σ; p₋ снаружи (r > t + T/2),
+    p₊ внутри (r < t + T/2); p₊ — единственное событие прошлого Σ в будущем p₋. Кандидаты p₋ — на глубину D под Σ и в слое D за конусом."""
+    t = X[:, 0]; r = np.sqrt((X[:, 1:] ** 2).sum(1)); past = np.nonzero(t < 0)[0]; Xp = X[past]
+    cand = past[(r[past] > t[past] + T / 2) & (t[past] > -D) & (r[past] < t[past] + T / 2 + D)]; N = 0
+    for i in cand:
+        d = Xp - X[i]; fut = (d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 1e-12)
+        if np.count_nonzero(fut) == 1:
+            j = past[np.nonzero(fut)[0][0]]
+            if r[j] < t[j] + T / 2: N += 1
+    return N
+def molecules_edge(T=8.0, D=2.5, eta=0.6, nseed=20, S0=0, rho=1.0):
+    """n на кромке ромба (сфера радиуса T/2) — на ā²: (n, ошибка, счёт по мирам). Кристалл с той же процедурой, что molecules (сдвиг окна, буст, поворот)."""
+    ell = rho ** -0.25; Ns = []
+    for s in range(nseed):
+        rs = np.random.default_rng(700 + S0 + s); Lam = lorentz(rs, eta); E = math.cosh(eta) + math.sinh(eta); R0 = (T / 2 + D + 1) * E + D * E
+        X = world('crystal', rho, [(-R0, R0)] * 4, seed=S0 + s + 1); Y = X @ Lam.T; Y[:, 0] -= rs.uniform(0, 1)
+        rr = np.sqrt((Y[:, 1:] ** 2).sum(1)); sel = (Y[:, 0] < 0) & (Y[:, 0] > -D - 0.5) & (rr < T / 2 + D + 0.5)
+        Ns.append(count_edge(Y[sel], T, D))
+    A = math.pi * T * T / ell ** 2; return np.mean(Ns) / A, np.std(Ns) / math.sqrt(nseed) / A, Ns
 def lorentz(rs, eta_max):
     """случайный буст (быстрота до eta_max) и поворот — Σ и H не совпадают с осями кристалла."""
     n = rs.normal(size=3); n /= np.linalg.norm(n); eta = rs.uniform(0, eta_max); ch, sh = math.cosh(eta), math.sinh(eta)

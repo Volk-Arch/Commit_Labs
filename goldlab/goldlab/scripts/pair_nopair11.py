@@ -9,7 +9,7 @@ _sys.path[:0] = [_HERE, _ROOT]
 import sys, os, math, time, numpy as np
 sys.path.insert(0, _ROOT); sys.path.insert(0, _HERE)
 from goldlab.world import regions as Wd
-from goldlab.physics import johnston as Pr
+from goldlab.world import propagator as Pr
 from goldlab.world.core import numbers, ST, SI, TAU, r_for_density
 from scipy.linalg import solve_triangular
 from goldlab.instruments.spectra import fit_modes
