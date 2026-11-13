@@ -54,3 +54,11 @@ def corner_respond_general(X, Ufun, dUev, m, rho, f, side=1, ins=1.0, k=6):
         src[j] = src[j] + B[j] * phi[j]
     return phi
 
+
+# ---------- вакуум из порядка: Соркин — Джонстон (SJ) на нашем пропагаторе ----------
+def sj_wightman(C, n, h, d, m, a=0.5):
+    """W₊ = положительная часть i(K − Kᵀ), K — счёт J0(mτ̂) на сравнимой паре (= A_d·(□ + m²)^{−d/2} запаздывающий), τ̂ — счётом. В 3+1 ожидание
+    вне конуса: W = A_4·(−∂W₊/∂m²) = 8π·K0(mσ)/(8π²) = K0(mσ)/π — без свободных чисел (§502). Плотная матрица n × n: n ≲ 6000."""
+    Cf = C.astype(np.float32); N = Cf @ Cf; tau = np.where(C, 2 * h * ((N + a) / n) ** (1.0 / d), 0.0); del N
+    K = np.where(C, j0(m * tau), 0.0); w, V = np.linalg.eigh(1j * (K - K.T)); P = w > 0
+    return (V[:, P] * w[P]) @ V[:, P].conj().T
