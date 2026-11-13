@@ -12,10 +12,7 @@ def star(M, Rs, omega=0.25, r_out=20.0, n=4000):
     r = np.linspace(0.0, r_out, n); m = np.where(r < Rs, M * r ** 3 / Rs ** 3, M); h = 1 / (1 - 2 * m / np.maximum(r, 1e-12)); h[0] = 1.0
     sf = np.where(r < Rs, 1.5 * math.sqrt(1 - 2 * M / Rs) - 0.5 * np.sqrt(1 - 2 * M * r ** 2 / Rs ** 3), np.sqrt(1 - 2 * M / np.maximum(r, 1e-12)))
     tab = WB.embed(r, sf ** 2, h, omega, M); tab['m'] = m; tab['Rs'] = Rs; return tab
-def world(tab, omega, c, h, rho, seed=0, disp=0.75):
-    """события на срезе в ромбе полувысоты h около c (4 числа: t, x, y, z): объемлющие 7D координаты."""
-    rs = np.random.default_rng(seed); cut = WB.Cut(tab, omega); Lm = WB.lattice_iso(rs); sh = np.concatenate([rs.uniform(0, 400, 4), rs.uniform(-3, 3, 4)])
-    rc = np.linalg.norm(c[1:]); return WB.points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
+world = WB.world_on_cut                 # события на изогнутом срезе строит мир сверки (world/bent), прибор только читает
 def ruler_fit(B, mfun, R, lo=1.5, hi=4.0):
     """подгонка линейки по парам событий среза: δ = D/|Δx| − 1 = a(L) + β·u + γ·u·cos²α, u = m(r)/r в середине пары. (γ, ошибка, β, ошибка, пар, разброс)."""
     X = np.array(B['XA'])[:, 1:4]; D = np.array(B['Dord'], float); n = len(X); iu = np.triu_indices(n, 1)

@@ -26,14 +26,7 @@ def stats(rho, k=6):
 # ---------- 2. молекулы горизонта ----------
 N_MOL, DN_MOL = 0.1219, 0.0014          # §468: molecules('crystal', 1.0, L=12, D=3) на сидах 0–1999 (+ D = 4 и L = 16 по 400 миров), среднее с весами
 def r4(rho): return r_window(rho, 4)
-def world(kind, rho, box, seed):
-    """кристалл со случайным сдвигом окна (seed ≠ 0) или пуассоновский посев той же плотности."""
-    rs = np.random.default_rng(seed)
-    if kind == 'crystal':
-        r = r4(rho); v = rs.normal(size=4); sh = v / np.linalg.norm(v) * r * 0.9 * rs.random() ** 0.25
-        return crystal(box, r, shift=sh if seed else None)
-    vol = np.prod([b - a for a, b in box]); n = rs.poisson(rho * vol)
-    return np.column_stack([rs.uniform(a, b, n) for a, b in box])
+from goldlab.world.regions import shifted as world          # кусок мира со сдвигом окна (или пуассоновский для сравнения) — строит мир, не прибор (world/regions)
 def count(X, D, L):
     """молекулы горизонта: p₋ ≺ p₊; p₋ в прошлом Σ снаружи H; p₊ в прошлом Σ внутри H; p₊ — единственное событие прошлого Σ в будущем p₋. Поперечная площадь L × L."""
     t, x = X[:, 0], X[:, 1]; tr = np.abs(X[:, 2:]).max(1); past = np.nonzero(t < 0)[0]; Xp = X[past]

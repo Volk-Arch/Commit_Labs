@@ -93,3 +93,12 @@ def gen31(H, r, Rbig=None, shift=(0, 0, 0, 0), window=None):
     keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= hh
     if window is not None: keep &= window(S - np.array(shift))
     o = np.argsort(X[keep, 0], kind='stable'); return X[keep][o], S[keep][o], A[keep][o], Bc[keep][o]
+
+def shifted(kind, rho, box, seed):
+    """кристалл со случайным сдвигом окна (seed ≠ 0) или пуассоновский посев той же плотности."""
+    rs = np.random.default_rng(seed)
+    if kind == 'crystal':
+        r = r_for_density(rho, 4); v = rs.normal(size=4); sh = v / np.linalg.norm(v) * r * 0.9 * rs.random() ** 0.25
+        return crystal(box, r, shift=sh if seed else None)
+    vol = np.prod([b - a for a, b in box]); n = rs.poisson(rho * vol)
+    return np.column_stack([rs.uniform(a, b, n) for a, b in box])

@@ -5,7 +5,7 @@
 индуцированная метрика (1 − ω²A²)dt² − (1 + A′² + B′²)dr² − r²dΩ², то есть f = 1 − ω²A², h = 1 + A′² + B′². Шварцшильд: A = √(2M/r)/ω.
 Правило то же, что в ядре: событие есть ⟺ |смещение от Σ по нормали|² + T′² в шаре окна; положение — проекция на Σ. Порядок — «разность в конусе» в объемлющем (хорда)."""
 import math, numpy as np
-from goldlab.world.core import numbers, ST, SI
+from goldlab.world.core import numbers, ST, SI, r_for_density
 
 ETA7 = np.array([1, -1, -1, -1, -1, -1, -1.0])
 
@@ -79,3 +79,8 @@ def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40):
         tt, XX, n2 = project(cut, P); acc = n2 + Ys[:, 0] ** 2 <= rw * rw; o = np.concatenate([tt[acc, None], XX[acc]], 1); outs.append(o[pref(o, 0.0)])
     Xa = np.concatenate(outs) if outs else np.zeros((0, 4))
     return cut.surf(Xa[:, 0], Xa[:, 1:4])                 # объемлющие координаты (T, x, y, z, x′, y′, z′)
+
+def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
+    """события на срезе в ромбе полувысоты h около c (4 числа: t, x, y, z): объемлющие 7D координаты."""
+    rs = np.random.default_rng(seed); cut = Cut(tab, omega); Lm = lattice_iso(rs); sh = np.concatenate([rs.uniform(0, 400, 4), rs.uniform(-3, 3, 4)])
+    rc = np.linalg.norm(c[1:]); return points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
