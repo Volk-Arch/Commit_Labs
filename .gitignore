@@ -18,3 +18,6 @@ goldlab/work/*.pkl
 goldlab/work/engine/objects/Hlev_N80_*.npz
 goldlab/work/engine/objects/Li_hartree_N80_*.npz
 goldlab/work/engine/objects/Li+_hartree_*.npz
+
+# логи прогонов рождения пар и рассеяния (§490–492; пересчитываются сценариями)
+goldlab/work/pairs/
