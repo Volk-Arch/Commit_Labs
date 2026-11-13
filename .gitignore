@@ -21,3 +21,4 @@ goldlab/work/engine/objects/Li+_hartree_*.npz
 
 # логи прогонов рождения пар и рассеяния (§490–492; пересчитываются сценариями)
 goldlab/work/pairs/
+goldlab/work/world/

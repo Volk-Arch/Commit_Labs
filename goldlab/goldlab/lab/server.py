@@ -1,4 +1,5 @@
-"""ПУЛЬТ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — пульт опытов (lab/ui/index.html).
+"""ЛАБОРАТОРИЯ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — лаборатория (lab/ui/lab.html: конструктор, мир, сцены, опыты, числа мира), /pult — пульт опытов (lab/ui/index.html).
+Конструктор: GET /api/lab, POST /api/lab/describe, POST /api/lab/run; сцены песочницы: POST /api/scene; GET /api/scenes, /api/shows, /api/crystal.
 API: GET /api/catalog, GET /api/instruments, GET /api/world?kind=&rho=&L=, POST /api/run {exp, params, region}, GET /api/jobs, GET /api/job/<id>, POST /api/cancel/<id>,
 GET /api/runs, GET /api/run/<id>. Опыты считаются в фоновой очереди (по одному), результат сохраняется в runs/.
 Просмотрщик без сервера: python -m goldlab --export viewer.html [--runs all|selftest|id1,id2] — страница с вшитыми прогонами."""
@@ -19,6 +20,20 @@ def worker():
             with LOCK: job['status'] = 'cancelled'
             continue
         with LOCK: job['status'] = 'running'; job['started'] = time.time(); job['tid'] = threading.get_ident()
+        if job.get('type') in ('lab', 'scene'):                             # конструктор (описание опыта → сцена движка) и песочница (сцена по правилам мира)
+            try:
+                from goldlab.lab import sandbox as SB, world as LW
+                SB.NOTE = lambda msg: job.__setitem__('note', msg)
+                def prog(x):
+                    with LOCK: job['progress'] = round(x, 3)
+                    return not job.get('cancel')
+                t0 = time.time()
+                if job['type'] == 'lab': obj = LW.run(job['desc'], progress=prog)
+                else: obj, sc, hist = SB.record(job['spec'], job.get('name', 'своя сцена'), progress=prog)
+                with LOCK: job.update(status='done', result=obj, seconds=round(time.time() - t0, 1), progress=1.0)
+            except Exception as ex:
+                with LOCK: job.update(status='error', error=f'{type(ex).__name__}: {ex}', trace=traceback.format_exc()[-1500:])
+            continue
         try:
             res = E.run(job['exp'], job['params'], job['region'])
             if job.get('cancel'):
@@ -32,6 +47,41 @@ def worker():
 def world_json(kind, rho, L):
     w = Wd.make(kind, rho=rho, L=L); return {'t': w.t.round(4).tolist(), 'x': w.x.round(4).tolist(), 'n': w.n, 'L': L, 'kind': kind, 'rho': rho}
 
+def lab_meta():
+    from goldlab.lab import numbers as C, particles as P, instruments as I, world as LW
+    gen = [dict(bits=g['bits'], kind=g['kind'], Q=str(g['Q']), Y=str(g['Y'])) for g in P.generation()]
+    cat = [dict(name=k, what=v['what'], Q=v['Q'], group=v['group'], made=[''.join(map(str, b)) for b in v['made']]) for k, v in P.CATALOG.items()]
+    return dict(numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=cat, conditions=[dict(name=k, what=v['what'], param=v['param']) for k, v in P.CONDITIONS.items()],
+                instruments=I.available(), sizes=[dict(name=k, **v) for k, v in LW.SIZES.items()], grid=LW.NS, durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
+
+SHOWS = ['twoslit31', 'observer31', 'hom31', 'atom3d31', 'h2show31', 'scatshow31', 'clockshow31', 'ymtube31', 'pairs31']
+
+def shows_json():
+    """3D-показы опытов: для каждого — последний прогон, в котором есть объёмы (сами объёмы берутся потом через /api/run/<id>)."""
+    import glob
+    out = []
+    for e in SHOWS:
+        r = E.REG.get(e)
+        if not r: continue
+        for fn in sorted(glob.glob(os.path.join(store.ROOT, '*-%s-*.json' % e)), reverse=True):
+            try:
+                with open(fn, encoding='utf-8') as f: d = json.load(f)
+            except Exception: continue
+            if d.get('volumes'):
+                out.append(dict(id=e, run=os.path.basename(fn)[:-5], title=r['title'].split('] ', 1)[-1], what=r.get('what', ''), n=len(d['volumes']))); break
+    return out
+
+def crystal_json(L, rho, seed):
+    """мир 1+1 для вкладки «Мир»: события в ромбе |t| + |x| ≤ L и их тени (сопряжение Галуа); seed — сдвиг окна (фазон)."""
+    import numpy as np
+    from goldlab.world.core import numbers, r_for_density, ST, SI
+    r = r_for_density(rho, 2); s = np.zeros(2)
+    if seed: rs = np.random.default_rng(seed); v = rs.normal(size=2); s = v / np.linalg.norm(v) * r * 0.9 * rs.random() ** 0.5
+    ct, cpt = numbers(-L / ST, L / ST, (s[0] - r) / SI, (s[0] + r) / SI); cx, cpx = numbers(-L, L, s[1] - r, s[1] + r)
+    I, J = np.nonzero((cpt[:, None] * SI - s[0]) ** 2 + (cpx[None, :] - s[1]) ** 2 <= r * r)
+    t, x, tp, xp = ct[I] * ST, cx[J], cpt[I] * SI, cpx[J]; m = np.abs(t) + np.abs(x) <= L
+    return {'t': t[m].round(4).tolist(), 'x': x[m].round(4).tolist(), 'tp': tp[m].round(4).tolist(), 'xp': xp[m].round(4).tolist(), 'r': r, 's': s.round(4).tolist(), 'L': L, 'rho': rho, 'seed': seed}
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, obj, code=200, ctype='application/json'):
@@ -41,8 +91,16 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
-            if u.path in ('/', '/index.html', '/pult', '/pult.html'):      # пульт опытов (параметры, графики)
+            if u.path in ('/pult', '/pult.html'):                         # пульт опытов (параметры, графики) — открывается и внутри лаборатории
                 with open(UI, 'rb') as f: return self.send(f.read().replace(b'/*BOOT*/', b'window.GOLDLAB_MODE="live";'), ctype='text/html')
+            if u.path in ('/', '/index.html', '/lab'):                     # лаборатория: конструктор + мир + сцены + опыты + числа мира
+                with open(os.path.join(os.path.dirname(UI), 'lab.html'), 'rb') as f: return self.send(f.read(), ctype='text/html')
+            if u.path == '/api/lab': return self.send(lab_meta())
+            if u.path == '/api/scenes':
+                fn = os.path.join(store.ROOT, '..', 'work', 'scenes.json')
+                with open(fn, 'rb') as f: return self.send(f.read())
+            if u.path == '/api/shows': return self.send(shows_json())
+            if u.path == '/api/crystal': return self.send(crystal_json(float(q.get('L', 12)), float(q.get('rho', 1)), int(q.get('seed', 0))))
             if u.path == '/api/catalog': return self.send(E.catalog())
             if u.path == '/api/instruments': return self.send(instruments())
             if u.path == '/api/world': return self.send(world_json(q.get('kind', 'gold11'), float(q.get('rho', 4)), float(q.get('L', 12))))
@@ -58,6 +116,15 @@ class H(BaseHTTPRequestHandler):
             return self.send({'error': str(ex)}, 500)
     def do_POST(self):
         u = urlparse(self.path); n = int(self.headers.get('Content-Length', 0)); body = json.loads(self.rfile.read(n) or b'{}')
+        if u.path == '/api/lab/describe':
+            from goldlab.lab import world as LW
+            try: return self.send({'lines': LW.describe(body), 'est': LW.estimate(body)})
+            except Exception as ex: return self.send({'error': str(ex)}, 400)
+        if u.path in ('/api/lab/run', '/api/scene'):                   # конструктор / песочница → очередь (3D); итог — GET /api/job/<id>
+            jid = time.strftime('%H%M%S') + f'-{len(JOBS)}'
+            job = {'type': 'lab', 'exp': 'конструктор', 'desc': body} if u.path == '/api/lab/run' else {'type': 'scene', 'exp': 'сцена', 'spec': body['spec'], 'name': body.get('name', 'своя сцена')}
+            with LOCK: JOBS[jid] = dict(job, status='queued', queued=time.time())
+            Q.put(jid); return self.send({'job': jid})
         if u.path == '/api/run':
             if body.get('exp') not in E.REG: return self.send({'error': 'нет такого опыта'}, 400)
             jid = time.strftime('%H%M%S') + f'-{len(JOBS)}'
