@@ -83,9 +83,9 @@ def describe(d):
     if d.get('world') == 'кристалл 1+1': return OW.describe11(d)
     if d.get('world') == 'срез 3+1 из порядка': return OW.describe31(d)
     if _pairs(d) is not None:
-        return ['Срез t = 0 кристалла 3+1 (куб ±4, около 490 событий) — мир ядра, без решётки счёта.', 'Как считается: оператор на нитях (lab.core.order_op) с поворотом на каждом событии (масса κ = 0.3); вакуум — заполненное море; импульс поля E = %g вдоль x; точная эволюция.' % _pairs(d),
+        return ['Срез t = 0 кристалла 3+1 (куб ±4, около 490 событий) — мир ядра, без решётки счёта.', 'Как считается: оператор на нитях (world.threads.order_op) с поворотом на каждом событии (масса κ = 0.3); импульс поля E = %g вдоль x; точная эволюция. Пара — вершиной: событие забирает квант поля и выпускает частицу и античастицу (ноги — отрицательные частоты, которые поле может перевернуть; при очень сильном поле — все).' % _pairs(d),
                 'Что увидим: из пустоты рождаются частица и античастица и разлетаются в разные стороны; после выключения поля остаются только настоящие пары.'] + (
-                ['Частицы видят друг друга: поле их заряда α = %g (заряд события размазан по его ячейке); море поляризуется и гасит внешнее поле.' % (_alpha(d) or 1.0)] if _alpha(d) > 0 or _light(d) else []) + (
+                ['Частицы видят друг друга: поле их заряда α = %g (заряд события размазан по его ячейке); ноги поляризуются и гасят внешнее поле.' % (_alpha(d) or 1.0)] if _alpha(d) > 0 or _light(d) else []) + (
                 ['Свет: поперечное поле — фазы на нитях, волна того же оператора (кусок ±3); видно запаздывание и излучение пар; полная энергия сохраняется.'] if _light(d) else [])
     spec = to_spec(d); names = [it['name'] for it in d.get('items', [])]; conds = [c['name'] for c in d.get('conditions', [])]
     parts = []
@@ -111,7 +111,7 @@ def run(d, progress=None):
     spec = to_spec(d); rec, sc, hist = S.record(spec, d.get('title') or 'своя сцена', progress=progress); rec['about'] = describe(d); return rec
 
 # ---------- мир кристалла: вакуум, время, поле, рождение пар (track31-doc §271) ----------
-def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, ngrid=16, alpha=0.0, light=False, progress=None):
+def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, ngrid=16, alpha=0.0, light=False, progress=None, vertex=True):
     """срез t = 0 кристалла 3+1 (куб ±A); оператор на нитях с поворотом κ на каждом событии (масса κ); вакуум — заполненное море; импульс поля E вдоль x
     (потенциал E·x: включается за ramp, держится, выключается за ramp — после него частицы считаются по вакууму без поля, поляризация уходит, пары остаются);
     шаг времени — точная эволюция e^{−iHdt} (поле — ступеньками по 1/20). Кадры: где частицы и где античастицы относительно моря в данный момент.
@@ -127,7 +127,10 @@ def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, 
     from goldlab.world.threads import order_op, sea
     X = crystal([(-1e-6, 1e-6)] + [(-A, A)] * 3, r_for_density(rho, 4)); n = len(X); d = 4
     H0 = order_op(X, [1, 2, 3], kap * np.ones(n)).toarray(); xs = np.repeat(X[:, 1], d)
-    _, _, Psi0 = sea(H0); Psi = Psi0.copy(); dt = T / (frames - 1); sub = max(1, int(np.ceil(dt / min(0.5, 0.5 / max(alpha, 1e-9))))); h = dt / sub; cache = {}
+    e00, V00, Psi0 = sea(H0); DK = E * (T - ramp); ewin = math.pi - DK - 0.25
+    vertex = vertex and ewin > 0.3                                                    # без моря: ноги вершины — отрицательные частоты, которые поле может перевернуть (§515)
+    if vertex: Psi0 = V00[:, (e00 < 0) & (e00 > -ewin)]
+    LEGS = Psi0 if vertex else None; Psi = Psi0.copy(); dt = T / (frames - 1); sub = max(1, int(np.ceil(dt / min(0.5, 0.5 / max(alpha, 1e-9))))); h = dt / sub; cache = {}
     def f(t): return round(20 * min(1.0, t / ramp, max(T - t, 0.0) / ramp)) / 20
     Gc = None
     if alpha > 0:
@@ -172,7 +175,7 @@ def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, 
         g = np.zeros((ngrid,) * 3); np.add.at(g, (idx[:, 0], idx[:, 1], idx[:, 2]), v); return g
     rec = dict(t=[], part=[], hole=[], vol=[], vol_p=[], vol_h=[], np=[], nh=[], fld=[], dip=[], lgt=[], etot=[]); t = 0.0
     for k in range(frames):
-        e, V = eig(f(t)); x = P.excitations(Psi, e, V, d)
+        e, V = eig(f(t)); x = P.excitations(Psi, e, V, d, legs=LEGS)
         rec['t'].append(t); rec['np'].append(x['n_particles']); rec['nh'].append(x['n_holes']); rec['fld'].append(E * f(t)); rec['dip'].append(float(((np.abs(Psi) ** 2).sum(1) - (np.abs(Psi0) ** 2).sum(1)) @ xs)); rec['lgt'].append(float(((vm ** 2).sum() + (om ** 2 * am ** 2).sum()) / (8 * np.pi * alpha)) if light and alpha > 0 else 0.0)
         if light and alpha > 0:                                                   # полная энергия: вещество (с фазами) + кулон + свет — проверка
             r_ = drho(Psi); rec['etot'].append(float(np.real(np.trace(Psi.conj().T @ H_of((Ub @ am).reshape(3, n), E * f(t) * X[:, 1]) @ Psi)) + 0.5 * r_ @ Gc @ r_) + rec['lgt'][-1])
@@ -200,5 +203,5 @@ def crystal_pairs(A=4.0, rho=1.0, kap=0.3, E=0.12, T=40.0, ramp=8.0, frames=24, 
     return dict(name='рождение пар в кристалле', N=ngrid, a0=None, t=rec['t'], frames=base64.b64encode(U8.tobytes()).decode(), shape=list(U8.shape),
                 vol=base64.b64encode(Vv.tobytes()).decode(), vshape=list(Vv.shape), nuclei=[[] for _ in rec['t']], tm=rec['t'],
                 series={'частиц над морем': rec['np'], 'античастиц (дырок)': rec['nh'], 'поле': rec['fld'], 'разнесённость зарядов': rec['dip'], 'энергия света': rec['lgt'], 'полная энергия': rec['etot']}, objects=[], grids=dict(part=rec['vol_p'], hole=rec['vol_h'], step=2 * A / ngrid),
-                about=['Срез t = 0 кристалла 3+1, куб ±%g (%d событий); оператор на нитях, масса κ = %g; вакуум — заполненное море; импульс поля E = %g вдоль x.' % (A, n, kap, E),
+                about=['Срез t = 0 кристалла 3+1, куб ±%g (%d событий); оператор на нитях, масса κ = %g; импульс поля E = %g вдоль x.' % (A, n, kap, E) + (' Пары — вершиной: ноги — %d состояний отрицательной частоты, которые поле может перевернуть (|E| < %.2f); заполненного моря нет.' % (LEGS.shape[1], ewin) if vertex else ' Ноги вершины — все отрицательные частоты (поле сильное: сдвиг импульса %.1f за импульс, дальние ноги тоже переворачиваются).' % DK),
                        'Кадр: слева — частицы, справа — античастицы (вид сверху); объём — где они есть. После выключения поля остаются только настоящие пары.'])
