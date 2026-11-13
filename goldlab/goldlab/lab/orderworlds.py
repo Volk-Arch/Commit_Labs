@@ -92,6 +92,8 @@ def run31(d, progress=None):
     if 'поле ядра (закон 1/r на расстоянии из порядка)' in c: U = U + L.field(c['поле ядра (закон 1/r на расстоянии из порядка)'], 0.75, 'σ̂')
     if 'тяготение ядра (темп)' in c: rate = 1.0 + L.field(c['тяготение ядра (темп)'], 0.75, 'счёт') / m
     if progress: progress(0.6)
+    it = (d.get('items') or [{}])[0]; v = np.array([float(x) for x in (it.get('vel') or [0, 0, 0])][:3]); x0 = np.array([float(x) for x in (it.get('pos') or [0, 0, 0])][:3])
+    if np.any(v != 0): return _flight31(d, L, m, U, rate, x0, v, progress)
     E, r, S = L.levels(m, U if np.ndim(U) else None, rate, nlev=6)
     xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; ng = 32; Rg = L.R; idx = np.clip(((xa[:, [0, 2]] + Rg) / (2 * Rg) * ng).astype(int), 0, ng - 1); F = []
     for k in range(S.shape[1]):
@@ -100,3 +102,22 @@ def run31(d, progress=None):
     about = describe31(d) + ['Уровни E − m: ' + ' '.join('%.4f' % e for e in E) + '; ⟨r⟩: ' + ' '.join('%.2f' % v for v in r) + '.']
     return dict(name='срез 3+1 из порядка', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
                 series={'E − m (уровень)': [float(e) for e in E], '⟨r⟩ (уровень)': [float(v) for v in r]}, about=about, note='уровень → кадр; срез через ядро, вид сверху')
+
+def _flight31(d, L, m, U, rate, x0, k0, progress=None, w=1.6, frames=40):
+    """пакет во времени на срезе 3+1: частица вставлена в месте x0 (относительно ядра) с импульсом k0 — гауссов пакет на событиях среза, спроецированный на полосу мод;
+    ψ(t) = e^{−iHt}ψ₀, H — та же, что для уровней (поле, тяготение, стенка). Кадры — плотность на срезе (вид сверху), ряды — расстояние до ядра и доля в полосе."""
+    Vb = L.Vb; E = np.sqrt(L.k ** 2 + m * m); Uw = L.wall + (U if np.ndim(U) else 0.0)
+    if rate is None: Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
+    else: S = Vb.T @ (np.sqrt(rate)[:, None] * Vb); Hb = S @ (E[:, None] * S) + Vb.T @ (Uw[:, None] * Vb)
+    ev, EV = np.linalg.eigh(Hb); xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
+    psi0 = np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * xa @ k0); c0 = EV.T @ (Vb.T @ psi0); nrm = float(np.linalg.norm(c0)); c0 = c0 / nrm
+    Tm = float({'короткое': 12.0, 'среднее': 24.0, 'длинное': 48.0}[d.get('duration', 'короткое')]); ts = np.linspace(0, Tm, frames)
+    ng = 32; Rg = L.R; idx = np.clip(((xa[:, [0, 2]] + Rg) / (2 * Rg) * ng).astype(int), 0, ng - 1); F = []; dist = []; band = []
+    for i, t in enumerate(ts):
+        ps = Vb @ (EV @ (np.exp(-1j * ev * t) * c0)); w2 = np.abs(ps) ** 2; w2 /= w2.sum(); dist.append(float((w2 * L.rA).sum()))
+        gimg = np.zeros((ng, ng)); np.add.at(gimg, (idx[:, 0], idx[:, 1]), w2); F.append(gimg)
+        if progress: progress((i + 1) / frames)
+    F = np.array(F); F = np.round(255 * np.sqrt(F / max(F.max(), 1e-30))).astype(np.uint8); tm = [float(t) for t in ts]
+    about = describe31(d) + ['Пакет: место (%s), импульс (%s), ширина %.1f; в полосе мод — %.0f %% пакета (остальное — мельче разрешения среза).' % (', '.join('%g' % a for a in x0), ', '.join('%g' % a for a in k0), w, 100 * nrm ** 2 / float(np.linalg.norm(psi0)) ** 2)]
+    return dict(name='срез 3+1: пакет во времени', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
+                series={'расстояние до ядра ⟨r⟩': dist}, about=about, note='срез через ядро, вид сверху; время → кадр')
