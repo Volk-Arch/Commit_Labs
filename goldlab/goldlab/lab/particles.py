@@ -20,12 +20,15 @@ def _q(parts): return sum((from_bits(b)['Q'] for b in parts), Fraction(0))
 CATALOG = {
     'электрон': dict(made=[E_BITS], what='волновой пакет электрона', engine='электрон', group='частицы'),
     'протон': dict(made=[U_BITS, U_BITS, D_BITS], what='точечное ядро (заряд из битов u + u + d)', engine='протон', group='частицы'),
+    'позитрон': dict(made=[E_BITS], anti=True, what='античастица электрона: те же биты, заряды обратные', engine='позитрон', group='частицы'),
+    'нейтрон': dict(made=[U_BITS, D_BITS, D_BITS], what='u + d + d: заряд 0 — электроны его не видят (сильного взаимодействия на решётке атомов нет)', engine='нейтрон', group='частицы'),
     'ядро гелия': dict(made=[U_BITS] * 6 + [D_BITS] * 6, what='точечное ядро: 2 протона + 2 нейтрона', engine='ядро', Z=2, group='частицы'),
     'водород': dict(made=[U_BITS, U_BITS, D_BITS, E_BITS], what='протон + электрон в нижнем состоянии (собрано по правилам мира один раз)', engine='водород', group='атомы'),
     'гелий': dict(made=[U_BITS] * 6 + [D_BITS] * 6 + [E_BITS] * 2, what='ядро гелия + 2 электрона (собрано по правилам мира)', engine='гелий', group='атомы'),
     'молекула H₂': dict(made=([U_BITS, U_BITS, D_BITS, E_BITS]) * 2, what='два протона + два электрона (собрано по правилам мира)', engine='молекула H₂', group='атомы'),
+    'литий': dict(made=[U_BITS] * 10 + [D_BITS] * 11 + [E_BITS] * 3, what='ядро Z = 3 (3p + 4n) + три электрона 1s²2s (собрано по правилам мира; только кусок 80³)', engine='литий', group='атомы'),
 }
-for k, v in CATALOG.items(): v['Q'] = str(_q(v['made'])); v['name'] = k
+for k, v in CATALOG.items(): v['Q'] = str(-_q(v['made']) if v.get('anti') else _q(v['made'])); v['name'] = k
 
 # условия опыта — не частицы мира, а то, что ставит экспериментатор
 CONDITIONS = {

@@ -7,7 +7,7 @@ import os, time, math
 import numpy as np
 SIZES = {'малый': dict(N=48, what='48³ узлов — быстро (минуты)'), 'большой': dict(N=80, what='80³ узлов — точнее (до получаса)')}
 NS = [32, 48, 64, 80, 96, 112, 128]                                            # размер куска мира (узлов на ребро): чётные, удобные для БПФ
-NEED = {'водород': 'Hlev_N%d_m1_k0.25', 'гелий': 'He_hartree_N%d_m1_k0.25', 'молекула H₂': 'H2_hartree_N%d_m1_k0.25'}   # готовые предметы на каждом размере
+NEED = {'водород': 'Hlev_N%d_m1_k0.25', 'гелий': 'He_hartree_N%d_m1_k0.25', 'молекула H₂': 'H2_hartree_N%d_m1_k0.25', 'литий': 'Li_hartree_N%d_m1_k0.25'}   # готовые предметы на каждом размере
 DURATIONS = {'короткое': 160.0, 'среднее': 480.0, 'длинное': 1200.0}       # в единицах шага; атомная единица времени = 16
 KAP = 0.25                                                                     # масштаб атома: a₀ = 4 шага (условность счёта, core.HAND)
 A0 = 1 / KAP; T_AU = 1 / KAP ** 2
@@ -24,7 +24,7 @@ def to_spec(d):
         c = P.CONDITIONS[cd['name']]; names.append(cd['name'])
         if c['engine'] in ('пары', 'поле частиц', 'свет'): continue                     # условия мира кристалла — не для решётки атомов
         objs.append(dict(kind='поле', F=float(cd.get('F', 0.01)) * KAP ** 3, axis=0) if c['engine'] == 'поле' else dict(kind='поглощающая граница', width=10, strength=0.05))
-    ne = sum({'водород': 1, 'электрон': 1, 'гелий': 2, 'молекула H₂': 2}.get(n, 0) for n in names)
+    ne = sum({'водород': 1, 'электрон': 1, 'позитрон': 1, 'гелий': 2, 'молекула H₂': 2, 'литий': 3}.get(n, 0) for n in names)
     T = DURATIONS[d.get('duration', 'короткое')]; dt = 0.25
     spec = dict(world=dict(N=N, kap=KAP), objects=objs, hartree=ne >= 2, spins=names.count('водород') >= 2, recoil='молекула H₂' in names, Mp=1836.15,
                 run=dict(T=T, dt=dt, every=max(1, int(round(T / dt / 100)))), measure=list(d.get('instruments') or I.suggest(names)))
@@ -56,10 +56,10 @@ def estimate(d):
     if d.get('world') == 'срез 3+1 из порядка': return dict(N=0, box=0.0, run_s=60.0, build_s=0.0, missing=[], mem=600.0, ms48=bench())
     if _pairs(d) is not None: return dict(N=16, box=8.0, run_s=(300.0 if _light(d) else 90.0 * (1 + 3 * max(1.0, _alpha(d)) * (_alpha(d) > 0))), build_s=0.0, missing=[], mem=200.0, ms48=bench())
     spec = to_spec(d); N = spec['world']['N']; names = [it['name'] for it in d.get('items', [])]
-    ne = max(1, sum({'водород': 1, 'электрон': 1, 'гелий': 2, 'молекула H₂': 2}.get(n, 0) for n in names)); nn = len([o for o in spec['objects'] if o['kind'] in ('ядро', 'протон', 'водород')]) + 2 * names.count('молекула H₂')
+    ne = max(1, sum({'водород': 1, 'электрон': 1, 'позитрон': 1, 'гелий': 2, 'молекула H₂': 2, 'литий': 3}.get(n, 0) for n in names)); nn = len([o for o in spec['objects'] if o['kind'] in ('ядро', 'протон', 'водород')]) + 2 * names.count('молекула H₂')
     k = (N / 48) ** 3 * math.log(N) / math.log(48); per = ne * (1 + (2 if spec['hartree'] else 0)) + (1.5 * nn if spec['recoil'] else 0) + 0.3
     run_s = spec['run']['T'] / spec['run']['dt'] * per * bench() * k / 1e3 * 1.15 + 1.0 + 0.6 * k   # + подготовка мира и запись кадров
-    build = {'водород': 50 * (N / 64) ** 4, 'гелий': 160 * 4 * bench() * k / 1e3, 'молекула H₂': 160 * 4 * bench() * k / 1e3}
+    build = {'водород': 50 * (N / 64) ** 4, 'гелий': 160 * 4 * bench() * k / 1e3, 'молекула H₂': 160 * 4 * bench() * k / 1e3, 'литий': 1500 * (N / 80) ** 3}
     miss = missing(N, names); build_s = sum(build[m] for m in miss) * bench() / 4.0 if miss else 0.0
     mem = (3 * ne + 12) * 16 * N ** 3 / 2 ** 20
     return dict(N=N, box=N / A0, run_s=run_s, build_s=build_s, missing=miss, mem=mem, ms48=bench())
