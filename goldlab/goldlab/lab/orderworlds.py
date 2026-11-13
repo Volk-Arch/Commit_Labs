@@ -21,6 +21,7 @@ def sorts():
     return out
 
 COND11 = {'поле зарядов (счёт)': dict(what='каждое событие заряда даёт ±½ точке: энергия пары −½·g·q₁q₂·|r| (одноимённые расталкиваются, разноимённые стянуты нитью)', param=('g', 'связь g', 0.02)),
+          'цвет (нить счётом)': dict(what='цвет — метка на вершине: кварк и антикварк (синглет) стянуты нитью ½g²·4/3·|r|, два кварка (антитриплет) — ½g²·2/3·|r|, бесцветные — нет', param=('gs', 'связь цвета g', 0.15)),
           'тяготение (темп от масс)': dict(what='масса другой частицы замедляет темп событий: H = √N·H₀·√N, N = 1 + ½κM|r| — один знак у всех', param=('k', 'связь κ', 0.002)),
           'поле E: рождение пар вершиной (без частиц)': dict(what='кольцо цепочки мира, поле — поток через кольцо; пара — вершина: событие забирает квант поля и выпускает частицу и античастицу (сумма по вершинам на пути ноги); моря нет', param=('E', 'поле E', 0.02))}
 COND31 = {'поле ядра (счёт по его цепочке)': dict(what='поле — счёт событий мировой линии ядра с весом пропагатора, Λ·зерно = 0.75', param=('alpha', 'связь α', 0.8)),
@@ -62,7 +63,9 @@ def run11(d, progress=None):
             if progress and progress((t + 1) / T) is False: break
         series = {'место частицы': x1s}
     else:
-        a, b = q; psi = L.pair(a, b); V = L.field(a, b, g) if g else np.zeros((2 * L.n, 2 * L.n))
+        a, b = q; psi = L.pair(a, b); V = L.field(a, b, g) if g else np.zeros((2 * L.n, 2 * L.n)); gs = c.get('цвет (нить счётом)', 0.0)
+        if gs and a['p'].colour and b['p'].colour: V = V + law.colour11(L.x, 4 / 3 if a['p'].anti != b['p'].anti else 2 / 3, gs)
+        g = g or gs
         if kap:
             mul, R = L.gravity_op(a, b, kap, V if g else None); from goldlab.world.mir import cheb, c_exp; cc = c_exp(R, 1.0)
             step = lambda p: cheb(mul, R, cc, p)
