@@ -10,7 +10,7 @@
   (3) скорость — «первый проход»: два импульса с одинаковым включением и выключением и разной длиной плато; пары считаются после плавного выключения (виртуальной поляризации нет),
       скорость = разность счётов / разность длин плато. При ΔK ≤ 0.9 отражённые от первой брэгговской щели кристалла (энергия 0.55, |k| ≈ 0.5) не успевают вернуться к главной щели.
 Сверка — Швингер 1+1: пар на событие и единицу времени (E/2π)·e^{−π·щель²/E}; контроль — ровная масса с той же щелью.
-Запуск: python pairs11_order.py N θ (глубокие|все) E1,E2,...   (переменные: DKR — сдвиг на включение, P1, P2 — сдвиги на коротком и длинном плато, FLOOR=1 — показать «пол» без меры)."""
+Запуск: python pairs11_order.py N θ (глубокие|все) E1,E2,...   (переменные: DKR — сдвиг на включение, P1, P2 — сдвиги на коротком и длинном плато; FLOOR=1 — показать «пол» без меры; INST=1 — вторая мера: рост на плато в базисе текущего поля)."""
 import os, sys, math, time, numpy as np
 from scipy.special import jv
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -62,6 +62,16 @@ def first_pass(ring, Ef, dkr=0.2, p1=0.1, p2=0.5):
         if i < T2: P = ring.step(P, Phi + Ef * DT * ring.N / 2); Phi += Ef * DT * ring.N
     (n1, _), (n2, a2) = res; return gap, n1, n2, a2 - n2, (n2 - n1) / ((T2 - T1) * DT * ring.N)
 
+def inst_rate(ring, Ef, dkr=0.3, dkp=0.6, nread=10):
+    """вторая мера (для сверки): рост заселённости верхней зоны в базисе текущего потока на плато поля — поляризация моря на плато постоянна, растут только настоящие пары.
+    Возвращает (щель, заселённость окна по времени, скорость на событие по наклону последних двух третей плато)."""
+    DK = dkr + dkp; gap, P = sea(ring, math.pi - DK - MARG); ew = gap + DK + MARG; up = ramp(Ef, dkr); T = int(round(dkp / Ef / DT)); Phi = 0.0; ts, ns = [], []
+    for E_ in up: P = ring.step(P, Phi + E_ * DT * ring.N / 2); Phi += E_ * DT * ring.N
+    for i in range(T + 1):
+        if i % max(1, T // (nread - 1)) == 0: ts.append(i * DT); ns.append(count(ring, P, Phi, ew)[0])
+        if i < T: P = ring.step(P, Phi + Ef * DT * ring.N / 2); Phi += Ef * DT * ring.N
+    ts, ns = np.array(ts), np.array(ns); h = len(ts) // 3; return gap, ns, np.polyfit(ts[h:], ns[h:], 1)[0] / ring.N
+
 def floor(ring, Ef, DK=1.2, dkr=0.25):
     """без меры (всё море, счёт всей верхней зоны по энергии) — чтобы показать ложные пары и их «пол» у щели: (энергии, заселённости)"""
     gap, P = sea(ring); up = ramp(Ef, dkr); T = int(round((DK - 2 * dkr) / Ef / DT)); Phi = 0.0
@@ -84,7 +94,10 @@ if __name__ == '__main__':
     kw = dict(dkr=float(os.environ.get('DKR', 0.2)), p1=float(os.environ.get('P1', 0.1)), p2=float(os.environ.get('P2', 0.5))); log = lambda s: print(s, flush=True)
     ring, deep = chain_ring(N, TH, KIND); gap, _ = sea(ring); FIELDS = [float(v) for v in sys.argv[4].split(',')] if len(sys.argv) > 4 else [math.pi * gap ** 2 / a for a in (5.5, 4.5, 3.5, 2.7, 2.0, 1.4)]
     log('кольцо из %d событий (глубоких %.3f), масса %.2f (%s), щель %.4f; сдвиги: включение %.2f, плато %.2f и %.2f' % (N, deep.mean(), TH, KIND, gap, kw['dkr'], kw['p1'], kw['p2']))
-    if os.environ.get('FLOOR') == '1':
+    if os.environ.get('INST') == '1':
+        for nm, rg in (('масса на глубоких', ring), ('ровная масса с той же щелью', Ring(N, np.full(N, gap)))):
+            for Ef in FIELDS: g_, ns, v = inst_rate(rg, Ef); log('   мера «на плато», %s, E = %.4f: пар в окне в начале и конце плато %.4f → %.4f; скорость на событие %.3e, Швингер %.3e, отношение %.3f' % (nm, Ef, ns[0], ns[-1], v, schwinger(Ef, g_), v / schwinger(Ef, g_)))
+    elif os.environ.get('FLOOR') == '1':
         for Ef in FIELDS:
             e, occ = floor(ring, Ef); ed = np.arange(0.0, 3.21, 0.4); log('   без меры, E = %.4f, ΔK = 1.2: заселённость по энергии (шаг 0.4): %s; Швингер за импульс ≈ %.3f' % (Ef, ' '.join('%.3f' % occ[(e >= a) & (e < a + 0.4)].sum() for a in ed), schwinger(Ef, gap) * N * 0.95 / Ef))
     else:
