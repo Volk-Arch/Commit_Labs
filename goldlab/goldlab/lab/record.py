@@ -4,7 +4,7 @@ import json, os, time
 from goldlab.lab import orderworlds as OW
 
 SCENES = [
-    ('кристалл 1+1: b и анти-τ сталкиваются и стягиваются нитью (поле — счёт)', dict(world='кристалл 1+1', items=[dict(name='b', pos=[70], vel=[0.3]), dict(name='τ', anti=True, pos=[130], vel=[-0.3])], conditions=[dict(name='поле зарядов (счёт)', F=0.02)], duration='среднее')),
+    ('кристалл 1+1: b и анти-τ летят навстречу на нити (поле — счёт)', dict(world='кристалл 1+1', items=[dict(name='b', pos=[70], vel=[0.3]), dict(name='τ', anti=True, pos=[130], vel=[-0.3])], conditions=[dict(name='поле зарядов (счёт)', F=0.02)], duration='среднее')),
     ('кристалл 1+1: две массы падают друг на друга (тяготение — темп событий)', dict(world='кристалл 1+1', items=[dict(name='b', pos=[60], vel=[0.0], w=8.0), dict(name='τ', pos=[140], vel=[0.0], w=8.0)], conditions=[dict(name='тяготение (темп от масс)', F=0.004)], duration='короткое')),
     ('кристалл 1+1: поле рождает пары вершиной, без моря', dict(world='кристалл 1+1', items=[], conditions=[dict(name='поле E: рождение пар вершиной (без частиц)', F=0.0174)], duration='среднее')),
     ('срез 3+1 из порядка: электрон пролетает мимо ядра (поле — счёт)', dict(world='срез 3+1 из порядка', items=[dict(name='e', pos=[-5, 1.5, 0], vel=[0.6, 0, 0])], conditions=[dict(name='поле ядра (закон 1/r на расстоянии из порядка)', F=0.8)], duration='среднее')),

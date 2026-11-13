@@ -29,17 +29,22 @@ if __name__ == '__main__':
     rho = float(os.environ.get('RHO', '1')); h = float(os.environ.get('HH', '12')); R = float(os.environ.get('RR', '9')); T = float(os.environ.get('TS', '2'))
     m = float(os.environ.get('MM', '0.6')); alpha = float(os.environ.get('AL', '0.5')); lamg = float(os.environ.get('LAMG', '0.5')); T0 = time.time()
     g = rho ** -0.25; lam = lamg / g
-    X = Wd.gold31(rho, 'diamond', H=2 * h).X; X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X); r_true = np.linalg.norm(X[:, 1:], axis=1)
-    P, F = world_counts(X); dh = mm_dim_from(P, n); d = round(dh); ds = d - 1; rho_e = n / vol(d, 2 * h)
+    from goldlab.world import store as _ST
+    _W = _ST.load('мир31') if (os.environ.get('WORLDFILE', '1') == '1' and (rho, h, R) == (_ST.W31['rho'], _ST.W31['h'], _ST.W31['R'])) else None   # мир из файла (§514): тот же кристалл, счёт не повторяется
+    if _W is not None: X = _W['X']; n = len(X); r_true = np.linalg.norm(X[:, 1:], axis=1); P, F = _W['P'], _W['F']
+    else: X = Wd.gold31(rho, 'diamond', H=2 * h).X; X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X); r_true = np.linalg.norm(X[:, 1:], axis=1); P, F = world_counts(X)
+    dh = mm_dim_from(P, n); d = round(dh); ds = d - 1; rho_e = n / vol(d, 2 * h)
     tb2 = (2 * h) ** 2 * ((P + 0.5) / n) ** (2 / d); tt2 = (2 * h) ** 2 * ((F + 0.5) / n) ** (2 / d); th = (tb2 - tt2) / (4 * h); rh = np.sqrt(np.maximum((th + h) ** 2 - tb2, 0))
     print('0) мир ρ = %g, h = %g: %d событий; d̂ = %.3f → d = %d; ρ из счёта %.3f; ошибка t̂ (внутри) %.3f   %.0f с'
           % (rho, h, n, dh, d, rho_e, np.abs(th - X[:, 0])[np.abs(X[:, 0]) + r_true < h - 2].mean(), time.time() - T0), flush=True)
     # срез: антицепь по |t̂| среди кандидатов у t̂ = 0 и внутри r̂ < R + 2
     cand = np.nonzero((np.abs(th) < 1.5 * g) & (rh < R + 2))[0]; cand = cand[np.argsort(np.abs(th[cand]))]
-    Cc = rel_rows(X, cand, cand); rel = Cc | Cc.T; blocked = np.zeros(len(cand), bool); ch = []
-    for i in range(len(cand)):
-        if not blocked[i]: ch.append(i); blocked |= rel[i]; blocked[i] = True
-    A = cand[np.array(ch)]; A = A[rh[A] < R]; nA = len(A); del Cc, rel
+    if _W is not None: A = _W['A']; nA = len(A)
+    else:
+        Cc = rel_rows(X, cand, cand); rel = Cc | Cc.T; blocked = np.zeros(len(cand), bool); ch = []
+        for i in range(len(cand)):
+            if not blocked[i]: ch.append(i); blocked |= rel[i]; blocked[i] = True
+        A = cand[np.array(ch)]; A = A[rh[A] < R]; nA = len(A); del Cc, rel
     print('   срез: %d событий в r̂ < %g; настоящее t = %.3f ± %.3f; ρ_среза %.3f (по r̂)   %.0f с' % (nA, R, X[A, 0].mean(), X[A, 0].std(), nA / (4 * math.pi * R ** 3 / 3), time.time() - T0), flush=True)
     # 1) оператор среза из порядка
     slab = np.nonzero((th > 0) & (th <= T) & (rh < R + T + 0.5))[0]; Fm = rel_rows(X, A, slab).astype(np.float32); Q = (Fm @ Fm.T).astype(np.float64); del Fm
