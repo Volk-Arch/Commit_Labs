@@ -24,6 +24,8 @@ def sorts():
 COND11 = {'поле зарядов (счёт)': dict(what='каждое событие заряда даёт ±½ точке: энергия пары −½·g·q₁q₂·|r| (одноимённые расталкиваются, разноимённые стянуты нитью)', param=('g', 'связь g', 0.02)),
           'цвет (нить счётом)': dict(what='цвет — метка на вершине: кварк и антикварк (синглет) стянуты нитью ½g²·4/3·|r|, два кварка (антитриплет) — ½g²·2/3·|r|, бесцветные — нет', param=('gs', 'связь цвета g', 0.15)),
           'тяготение (темп от масс)': dict(what='масса другой частицы замедляет темп событий: H = √N·H₀·√N, N = 1 + ½κM|r| — один знак у всех', param=('k', 'связь κ', 0.002)),
+          'излучение: заряд в нити выпускает свет': dict(what='первая частица — в третьем уровне нити ½g·|x − X| с неподвижным противоположным зарядом в центре; вершина в событии (два конца заряда и свет, g_e = √g) — '
+                                                          'та же, что рождает пары; свет — безмассовая амплитуда. Кадр — где свет', param=('g', 'связь нити g', 0.01)),
           'поле E: рождение пар вершиной (без частиц)': dict(what='кольцо цепочки мира, поле — поток через кольцо; пара — вершина: событие забирает квант поля и выпускает частицу и античастицу (сумма по вершинам на пути ноги); моря нет', param=('E', 'поле E', 0.02))}
 COND31 = {'поле ядра (счёт по его цепочке)': dict(what='поле — счёт событий мировой линии ядра с весом пропагатора, Λ·зерно = 0.75', param=('alpha', 'связь α', 0.8)),
           'поле ядра (закон 1/r на расстоянии из порядка)': dict(what='установившаяся часть того же счёта, расстояние σ̂ — из общего будущего', param=('alpha', 'связь α', 0.8)),
@@ -52,6 +54,7 @@ def describe11(d):
 
 def run11(d, progress=None):
     if 'поле E: рождение пар вершиной (без частиц)' in _cond(d, COND11): return pairs11(d, progress)
+    if 'излучение: заряд в нити выпускает свет' in _cond(d, COND11): return emit11(d, progress)
     from goldlab.world.lab import Lab11
     from goldlab.world import law
     its = d.get('items', [])[:2]
@@ -161,6 +164,26 @@ def _flight31(d, L, m, U, rate, x0, k0, progress=None, w=1.6, frames=40):
     about = describe31(d) + ['Пакет: место (%s), импульс (%s), ширина %.1f; в полосе мод — %.0f %% пакета (остальное — мельче разрешения среза).' % (', '.join('%g' % a for a in x0), ', '.join('%g' % a for a in k0), w, 100 * nrm ** 2 / float(np.linalg.norm(psi0)) ** 2)]
     return dict(name='срез 3+1: пакет во времени', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
                 series={'расстояние до ядра ⟨r⟩': dist}, about=about, note='срез через ядро, вид сверху; время → кадр')
+
+def emit11(d, progress=None, L=1200.0, frames=50):
+    """излучение: заряд в нити (третий уровень) выпускает свет вершиной (Lab11.emit). Кадр — пространство-время света."""
+    from goldlab.world.lab import Lab11
+    from goldlab.world.particle import Particle as _P
+    its = d.get('items') or [{'name': 'e'}]; p = _P(its[0]['name'])
+    if p.charge == 0: raise ValueError('излучает только заряд: положите заряженную частицу')
+    g = _cond(d, COND11)['излучение: заряд в нити выпускает свет']; th = Lab11(200.0).theta_for_gap(0.2); lab = Lab11(L)
+    Tm = {'короткое': 250.0, 'среднее': 500.0, 'длинное': 800.0}[d.get('duration', 'короткое')]; ts = np.linspace(0, Tm, frames)
+    if progress: progress(0.2)
+    r = lab.emit(th, g, ts=ts); nb = 120; edges = np.linspace(lab.x.min(), lab.x.max() + 1e-9, nb + 1); rows = [np.histogram(lab.x, edges, weights=q)[0] for q in r['dens']]
+    img = np.array(rows); nt = len(rows); mx = max(float(img.max()), 1e-30); F = np.zeros((nt, nb, nt), np.uint8)
+    for k in range(nt): F[k, :, :k + 1] = np.round(255 * np.sqrt(img[:k + 1] / mx)).T
+    dE = r['levels'][2] - r['levels'][:2]; tm = [float(t) for t in ts]
+    about = ['Цепочка мира 1+1 (%d событий). %s в третьем уровне нити ½g·|x − X|, g = %g, с неподвижным противоположным зарядом в центре; моря нет.' % (len(lab.x), p.sort, g),
+             'Вершина в событии — два конца заряда и свет (та же, что рождает пары), сила g_e = √g = %.3f. Переходы %.4f и %.4f.' % (r['ge'], dE[0], dE[1]),
+             'Распад Γ = %.5f (золотое правило %.5f); ветви %.2f / %.2f; средняя энергия света %.4f.' % (r['Gamma'], r['golden'].sum(), r['branch'][0], r['branch'][1], r['Eph'][-1]),
+             'Кадр — пространство-время: место → вправо, время ↑; яркость — где свет.']
+    return dict(name='излучение', N=nb, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[] for _ in tm],
+                series={'начальный уровень P(t)': [float(v) for v in r['P']], 'энергия света': [float(v) for v in r['Eph']]}, about=about, note='пространство-время света: место → вправо, время ↑')
 
 def pairs11(d, progress=None, N=233, theta=0.2, frames=60):
     """рождение пар вершиной на кольце цепочки мира (как pairs11_order, §490): масса на глубоких событиях, поле — поток, ноги — отрицательные частоты без «дна»."""

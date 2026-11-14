@@ -69,6 +69,27 @@ class Lab11:
     def positions(self, psi):
         w = np.abs(psi) ** 2; return float((w.sum(1) * self.X2).sum()), float((w.sum(0) * self.X2).sum())
 
+    # ---- излучение: заряд в нити испускает свет (одно возбуждение: «электрон» и «электрон + свет») ----
+    def emit(self, theta, g, X=None, i0=2, ts=None, ge=None):
+        """электрон (положительные частоты, моря нет) связан нитью ½g·|x − X| с неподвижным противоположным зарядом в X, начинает в уровне i0 и может перейти ниже,
+        выпустив свет вершиной (law.emission_vertex, g_e = √g). Свет — безмассовая амплитуда (θ = 0). Возвращает P(t) начального уровня, плотность света по местам,
+        энергию света, доли по ветвям и золотое правило Γ = 2πΣ|M|²δ(ΔE − ω)."""
+        x = self.x; X = x.mean() if X is None else X; ge = np.sqrt(g) if ge is None else ge; ts = np.linspace(0, 500, 51) if ts is None else ts
+        e0, W0 = self.bands(theta)[:2]; Pp = W0[:, e0 > 0]; Ub = np.kron(0.5 * g * np.abs(x - X), [1, 1])
+        ee, cb = np.linalg.eigh(np.diag(e0[e0 > 0]) + Pp.conj().T @ (Ub[:, None] * Pp)); We = Pp @ cb
+        eg, Wg = self.bands(0.0)[:2]; pg = eg > 1e-9; eg, Wg = eg[pg], Wg[:, pg]; low = list(range(i0))
+        M, chi = law.emission_vertex(We, i0, low, Wg, ge)
+        D = np.concatenate([[ee[i0]], (ee[low][:, None] + eg[None, :]).ravel()]); H = np.diag(D).astype(complex); H[0, 1:] = np.conj(M.ravel()); H[1:, 0] = M.ravel()
+        w, V = np.linalg.eigh(H); cc = V.conj().T[:, 0]; P = []; dens = []; Eph = []
+        for t in ts:
+            c = V @ (np.exp(-1j * w * t) * cc); P.append(abs(c[0]) ** 2); B = c[1:].reshape(len(low), -1)
+            dens.append((abs(np.einsum('jk,ak->ja', B, chi)) ** 2).sum(0)); Eph.append(float((abs(B) ** 2 * eg[None, :]).sum() / max((abs(B) ** 2).sum(), 1e-30)))
+        br = (abs(B) ** 2).sum(1); P = np.array(P); ok = (P > 0.05) & (ts > 0.12 * ts[-1]); G = -np.polyfit(ts[ok], np.log(P[ok]), 1)[0] if ok.sum() > 2 else np.nan
+        A = np.abs(M) ** 2; Dl = ee[low][:, None] + eg[None, :]; eta = 0.01               # золотое правило через резольвенту: Γ = −2 Im Σ(E), Σ = Σ_k |M|²/(E − E_jk + iη), η — несколько шагов частот
+        E1 = ee[i0] + (A / (ee[i0] - Dl + 1j * eta)).sum().real                            # уровень со своим (лэмбовским) сдвигом
+        Gj = -2 * (A / (E1 - Dl + 1j * eta)).sum(1).imag
+        return dict(ts=ts, P=P, dens=np.array(dens), Eph=np.array(Eph), branch=br / br.sum(), Gamma=G, golden=Gj, levels=ee[:i0 + 1], X=X, ge=ge)
+
 def spectrum(C, top=np.pi, npts=6001):
     steps = len(C); win = np.hanning(2 * steps)[steps:]; om = np.linspace(0, top, npts)
     S = np.abs(np.exp(1j * np.outer(om, np.arange(steps))) @ (np.asarray(C) * win)); return om, S / S.max()

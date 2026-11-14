@@ -71,3 +71,12 @@ def pair_vertex(step, H_of, legs, phis, window, every=1, progress=None):
             out.append((k, float((np.abs(A) ** 2).sum()), (np.abs(W[:, up] @ A) ** 2).sum(1).reshape(-1, 2).sum(1)))
             if progress and progress((k + 1) / n) is False: break
     return out
+
+# ---------- излучение — та же вершина, прочитанная иначе (журнал track31-doc §519) ----------
+def emission_vertex(We, i, low, Wg, ge):
+    """вершина «заряд — заряд — свет» в событии: амплитуда электрона в состоянии i продолжается в том же событии a в состоянии j и рождает там свет:
+    M[j, k] = g_e·Σ_a ρ_ji(a)·χ_k*(a), ρ_ji(a) = Σ_s ψ_j*(a, s)ψ_i(a, s), χ_k(a) — свет k в событии (сумма двух компонент / √2).
+    Это та же вершина, что рождает пары (два конца заряда и один свет), только свет здесь — вставляемая амплитуда, а не внешнее поле. Сила g_e = √g: обмен светом
+    через ту же вершину даёт в 1+1 ровно счёт ½g·|r| (§4), поэтому у вершины своего числа нет. We, Wg — состояния на (событие ⊗ компонента), столбцы."""
+    n = We.shape[0] // 2; E = We.reshape(n, 2, -1); chi = Wg.reshape(n, 2, -1).sum(1) / np.sqrt(2)
+    return np.array([ge * ((np.conj(E[:, :, j]) * E[:, :, i]).sum(1)[:, None] * np.conj(chi)).sum(0) for j in low]), chi
