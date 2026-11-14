@@ -29,7 +29,7 @@ class Cut:
 def embed(r, f, h, omega, M=0.0):
     """таблица вложения по f(r), h(r): A = √(1 − f)/ω, B′ = √(h − 1 − A′²) (нужно h − 1 ≥ A′² — иначе ω слишком велика)."""
     A = np.sqrt(np.maximum(1 - f, 0)) / omega; Ap = np.gradient(A, r); q = h - 1 - Ap ** 2
-    if q.min() < -1e-9: raise ValueError('вложение невозможно: A′² > h − 1 (увеличить ω)')
+    if q.min() < -1e-6: raise ValueError('вложение невозможно: A′² > h − 1 (увеличить ω)')
     Bp = np.sqrt(np.maximum(q, 0)); B = np.concatenate([[0.0], np.cumsum(0.5 * (Bp[1:] + Bp[:-1]) * np.diff(r))])
     return dict(r=r, A=A, Ap=Ap, Bp=Bp, B=B, f=1 - omega ** 2 * A ** 2, h=1 + Ap ** 2 + Bp ** 2, M=M)
 

@@ -33,19 +33,23 @@ def crystal_mass(sort):
     if sort not in MASSES: raise KeyError('масса сорта %s не задана: instruments.masses.use_in_world() кладёт массы кристалла' % sort)
     return MASSES[sort]
 
+LIGHT = 'γ'                                  # свет: не набор битов, а поворот кадра тени (калибровочное поле — часть геометрии, канон 09); вставляется как безмассовая амплитуда без заряда
 class Particle:
-    """вставленная частица: сорт, место x (1+1 — число, 3+1 — вектор), импульс k; anti — античастица (заряды обратные)."""
+    """вставленная частица: сорт, место x (1+1 — число, 3+1 — вектор), импульс k; anti — античастица (заряды обратные). Сорт 'γ' — свет: масса 0, зарядов нет, бозон."""
     def __init__(self, sort, x=0.0, k=0.0, anti=False, width=6.0):
-        fam, gen = SORTS[sort]; self.sort, self.gen, self.anti, self.x, self.k, self.width = sort, gen, anti, x, k, width; self.bits = FAMILY[fam]
-        self.q = from_bits(self.bits)
+        self.sort, self.anti, self.x, self.k, self.width = sort, anti, x, k, width
+        if sort == LIGHT: self.gen, self.bits = 0, None; self.q = dict(kind='γ', Y=_F(0), T3=_F(0), Q=_F(0), colour=False); return
+        fam, gen = SORTS[sort]; self.gen = gen; self.bits = FAMILY[fam]; self.q = from_bits(self.bits)
     @property
     def charge(self): return float(-self.q['Q'] if self.anti else self.q['Q'])
     @property
     def colour(self): return self.q['colour']
     @property
-    def mass(self): return crystal_mass(self.sort)
+    def mass(self): return 0.0 if self.sort == LIGHT else crystal_mass(self.sort)
+    @property
+    def boson(self): return self.sort == LIGHT
     def __repr__(self): return '%s%s(x=%s, k=%s, Q=%+.3g)' % ('анти-' if self.anti else '', self.sort, self.x, self.k, self.charge)
 
 def grid_masses(particles, top=0.3):
     """щели на сетке опыта с отношениями масс кристалла: самому тяжёлому — top (разрешение сетки)."""
-    mx = max(p.mass for p in particles); return [top * p.mass / mx for p in particles]
+    mx = max(p.mass for p in particles); return [top * p.mass / mx if mx > 0 else 0.0 for p in particles]

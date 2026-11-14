@@ -18,6 +18,7 @@ def sorts():
     out = []
     for s, (fam, gen) in SORTS.items():
         q = from_bits(FAMILY[fam]); out.append(dict(name=s, gen=gen, Q=str(q['Q']), colour=q['colour'], kind=q['kind'], mass=crystal_mass(s), bits=''.join(map(str, FAMILY[fam]))))
+    out.append(dict(name='γ', gen=0, Q='0', colour=False, kind='свет', mass=0.0, bits='—'))          # свет — поворот кадра тени, не набор битов
     return out
 
 COND11 = {'поле зарядов (счёт)': dict(what='каждое событие заряда даёт ±½ точке: энергия пары −½·g·q₁q₂·|r| (одноимённые расталкиваются, разноимённые стянуты нитью)', param=('g', 'связь g', 0.02)),
@@ -27,7 +28,10 @@ COND11 = {'поле зарядов (счёт)': dict(what='каждое собы
 COND31 = {'поле ядра (счёт по его цепочке)': dict(what='поле — счёт событий мировой линии ядра с весом пропагатора, Λ·зерно = 0.75', param=('alpha', 'связь α', 0.8)),
           'поле ядра (закон 1/r на расстоянии из порядка)': dict(what='установившаяся часть того же счёта, расстояние σ̂ — из общего будущего', param=('alpha', 'связь α', 0.8)),
           'связь двух частиц (счёт)': dict(what='две вставленные частицы видят друг друга тем же счётом на расстоянии из порядка; знак — из зарядов битов', param=('alpha', 'связь α', 0.6)),
-          'тяготение ядра (темп)': dict(what='масса ядра замедляет темп событий: N = 1 + Φ, Φ — тот же счёт его цепочки, один знак; H = √N·H₀·√N', param=('kM', 'κ·M ядра', 0.8))}
+          'тяготение ядра (темп)': dict(what='масса ядра замедляет темп событий: N = 1 + Φ, Φ — тот же счёт его цепочки, один знак; H = √N·H₀·√N', param=('kM', 'κ·M ядра', 0.8)),
+          'тяготение тела: темп и форма среза': dict(what='тело массы M (шар радиуса 3, G = 1) в центре: мир строится заново на срезе, изогнутом по закону среза (Эйнштейн, law.slice_shape) — '
+                                                     'пространство; часы идут с темпом √f того же решения — время. Новый мир — ~3 мин один раз на массу', param=('M', 'масса тела M (G = 1)', 0.3)),
+          'тяготение двух частиц (темп)': dict(what='две вставленные частицы замедляют темп друг другу: N₁ = 1 + Φ(σ̂; ½κm₂), N₂ = 1 + Φ(σ̂; ½κm₁) — пара событий считается один раз', param=('kappa', 'κ', 0.3))}
 
 def _cond(d, table):
     out = {}
@@ -87,16 +91,23 @@ def run11(d, progress=None):
 def describe31(d):
     its = d.get('items', []); c = _cond(d, COND31)
     return ['Кусок мира: мир31 из файла — ромб 3+1 (44 тыс. событий), срез — антицепь из порядка (≈4 тыс. событий в r̂ < 9), моды — «общее будущее» в слое 3.',
-            'Ядро — вставленная частица в центре среза: её мировая линия — самая длинная цепочка мира. Пробная частица — %s (масса на срезе 1).' % (its[0]['name'] if its else 'e'),
+            'Ядро — вставленная частица в центре среза: её мировая линия — самая длинная цепочка мира. Пробная частица — %s.' % ((('свет γ (масса ≈ 0, без заряда — видит только тяготение)' if its[0]['name'] == 'γ' else its[0]['name'] + ' (масса на срезе 1)')) if its else 'e (масса на срезе 1)'),
             'Поле: ' + (', '.join('%s, %g' % (k, v) for k, v in c.items()) if c else 'нет') + '. Кадры — уровни частицы (плотность на срезе, вид сверху).']
 
 def run31(d, progress=None):
     from goldlab.world.lab import Lab31
-    L = Lab31(); c = _cond(d, COND31); m = 1.0; U = 0.0; rate = None
+    c = _cond(d, COND31); m = 1.0; U = 0.0; rate = None
+    light = bool(d.get('items')) and d['items'][0].get('name') == 'γ' and len(d['items']) == 1
+    if light: m = 0.02; c = {k: v for k, v in c.items() if k.startswith('тяготение')}        # свет: масса ≈ 0, зарядов нет — чувствует только тяготение
+    body = c.get('тяготение тела: темп и форма среза')
+    if body:                                                           # масса гнёт срез: мир — заново на изогнутом срезе (Эйнштейн), часы — темп √f того же решения
+        from goldlab.world import store
+        L = Lab31(world=store.bent_name(body, 3.0, 0.25, 0)); rr = np.linalg.norm(L.W['XA'][:, 1:4], axis=1); rate = np.sqrt(np.interp(rr, L.W['tabr'], L.W['tabf']))
+    else: L = Lab31()
     if progress: progress(0.1)
     if 'поле ядра (счёт по его цепочке)' in c: U = U + L.field(c['поле ядра (счёт по его цепочке)'], 0.75, 'счёт')
     if 'поле ядра (закон 1/r на расстоянии из порядка)' in c: U = U + L.field(c['поле ядра (закон 1/r на расстоянии из порядка)'], 0.75, 'σ̂')
-    if 'тяготение ядра (темп)' in c: rate = 1.0 + L.field(c['тяготение ядра (темп)'], 0.75, 'счёт') / m
+    if 'тяготение ядра (темп)' in c: rate = (1.0 if rate is None else rate) + L.field(c['тяготение ядра (темп)'], 0.75, 'счёт')
     if progress: progress(0.6)
     if len(d.get('items', [])) >= 2:                                   # две вставленные частицы: одна амплитуда на парах событий среза; знак связи — из зарядов битов
         its = d['items'][:2]; P2 = [Particle(it['name'], anti=bool(it.get('anti'))) for it in its]; q1, q2 = P2[0].charge, P2[1].charge
@@ -107,7 +118,7 @@ def run31(d, progress=None):
         if any(any(float(v) != 0 for v in (it.get('vel') or [0])) for it in its):        # две частицы во времени (одна амплитуда на парах событий, ~5–10 мин)
             ts = np.linspace(0, {'короткое': 8.0, 'среднее': 16.0, 'длинное': 24.0}[d.get('duration', 'короткое')], 13)
             P_ = [np.array([float(x) for x in (it.get('pos') or [0, 0, 0])][:3]) for it in its]; K_ = [np.array([float(x) for x in (it.get('vel') or [0, 0, 0])][:3]) for it in its]
-            cen, Dn = L.pair_evolve(m, m, -q1 * q2 * a, P_[0], K_[0], P_[1], K_[1], ts, w2=1.6, U1=Un[0], U2=Un[1], dens=True, progress=progress)
+            cen, Dn = L.pair_evolve(m, m, -q1 * q2 * a, P_[0], K_[0], P_[1], K_[1], ts, w2=1.6, U1=Un[0], U2=Un[1], dens=True, progress=progress, kappa=c.get('тяготение двух частиц (темп)'))
             xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; ng = 32; idx = np.clip(((xa[:, [0, 2]] + L.R) / (2 * L.R) * ng).astype(int), 0, ng - 1); F = []
             for d1, d2 in Dn:
                 g_ = np.zeros((ng, ng)); np.add.at(g_, (idx[:, 0], idx[:, 1]), d1 + d2); F.append(g_)
@@ -117,7 +128,7 @@ def run31(d, progress=None):
                         series={'расстояние между центрами': sep, 'x первой': [float(c_[0][0]) for c_ in cen], 'x второй': [float(c_[1][0]) for c_ in cen]},
                         about=describe31(d)[:1] + ['Две вставленные частицы во времени: ' + what + '; одна амплитуда на парах событий среза, связь α = %g на расстоянии из порядка%s.' % (a, (', ядро %g' % an) if nuc else ''),
                                'Кадр — обе частицы на срезе (вид сверху).'], note='срез, вид сверху; время → кадр')
-        ev, M = L.pair_levels(m, m, -q1 * q2 * a, 0.75, 1.5, 4, Un[0], Un[1])
+        ev, M = L.pair_levels(m, m, -q1 * q2 * a, 0.75, 1.5, 4, Un[0], Un[1], kappa=c.get('тяготение двух частиц (темп)'))
         return dict(name='срез 3+1: две частицы', N=1, a0=None, t=[0], tm=list(range(len(ev))), frames=_b64(np.zeros((1, 1, 1), np.uint8)), shape=[1, 1, 1], nuclei=[[]],
                     series={'уровни пары − 2m': [float(e) for e in ev]}, about=describe31(d)[:1] + ['Две вставленные частицы (масса на срезе 1), одна амплитуда на парах событий среза: ' + what + '; поле — установившаяся часть счёта на расстоянии из порядка, α = %g%s; мод %d.' % (a, (', ядро %g' % an) if nuc else '', M),
                     'Уровни пары − 2m: ' + ' '.join('%.4f' % e for e in ev) + '.'])

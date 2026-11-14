@@ -46,6 +46,17 @@ def static31(sigma, coupling, lamg, g):
     lam = lamg / g; s = np.maximum(sigma, 1e-9); U = -coupling * (1 - np.exp(-lam * s)) / s
     return np.where(sigma < 1e-9, -coupling * lam, U)
 
+# ---------- 3+1: форма среза от вставленной массы — пространственная часть тяготения (канон 09, журнал §21–§23, §124–§130, §512, §517) ----------
+def slice_shape(M, Rs, omega=0.25, r_out=20.0, n=4000):
+    """форма среза, которую задаёт масса M, размазанная шаром радиуса Rs (тело постоянной плотности): закон среза, который читает порядок, — Эйнштейн
+    (правило вакуума §512 выбирает его из семейства; slicelaw31), G — жёсткость, которую платит вакуум (§127–§130, на кристалле до 3 %); здесь M в единицах G = 1.
+    Решение — внутренний и внешний Шварцшильд: m(r) = M·r³/Rs³ внутри, h = 1/(1 − 2m/r), √f = 3/2·√(1 − 2M/Rs) − 1/2·√(1 − 2Mr²/Rs³) внутри и √(1 − 2M/r) снаружи.
+    Возвращает таблицу вложения среза винтом в R^{1,7} (world.bent.embed): по ней строится сам мир — события на изогнутом срезе (world.bent.world_on_cut)."""
+    from goldlab.world.bent import embed
+    r = np.linspace(0.0, r_out, n); rr = np.maximum(r, 1e-12); m = np.where(r < Rs, M * r ** 3 / Rs ** 3, M); h = 1 / (1 - 2 * m / rr); h[0] = 1.0
+    sf = np.where(r < Rs, 1.5 * math.sqrt(1 - 2 * M / Rs) - 0.5 * np.sqrt(np.clip(1 - 2 * M * r ** 2 / Rs ** 3, 0, None)), np.sqrt(np.maximum(1 - 2 * M / rr, 0))) if M > 0 else np.ones_like(r)
+    tab = embed(r, sf ** 2, h, omega, M); tab['m'] = m; tab['Rs'] = Rs; return tab
+
 # ---------- рождение пар — вершина, без моря (журнал track31-doc §490, §509, §514) ----------
 def pair_vertex(step, H_of, legs, phis, window, every=1, progress=None):
     """событие забирает квант поля и выпускает два: амплитуда пары (частица p, античастица q̄) — ⟨u_p(Φ)|U|v_q⟩, сумма по вершинам на всём пути ноги.
