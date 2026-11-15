@@ -5,7 +5,7 @@ import sys, time
 from goldlab import experiments as E
 from goldlab.lab import store
 
-QUICK_SKIP = {'pairs31_order', 'pairflight31', 'pairgrav31', 'bentworld31', 'constructor', 'clockshow31', 'pair31', 'fall11', 'nopair11', 'scatter11', 'disp11', 'vacuum11', 'color11', 'baryon11', 'slice11', 'gap11', 'chiral11', 'cov11', 'lightq11', 'chanstops_31', 'orbit_31', 'pairs31', 'poisson31', 'twobody31'}                       # долгие опыты; в быстром режиме пропускаются
+QUICK_SKIP = {'cutlight31', 'pairs31_order', 'pairflight31', 'pairgrav31', 'bentworld31', 'constructor', 'clockshow31', 'pair31', 'fall11', 'nopair11', 'scatter11', 'disp11', 'vacuum11', 'color11', 'baryon11', 'slice11', 'gap11', 'chiral11', 'cov11', 'lightq11', 'chanstops_31', 'orbit_31', 'pairs31', 'poisson31', 'twobody31'}                       # долгие опыты; в быстром режиме пропускаются
 
 def main():
     full = '--quick' not in sys.argv; only = None
