@@ -47,7 +47,7 @@ def bent_world(M, r0, h, rho, seed=0, omega=0.4, cut=None):
     if cut is None:
         if M > 0: cut = schwarzschild(M, omega, r_in=max(1.02 * 2 * M, 0.05), r_out=r0 + h + 6)
         else: rr = np.linspace(0.0, r0 + h + 6, 400); cut = WB.embed(rr, np.ones_like(rr), np.ones_like(rr), omega)
-    return world(cut, omega, np.array([0.0, r0, 0.0, 0.0]), h, rho, seed=seed)
+    c = np.array([0.0, r0, 0.0, 0.0]); return world(cut, omega, c, WB.diamond_size(cut, c, h), rho, seed=seed, diamond=True)   # ромб порядка того же собственного размера, что плоский ромб h (§536)
 def pairs_fit(B, Mfit, R, lo=1.5, hi=4.0):
     X = np.array(B['XA'])[:, 1:4]; D = np.array(B['Dord'], float); n = len(X); iu = np.triu_indices(n, 1)
     dx = X[iu[1]] - X[iu[0]]; L = np.linalg.norm(dx, axis=1); mid = 0.5 * (X[iu[1]] + X[iu[0]]); rm = np.linalg.norm(mid, axis=1)

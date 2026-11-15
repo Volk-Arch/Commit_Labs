@@ -94,7 +94,7 @@ class Ordered(np.ndarray):
     """события мира на срезе (объемлющие 7D, по времени) вместе с его порядком: bits[j] — упакованное множество всех i ≺ j.
     Порядок привязан к этому массиву и его копиям того же порядка строк (проверка — по столбцу времени); выборки и перестановки его теряют."""
     def __new__(cls, X, bits): o = np.asarray(X).view(cls); o.bits = bits; o.key = hash(np.asarray(X)[:, 0].tobytes()); return o
-    def __array_finalize__(self, obj): self.bits = getattr(obj, 'bits', None); self.key = getattr(obj, 'key', None)
+    def __array_finalize__(self, obj): self.bits = getattr(obj, 'bits', None); self.key = getattr(obj, 'key', None); self.diamond = getattr(obj, 'diamond', False)
     def ok(self): return self.bits is not None and len(self) == len(self.bits) and hash(np.asarray(self)[:, 0].tobytes()) == self.key
     def sub(self, idx, chunk=2048):
         """подмир: события idx (по возрастанию) вместе с их порядком — тот же порядок, только строки и столбцы idx."""
@@ -102,12 +102,6 @@ class Ordered(np.ndarray):
         for a in range(0, m, chunk):
             U = np.unpackbits(self.bits[idx[a:a + chunk]], axis=1, count=n, bitorder='little')[:, idx]; B[a:a + chunk] = np.packbits(U, axis=1, bitorder='little')
         return Ordered(np.asarray(self)[idx], B)
-    def interval(self):
-        """мир как интервал своего порядка: события между первым и последним, p ≺ x ≺ q (ромб, который видит сам порядок, а не координаты вложения)."""
-        t = np.asarray(self)[:, 0]; p, q = int(np.argmin(t)), int(np.argmax(t)); n = len(self)
-        fut = ((self.bits[:, p // 8] >> (p % 8)) & 1).astype(bool)                                     # p ≺ x: бит p в строке x
-        past = np.unpackbits(self.bits[q:q + 1], axis=1, count=n, bitorder='little')[0].astype(bool)    # x ≺ q
-        keep = fut & past; keep[p] = keep[q] = True; return self.sub(np.nonzero(keep)[0])
 
 def rel_bits(bits, n, rows, cols):
     """C[rows][:, cols] (a ≺ b) из упакованного порядка."""
@@ -266,18 +260,45 @@ def events_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
 
 ORDER_VER = 'путь-по-срезу-1'                                                                        # меняется — старый кэш порядка не читается
 
-def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, verbose=False, cache=True):
+def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, verbose=False, cache=True, diamond=False):
     """мир на срезе: события (events_on_cut) с порядком мира (Ordered, cut_order — путь по срезу). Порядок считается минуты — кэш на диске
     (work/order, ключ — таблица среза, ω, место, размер, ρ, сдвиг решётки и версия правила; не в git)."""
     import hashlib, os
     key = hashlib.md5(b''.join([np.ascontiguousarray(tab[k], float).tobytes() for k in ('r', 'f', 'h', 'A', 'B') if k in tab] +
                                [repr((omega, tuple(np.asarray(c, float)), h, rho, seed, disp, ORDER_VER)).encode()])).hexdigest()[:16]
     d = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work', 'order'); fy, fb = os.path.join(d, key + '_Y.npy'), os.path.join(d, key + '_bits.npy')
-    if cache and os.path.exists(fy) and os.path.exists(fb): return Ordered(np.load(fy), np.load(fb))
-    Y = events_on_cut(tab, omega, c, h, rho, seed, disp); bits = cut_order(Y, tab, verbose=verbose)
-    if cache:
-        os.makedirs(d, exist_ok=True); np.save(fy, Y); np.save(fb, bits)
-    return Ordered(Y, bits)
+    if cache and os.path.exists(fy) and os.path.exists(fb): W = Ordered(np.load(fy), np.load(fb))
+    else:
+        Y = events_on_cut(tab, omega, c, h, rho, seed, disp); bits = cut_order(Y, tab, verbose=verbose)
+        if cache:
+            os.makedirs(d, exist_ok=True); np.save(fy, Y); np.save(fb, bits)
+        W = Ordered(Y, bits)
+    return order_diamond(W, tab, c, h) if diamond and not _flat(tab) else W          # diamond — ромб порядка (для приборов счёта, читающих t̂, r̂ из P, F: slice_build), §536
+
+def diamond_size(tab, c, h, n=40000):
+    """полувысота ромба координат, ромб порядка которого имеет тот же собственный 4-объём, что плоский ромб полувысоты h: тот же размер мира в его собственной мере
+    (с телом свет медленнее, ромб порядка уже — мир строится выше). Объём — ∫√(f·h) по ромбу порядка (r — площадной), выборка точек фиксирована."""
+    if _flat(tab): return h
+    key = (hash(np.asarray(tab['f']).tobytes()), hash(np.asarray(tab['h']).tobytes()), tuple(np.asarray(c, float)), h, n)
+    if key in _DSIZE: return _DSIZE[key]
+    from scipy.optimize import brentq
+    rng = np.random.default_rng(12345); U = rng.uniform(-1, 1, (4 * n, 4)); U = U[np.abs(U[:, 0]) + np.linalg.norm(U[:, 1:], axis=1) < 1][:n]
+    c = np.asarray(c, float); O = Optic(tab); V0 = 2 * np.pi / 3                     # объём ромба |t| + |x| < 1
+    fr = lambda r: np.sqrt(np.interp(r, O.r, O.f) * np.interp(r, O.r, O.h))
+    def V(hw):
+        X = c[None, :] + hw * U; r1 = np.linalg.norm(c[1:]); r2 = np.linalg.norm(X[:, 1:], axis=1)
+        cosv = (X[:, 1:] @ c[1:]) / np.maximum(r1 * r2, 1e-300) if r1 > 0 else np.ones(len(X)); T = O.time(np.full(len(X), r1), r2, np.arccos(np.clip(cosv, -1, 1)), strict=False)
+        dt = X[:, 0] - c[0]; ins = (dt + hw > T) & (hw - dt > T); return V0 * hw ** 4 * np.mean(ins * fr(r2))
+    _DSIZE[key] = brentq(lambda hw: V(hw) - V0 * h ** 4, h, 2 * h, xtol=1e-3); return _DSIZE[key]
+_DSIZE = {}
+
+def order_diamond(W, tab, c, h):
+    """ромб мира — ромб его порядка: события между точками среза p = c − h·t̂ и q = c + h·t̂ (вершины — места среза, не события: срез есть и там, где событий нет),
+    t − t_p > T(p → x) и t_q − t > T(x → q), T — время света по срезу (Optic). Плоский срез — ровно ромб |t| + |x − c| < h; с телом свет медленнее, и ромб порядка уже ромба координат."""
+    X = np.asarray(W)[:, :4]; c = np.asarray(c, float); c3 = c[1:]; x3 = X[:, 1:]; r1 = np.linalg.norm(c3); r2 = np.linalg.norm(x3, axis=1)
+    cosv = (x3 @ c3) / np.maximum(r1 * r2, 1e-300) if r1 > 0 else np.ones(len(X)); phi = np.arccos(np.clip(cosv, -1, 1))
+    T = Optic(tab).time(np.full(len(X), r1), r2, phi, strict=False); dt = X[:, 0] - c[0]
+    D = W.sub(np.nonzero((dt + h > T) & (h - dt > T))[0]); D.diamond = True; return D
 
 # ---------- однородно расширяющийся срез (§528): Фридман, вложенный точно в объемлющее ----------
 class CutFRW:
