@@ -1530,13 +1530,14 @@ def exp_flight31(p, region=None):
     what='Мир31 из файла; лёгкая (m = 1) вставлена в (−5, 1.5, 0) с импульсом 0.6, тяжёлая (m = 30) — в центре, обе — пакеты в полосе мод (K ≤ 1.5); связь α = 0.8 на расстоянии из порядка '
          'между любыми двумя событиями среза. ψ(t) = e^{−iHt}ψ₀ на парах событий (ряд Чебышёва). Сверка — та же лёгкая частица одна в поле размазанной тяжёлой '
          '(её плотность в начале, поле — тот же закон): совпадение = движок пары сводится к одной частице, когда партнёр тяжёлый; отдача тяжёлой — к лёгкой.',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §515', cost='~15 мин')
+    params=[], presets={'как в документе': {}}, ref='track31-doc §515', cost='~50 мин')
 def exp_pairflight31(p, region=None):
     from goldlab.world.lab import Lab31
     from goldlab.world import law
     L = Lab31(); ts = np.linspace(0, 16, 9); x1, k1, x2 = (-5.0, 1.5, 0.0), (0.6, 0.0, 0.0), (0.0, 0.0, 0.0); a = 0.8
-    r1 = L.pair_evolve(1.0, 30.0, a, x1, k1, x2, (0, 0, 0), ts); r0 = L.pair_evolve(1.0, 30.0, 0.0, x1, k1, x2, (0, 0, 0), ts); dy2 = r1[:, 0, 1] - r0[:, 0, 1]
-    sel = L.k <= 1.5; Vb = L.Vb[:, sel]; kk = L.k[sel]; xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; D = L.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))
+    K = float(L.W['Kres'])                                                          # вся полоса разрешения среза (§525): обрезка 1.5 и давала «третий закон 8»
+    r1 = L.pair_evolve(1.0, 30.0, a, x1, k1, x2, (0, 0, 0), ts, Kmax=K); r0 = L.pair_evolve(1.0, 30.0, 0.0, x1, k1, x2, (0, 0, 0), ts, Kmax=K); dy2 = r1[:, 0, 1] - r0[:, 0, 1]
+    sel = L.k <= K; Vb = L.Vb[:, sel]; kk = L.k[sel]; xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; D = L.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))
     f2 = Vb.T @ np.exp(-((xa - np.array(x2)) ** 2).sum(1) / 4.0); f2 /= np.linalg.norm(f2); rho2 = np.abs(Vb @ f2) ** 2; rho2 /= rho2.sum()
     Ueff = law.static31(D, a, 0.75, L.g) @ rho2
     def one(U):
@@ -1548,7 +1549,7 @@ def exp_pairflight31(p, region=None):
     return {'numbers': [num('dy8', 'отклонение лёгкой при t = 8: пара / одна в поле размазанной тяжёлой', float(dy2[4] / dy1[4]), 1.0, 0.1, rel=True, fmt='{:.3f}'),
                         num('dy12', 'то же при t = 12', float(dy2[6] / dy1[6]), 1.0, 0.1, rel=True, fmt='{:.3f}'),
                         num('rec', 'отдача тяжёлой к лёгкой: смещение по x к t = 16 (< 0)', float(r1[-1, 1, 0]), None, None, fmt='{:+.3f}'),
-                        num('third', 'третий закон: E₂Δy₂ / (−E₁Δy₁) при t = 12 (сохранение импульса — 1; узкий пакет тяжёлой ≈ 8 — полоса мод, §518)', float(-30.0 * (r1[6, 1, 1] - r0[6, 1, 1]) / (np.sqrt(1.36) * dy2[6])), None, None, fmt='{:.2f}')],
+                        num('third', 'третий закон: E₂Δy₂ / (−E₁Δy₁) при t = 12 (сохранение импульса — 1; на полосе 1.5 было ≈ 8, на всей полосе среза 1.7, §525)', float(-30.0 * (r1[6, 1, 1] - r0[6, 1, 1]) / (np.sqrt(1.36) * dy2[6])), None, None, fmt='{:.2f}')],
             'series': [{'title': 'Отклонение лёгкой Δy(t)', 'xlabel': 't', 'lines': [{'name': 'пара (одна амплитуда)', 'x': ts.tolist(), 'y': dy2.tolist()}, {'name': 'одна в поле тяжёлой', 'x': ts.tolist(), 'y': dy1.tolist()}]}],
             'notes': ['Места частиц читаются прибором по местам событий (только чтение); сами частицы — пакеты, вставленные руками.']}
 
