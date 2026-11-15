@@ -159,8 +159,6 @@ class Lab31:
         ψ₀ — произведение пакетов, вставленных в места x₁, x₂ с импульсами k₁, k₂ (место и импульс — вставка частицы; места событий — только для чтения).
         Возвращает средние места обеих частиц по времени (T × 2 × 3) и норму в полосе."""
         from goldlab.world.mir import cheb, c_exp
-        wmin = 4.5 / float(self.W['Kres'])                                              # правило вставки (§518, §524): тяжёлый пакет не уже разрешения среза
-        w1 = max(w1, wmin) if m1 > 2 * float(self.W['Kres']) else w1; w2 = max(w2, wmin) if m2 > 2 * float(self.W['Kres']) else w2
         xa = self.W['XA'][:, 1:] - self.W['xc'][1:]
         mv, M, Vb, U, h1, h2 = self._pair_ops(m1, m2, coupling, lamg, Kmax, U1, U2, kappa, True)
         def pk(x0, k0, w): f = Vb.T @ np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * xa @ k0); return f / np.linalg.norm(f)
