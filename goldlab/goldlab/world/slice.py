@@ -8,7 +8,10 @@ from scipy.optimize import brentq
 
 def rel_rows(X, rows, cols=None, chunk=800):
     """C[rows][:, cols] (a ≺ b) по кускам."""
-    Y = X if cols is None else X[cols]; out = np.zeros((len(rows), len(Y)), bool)
+    Y = X if cols is None else X[cols]; out = np.zeros((len(rows), len(Y)), bool); sg = getattr(X, 'sigma', None)
+    if sg is not None:                                                     # мир на изогнутом срезе: свой конус среза (world.bent.SigmaOrder)
+        for a in range(0, len(rows), chunk): out[a:a + chunk] = sg.rel(X[rows[a:a + chunk]], Y)
+        return out
     for a in range(0, len(rows), chunk):
         R = X[rows[a:a + chunk]]; dt = (Y[None, :, 0] - R[:, None, 0]).astype(np.float32)
         s2 = dt * dt - ((Y[None, :, 1:] - R[:, None, 1:]) ** 2).sum(-1).astype(np.float32); out[a:a + chunk] = (dt > 0) & (s2 > 0)
