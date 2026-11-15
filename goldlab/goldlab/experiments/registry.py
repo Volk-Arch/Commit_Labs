@@ -1659,7 +1659,7 @@ def exp_countvol31(p, region=None):
     for M in (0.3, 0.0):
         tb = law.slice_shape(M, 3.0, 0.25, r_out=W['h'] + 8); acc[M] = []
         for s in range(nw):
-            X = np.asarray(bent.world_on_cut(tb, 0.25, np.zeros(4), W['h'], W['rho'], seed=s))[:, :4]; r = np.linalg.norm(X[:, 1:], axis=1)
+            X = bent.events_on_cut(tb, 0.25, np.zeros(4), W['h'], W['rho'], seed=s)[:, :4]; r = np.linalg.norm(X[:, 1:], axis=1)
             acc[M].append(np.histogram(r[np.abs(X[:, 0]) < 3], bins=bins)[0])
         acc[M] = np.array(acc[M], float)
     rc = 0.5 * (bins[1:] + bins[:-1]); ratio = acc[0.3].sum(0) / acc[0.0].sum(0); out = rc > 4

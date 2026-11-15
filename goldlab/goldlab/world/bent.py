@@ -19,8 +19,9 @@ def gl(k):
 class Optic:
     """оптическая метрика среза dl² = (h/f)dr² + (r²/f)dφ² по таблице среза (линейно, как сам срез)."""
     def __init__(s, tab):
-        s.r = np.asarray(tab['r'], float); s.f = np.asarray(tab['f'], float); s.h = np.asarray(tab['h'], float); s.r0 = s.r[0]; s.C = s.r ** 2 / s.f
-        if (np.diff(s.C) <= 0).any(): raise ValueError('r²/f не растёт по таблице среза (фотонная сфера внутри) — путь света неоднозначен')
+        r, f, h = (np.asarray(tab[k], float) for k in ('r', 'f', 'h')); C = r ** 2 / f; bad = np.nonzero(np.diff(C) <= 0)[0]
+        i0 = bad[-1] + 1 if len(bad) else 0                                                               # у дыры: только снаружи фотонной сферы (там r²/f растёт и путь один)
+        s.r, s.f, s.h, s.C = r[i0:], f[i0:], h[i0:], C[i0:]; s.r0 = s.r[0]
         s.brk = float(tab['Rs']) if 'Rs' in tab else np.inf                                              # край тела: излом метрики — граница кусков интеграла
     def AC(s, r): f = np.interp(r, s.r, s.f); return np.interp(r, s.r, s.h) / f, r * r / f
 
@@ -104,9 +105,10 @@ def _flat(tab): return np.abs(np.asarray(tab['f']) - 1).max() < 1e-14 and np.abs
 
 _GTAB = {}
 
-def cut_order(Y, tab, k=128, E0=2.0, NR=72, NP=96, chunk=64, verbose=False):
+def cut_order(Y, tab, k=128, E0=3.0, NR=72, NP=96, chunk=64, verbose=False):
     """порядок мира на срезе: i ≺ j ⟺ t_j − t_i > T(i → j), T — время света по самому срезу (Optic, точно). Срез плоский — T = |Δx|, правило ядра «разность в конусе».
-    Иначе: отношение g = T/|Δx| по таблице (r₁, r₂, φ) с проверенной ошибкой ε; пары ближе ε к конусу и короткие пары (|Δx| < E0) — точным счётом. Возвращает bits."""
+    Иначе: отношение g = T/|Δx| по таблице (r₁, r₂, φ) с проверенной ошибкой ε; пары ближе ε к конусу и короткие пары (|Δx| < E0 шагов таблицы) — точным счётом.
+    Таблица — только способ быстро решить далёкие от конуса пары: решения проверены точным счётом (0 расхождений) и не зависят от E0 и размера таблицы. Возвращает bits."""
     import time
     X = np.asarray(Y)[:, :4]; n = len(X); t = X[:, 0]; P3 = X[:, 1:]; bits = np.zeros((n, (n + 7) // 8), np.uint8); T0 = time.time()
     if _flat(tab):
@@ -114,7 +116,9 @@ def cut_order(Y, tab, k=128, E0=2.0, NR=72, NP=96, chunk=64, verbose=False):
             j = np.arange(a, min(n, a + chunk)); d = X[j][:, None, :] - X[None, :, :]; R = (d[..., 0] > 0) & (d[..., 0] ** 2 - (d[..., 1:] ** 2).sum(-1) > 0)
             bits[j] = np.packbits(R, axis=1, bitorder='little')
         return bits
-    O = Optic(tab); rr = np.linalg.norm(P3, axis=1); rmin = float(O.r0); rmax = float(np.ceil(rr.max() + 1e-9)); rg = np.linspace(rmin, rmax, NR); pg = np.linspace(0.0, np.pi, NP)
+    O = Optic(tab); rr = np.linalg.norm(P3, axis=1); rmin = float(O.r0)
+    if rr.min() < rmin: raise ValueError('события внутри фотонной сферы: путь света по срезу неоднозначен')
+    rmax = float(np.ceil(rr.max() + 1e-9)); rg = np.linspace(rmin, rmax, NR); pg = np.linspace(0.0, np.pi, NP)
     key = (hash(O.f.tobytes()), hash(O.h.tobytes()), hash(O.r.tobytes()), rmax, NR, NP, k)
     if key not in _GTAB:                                                                                  # таблица g одна на срез: миры с разными сдвигами решётки её делят
         i1, i2 = np.triu_indices(NR); R1 = np.repeat(rg[i1], NP); R2 = np.repeat(rg[i2], NP); PH = np.tile(pg, len(i1)); EE = np.sqrt(np.maximum(R1 ** 2 + R2 ** 2 - 2 * R1 * R2 * np.cos(PH), 0))
@@ -129,11 +133,18 @@ def cut_order(Y, tab, k=128, E0=2.0, NR=72, NP=96, chunk=64, verbose=False):
             for ay, wy in ((0, 1 - fy), (1, fy)):
                 for az, wz in ((0, 1 - fz), (1, fz)): out = out + wx * wy * wz * G[ix + ax, iy + ay, iz + az]
         return out
-    rs = np.random.default_rng(0); m = 6000; a_ = rs.integers(n, size=m); b_ = rs.integers(n, size=m); keep = np.linalg.norm(P3[a_] - P3[b_], axis=1) >= E0; a_, b_ = a_[keep], b_[keep]
+    E0 = E0 * dr                                                                                          # короче E0 шагов таблицы — точным счётом (у совпадения точек g зависит от направления)
     def geo(ia, ib):
         ra, rb = rr[ia], rr[ib]; c = (P3[ia] * P3[ib]).sum(1) / np.maximum(ra * rb, 1e-300); return ra, rb, np.arccos(np.clip(c, -1, 1)), np.linalg.norm(P3[ib] - P3[ia], axis=1)
-    ra, rb, ph, E = geo(a_, b_); ge = gint(ra, rb, ph); fin = np.isfinite(ge); eps = 3 * np.abs(ge[fin] - O.time(ra[fin], rb[fin], ph[fin], k=k) / E[fin]).max() + 1e-7; Gf = G[np.isfinite(G)]; glo, ghi = Gf.min() - eps, Gf.max() + eps
-    if verbose: print('   путь по срезу: таблица %d×%d×%d, ошибка g ≤ %.1e, g ∈ [%.4f, %.4f], %.0f с' % (NR, NR, NP, eps, glo, ghi, time.time() - T0), flush=True)
+    rs = np.random.default_rng(0); m = 8000; pa = P3[rs.integers(n, size=m)]; nv = rs.normal(size=(m, 3)); nv /= np.linalg.norm(nv, axis=1)[:, None]
+    pb = pa + nv * np.exp(rs.uniform(np.log(E0), np.log(2 * rmax), m))[:, None]; rb_ = np.linalg.norm(pb, axis=1); kk = (rb_ <= rmax) & (rb_ >= rmin)   # проверка таблицы: пары от мест мира
+    pa, pb = pa[kk], pb[kk]; ra, rb = np.linalg.norm(pa, axis=1), rb_[kk]; ph = np.arccos(np.clip((pa * pb).sum(1) / (ra * rb), -1, 1)); E = np.linalg.norm(pb - pa, axis=1)   # на всех длинах ≥ E0
+    ge = gint(ra, rb, ph); fin = np.isfinite(ge); err = np.abs(ge[fin] - O.time(ra[fin], rb[fin], ph[fin], k=k) / E[fin]); Ef = E[fin]
+    eb = np.geomspace(E0, 2 * rmax, 13); ib = np.clip(np.digitize(Ef, eb) - 1, 0, 11); emax = np.array([err[ib == q].max() if (ib == q).any() else np.inf for q in range(12)])
+    emax = np.maximum.accumulate(emax[::-1])[::-1]                                                        # огибающая сверху: на длине e ошибка не больше, чем на любой меньшей
+    epsb = 3 * emax + 1e-7; epsf = lambda e: epsb[np.clip(np.digitize(e, eb) - 1, 0, 11)]; eps = float(epsb.max())
+    Gf = G[np.isfinite(G)]; glo, ghi = Gf.min() - eps, Gf.max() + eps
+    if verbose: print('   путь по срезу: таблица %d×%d×%d, ошибка g ≤ %.1e (коротких) … %.1e (длинных), g ∈ [%.4f, %.4f], %.0f с' % (NR, NR, NP, epsb[0], epsb[-1], glo, ghi, time.time() - T0), flush=True)
     ex_i, ex_j = [], []
     for a in range(0, n, chunk):
         j = np.arange(a, min(n, a + chunk)); jm = j[-1]; D = X[j][:, None, :] - X[None, :jm, :]; dt = D[..., 0]; E = np.sqrt((D[..., 1:] ** 2).sum(-1)); R = dt > ghi * E   # раньше — только i < j (по времени)
@@ -142,7 +153,7 @@ def cut_order(Y, tab, k=128, E0=2.0, NR=72, NP=96, chunk=64, verbose=False):
             e = E[jj, ii]; short = e < E0; lo = ~short; jl, il = jj[lo], ii[lo]
             if len(jl):
                 c = (P3[j[jl]] * P3[il]).sum(1) / np.maximum(rr[j[jl]] * rr[il], 1e-300); g = gint(rr[j[jl]], rr[il], np.arccos(np.clip(c, -1, 1))); el = E[jl, il]; d_ = dt[jl, il] - g * el
-                R[jl, il] = d_ > eps * el; un = (np.abs(d_) <= eps * el) | ~np.isfinite(g); ex_i.append(il[un]); ex_j.append(j[jl[un]])
+                ep = epsf(el); R[jl, il] = d_ > ep * el; un = (np.abs(d_) <= ep * el) | ~np.isfinite(g); ex_i.append(il[un]); ex_j.append(j[jl[un]])
             ex_i.append(ii[short]); ex_j.append(j[jj[short]])
         pk = np.packbits(R, axis=1, bitorder='little'); bits[j, :pk.shape[1]] = pk
     ex_i = np.concatenate(ex_i) if ex_i else np.zeros(0, int); ex_j = np.concatenate(ex_j) if ex_j else np.zeros(0, int)
@@ -224,8 +235,12 @@ def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40):
     Xa = np.concatenate(outs) if outs else np.zeros((0, 4))
     return cut.surf(Xa[:, 0], Xa[:, 1:4])                 # объемлющие координаты (T, x, y, z, x′, y′, z′)
 
-def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, verbose=False):
-    """события на срезе в ромбе полувысоты h около c (4 числа: t, x, y, z): объемлющие 7D координаты, по времени, с порядком мира (Ordered, cut_order)."""
+def events_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
+    """события на срезе в ромбе полувысоты h около c (4 числа: t, x, y, z): объемлющие 7D координаты, по времени — без порядка (для счёта событий)."""
     rs = np.random.default_rng(seed); cut = Cut(tab, omega); Lm = lattice_iso(rs); sh = np.concatenate([rs.uniform(0, 400, 4), rs.uniform(-3, 3, 4)])
     rc = np.linalg.norm(c[1:]); Y = points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
-    Y = Y[np.argsort(Y[:, 0], kind='stable')]; return Ordered(Y, cut_order(Y, tab, verbose=verbose))
+    return Y[np.argsort(Y[:, 0], kind='stable')]
+
+def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, verbose=False):
+    """мир на срезе: события (events_on_cut) с порядком мира (Ordered, cut_order — путь по срезу)."""
+    Y = events_on_cut(tab, omega, c, h, rho, seed, disp); return Ordered(Y, cut_order(Y, tab, verbose=verbose))
