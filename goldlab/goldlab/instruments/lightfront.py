@@ -1,6 +1,6 @@
 """ФРОНТ СВЕТА И ОТДАЧА КРИСТАЛЛУ — два чтения порядка (журнал track31-doc §521).
-  1. front(): фронт света от события в мире на изогнутом срезе (world.bent) тремя способами — прямая пара в порядке мира (свой конус среза, §522), прежняя хорда
-     объемлющего R^{1,7} (сверка) и цепочка коротких шагов (каждый шаг — пара в порядке, длина шага в объемлющем < ell). Для каждого события z — запас u = t_z − t_S − t_метрики(S → z),
+  1. front(): фронт света от события в мире на изогнутом срезе (world.bent) двумя способами — прямая пара в порядке (разность в конусе объемлющего R^{1,7}, хорда)
+     и цепочка коротких шагов (каждый шаг — пара в порядке, длина шага в объемлющем < ell). Для каждого события z — запас u = t_z − t_S − t_метрики(S → z),
      t_метрики — время света по собственной метрике среза вдоль прямой (Ферма: поправка второго порядка) — то есть с задержкой Шапиро. Возвращает долю событий
      в порядке / достижимых по бинам u и положение фронта (50 %).
   2. bragg(): отклик кристалла S(q) = Σ e^{iq·x} на оси — передача импульса самому кристаллу (третий закон нарушается только так). Пики — фурье-модуль
@@ -19,7 +19,7 @@ def t_metric(P, Q, f, h, k=200):
 def front(Y, f, h, src, far, ell=3.0, bins=np.arange(-2.5, 3.01, 0.25)):
     """Y — события в объемлющих координатах (T, x, y, z, x′, y′, z′), упорядоченные по T; src — номера источников, far — номера приёмников."""
     n = len(Y); X = Y[:, :4]; NB = cKDTree(Y[:, 1:]).query_ball_point(Y[:, 1:], ell); nb_ = len(bins) - 1
-    acc = dict(n=np.zeros(nb_), d=np.zeros(nb_), c=np.zeros(nb_), h=np.zeros(nb_))
+    acc = dict(n=np.zeros(nb_), d=np.zeros(nb_), c=np.zeros(nb_))
     for k in src:
         reach = np.zeros(n, bool); reach[k] = True
         for j in range(k + 1, n):
@@ -29,10 +29,9 @@ def front(Y, f, h, src, far, ell=3.0, bins=np.arange(-2.5, 3.01, 0.25)):
             if len(nb) == 0: continue
             d = Y[j] - Y[nb]
             if ((d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 0)).any(): reach[j] = True
-        d = Y[far] - Y[k]; chord = (d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 0)
-        sg = getattr(Y, 'sigma', None); direct = sg.rel(Y[k:k + 1], Y[far])[0] if sg is not None else chord
+        d = Y[far] - Y[k]; direct = (d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 0)
         u = X[far, 0] - X[k, 0] - t_metric(X[k, 1:], X[far, 1:], f, h); ib = np.digitize(u, bins) - 1; ok = (ib >= 0) & (ib < nb_)
-        np.add.at(acc['n'], ib[ok], 1); np.add.at(acc['d'], ib[ok], direct[ok]); np.add.at(acc['h'], ib[ok], chord[ok]); np.add.at(acc['c'], ib[ok], reach[far][ok])
+        np.add.at(acc['n'], ib[ok], 1); np.add.at(acc['d'], ib[ok], direct[ok]); np.add.at(acc['c'], ib[ok], reach[far][ok])
     return acc
 
 def half(fr, bins):

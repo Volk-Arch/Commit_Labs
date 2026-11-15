@@ -18,7 +18,7 @@ if __name__ == '__main__':
             X = bent_world(M, r0, h, rho, sd)
             tube = float(os.environ.get('TUBE', '0'))
             if tube > 0: X = X[np.linalg.norm(X[:, 1:4], axis=1) > tube]                      # сбой: трубка вдоль оси времени, где событий нет («ячейке запрещено делиться»)
-            Xc = X.copy(); Xc[:, 1] -= r0; Xc.sigma = X.sigma.moved([0, r0, 0, 0]) if getattr(X, 'sigma', None) is not None else None                                                                        # для счёта «относительно мира» — ромб с центром в нуле
+            Xc = X.copy(); Xc[:, 1] -= r0                                                                        # для счёта «относительно мира» — ромб с центром в нуле
             B = slice_build(rho, h, R, 3.0 * rho ** -0.25, None, X=Xc); B = dict(B); XA = np.array(B['XA']); XA[:, 1] += r0; B['XA'] = XA
             g, dg, beta, db, npair, sres = pairs_fit(B, M if M > 0 else Mfit, R)          # контроль — с «ложной» M = наибольшей
             gs.append((g, dg)); print('M = %g, мир %d (событий %d, срез %d, d̂ = %.3f): γ-коэффициент %.3f ± %.3f; изотропный %.3f ± %.3f; пар %d, разброс %.3f   %.0f с'

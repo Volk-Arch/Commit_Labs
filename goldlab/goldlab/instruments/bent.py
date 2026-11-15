@@ -43,7 +43,7 @@ def clock(X, rho, c, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
 # ---------- правило вакуума — закон среза, сказанный счётом (golden-doc, horizon-two-doc §2, §512) ----------
 def diamonds(X, cut, centers, tau, rho, boost=None):
     """причинные ромбы на срезе: вершины p, q — точки среза (cut.surf), центр — (t0, x0); в покое — по времени Киллинга с собственной высотой tau,
-    с бустом — быстрота boost = (v, n̂) в местной ортонормированной рамке (радиальная масштабируется на √h, время на √f). Порядок — свой конус среза (§522; CHORD=1 — прежняя хорда).
+    с бустом — быстрота boost = (v, n̂) в местной ортонормированной рамке (радиальная масштабируется на √h, время на √f). Порядок — «разность в конусе» в объемлющем.
     δ = N/(ρπτ⁴/24) − 1 на каждый ромб (по Гиббонсу — Солодухину δ = −Rτ²/180 + R_uu·τ²/30)."""
     out = []; Xs = X
     for (t0, x0) in centers:
@@ -56,9 +56,7 @@ def diamonds(X, cut, centers, tau, rho, boost=None):
         pp = np.concatenate([[t0], x0]) - u; qq = np.concatenate([[t0], x0]) + u
         P = cut.surf(np.array([pp[0]]), pp[None, 1:])[0]; Q = cut.surf(np.array([qq[0]]), qq[None, 1:])[0]
         d1 = Xs - P; d2 = Q - Xs
-        sg = getattr(X, 'sigma', None)
-        if sg is not None and not os.environ.get('CHORD'): ins = sg.rel(P[None], Xs)[0] & sg.rel(Xs, Q[None])[:, 0]          # свой конус среза (§522)
-        else: ins = (d1[:, 0] > 0) & (d1[:, 0] ** 2 - (d1[:, 1:] ** 2).sum(1) > 0) & (d2[:, 0] > 0) & (d2[:, 0] ** 2 - (d2[:, 1:] ** 2).sum(1) > 0)
+        ins = (d1[:, 0] > 0) & (d1[:, 0] ** 2 - (d1[:, 1:] ** 2).sum(1) > 0) & (d2[:, 0] > 0) & (d2[:, 0] ** 2 - (d2[:, 1:] ** 2).sum(1) > 0)
         dq = Q - P; tau_ch = math.sqrt(max(dq[0] ** 2 - (dq[1:] ** 2).sum(), 0))                # собственная высота по хорде (сверка)
         out.append((r0, ins.sum() / (rho * math.pi * tau ** 4 / 24) - 1, tau_ch))
     return np.array(out)

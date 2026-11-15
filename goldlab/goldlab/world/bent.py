@@ -3,70 +3,11 @@
 Срез Σ — сферически симметричное статическое пространство-время, вложенное винтом (вариант Фронсдала с поворотом):
     T = t,  (x, y, z) = r·n̂,  x′ + iy′ = A(r)·e^{iωt},  z′ = B(r)
 индуцированная метрика (1 − ω²A²)dt² − (1 + A′² + B′²)dr² − r²dΩ², то есть f = 1 − ω²A², h = 1 + A′² + B′². Шварцшильд: A = √(2M/r)/ω.
-Правило то же, что в ядре: событие есть ⟺ |смещение от Σ по нормали|² + T′² в шаре окна; положение — проекция на Σ. Порядок — СВОЙ КОНУС СРЕЗА (правило 13 октября, bentcut-doc; §522): «раньше» — разность в конусе мировых направлений, а тело поворачивает мировые оси в их тень,
-и конус поворачивается вместе с ними. Для близких пар это касательный конус среза, для дальних — транзитивность, то есть причинность самой метрики среза
-f dt² − h dr² − r²dΩ²: b позже a ⟺ Δt ≥ время света a → b по срезу (Ферма: минимум по путям). До §522 порядок брался хордой объемлющего R^{1,7} — места изогнуты,
-а конус плоский; это давало половину задержки Шапиро, γ* = 1.89 у правила вакуума и завышение звезды. Хорда осталась только как сверка (SigmaOrder.chord)."""
+Правило то же, что в ядре: событие есть ⟺ |смещение от Σ по нормали|² + T′² в шаре окна; положение — проекция на Σ. Порядок — «разность в конусе» в объемлющем (хорда)."""
 import math, numpy as np
 from goldlab.world.core import numbers, ST, SI, r_for_density
 
 ETA7 = np.array([1, -1, -1, -1, -1, -1, -1.0])
-
-class SigmaOrder:
-    """порядок на срезе по его собственному конусу. Точки — места на срезе (t, x, y, z) или объемлющие 7D (берутся первые четыре столбца: T = t, (x, y, z) = r·n̂).
-    rel(A, B)[i, j] = A_i ≺ B_j. Время света по срезу — минимум по путям (прямая и прогибы в плоскости «пара — центр»): оптическая длина ∫√((h·(ẋ·r̂)² + |ẋ|² − (ẋ·r̂)²)/f) ds.
-    Границы: показатель преломления ≥ 1 (f ≤ 1, h ≥ 1) ⇒ при Δt ≤ |Δx| — не раньше; при Δt ≥ |Δx|·n_max(r_мин) — раньше. Между ними — прямая (время по ней — верхняя граница),
-    а прогибы — только там, где прямая не успевает, но выигрыш прогиба (≤ 40 % избытка над |Δx|) мог бы успеть."""
-    BOW = (0.04, -0.04, 0.1, -0.1, 0.2, -0.2, 0.35)
-    def __init__(s, tab, k=6, dr=0.004):
-        r = np.asarray(tab['r'], float); f = np.asarray(tab['f'], float); h = np.asarray(tab['h'], float)
-        s.flat = bool(np.allclose(f, 1) and np.allclose(h, 1)); s.dr = dr; s.ru = np.arange(0, r[-1] + dr, dr)
-        s.fu = np.interp(s.ru, r, f).astype(np.float32); s.hu = np.interp(s.ru, r, h).astype(np.float32)
-        nr = np.sqrt(np.maximum(s.hu, 1.0) / np.maximum(s.fu, 1e-12)); s.nenv = np.maximum.accumulate(nr[::-1])[::-1].astype(np.float32)
-        s.gx, s.gw = np.polynomial.legendre.leggauss(k); s.gx = (0.5 * (s.gx + 1)).astype(np.float32); s.gw = (0.5 * s.gw).astype(np.float32); s.N = len(s.ru) - 1
-        s.o = np.zeros(4, np.float32)                                                  # где центр тела в координатах массива (сдвиг для счёта «относительно ромба»)
-    def moved(s, d):
-        """тот же порядок для массива, сдвинутого на −d (X[:, :4] −= d): центр тела теперь в −d."""
-        import copy; o = copy.copy(s); o.o = s.o - np.asarray(d, np.float32); return o
-    def _ix(s, r): return np.minimum((r / s.dr).astype(np.int32), s.N)
-    def _path(s, A, d, L, e, c):
-        tot = np.zeros(len(A), np.float32)
-        for x, w in zip(s.gx, s.gw):
-            if c: P = A + x * d + (c * L * 4 * x * (1 - x))[:, None] * e; V = d + (c * L * 4 * (1 - 2 * x))[:, None] * e
-            else: P = A + x * d; V = d
-            r = np.sqrt((P * P).sum(1)); vr = (V * P).sum(1) / np.maximum(r, 1e-12); v2 = (V * V).sum(1); k = s._ix(r)
-            tot += w * np.sqrt(np.maximum(s.hu[k] * vr * vr + v2 - vr * vr, 0) / s.fu[k])
-        return tot
-    def topt(s, A, B):
-        """время света A → B по срезу (места x, y, z; массивы одной длины): минимум по прямой и прогибам."""
-        A = np.asarray(A, np.float32); d = np.asarray(B, np.float32) - A; L = np.sqrt((d * d).sum(1)); mid = A + 0.5 * d
-        e = -(mid - ((mid * d).sum(1) / np.maximum(L * L, 1e-24))[:, None] * d); en = np.sqrt((e * e).sum(1)); e = e / np.maximum(en, 1e-12)[:, None]
-        best = s._path(A, d, L, e, 0.0)
-        for c in s.BOW: best = np.minimum(best, s._path(A, d, L, e, c))
-        return best
-    def rel(s, A, B):
-        A = np.asarray(A)[:, :4].astype(np.float32) - s.o; B = np.asarray(B)[:, :4].astype(np.float32) - s.o; dt = B[None, :, 0] - A[:, None, 0]
-        dX = B[None, :, 1:] - A[:, None, 1:]; D = np.sqrt((dX * dX).sum(-1)); out = (dt > 0) & (dt > D)
-        if s.flat: return out
-        ii, jj = np.nonzero(out); a3 = A[ii, 1:]; d3 = dX[ii, jj]; DD = D[ii, jj]; tt = dt[ii, jj]
-        tp = np.clip(-(a3 * d3).sum(1) / np.maximum(DD * DD, 1e-12), 0, 1); rmin = np.sqrt(((a3 + tp[:, None] * d3) ** 2).sum(1))
-        need = tt < DD * s.nenv[s._ix(rmin)]                                          # прямая с худшим показателем может не успеть
-        if need.any():
-            k = np.nonzero(need)[0]; e = np.zeros_like(d3[k]); T0 = s._path(a3[k], d3[k], DD[k], e, 0.0); ok = tt[k] >= T0
-            bow = ~ok & (tt[k] > DD[k] + 0.6 * (T0 - DD[k]))                           # прогиб может выиграть ≤ 40 % избытка
-            if bow.any():
-                kb = k[bow]; ok[bow] = tt[kb] >= s.topt(a3[kb], a3[kb] + d3[kb])
-            bad = k[~ok]; out[ii[bad], jj[bad]] = False
-        return out
-    @staticmethod
-    def chord(A, B):
-        """прежний порядок — хорда в объемлющем R^{1,7} (только для сверки)."""
-        d = np.asarray(B)[None] - np.asarray(A)[:, None]; return (d[..., 0] > 0) & (d[..., 0] ** 2 - (d[..., 1:] ** 2).sum(-1) > 0)
-
-class SigmaPoints(np.ndarray):
-    """события мира на срезе (объемлющие 7D) вместе с его порядком: .sigma — SigmaOrder; срезы и выборки массива его сохраняют."""
-    def __new__(cls, X, sigma): o = np.asarray(X).view(cls); o.sigma = sigma; return o
-    def __array_finalize__(self, obj): self.sigma = getattr(obj, 'sigma', None)
 
 class Cut:
     """срез по таблице r → A, A′, B′, B (любое f, h; Шварцшильд, звезда, Р — Т)."""
@@ -142,5 +83,4 @@ def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40):
 def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
     """события на срезе в ромбе полувысоты h около c (4 числа: t, x, y, z): объемлющие 7D координаты."""
     rs = np.random.default_rng(seed); cut = Cut(tab, omega); Lm = lattice_iso(rs); sh = np.concatenate([rs.uniform(0, 400, 4), rs.uniform(-3, 3, 4)])
-    rc = np.linalg.norm(c[1:]); X = points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
-    return SigmaPoints(X, SigmaOrder(tab))
+    rc = np.linalg.norm(c[1:]); return points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
