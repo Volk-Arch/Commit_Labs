@@ -120,10 +120,14 @@ def cut_order(Y, tab, k=128, E0=3.0, NR=72, NP=96, chunk=64, verbose=False):
     if rr.min() < rmin: raise ValueError('события внутри фотонной сферы: путь света по срезу неоднозначен')
     rmax = float(np.ceil(rr.max() + 1e-9)); rg = np.linspace(rmin, rmax, NR); pg = np.linspace(0.0, np.pi, NP)
     key = (hash(O.f.tobytes()), hash(O.h.tobytes()), hash(O.r.tobytes()), rmax, NR, NP, k)
+    import hashlib, os
+    fg = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work', 'order', 'g_' + hashlib.md5(repr(key).encode()).hexdigest()[:16] + '.npy')
+    if key not in _GTAB and os.path.exists(fg): _GTAB.clear(); _GTAB[key] = np.load(fg)
     if key not in _GTAB:                                                                                  # таблица g одна на срез: миры с разными сдвигами решётки её делят
         i1, i2 = np.triu_indices(NR); R1 = np.repeat(rg[i1], NP); R2 = np.repeat(rg[i2], NP); PH = np.tile(pg, len(i1)); EE = np.sqrt(np.maximum(R1 ** 2 + R2 ** 2 - 2 * R1 * R2 * np.cos(PH), 0))
         ok = EE > 1e-9; Tg = np.zeros(len(R1)); Tg[ok] = O.time(R1[ok], R2[ok], PH[ok], k=k, strict=False); gg = np.where(ok, Tg / np.maximum(EE, 1e-300), 1.0)
         G = np.ones((NR, NR, NP)); G[i1, i2] = gg.reshape(-1, NP); G[i2, i1] = gg.reshape(-1, NP); _GTAB.clear(); _GTAB[key] = G
+        os.makedirs(os.path.dirname(fg), exist_ok=True); np.save(fg, G)
     G = _GTAB[key]
     dr, dp = rg[1] - rg[0], pg[1] - pg[0]
     def gint(r1, r2, ph):
@@ -247,9 +251,20 @@ def events_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
     rc = np.linalg.norm(c[1:]); Y = points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
     return Y[np.argsort(Y[:, 0], kind='stable')]
 
-def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, verbose=False):
-    """мир на срезе: события (events_on_cut) с порядком мира (Ordered, cut_order — путь по срезу)."""
-    Y = events_on_cut(tab, omega, c, h, rho, seed, disp); return Ordered(Y, cut_order(Y, tab, verbose=verbose))
+ORDER_VER = 'путь-по-срезу-1'                                                                        # меняется — старый кэш порядка не читается
+
+def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, verbose=False, cache=True):
+    """мир на срезе: события (events_on_cut) с порядком мира (Ordered, cut_order — путь по срезу). Порядок считается минуты — кэш на диске
+    (work/order, ключ — таблица среза, ω, место, размер, ρ, сдвиг решётки и версия правила; не в git)."""
+    import hashlib, os
+    key = hashlib.md5(b''.join([np.ascontiguousarray(tab[k], float).tobytes() for k in ('r', 'f', 'h', 'A', 'B') if k in tab] +
+                               [repr((omega, tuple(np.asarray(c, float)), h, rho, seed, disp, ORDER_VER)).encode()])).hexdigest()[:16]
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work', 'order'); fy, fb = os.path.join(d, key + '_Y.npy'), os.path.join(d, key + '_bits.npy')
+    if cache and os.path.exists(fy) and os.path.exists(fb): return Ordered(np.load(fy), np.load(fb))
+    Y = events_on_cut(tab, omega, c, h, rho, seed, disp); bits = cut_order(Y, tab, verbose=verbose)
+    if cache:
+        os.makedirs(d, exist_ok=True); np.save(fy, Y); np.save(fb, bits)
+    return Ordered(Y, bits)
 
 # ---------- однородно расширяющийся срез (§528): Фридман, вложенный точно в объемлющее ----------
 class CutFRW:

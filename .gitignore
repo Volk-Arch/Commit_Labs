@@ -22,3 +22,6 @@ goldlab/work/engine/objects/Li+_hartree_*.npz
 # логи прогонов рождения пар и рассеяния (§490–492; пересчитываются сценариями)
 goldlab/work/pairs/
 goldlab/work/world/
+
+# кэш порядка миров с массой (world.bent.world_on_cut) — пересчитывается сам
+goldlab/work/order/
