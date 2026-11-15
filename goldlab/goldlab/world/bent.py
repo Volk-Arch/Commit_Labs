@@ -197,14 +197,15 @@ def embed(r, f, h, omega, M=0.0):
     Bp = np.sqrt(np.maximum(q, 0)); B = np.concatenate([[0.0], np.cumsum(0.5 * (Bp[1:] + Bp[:-1]) * np.diff(r))])
     return dict(r=r, A=A, Ap=Ap, Bp=Bp, B=B, f=1 - omega ** 2 * A ** 2, h=1 + Ap ** 2 + Bp ** 2, M=M)
 
-def project(cut, P, iters=6):
+def project(cut, P, iters=6, check=True):
     """ближайшая по нормали точка Σ: (t, X, |нормаль|²)."""
     t, X = cut.guess(P); bad = np.zeros(len(t), bool)
     for _ in range(iters):
         S = cut.surf(t, X); D = cut.tangents(t, X); d = P - S; DE = D * ETA7; g = DE @ D.transpose(0, 2, 1)
         b = ~(np.abs(np.linalg.det(g)) > 1e-8) | ~np.isfinite(g).all((1, 2)); bad |= b; g[b] = np.diag([1.0, -1, -1, -1]); d[b] = 0; DE[b] = 0
         du = np.linalg.solve(g, DE @ d[..., None])[..., 0]; t += du[:, 0]; X += du[:, 1:]
-    d = P - cut.surf(t, X); n2 = -((d * d) @ ETA7); n2[bad | ~np.isfinite(n2)] = np.inf
+    d = P - cut.surf(t, X); n2 = -((d * d) @ ETA7); D = cut.tangents(t, X); res = np.abs(((D * ETA7) @ d[..., None])[..., 0]).max(1)
+    n2[bad | ~np.isfinite(n2) | (check & ~(res < 1e-3 * (1 + np.abs(P).max(1))))] = np.inf              # не сошлась проекция — не событие (иначе ложно в окне)
     return t, X, n2
 
 def lattice_iso(rs):
@@ -239,7 +240,7 @@ def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40, coords='ambient
         Yp = np.stack([t[it], x[ix], y[iy], z[iz]], 1); Ys = np.stack([tq[it], xq[ix], yq[iy], zq[iz]], 1); Xp = (Yp - sh[:4]) @ Lm.T + ca
         Q = Xp if cut.flatguess else np.concatenate([a_[:, None] if a_.ndim == 1 else a_ for a_ in cut.guess(np.concatenate([Xp, Ys[:, 1:]], 1))], 1); m = pref(Q, disp)   # грубо: в ромбе ли (места на срезе)
         if not m.any(): continue
-        Xp, Ys = Xp[m], Ys[m]; P = np.concatenate([Xp, Ys[:, 1:]], 1); t2, X2, n2 = project(cut, P, iters=2)
+        Xp, Ys = Xp[m], Ys[m]; P = np.concatenate([Xp, Ys[:, 1:]], 1); t2, X2, n2 = project(cut, P, iters=2, check=False)
         m = (n2 + Ys[:, 0] ** 2 <= 1.05 * rw * rw) & pref(np.concatenate([t2[:, None], X2], 1), 0.05); P, Ys = P[m], Ys[m]
         tt, XX, n2 = project(cut, P); acc = n2 + Ys[:, 0] ** 2 <= rw * rw; o = np.concatenate([tt[acc, None], XX[acc]], 1); outs.append(o[pref(o, 0.0)])
     Xa = np.concatenate(outs) if outs else np.zeros((0, 4))
