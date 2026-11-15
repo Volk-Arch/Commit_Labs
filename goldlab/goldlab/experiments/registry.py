@@ -1202,9 +1202,11 @@ HAND = {
     'pair31': ['m = 1.5, α = 0.6, Λ·зерно = 0.75, моды до K = 1.5, стенка — условия опыта'],
     'emit11': ['θ (щель 0.2), g = 0.01, начальный уровень — третий, длина цепочки 1200 — условия опыта', 'свет в событии — сумма двух компонент (скаляр) — выбор формы вершины'],
     'emit31': ['источник: σ = 1, T = 2.5, ω = 0.6 — условия опыта', 'наборы тяжёлых масс — способ записи света на оболочке (ответ от них не зависит, проверяется)'],
-    'shapiro31': ['M = 0.3, R = 3, ω = 0.25; S и приёмники — условия опыта', 'длина шага цепочки ℓ = 3 (при 2 — порог протекания, при 1.4 цепочки не доходят)'],
+    'shapiro31': ['M = 0.3, R = 3, ω = 0.25; S и приёмники — условия опыта'],
     'third31': ['кусок 80 × 80 × 8 × 8, гладкий вес — условия счёта'],
     'countvol31': ['M = 0.3, R = 3, слой |t| < 3 — условия опыта'],
+    'diamond31': ['M = 0.3, R = 3, ромбы τ = 6 — условия опыта'],
+    'frw31': ['закон расширения a(t) (пыль, де Ситтер; H = 0.05) — условие опыта'],
     'pairgrav31': ['массы 1 и 2, κ = 0.2 и 0.4, Λ·зерно = 0.75, моды до K = 1.5, стенка — условия опыта'],
     'bentworld31': ['M = 0.3, радиус 3, вложение винтом ω = 0.25 — условия опыта', 'темп часов — √f того же решения (часы из счёта сверены отдельно, clock31)', 'окно пар линейки 1.5–4 — как в gamma31'],
     'gatom31': ['κM, масса пробной m, Λ·зерно = 0.75, стенка — условия опыта (как atom31s)'],
@@ -1685,6 +1687,70 @@ def exp_pairgrav31(p, region=None):
                         num('r02', 'то же при κ = 0.2', float(rr[0]), None, None, fmt='{:.3f}'), num('pn', 'рост с κ (постньютоновская часть)', float(c1), None, None, fmt='{:.3f}')],
             'series': [], 'notes': ['Тяготение тех же двух частиц во времени — в конструкторе (условие «тяготение двух частиц (темп)», Lab31.pair_evolve(kappa=…)).']}
 
+@experiment(id='frw31', block='Лаборатория: мир из 50 строк', title='Расширяющийся мир: тот же кристалл на срезе Фридмана — событий на сопутствующую ячейку ∝ a⁴ (счёт = объём), часы по счёту идут по космическому времени',
+    what='Срез ds² = a(t)²(dt² − dx²) вложен точно в объемлющее (world.bent.CutFRW); события — то же правило окна. Порядок — путь по срезу внутри конуса: срез конформно плоский, '
+         'и это ровно правило ядра в конформных (t, x) — без разделения на время и пространство. (1) События в шаре |x| < 3.5 по слоям t против ρ·∫a⁴; (2) часы сопутствующего '
+         'наблюдателя: интервал по счёту τ̂ = (24N/πρ)^{1/4} против космического времени ∫a dt (и против конформного Δt).',
+    params=[P('worlds', 'Миров (сдвиги решётки)', 4, 1, 6, 1)], presets={'как в документе': {'worlds': 6}, 'быстро': {'worlds': 3}}, ref='track31-doc §528', cost='~1 мин')
+def exp_frw31(p, region=None):
+    import math
+    from goldlab.world import bent
+    from goldlab.world.slice import rel_rows
+    nw = int(p.get('worlds', 4)); nums = []; notes = []
+    for kind, H in (('matter', 0.05), ('deSitter', 0.05)):
+        cut = bent.CutFRW(kind, H); tb = np.linspace(-5, 5, 6); acc = np.zeros(5); ex = np.zeros(5); rows = []
+        for s in range(nw):
+            X = bent.frw_world(kind, H, 9.0, 1.0, seed=s); r = np.linalg.norm(X[:, 1:], axis=1); n = len(X)
+            for k, (a, b) in enumerate(zip(tb[:-1], tb[1:])):
+                tt = np.linspace(a, b, 200); acc[k] += ((r < 3.5) & (X[:, 0] >= a) & (X[:, 0] < b)).sum(); ex[k] += np.trapezoid(cut.a(tt) ** 4, tt) * 4 / 3 * math.pi * 3.5 ** 3
+            for a_ in np.nonzero((r < 1.0) & (np.abs(X[:, 0] + 6) < 1.0))[0][:4]:
+                fa = rel_rows(X, np.array([a_]))[0]; B = np.nonzero((np.linalg.norm(X[:, 1:] - X[a_, 1:], axis=1) < 0.8) & (X[:, 0] > X[a_, 0] + 5) & (np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) < 8.5))[0]
+                if len(B) == 0: continue
+                N = (rel_rows(X, np.arange(n), B) & fa[:, None]).sum(0); tau = (24 * N / math.pi) ** 0.25
+                for j, b in enumerate(B):
+                    tt = np.linspace(X[a_, 0], X[b, 0], 200); dx = np.linalg.norm(X[b, 1:] - X[a_, 1:]); dt = X[b, 0] - X[a_, 0]; v = math.sqrt(max(1 - (dx / dt) ** 2, 0))
+                    rows.append((tau[j] / (np.trapezoid(cut.a(tt), tt) * v), tau[j] / (dt * v)))
+        R = np.array(rows); ratio = acc / ex; nm = 'пыль' if kind == 'matter' else 'де Ситтер'
+        nums.append(num('count_' + kind, '%s: событий / ρ·a⁴·объём (a⁴ от %.2f до %.2f по слоям, среднее)' % (nm, cut.a(-4.0) ** 4, cut.a(4.0) ** 4), float(ratio.mean()), 1.0, 0.03, rel=True, fmt='{:.3f}'))
+        nums.append(num('clock_' + kind, '%s: часы по счёту / космическое время ∫a dt (Δt > 5)' % nm, float(R[:, 0].mean()), 1.0, 0.03, rel=True, fmt='{:.3f}'))
+        nums.append(num('conf_' + kind, '%s: те же часы / конформное Δt (так шли бы без расширения)' % nm, float(R[:, 1].mean()), None, None, fmt='{:.3f}'))
+        notes.append('%s: по слоям t событий / ρa⁴V = %s.' % (nm, ' '.join('%.3f' % v for v in ratio)))
+    return {'numbers': nums, 'series': [], 'notes': notes + ['Порядок расширяющегося мира — правило ядра в конформных координатах: путь по срезу в конусе без разложения на f и h.']}
+
+@experiment(id='diamond31', block='Лаборатория: мир из 50 строк', title='Правило вакуума ромбами на мире с массой: событий в малом ромбе столько, сколько его собственный 4-объём — снаружи тела точно (Эйнштейн), внутри вещества — с избытком 1–2 % (окно читает изгиб вложения)',
+    what='Мир на срезе звезды (M = 0.3, R = 3) и без массы, те же сдвиги решётки. Ромб в покое высоты τ = 6 около места x₀; событие внутри ⟺ p ≺ z ≺ q по порядку мира — пути по срезу '
+         '(instruments.bent.diamonds, точно). δ = N/(ρπτ⁴/24) − 1, минус то же без массы. Эталон — собственный 4-объём того же ромба квадратурой (по Гиббонсу — Солодухину δ = −Rτ²/180 + R_uu·τ²/30).',
+    params=[P('worlds', 'Миров', 3, 1, 4, 1)], presets={'как в документе': {'worlds': 3}, 'быстро': {'worlds': 2}}, ref='track31-doc §528', cost='~6 мин')
+def exp_diamond31(p, region=None):
+    import math
+    from goldlab.world import law, bent, store
+    from goldlab.instruments.bent import diamonds
+    W = store.W31; tau = 6.0; rs = np.random.default_rng(3); nw = int(p.get('worlds', 3))
+    def cents(r0, n):
+        out = []
+        for _ in range(n): v = rs.normal(size=3); v /= np.linalg.norm(v); out.append((rs.uniform(-3, 3), r0 * v))
+        return out
+    G = {'0': cents(0.0, 30), '1.5': cents(1.5, 40), '6': cents(6.0, 40)}; res = {}
+    for M in (0.3, 0.0):
+        tb = law.slice_shape(M, 3.0, 0.25, r_out=W['h'] + 8)
+        for s in range(nw):
+            X = bent.events_on_cut(tb, 0.25, np.zeros(4), W['h'], W['rho'], seed=s)[:, :4]
+            for g, c in G.items(): res.setdefault((M, g), []).append(diamonds(X, tb, c, tau, W['rho']))
+    tb = law.slice_shape(0.3, 3.0, 0.25, r_out=20); O = bent.Optic(tb); exact = {}
+    for g in G:
+        r0 = float(g); x0 = np.array([r0, 0, 0.]); D = tau / (2 * math.sqrt(np.interp(r0, O.r, O.f))); smax = 1.25 * D
+        xs, ws = np.polynomial.legendre.leggauss(160); sv = 0.5 * smax * (xs + 1); wv = 0.5 * smax * ws; mu, wm = np.polynomial.legendre.leggauss(64); S, MU = np.meshgrid(sv, mu, indexing='ij')
+        Z = np.stack([r0 + S.ravel() * MU.ravel(), S.ravel() * np.sqrt(1 - MU.ravel() ** 2), np.zeros(S.size)], 1); rr = np.linalg.norm(Z, axis=1)
+        Tz = O.time(np.full(len(Z), r0), rr, np.arccos(np.clip(Z[:, 0] / np.maximum(rr, 1e-300), -1, 1))) if r0 > 0 else O.time(np.zeros(len(Z)), rr, np.zeros(len(Z)))
+        V = (np.outer(wv, wm).ravel() * 2 * math.pi * S.ravel() ** 2 * np.sqrt(np.interp(rr, O.r, O.f) * np.interp(rr, O.r, O.h)) * 2 * np.maximum(D - Tz, 0)).sum(); exact[g] = V / (math.pi * tau ** 4 / 24) - 1
+    d = {g: (float(np.concatenate(res[(0.3, g)]).mean() - np.concatenate(res[(0.0, g)]).mean()), float(math.hypot(np.concatenate(res[(0.3, g)]).std() / math.sqrt(len(np.concatenate(res[(0.3, g)]))),
+              np.concatenate(res[(0.0, g)]).std() / math.sqrt(len(np.concatenate(res[(0.0, g)])))))) for g in G}
+    return {'numbers': [num('out', 'снаружи тела (r = 6): δ ромба с массой минус без (Эйнштейн — 0)', d['6'][0], 0.0, 0.015, fmt='{:+.4f}'),
+                        num('in0', 'в центре звезды: δ из счёта / из собственного объёма (%.4f)' % exact['0'], d['0'][0] / exact['0'], 1.0, 0.25, rel=True, fmt='{:.2f}'),
+                        num('in15', 'r = 1.5: δ из счёта / из собственного объёма (%.4f)' % exact['1.5'], d['1.5'][0] / exact['1.5'], 1.0, 0.25, rel=True, fmt='{:.2f}')],
+            'series': [], 'notes': ['δ из счёта: центр %.4f ± %.4f, r = 1.5: %.4f ± %.4f, снаружи %.4f ± %.4f.' % (d['0'] + d['1.5'] + d['6']),
+                                    'Избыток внутри вещества (счёт больше объёма на 1–2 %) — тот же, что в счёте по слоям: окно читает изгиб вложения; растёт с ω (при ω = 2 — 20–30 %).']}
+
 @experiment(id='bentworld31', block='Лаборатория: мир из 50 строк', title='Вставленная масса гнёт срез: мир 3+1 строится заново на срезе, изогнутом по закону среза (Эйнштейн, G = 1), — линейка из порядка видит γ ≈ 1; медленная частица чувствует время, свет — и время, и пространство',
     what='Тело массы M = 0.3 (шар радиуса 3) в центре мира31. Форма среза — закон среза, который читает порядок (Эйнштейн, law.slice_shape: внутренний и внешний Шварцшильд), '
          'мир — то же окно на изогнутом срезе (store.build_bent31; поворот и сдвиг решётки — те же, что у мира без массы), срез, моды и расстояния — тем же прибором. '
@@ -1784,6 +1850,8 @@ SHOWCASE = {
         ('shapiro31', 'из порядка: порядок мира с массой — путь по срезу; сверка — время света по метрике среза', 'свет мимо тела'),
         ('third31', 'из порядка: события кристалла; сверка — фурье окна', 'третий закон: импульс уходит кристаллу только на пиках'),
         ('countvol31', 'из порядка: счёт событий по слоям; сверка — Эйнштейн и Нордстрём', 'тяготение меняет порядок, а не счёт'),
+        ('diamond31', 'из порядка: события в ромбе по порядку мира; сверка — собственный 4-объём', 'правило вакуума ромбами'),
+        ('frw31', 'из порядка: расширяющийся срез, порядок — ядро в конформных координатах; сверка — a⁴ и космическое время', 'расширяющийся мир'),
         ('pairgrav31', 'из порядка: срез и расстояния; темп — счёт партнёра; сверка — та же пара с зарядом α = κm₁m₂', 'две массы тянут друг друга в 3+1'),
         ('bentworld31', 'из порядка: форма среза — закон среза (Эйнштейн), мир — то же окно на изогнутом срезе; сверка — линейка (γ = 1) и мир без массы', 'вставленная масса гнёт срез: и время, и пространство'),
         ('propagator31', 'из порядка: вес на сравнимую пару, интервал — счётом; сверка — ω² = k² + m²', 'частица 3+1 на самом кристалле — без нитей, изотропно'),

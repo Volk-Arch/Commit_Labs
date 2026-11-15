@@ -166,6 +166,7 @@ def cut_order(Y, tab, k=128, E0=3.0, NR=72, NP=96, chunk=64, verbose=False):
 
 class Cut:
     """срез по таблице r → A, A′, B′, B (любое f, h; Шварцшильд, звезда, Р — Т)."""
+    flatguess = True
     def __init__(s, tab, omega): s.c = tab; s.w = omega; s.M = tab.get('M', 0.0)
     def A(s, r): return np.interp(r, s.c['r'], s.c['A'])
     def Ap(s, r): return np.interp(r, s.c['r'], s.c['Ap'])
@@ -174,6 +175,10 @@ class Cut:
     def surf(s, t, X):
         r = np.linalg.norm(X, axis=-1); A = s.A(r)
         return np.concatenate([t[..., None], X, (A * np.cos(s.w * t))[..., None], (A * np.sin(s.w * t))[..., None], s.B(r)[..., None]], -1)
+    def guess(s, P): return P[:, 0].copy(), P[:, 1:4].copy()                                             # объемлющие (T, x, y, z) = места на срезе
+    def amb_box(s, c, h, Va): return Va                                                                   # объемлющие физические точки ромба (относительно центра)
+    def shadow_box(s, c, h, rlo, rhi):
+        rr = np.linspace(max(rlo, 0.0), rhi, 400); Am = float(np.max(s.A(rr))); return [(-Am, Am), (-Am, Am), (float(np.min(s.B(rr))), float(np.max(s.B(rr))))]
     def tangents(s, t, X):
         r = np.maximum(np.linalg.norm(X, axis=-1), 1e-12); nh = X / r[..., None]; A, Ap, Bp = s.A(r), s.Ap(r), s.Bp(r); c, sn = np.cos(s.w * t), np.sin(s.w * t)
         D = np.zeros((len(t), 4, 7)); D[:, 0, 0] = 1; D[:, 0, 4] = -A * s.w * sn; D[:, 0, 5] = A * s.w * c
@@ -190,7 +195,7 @@ def embed(r, f, h, omega, M=0.0):
 
 def project(cut, P, iters=6):
     """ближайшая по нормали точка Σ: (t, X, |нормаль|²)."""
-    t = P[:, 0].copy(); X = P[:, 1:4].copy(); bad = np.zeros(len(t), bool)
+    t, X = cut.guess(P); bad = np.zeros(len(t), bool)
     for _ in range(iters):
         S = cut.surf(t, X); D = cut.tangents(t, X); d = P - S; DE = D * ETA7; g = DE @ D.transpose(0, 2, 1)
         b = ~(np.abs(np.linalg.det(g)) > 1e-8) | ~np.isfinite(g).all((1, 2)); bad |= b; g[b] = np.diag([1.0, -1, -1, -1]); d[b] = 0; DE[b] = 0
@@ -205,20 +210,21 @@ def lattice_iso(rs):
     R = np.zeros((4, 4)); r3 = rs.normal(0, 1.5, 3); R[1, 2], R[2, 1], R[1, 3], R[3, 1], R[2, 3], R[3, 2] = r3[0], -r3[0], r3[1], -r3[1], r3[2], -r3[2]
     return expm(Gm) @ expm(R)
 
-def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40):
+def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40, coords='ambient'):
     """события Σ в ромбе |t| + |X − c| ≤ h около c (объемлющие координаты 7D). Lm — изометрия решётки, sh — сдвиг (8 чисел), rw — радиус окна;
     rlo, rhi — пределы r на Σ (для оценки размаха тени A, B)."""
     def pref(Xa, mg): return np.abs(Xa[:, 0]) + np.linalg.norm(Xa[:, 1:4] - c[1:], axis=1) <= h + mg
     dirs = np.random.default_rng(0).normal(size=(400, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
     Va = np.concatenate([np.array([[h, 0, 0, 0], [-h, 0, 0, 0]]), np.concatenate([np.zeros((400, 1)), h * dirs], 1)])
-    Li = np.linalg.inv(Lm); Yc = Va @ Li.T; marg = disp * np.linalg.norm(Li, 2); lo, hi = Yc.min(0) - marg + sh[:4], Yc.max(0) + marg + sh[:4]
-    rr = np.linspace(max(rlo, 0.0), rhi, 400); Amax = float(np.max(cut.A(rr))); Bmin, Bmax = float(np.min(cut.B(rr))), float(np.max(cut.B(rr)))
-    shr = [(-rw, rw), (-Amax - rw, Amax + rw), (-Amax - rw, Amax + rw), (Bmin - rw, Bmax + rw)]; shr = [(a + sh[4 + k], b + sh[4 + k]) for k, (a, b) in enumerate(shr)]
+    ca = cut.surf(np.array([0.0]), np.asarray(c, float)[None, 1:4])[0][:4]                               # центр ромба в объемлющих
+    Li = np.linalg.inv(Lm); Yc = cut.amb_box(c, h, Va) @ Li.T; marg = disp * np.linalg.norm(Li, 2); lo, hi = Yc.min(0) - marg + sh[:4], Yc.max(0) + marg + sh[:4]
+    sb = cut.shadow_box(c, h, rlo, rhi); (ax_, bx_), (ay_, by_), (az_, bz_) = sb
+    shr = [(-rw, rw), (ax_ - rw, bx_ + rw), (ay_ - rw, by_ + rw), (az_ - rw, bz_ + rw)]; shr = [(a + sh[4 + k], b + sh[4 + k]) for k, (a, b) in enumerate(shr)]
     t, tq = numbers(lo[0] / ST, hi[0] / ST, shr[0][0] / SI, shr[0][1] / SI); t, tq = t * ST, tq * SI
     ax = [numbers(lo[k], hi[k], shr[k][0], shr[k][1]) for k in range(1, 4)]; (x, xq), (y, yq), (z, zq) = ax
     tq, xq, yq, zq = tq - sh[4], xq - sh[5], yq - sh[6], zq - sh[7]
     def dint(v, a, b): return np.maximum(0, np.maximum(a - v, v - b))
-    r2 = rw * rw * 1.02; dx, dy, dz = dint(xq, -Amax, Amax) ** 2, dint(yq, -Amax, Amax) ** 2, dint(zq, Bmin, Bmax) ** 2; ok_t = np.nonzero(tq ** 2 <= r2)[0]; outs = []
+    r2 = rw * rw * 1.02; dx, dy, dz = dint(xq, ax_, bx_) ** 2, dint(yq, ay_, by_) ** 2, dint(zq, az_, bz_) ** 2; ok_t = np.nonzero(tq ** 2 <= r2)[0]; outs = []
     for k0 in range(0, len(ok_t), chunk):
         it0 = ok_t[k0:k0 + chunk]; W = tq[it0] ** 2; cols = [it0]
         for dq, n in ((dx, len(x)), (dy, len(y)), (dz, len(z))):
@@ -226,14 +232,14 @@ def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40):
             cols = [c_[ii[kk]] for c_ in cols] + [jj[kk]]; W = Wn[kk]
         it, ix, iy, iz = cols
         if len(it) == 0: continue
-        Yp = np.stack([t[it], x[ix], y[iy], z[iz]], 1); Ys = np.stack([tq[it], xq[ix], yq[iy], zq[iz]], 1); Xp = (Yp - sh[:4]) @ Lm.T + c[:4]
-        m = pref(Xp, disp)
+        Yp = np.stack([t[it], x[ix], y[iy], z[iz]], 1); Ys = np.stack([tq[it], xq[ix], yq[iy], zq[iz]], 1); Xp = (Yp - sh[:4]) @ Lm.T + ca
+        Q = Xp if cut.flatguess else np.concatenate([a_[:, None] if a_.ndim == 1 else a_ for a_ in cut.guess(np.concatenate([Xp, Ys[:, 1:]], 1))], 1); m = pref(Q, disp)   # грубо: в ромбе ли (места на срезе)
         if not m.any(): continue
         Xp, Ys = Xp[m], Ys[m]; P = np.concatenate([Xp, Ys[:, 1:]], 1); t2, X2, n2 = project(cut, P, iters=2)
         m = (n2 + Ys[:, 0] ** 2 <= 1.05 * rw * rw) & pref(np.concatenate([t2[:, None], X2], 1), 0.05); P, Ys = P[m], Ys[m]
         tt, XX, n2 = project(cut, P); acc = n2 + Ys[:, 0] ** 2 <= rw * rw; o = np.concatenate([tt[acc, None], XX[acc]], 1); outs.append(o[pref(o, 0.0)])
     Xa = np.concatenate(outs) if outs else np.zeros((0, 4))
-    return cut.surf(Xa[:, 0], Xa[:, 1:4])                 # объемлющие координаты (T, x, y, z, x′, y′, z′)
+    return Xa if coords == 'cut' else cut.surf(Xa[:, 0], Xa[:, 1:4])                 # места на срезе (t, x, y, z) или объемлющие (T, x, y, z, x′, y′, z′)
 
 def events_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
     """события на срезе в ромбе полувысоты h около c (4 числа: t, x, y, z): объемлющие 7D координаты, по времени — без порядка (для счёта событий)."""
@@ -244,3 +250,43 @@ def events_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
 def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, verbose=False):
     """мир на срезе: события (events_on_cut) с порядком мира (Ordered, cut_order — путь по срезу)."""
     Y = events_on_cut(tab, omega, c, h, rho, seed, disp); return Ordered(Y, cut_order(Y, tab, verbose=verbose))
+
+# ---------- однородно расширяющийся срез (§528): Фридман, вложенный точно в объемлющее ----------
+class CutFRW:
+    """срез ds² = a(t)²(dt² − dx²) (t — конформное время от середины, x — сопутствующие места). Вложение — точное, в плоскость (T, z′) и оси x, y, z:
+    U = a/H, V = H·(a·|x|² + G(t)), G′ = a²/a′, G(0) = 1/H², Y = a·x; T = (U + V)/2, z′ = (U − V)/2 ⇒ dU dV − dY² = a²(dt² − dx²). Множители H и 1/H — буст объемлющего
+    (изометрия): без него срез почти светоподобен в (T, z′) и тянется на 1/H; с ним T ≈ t, z′ ≈ H(t² − |x|²)/2 — кривизна вложения ~ H, много меньше окна.
+    Порядок такого среза — путь в конусе по самому срезу: срез конформно плоский, так что это ровно правило ядра «разность в конусе» в (t, x) — без разложения
+    на время и пространство. kind: 'deSitter' — a = 1/(1 − Ht); 'matter' — a = (1 + Ht/2)² (пыль); H — темп расширения в середине (a′/a² при t = 0)."""
+    flatguess = False
+    def __init__(s, kind, H):
+        s.kind, s.H = kind, H
+        if kind == 'deSitter': s.a = lambda t: 1 / (1 - H * t); s.ap = lambda t: H / (1 - H * t) ** 2; s.G = lambda t: 1 / H ** 2 + t / H
+        elif kind == 'matter': s.a = lambda t: (1 + H * t / 2) ** 2; s.ap = lambda t: H * (1 + H * t / 2); s.G = lambda t: ((1 + H * t / 2) ** 4 + 1) / (2 * H * H)
+        else: raise ValueError(kind)
+    def surf(s, t, X):
+        H = s.H; a = s.a(t); U = a / H; V = H * (a * (X * X).sum(-1) + s.G(t)); Y = a[..., None] * X; z = np.zeros_like(U)
+        return np.concatenate([(0.5 * (U + V))[..., None], Y, z[..., None], z[..., None], (0.5 * (U - V))[..., None]], -1)
+    def tangents(s, t, X):
+        H = s.H; a, ap = s.a(t), s.ap(t); D = np.zeros((len(t), 4, 7)); x2 = (X * X).sum(-1)
+        dU, dV = ap / H, H * (ap * x2 + a * a / ap); D[:, 0, 0] = 0.5 * (dU + dV); D[:, 0, 6] = 0.5 * (dU - dV); D[:, 0, 1:4] = ap[:, None] * X
+        for i in range(3): D[:, 1 + i, 0] = H * a * X[:, i]; D[:, 1 + i, 6] = -H * a * X[:, i]; D[:, 1 + i, 1 + i] = a
+        return D
+    def ainv(s, a):
+        if s.kind == 'deSitter': return (1 - 1 / a) / s.H
+        return (np.sqrt(np.maximum(a, 1e-12)) - 1) * 2 / s.H
+    def guess(s, P):
+        t = s.ainv(np.maximum(s.H * (P[:, 0] + P[:, 6]), 1e-9)); return t, P[:, 1:4] / s.a(t)[:, None]
+    def _sample(s, c, h, n=6000):
+        rs = np.random.default_rng(0); t = rs.uniform(-h, h, n); v = rs.normal(size=(n, 3)); v /= np.linalg.norm(v, axis=1)[:, None]
+        X = np.asarray(c, float)[1:] + v * ((h - np.abs(t)) * rs.uniform(0, 1, n) ** (1 / 3))[:, None]
+        t = np.r_[t, h, -h, np.zeros(400)]; X = np.r_[X, [c[1:]], [c[1:]], np.asarray(c, float)[1:] + h * v[:400]]; return s.surf(t, X)
+    def amb_box(s, c, h, Va):
+        A = s._sample(c, h); return A[:, :4] - s.surf(np.array([0.0]), np.asarray(c, float)[None, 1:4])[0][:4]
+    def shadow_box(s, c, h, rlo, rhi):
+        A = s._sample(c, h); zl, zh = A[:, 6].min(), A[:, 6].max(); m = 0.02 * (zh - zl) + 0.1; return [(0.0, 0.0), (0.0, 0.0), (zl - m, zh + m)]
+
+def frw_world(kind, H, h, rho, seed=0, disp=0.75):
+    """расширяющийся мир: места событий на срезе (t — конформное время, x — сопутствующие), по t. Порядок — правило ядра на (t, x) (срез конформно плоский)."""
+    rs = np.random.default_rng(seed); cut = CutFRW(kind, H); Lm = lattice_iso(rs); sh = np.concatenate([rs.uniform(0, 400, 4), rs.uniform(-3, 3, 4)])
+    X = points(cut, np.zeros(4), h, Lm, sh, r_for_density(rho, 4), 0.0, h + 1, disp=disp, coords='cut'); return X[np.argsort(X[:, 0], kind='stable')]

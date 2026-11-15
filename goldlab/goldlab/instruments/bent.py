@@ -80,3 +80,19 @@ def clock_at(X, rho, r0, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
         j = int(np.argmax(tau)); out.append((np.linalg.norm(xs[a]), tau[j] / (t[bb[j]] - t[a]), *xs[a]))   # по времени Киллинга между a и лучшим b; дальше — место часов (для показа)
     return np.array(out)
 
+
+# ---------- правило вакуума ромбами (§528): события в малом ромбе, «внутри» — по порядку мира (путь по срезу), против собственного 4-объёма ----------
+def diamonds(X, tab, centers, tau, rho):
+    """X — места событий на срезе (t, x, y, z); ромб в покое (по времени Киллинга) около (t0, x0) с собственной высотой tau: вершины p, q — точки среза
+    (t0 ∓ Δ, x0), Δ = tau/(2√f). z внутри ⟺ p ≺ z ≺ q по пути по срезу (WB.Optic, точно). δ = N/(ρπτ⁴/24) − 1; ждём −Rτ²/180 + R_uu·τ²/30 (Гиббонс — Солодухин)."""
+    O = WB.Optic(tab); X = np.asarray(X)[:, :4]; P3 = X[:, 1:]; rz = np.linalg.norm(P3, axis=1); out = []
+    def T(pp, idx):
+        rp = np.linalg.norm(pp); rr = rz[idx]; c = (P3[idx] @ pp) / np.maximum(rr * rp, 1e-300); ph = np.arccos(np.clip(c, -1, 1))
+        return O.time(np.full(len(idx), rp), rr, ph) if rp > 1e-9 else O.time(np.zeros(len(idx)), rr, np.zeros(len(idx)))
+    for (t0, x0) in centers:
+        x0 = np.asarray(x0, float); f0 = float(np.interp(np.linalg.norm(x0), O.r, O.f)); D = tau / (2 * math.sqrt(f0))
+        cand = np.nonzero((np.abs(X[:, 0] - t0) < D) & (np.linalg.norm(P3 - x0, axis=1) < 1.3 * D))[0]
+        if len(cand) == 0: out.append(np.nan); continue
+        ins = (X[cand, 0] - (t0 - D) > T(x0, cand)) & ((t0 + D) - X[cand, 0] > T(x0, cand))
+        out.append(ins.sum() / (rho * math.pi * tau ** 4 / 24) - 1)
+    return np.array(out)
