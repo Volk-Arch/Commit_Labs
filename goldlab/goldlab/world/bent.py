@@ -306,3 +306,30 @@ def frw_world(kind, H, h, rho, seed=0, disp=0.75):
     """расширяющийся мир: места событий на срезе (t — конформное время, x — сопутствующие), по t. Порядок — правило ядра на (t, x) (срез конформно плоский)."""
     rs = np.random.default_rng(seed); cut = CutFRW(kind, H); Lm = lattice_iso(rs); sh = np.concatenate([rs.uniform(0, 400, 4), rs.uniform(-3, 3, 4)])
     X = points(cut, np.zeros(4), h, Lm, sh, r_for_density(rho, 4), 0.0, h + 1, disp=disp, coords='cut'); return X[np.argsort(X[:, 0], kind='stable')]
+
+# ---------- мир 1+1 на расширяющемся срезе (§535): та же постройка в двух измерениях — окно-круг (q = 2) ----------
+def frw_world11(H, X0, T0, rho, seed=0, iters=40):
+    """де Ситтер 1+1: ds² = a(t)²(dt² − dx²), a = 1/(1 − Ht), вложен точно в (T, X, X′): U = a/H, V = H(a x² + G), G = 1/H² + t/H, Y = a·x; T = (U + V)/2, X′ = (U − V)/2.
+    События — правило окна ядра 1+1 (круг радиуса r в тени: нормаль к срезу в (T, X, X′) и T′), места — (t, x) на срезе; |t| < T0, |x| < X0 (сопутствующие).
+    Проекция на срез — Гаусс — Ньютон до остатка < 10⁻⁹ (не сошлось — не событие)."""
+    r = r_for_density(rho, 2); ETA3 = np.array([1.0, -1.0, -1.0]); rs = np.random.default_rng(seed)
+    a = lambda t: 1 / (1 - H * t); ap = lambda t: H / (1 - H * t) ** 2; G = lambda t: 1 / H ** 2 + t / H
+    def surf(t, x): A = a(t); U = A / H; V = H * (A * x * x + G(t)); return np.stack([(U + V) / 2, A * x, (U - V) / 2], -1)
+    def tang(t, x):
+        A, Ap = a(t), ap(t); dU, dV = Ap / H, H * (Ap * x * x + A * A / Ap); D = np.zeros((len(t), 2, 3))
+        D[:, 0] = np.stack([(dU + dV) / 2, Ap * x, (dU - dV) / 2], -1); D[:, 1] = np.stack([H * A * x, A, -H * A * x], -1); return D
+    eta = rs.uniform(-0.5, 0.5); ch, shh = math.cosh(eta), math.sinh(eta); Lt = np.array([[ch, shh], [shh, ch]]); sh = rs.uniform(0, 300, 2); shw = rs.uniform(-2, 2, 2)
+    tt, xx = np.meshgrid(np.linspace(-T0 - 1, T0 + 1, 80), np.linspace(-X0 - 2, X0 + 2, 240)); Am = surf(tt.ravel(), xx.ravel())
+    c0 = surf(np.array([0.0]), np.array([0.0]))[0]; lo_w, hi_w = Am[:, 2].min() - r, Am[:, 2].max() + r
+    C = (Am[:, :2] - c0[:2]) @ np.linalg.inv(Lt).T + sh; lo, hi = C.min(0) - 2, C.max(0) + 2
+    tl, tq = numbers(lo[0] / ST, hi[0] / ST, (shw[0] - r) / SI, (shw[0] + r) / SI); tl, tq = tl * ST, tq * SI - shw[0]
+    xl, xq = numbers(lo[1], hi[1], lo_w + shw[1], hi_w + shw[1]); xq = xq - shw[1]
+    ii = np.repeat(np.arange(len(tl)), len(xl)); jj = np.tile(np.arange(len(xl)), len(tl)); m = tq[ii] ** 2 <= r * r; ii, jj = ii[m], jj[m]
+    Pph = (np.stack([tl[ii], xl[jj]], 1) - sh) @ Lt.T + c0[:2]; P = np.concatenate([Pph, xq[jj][:, None]], 1); Tq = tq[ii]
+    U = P[:, 0] + P[:, 2]; ok = H * U > 0.05; tg = np.where(ok, (1 - 1 / np.maximum(H * U, 1e-9)) / H, 0.0); xg = P[:, 1] / a(tg)
+    k = ok & (np.abs(tg) < T0 + 4) & (np.abs(xg) < X0 + 4); P, Tq, t, x = P[k], Tq[k], tg[k], xg[k]
+    for _ in range(iters):
+        S = surf(t, x); D = tang(t, x); d = P - S; DE = D * ETA3; g = DE @ D.transpose(0, 2, 1); det = np.linalg.det(g); bad = ~(np.abs(det) > 1e-12); g[bad] = np.eye(2)
+        du = np.linalg.solve(g, (DE @ d[..., None]))[..., 0]; du[bad] = 0; t = np.clip(t + du[:, 0], -1 / H + 0.5, 0.95 / H); x = x + du[:, 1]
+    d = P - surf(t, x); res = np.abs(((tang(t, x) * ETA3) @ d[..., None])[..., 0]).max(1); n2 = -((d * d) @ ETA3)
+    acc = (res < 1e-9) & (n2 + Tq ** 2 <= r * r) & (np.abs(t) < T0) & (np.abs(x) < X0); X = np.stack([t[acc], x[acc]], 1); return X[np.argsort(X[:, 0], kind='stable')]
