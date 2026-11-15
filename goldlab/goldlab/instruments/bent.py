@@ -40,27 +40,6 @@ def clock(X, rho, c, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
         j = int(np.argmax(tau)); out.append((np.linalg.norm(xs[a]), tau[j] / (t[bb[j]] - t[a]), *xs[a]))
     return np.array(out)
 
-# ---------- правило вакуума — закон среза, сказанный счётом (golden-doc, horizon-two-doc §2, §512) ----------
-def diamonds(X, cut, centers, tau, rho, boost=None):
-    """причинные ромбы на срезе: вершины p, q — точки среза (cut.surf), центр — (t0, x0); в покое — по времени Киллинга с собственной высотой tau,
-    с бустом — быстрота boost = (v, n̂) в местной ортонормированной рамке (радиальная масштабируется на √h, время на √f). Порядок — «разность в конусе» в объемлющем.
-    δ = N/(ρπτ⁴/24) − 1 на каждый ромб (по Гиббонсу — Солодухину δ = −Rτ²/180 + R_uu·τ²/30)."""
-    out = []; Xs = X
-    for (t0, x0) in centers:
-        x0 = np.asarray(x0, float); r0 = np.linalg.norm(x0); f0 = float(np.interp(r0, cut.c['r'], cut.c['f'])); h0 = float(np.interp(r0, cut.c['r'], cut.c['h']))
-        u = np.array([1 / math.sqrt(f0), 0, 0, 0]) * tau / 2                                  # половина собственной высоты по времени Киллинга
-        if boost is not None:
-            v, nh = boost; g = 1 / math.sqrt(1 - v * v); nh = np.asarray(nh, float); rh = x0 / max(r0, 1e-12)
-            par = (nh @ rh) * rh; per = nh - par; sp = par / math.sqrt(h0) + per                     # в координатах: радиальная единица = 1/√h
-            u = np.concatenate([[g / math.sqrt(f0)], g * v * sp]) * tau / 2
-        pp = np.concatenate([[t0], x0]) - u; qq = np.concatenate([[t0], x0]) + u
-        P = cut.surf(np.array([pp[0]]), pp[None, 1:])[0]; Q = cut.surf(np.array([qq[0]]), qq[None, 1:])[0]
-        d1 = Xs - P; d2 = Q - Xs
-        ins = (d1[:, 0] > 0) & (d1[:, 0] ** 2 - (d1[:, 1:] ** 2).sum(1) > 0) & (d2[:, 0] > 0) & (d2[:, 0] ** 2 - (d2[:, 1:] ** 2).sum(1) > 0)
-        dq = Q - P; tau_ch = math.sqrt(max(dq[0] ** 2 - (dq[1:] ** 2).sum(), 0))                # собственная высота по хорде (сверка)
-        out.append((r0, ins.sum() / (rho * math.pi * tau ** 4 / 24) - 1, tau_ch))
-    return np.array(out)
-
 # ---------- приборы §21 (gamma31, clock31) в прежней записи: тело в начале координат, мир — около (0, r0, 0, 0) ----------
 split_cut = split
 def bent_world(M, r0, h, rho, seed=0, omega=0.4, cut=None):

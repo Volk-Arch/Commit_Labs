@@ -1,14 +1,12 @@
 """ФРОНТ СВЕТА И ОТДАЧА КРИСТАЛЛУ — два чтения порядка (журнал track31-doc §521).
-  1. front(): фронт света от события в мире на изогнутом срезе (world.bent) двумя способами — прямая пара в порядке (разность в конусе объемлющего R^{1,7}, хорда)
-     и цепочка коротких шагов (каждый шаг — пара в порядке, длина шага в объемлющем < ell). Для каждого события z — запас u = t_z − t_S − t_метрики(S → z),
-     t_метрики — время света по собственной метрике среза вдоль прямой (Ферма: поправка второго порядка) — то есть с задержкой Шапиро. Возвращает долю событий
-     в порядке / достижимых по бинам u и положение фронта (50 %).
+  1. front(): фронт света от события в мире на изогнутом срезе (world.bent): какие события z в порядке мира после S. Для каждого — запас u = t_z − t_S − t_метрики(S → z),
+     t_метрики — время света по метрике среза вдоль прямой (Ферма: поправка второго порядка) — то есть с задержкой Шапиро. Доля событий в порядке по бинам u
+     и положение фронта (50 %).
   2. bragg(): отклик кристалла S(q) = Σ e^{iq·x} на оси — передача импульса самому кристаллу (третий закон нарушается только так). Пики — фурье-модуль
      q = 2π(n − mτ′)/√5 (тень q* = 2π(mτ − n)/√5), интенсивность |8J₂(rq*)/(rq*)²|² (окно — 4-шар радиуса r); между пиками S = 0."""
 import math
 import numpy as np
 from scipy.special import jv
-from scipy.spatial import cKDTree
 from goldlab.world.core import TAU, TAU_, S5
 
 def t_metric(P, Q, f, h, k=200):
@@ -16,22 +14,12 @@ def t_metric(P, Q, f, h, k=200):
     s = np.linspace(0, 1, k)[:, None, None]; dd = Q - P; Pt = P[None, None, :] + s * dd[None]; r = np.linalg.norm(Pt, axis=2); rd = (Pt * dd[None]).sum(2) / np.maximum(r, 1e-12)
     return np.trapezoid(np.sqrt(((dd * dd).sum(1)[None] - rd ** 2 + h(r) * rd ** 2) / f(r)), s[:, 0, 0], axis=0)
 
-def front(Y, f, h, src, far, ell=3.0, bins=np.arange(-2.5, 3.01, 0.25)):
-    """Y — события в объемлющих координатах (T, x, y, z, x′, y′, z′), упорядоченные по T; src — номера источников, far — номера приёмников."""
-    n = len(Y); X = Y[:, :4]; NB = cKDTree(Y[:, 1:]).query_ball_point(Y[:, 1:], ell); nb_ = len(bins) - 1
-    acc = dict(n=np.zeros(nb_), d=np.zeros(nb_), c=np.zeros(nb_))
+def front(Y, f, h, src, far, bins=np.arange(-2.5, 3.01, 0.25)):
+    """Y — мир на срезе с порядком (world.bent.Ordered, по времени); src — номера источников, far — номера приёмников."""
+    X = np.asarray(Y)[:, :4]; nb_ = len(bins) - 1; acc = dict(n=np.zeros(nb_), w=np.zeros(nb_))
     for k in src:
-        reach = np.zeros(n, bool); reach[k] = True
-        for j in range(k + 1, n):
-            nb = NB[j]
-            if not nb: continue
-            nb = np.asarray(nb); nb = nb[reach[nb]]
-            if len(nb) == 0: continue
-            d = Y[j] - Y[nb]
-            if ((d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 0)).any(): reach[j] = True
-        d = Y[far] - Y[k]; direct = (d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 0)
-        u = X[far, 0] - X[k, 0] - t_metric(X[k, 1:], X[far, 1:], f, h); ib = np.digitize(u, bins) - 1; ok = (ib >= 0) & (ib < nb_)
-        np.add.at(acc['n'], ib[ok], 1); np.add.at(acc['d'], ib[ok], direct[ok]); np.add.at(acc['c'], ib[ok], reach[far][ok])
+        wo = ((Y.bits[far, k >> 3] >> (k & 7)) & 1).astype(float); u = X[far, 0] - X[k, 0] - t_metric(X[k, 1:], X[far, 1:], f, h)
+        ib = np.digitize(u, bins) - 1; ok = (ib >= 0) & (ib < nb_); np.add.at(acc['n'], ib[ok], 1); np.add.at(acc['w'], ib[ok], wo[ok])
     return acc
 
 def half(fr, bins):
