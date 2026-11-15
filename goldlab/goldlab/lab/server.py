@@ -1,5 +1,5 @@
 """ЛАБОРАТОРИЯ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — лаборатория (lab/ui/lab.html: конструктор, мир, сцены, опыты, числа мира), /pult — пульт опытов (lab/ui/index.html).
-Конструктор: GET /api/lab, POST /api/lab/describe, POST /api/lab/run; сцены песочницы: POST /api/scene; GET /api/scenes, /api/shows, /api/crystal.
+Конструктор: GET /api/lab, POST /api/lab/describe, POST /api/lab/run; GET /api/scenes, /api/shows, /api/crystal.
 API: GET /api/catalog, GET /api/instruments, GET /api/world?kind=&rho=&L=, POST /api/run {exp, params, region}, GET /api/jobs, GET /api/job/<id>, POST /api/cancel/<id>,
 GET /api/runs, GET /api/run/<id>. Опыты считаются в фоновой очереди (по одному), результат сохраняется в runs/.
 Просмотрщик без сервера: python -m goldlab --export viewer.html [--runs all|selftest|id1,id2] — страница с вшитыми прогонами."""
@@ -20,16 +20,13 @@ def worker():
             with LOCK: job['status'] = 'cancelled'
             continue
         with LOCK: job['status'] = 'running'; job['started'] = time.time(); job['tid'] = threading.get_ident()
-        if job.get('type') in ('lab', 'scene'):                             # конструктор (описание опыта → сцена движка) и песочница (сцена по правилам мира)
+        if job.get('type') == 'lab':                                        # конструктор: описание опыта → мир из порядка (lab/orderworlds)
             try:
-                from goldlab.lab import sandbox as SB, world as LW
-                SB.NOTE = lambda msg: job.__setitem__('note', msg)
+                from goldlab.lab import world as LW
                 def prog(x):
                     with LOCK: job['progress'] = round(x, 3)
                     return not job.get('cancel')
-                t0 = time.time()
-                if job['type'] == 'lab': obj = LW.run(job['desc'], progress=prog)
-                else: obj, sc, hist = SB.record(job['spec'], job.get('name', 'своя сцена'), progress=prog)
+                t0 = time.time(); obj = LW.run(job['desc'], progress=prog)
                 with LOCK: job.update(status='done', result=obj, seconds=round(time.time() - t0, 1), progress=1.0)
             except Exception as ex:
                 with LOCK: job.update(status='error', error=f'{type(ex).__name__}: {ex}', trace=traceback.format_exc()[-1500:])
@@ -48,15 +45,13 @@ def world_json(kind, rho, L):
     w = Wd.make(kind, rho=rho, L=L); return {'t': w.t.round(4).tolist(), 'x': w.x.round(4).tolist(), 'n': w.n, 'L': L, 'kind': kind, 'rho': rho}
 
 def lab_meta():
-    from goldlab.lab import numbers as C, particles as P, instruments as I, world as LW
+    from goldlab.lab import numbers as C, particles as P, world as LW, orderworlds as OW
     gen = [dict(bits=g['bits'], kind=g['kind'], Q=str(g['Q']), Y=str(g['Y'])) for g in P.generation()]
-    cat = [dict(name=k, what=v['what'], Q=v['Q'], group=v['group'], made=[''.join(map(str, b)) for b in v['made']]) for k, v in P.CATALOG.items()]
-    from goldlab.lab import orderworlds as OW
     ow = dict(worlds=OW.WORLDS, sorts=OW.sorts(), cond11=[dict(name=k, **v) for k, v in OW.COND11.items()], cond31=[dict(name=k, **v) for k, v in OW.COND31.items()])
-    return dict(ow, numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=cat, conditions=[dict(name=k, what=v['what'], param=v['param']) for k, v in P.CONDITIONS.items()],
-                instruments=I.available(), sizes=[dict(name=k, **v) for k, v in LW.SIZES.items()], grid=LW.NS, durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
+    return dict(ow, numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=[], conditions=[], instruments=[], sizes=[], grid=[48],
+                durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
 
-SHOWS = ['twoslit31', 'observer31', 'hom31', 'atom3d31', 'h2show31', 'scatshow31', 'clockshow31', 'ymtube31', 'pairs31']
+SHOWS = ['clockshow31', 'pairs31']
 
 def shows_json():
     """3D-показы опытов: для каждого — последний прогон, в котором есть объёмы (сами объёмы берутся потом через /api/run/<id>)."""
@@ -122,9 +117,9 @@ class H(BaseHTTPRequestHandler):
             from goldlab.lab import world as LW
             try: return self.send({'lines': LW.describe(body), 'est': LW.estimate(body)})
             except Exception as ex: return self.send({'error': str(ex)}, 400)
-        if u.path in ('/api/lab/run', '/api/scene'):                   # конструктор / песочница → очередь (3D); итог — GET /api/job/<id>
+        if u.path == '/api/lab/run':                   # конструктор / песочница → очередь (3D); итог — GET /api/job/<id>
             jid = time.strftime('%H%M%S') + f'-{len(JOBS)}'
-            job = {'type': 'lab', 'exp': 'конструктор', 'desc': body} if u.path == '/api/lab/run' else {'type': 'scene', 'exp': 'сцена', 'spec': body['spec'], 'name': body.get('name', 'своя сцена')}
+            job = {'type': 'lab', 'exp': 'конструктор', 'desc': body}
             with LOCK: JOBS[jid] = dict(job, status='queued', queued=time.time())
             Q.put(jid); return self.send({'job': jid})
         if u.path == '/api/run':
