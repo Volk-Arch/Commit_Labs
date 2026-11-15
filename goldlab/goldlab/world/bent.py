@@ -96,6 +96,18 @@ class Ordered(np.ndarray):
     def __new__(cls, X, bits): o = np.asarray(X).view(cls); o.bits = bits; o.key = hash(np.asarray(X)[:, 0].tobytes()); return o
     def __array_finalize__(self, obj): self.bits = getattr(obj, 'bits', None); self.key = getattr(obj, 'key', None)
     def ok(self): return self.bits is not None and len(self) == len(self.bits) and hash(np.asarray(self)[:, 0].tobytes()) == self.key
+    def sub(self, idx, chunk=2048):
+        """подмир: события idx (по возрастанию) вместе с их порядком — тот же порядок, только строки и столбцы idx."""
+        idx = np.sort(np.asarray(idx)); n, m = len(self), len(idx); B = np.zeros((m, (m + 7) // 8), np.uint8)
+        for a in range(0, m, chunk):
+            U = np.unpackbits(self.bits[idx[a:a + chunk]], axis=1, count=n, bitorder='little')[:, idx]; B[a:a + chunk] = np.packbits(U, axis=1, bitorder='little')
+        return Ordered(np.asarray(self)[idx], B)
+    def interval(self):
+        """мир как интервал своего порядка: события между первым и последним, p ≺ x ≺ q (ромб, который видит сам порядок, а не координаты вложения)."""
+        t = np.asarray(self)[:, 0]; p, q = int(np.argmin(t)), int(np.argmax(t)); n = len(self)
+        fut = ((self.bits[:, p // 8] >> (p % 8)) & 1).astype(bool)                                     # p ≺ x: бит p в строке x
+        past = np.unpackbits(self.bits[q:q + 1], axis=1, count=n, bitorder='little')[0].astype(bool)    # x ≺ q
+        keep = fut & past; keep[p] = keep[q] = True; return self.sub(np.nonzero(keep)[0])
 
 def rel_bits(bits, n, rows, cols):
     """C[rows][:, cols] (a ≺ b) из упакованного порядка."""

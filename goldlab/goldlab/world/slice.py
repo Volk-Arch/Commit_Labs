@@ -62,8 +62,10 @@ def slice_build(rho, h, R, T, cache=None, X=None, full=False):
         z = np.load(cache, allow_pickle=True); return {k: z[k] for k in z.files}
     if X is None: X = _Wd().gold31(rho, 'diamond', H=2 * h).X                # мир ядра; X может прийти и готовым (изогнутый срез — bent_world), столбцы: t, затем все пространственные
     if getattr(X, 'bits', None) is None: X = X[np.argsort(X[:, 0], kind='stable')]                # мир с порядком (Ordered) уже по времени
+    else:                                                                    # мир с массой: ромб — интервал его собственного порядка (первое ≺ x ≺ последнее), а не ромб координат вложения;
+        X = X.interval(); h = brentq(lambda q: rho * vol(4, 2 * q) - len(X), 1e-3, 1e3)   # полувысота — из числа событий (собственный 4-объём), §536
     n = len(X); g = rho ** -0.25
-    P, F = world_counts(X); dh = mm_dim_from(P, n); d = round(dh); ds = d - 1
+    P, F = world_counts(X); dh = mm_dim_from(P, n); d = 4 if X.shape[1] >= 4 else X.shape[1]; ds = d - 1     # размерность — свойство мира (3+1), d̂ — только для сверки (§536)
     tb2 = (2 * h) ** 2 * ((P + 0.5) / n) ** (2 / d); tt2 = (2 * h) ** 2 * ((F + 0.5) / n) ** (2 / d); th = (tb2 - tt2) / (4 * h); rh = np.sqrt(np.maximum((th + h) ** 2 - tb2, 0))
     cand = np.nonzero((np.abs(th) < 1.5 * g) & (rh < R + 2))[0]; cand = cand[np.argsort(np.abs(th[cand]))]
     Cc = rel_rows(X, cand, cand); rel = Cc | Cc.T; blocked = np.zeros(len(cand), bool); ch = []

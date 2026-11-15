@@ -33,7 +33,7 @@ if __name__ == '__main__':
     _W = _ST.load('мир31') if (os.environ.get('WORLDFILE', '1') == '1' and (rho, h, R) == (_ST.W31['rho'], _ST.W31['h'], _ST.W31['R'])) else None   # мир из файла (§514): тот же кристалл, счёт не повторяется
     if _W is not None: X = _W['X']; n = len(X); r_true = np.linalg.norm(X[:, 1:], axis=1); P, F = _W['P'], _W['F']
     else: X = Wd.gold31(rho, 'diamond', H=2 * h).X; X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X); r_true = np.linalg.norm(X[:, 1:], axis=1); P, F = world_counts(X)
-    dh = mm_dim_from(P, n); d = round(dh); ds = d - 1; rho_e = n / vol(d, 2 * h)
+    dh = mm_dim_from(P, n); d = 4; ds = d - 1; rho_e = n / vol(d, 2 * h)          # d = 4 — свойство мира, d̂ — сверка (§536)
     tb2 = (2 * h) ** 2 * ((P + 0.5) / n) ** (2 / d); tt2 = (2 * h) ** 2 * ((F + 0.5) / n) ** (2 / d); th = (tb2 - tt2) / (4 * h); rh = np.sqrt(np.maximum((th + h) ** 2 - tb2, 0))
     print('0) мир ρ = %g, h = %g: %d событий; d̂ = %.3f → d = %d; ρ из счёта %.3f; ошибка t̂ (внутри) %.3f   %.0f с'
           % (rho, h, n, dh, d, rho_e, np.abs(th - X[:, 0])[np.abs(X[:, 0]) + r_true < h - 2].mean(), time.time() - T0), flush=True)
