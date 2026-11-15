@@ -3,11 +3,41 @@
 Срез Σ — сферически симметричное статическое пространство-время, вложенное винтом (вариант Фронсдала с поворотом):
     T = t,  (x, y, z) = r·n̂,  x′ + iy′ = A(r)·e^{iωt},  z′ = B(r)
 индуцированная метрика (1 − ω²A²)dt² − (1 + A′² + B′²)dr² − r²dΩ², то есть f = 1 − ω²A², h = 1 + A′² + B′². Шварцшильд: A = √(2M/r)/ω.
-Правило то же, что в ядре: событие есть ⟺ |смещение от Σ по нормали|² + T′² в шаре окна; положение — проекция на Σ. Порядок — «разность в конусе» в объемлющем (хорда)."""
+Правило то же, что в ядре: событие есть ⟺ |смещение от Σ по нормали|² + T′² в шаре окна; положение — проекция на Σ. Порядок — «разность в конусе» в объемлющем (хорда), как в ядре. Проверено (§526): порядок «дальняя пара — цепочкой ближних по длине» (chain_order) не годится в порядок
+мира — он теряет у плоского мира 19 % пар (ℓ = 4) / 8 % (ℓ = 6), почти световые с τ до 3–4 ā, и свет в нём идёт медленнее 1 (отставание фронта растёт с расстоянием).
+Ближние пары лоренцева мира — звенья (между ними нет событий), а они длинные; «дальнее цепочкой звеньев» — это и есть транзитивность, она у хорды есть.
+Открытый вопрос — как решается длинное звено в мире с массой. order='chain' оставлен для сверки."""
 import math, numpy as np
 from goldlab.world.core import numbers, ST, SI, r_for_density
 
 ETA7 = np.array([1, -1, -1, -1, -1, -1, -1.0])
+ELL = 4.0                                                                     # сверка §526: ближняя пара — длина в объемлющем < ELL·ā (ā = ρ^{−1/4})
+
+class ChainOrdered(np.ndarray):
+    """события мира на срезе (объемлющие 7D, по времени) вместе с его порядком: bits[j] — упакованное множество всех i ≺ j (цепочки ближних пар).
+    Порядок привязан к этому массиву и его копиям того же порядка строк (проверка — по столбцу времени); выборки и перестановки его теряют."""
+    def __new__(cls, X, bits): o = np.asarray(X).view(cls); o.bits = bits; o.key = hash(np.asarray(X)[:, 0].tobytes()); return o
+    def __array_finalize__(self, obj): self.bits = getattr(obj, 'bits', None); self.key = getattr(obj, 'key', None)
+    def ok(self): return self.bits is not None and len(self) == len(self.bits) and hash(np.asarray(self)[:, 0].tobytes()) == self.key
+
+def chain_order(Y, rho, ell=None, chunk=2000):
+    """порядок мира из ближних пар: Y — события по времени (7D). Ближняя пара — длина в объемлющем (евклидова, 7D) < ell·ā; для неё «раньше» — разность в конусе.
+    Дальние — транзитивным замыканием (цепочки ближних). Возвращает bits (n × ⌈n/8⌉, uint8, little): бит i в строке j — i ≺ j."""
+    from scipy.spatial import cKDTree
+    Y = np.ascontiguousarray(Y, float); n = len(Y); ell = (ELL if ell is None else ell) * rho ** -0.25; bits = np.zeros((n, (n + 7) // 8), np.uint8); tr = cKDTree(Y)
+    for a in range(0, n, chunk):
+        NB = tr.query_ball_point(Y[a:a + chunk], ell)
+        for j in range(a, min(n, a + chunk)):
+            nbr = np.asarray(NB[j - a]); nbr = nbr[nbr < j]
+            if len(nbr) == 0: continue
+            d = Y[j] - Y[nbr]; pr = nbr[(d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 0)]
+            if len(pr) == 0: continue
+            row = np.bitwise_or.reduce(bits[pr], axis=0); np.bitwise_or.at(row, pr >> 3, (1 << (pr & 7)).astype(np.uint8)); bits[j] = row
+    return bits
+
+def rel_bits(bits, n, rows, cols):
+    """C[rows][:, cols] (a ≺ b) из упакованного порядка."""
+    U = np.unpackbits(bits[cols], axis=1, count=n, bitorder='little').astype(bool); return U[:, rows].T
 
 class Cut:
     """срез по таблице r → A, A′, B′, B (любое f, h; Шварцшильд, звезда, Р — Т)."""
@@ -80,7 +110,10 @@ def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40):
     Xa = np.concatenate(outs) if outs else np.zeros((0, 4))
     return cut.surf(Xa[:, 0], Xa[:, 1:4])                 # объемлющие координаты (T, x, y, z, x′, y′, z′)
 
-def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
-    """события на срезе в ромбе полувысоты h около c (4 числа: t, x, y, z): объемлющие 7D координаты."""
+def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, order='chord', ell=None):
+    """события на срезе в ромбе полувысоты h около c (4 числа: t, x, y, z): объемлющие 7D координаты, по времени. order='chord' — порядок мира (хорда объемлющего);
+    order='chain' — с порядком «цепочки ближних по длине» (ChainOrdered, только для сверки, §526)."""
     rs = np.random.default_rng(seed); cut = Cut(tab, omega); Lm = lattice_iso(rs); sh = np.concatenate([rs.uniform(0, 400, 4), rs.uniform(-3, 3, 4)])
-    rc = np.linalg.norm(c[1:]); return points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
+    rc = np.linalg.norm(c[1:]); Y = points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
+    Y = Y[np.argsort(Y[:, 0], kind='stable')]
+    return ChainOrdered(Y, chain_order(Y, rho, ell)) if order == 'chain' else Y

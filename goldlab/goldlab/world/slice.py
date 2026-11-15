@@ -8,6 +8,12 @@ from scipy.optimize import brentq
 
 def rel_rows(X, rows, cols=None, chunk=800):
     """C[rows][:, cols] (a ≺ b) по кускам."""
+    if getattr(X, 'bits', None) is not None:                                   # мир с порядком из ближних пар (world.bent.ChainOrdered)
+        if not X.ok(): raise ValueError('порядок мира не совпадает с массивом (выборка или перестановка событий)')
+        from goldlab.world.bent import rel_bits
+        cols = np.arange(len(X)) if cols is None else np.asarray(cols); out = np.zeros((len(rows), len(cols)), bool)
+        for b in range(0, len(cols), 4000): out[:, b:b + 4000] = rel_bits(X.bits, len(X), np.asarray(rows), cols[b:b + 4000])
+        return out
     Y = X if cols is None else X[cols]; out = np.zeros((len(rows), len(Y)), bool)
     for a in range(0, len(rows), chunk):
         R = X[rows[a:a + chunk]]; dt = (Y[None, :, 0] - R[:, None, 0]).astype(np.float32)
@@ -54,7 +60,8 @@ def slice_build(rho, h, R, T, cache=None, X=None, full=False):
     if cache and os.path.exists(cache):
         z = np.load(cache, allow_pickle=True); return {k: z[k] for k in z.files}
     if X is None: X = _Wd().gold31(rho, 'diamond', H=2 * h).X                # мир ядра; X может прийти и готовым (изогнутый срез — bent_world), столбцы: t, затем все пространственные
-    X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X); g = rho ** -0.25
+    if getattr(X, 'bits', None) is None: X = X[np.argsort(X[:, 0], kind='stable')]                # мир с порядком (ChainOrdered) уже по времени
+    n = len(X); g = rho ** -0.25
     P, F = world_counts(X); dh = mm_dim_from(P, n); d = round(dh); ds = d - 1
     tb2 = (2 * h) ** 2 * ((P + 0.5) / n) ** (2 / d); tt2 = (2 * h) ** 2 * ((F + 0.5) / n) ** (2 / d); th = (tb2 - tt2) / (4 * h); rh = np.sqrt(np.maximum((th + h) ** 2 - tb2, 0))
     cand = np.nonzero((np.abs(th) < 1.5 * g) & (rh < R + 2))[0]; cand = cand[np.argsort(np.abs(th[cand]))]
