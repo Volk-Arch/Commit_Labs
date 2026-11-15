@@ -24,6 +24,10 @@ class SigmaOrder:
         s.fu = np.interp(s.ru, r, f).astype(np.float32); s.hu = np.interp(s.ru, r, h).astype(np.float32)
         nr = np.sqrt(np.maximum(s.hu, 1.0) / np.maximum(s.fu, 1e-12)); s.nenv = np.maximum.accumulate(nr[::-1])[::-1].astype(np.float32)
         s.gx, s.gw = np.polynomial.legendre.leggauss(k); s.gx = (0.5 * (s.gx + 1)).astype(np.float32); s.gw = (0.5 * s.gw).astype(np.float32); s.N = len(s.ru) - 1
+        s.o = np.zeros(4, np.float32)                                                  # где центр тела в координатах массива (сдвиг для счёта «относительно ромба»)
+    def moved(s, d):
+        """тот же порядок для массива, сдвинутого на −d (X[:, :4] −= d): центр тела теперь в −d."""
+        import copy; o = copy.copy(s); o.o = s.o - np.asarray(d, np.float32); return o
     def _ix(s, r): return np.minimum((r / s.dr).astype(np.int32), s.N)
     def _path(s, A, d, L, e, c):
         tot = np.zeros(len(A), np.float32)
@@ -41,7 +45,7 @@ class SigmaOrder:
         for c in s.BOW: best = np.minimum(best, s._path(A, d, L, e, c))
         return best
     def rel(s, A, B):
-        A = np.asarray(A)[:, :4].astype(np.float32); B = np.asarray(B)[:, :4].astype(np.float32); dt = B[None, :, 0] - A[:, None, 0]
+        A = np.asarray(A)[:, :4].astype(np.float32) - s.o; B = np.asarray(B)[:, :4].astype(np.float32) - s.o; dt = B[None, :, 0] - A[:, None, 0]
         dX = B[None, :, 1:] - A[:, None, 1:]; D = np.sqrt((dX * dX).sum(-1)); out = (dt > 0) & (dt > D)
         if s.flat: return out
         ii, jj = np.nonzero(out); a3 = A[ii, 1:]; d3 = dX[ii, jj]; DD = D[ii, jj]; tt = dt[ii, jj]

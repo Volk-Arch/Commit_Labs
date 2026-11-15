@@ -31,7 +31,7 @@ if __name__ == '__main__':
             k = kfit(c[:, 0], c[:, 1], M); kref = kfit(c[:, 0], np.sqrt(np.interp(c[:, 0], cut['r'], cut['f'])), M); ks.append(k); kr.append(kref)
             print('   мир %d (событий %d, часов %d): κ_Φ = %.3f (эталон тем же прибором %.3f)   %.0f с' % (sd, len(X), len(c), k, kref, time.time() - T0), flush=True)
         for sd in gseeds:
-            X = bent_world(M, r0, h, rho, sd, cut=cut); Xc = X.copy(); Xc[:, 1] -= r0
+            X = bent_world(M, r0, h, rho, sd, cut=cut); Xc = X.copy(); Xc[:, 1] -= r0; Xc.sigma = X.sigma.moved([0, r0, 0, 0]) if getattr(X, 'sigma', None) is not None else None
             B = dict(slice_build(rho, h, R, 3.0 * rho ** -0.25, None, X=Xc)); XA = np.array(B['XA']); XA[:, 1] += r0; B['XA'] = XA
             g, dg, *_ = pairs_fit(B, M, R); gs.append(g)
             print('   мир %d: γ-коэффициент %.3f ± %.3f   %.0f с' % (sd, g, dg, time.time() - T0), flush=True)
