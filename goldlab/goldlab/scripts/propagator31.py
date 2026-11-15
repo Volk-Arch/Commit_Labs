@@ -17,14 +17,14 @@ def run(rho, h, Tmax, ms, ks, nw, kind):
     acc = None; rs = np.random.default_rng(1); ds, rhos, ns = [], [], []; z = zgrid()
     for wi in range(nw):
         X = Wd.gold31(rho, 'diamond', H=2 * h, shift=None if wi == 0 else tuple(rs.uniform(-0.5, 0.5, 4))).X
-        X = X[np.argsort(X[:, 0], kind='stable')]; C = causal(X); d, _ = mm_dim(C); ds.append(d); rhos.append(len(X) / vol(d, 2 * h)); ns.append(len(X))
+        X = X[np.argsort(X[:, 0], kind='stable')]; C = causal(X); d, _ = mm_dim(C); ds.append(d); rhos.append(len(X) / vol(4, 2 * h)); ns.append(len(X))       # d̂ — только проверка; в счёт идёт d = 4 (§523)
         acc = collect(X, C, h, d, Tmax, ms, DIRS, ks, z, kind, acc); del C
     d = float(np.mean(ds)); rho_e = float(np.mean(rhos)); out = {}
     for m in ms:
         for name in DIRS:
             for k in ks:
                 D = acc['z'][(m, name, k)] / (rho_e * acc['nsrc'])
-                out[(m, name, k)] = fit_tail(z, D, k, m, Tmax) if kind == 'tail' else (fit_z(z, D, k, m, Tmax), fit_z(z, D, k, m, Tmax, al_fix=d / 2))
+                out[(m, name, k)] = fit_tail(z, D, k, m, Tmax) if kind == 'tail' else (fit_z(z, D, k, m, Tmax), fit_z(z, D, k, m, Tmax, al_fix=2.0))
     return out, d, ns, acc
 if __name__ == '__main__':
     T0 = time.time(); part = os.environ.get('PART', 'tail'); rho = float(os.environ.get('RHO', '2')); nw = int(os.environ.get('NW', '2'))

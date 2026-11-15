@@ -37,7 +37,7 @@ def collect(X, C, h, d, Tmax, ms, dirs, ks, z, kind='count', acc=None):
     """накопить Σ_пар w·cos(k·u·Δx)·e^{−zΔt} по источникам в глубине ромба; dirs — {имя: направление}."""
     from goldlab.world.propagator import pairs, tau_hat, weight
     acc = acc or {'nsrc': 0, 'npair': 0, 'z': {}}; n = len(X); r = np.linalg.norm(X[:, 1:], axis=1); src = np.nonzero(np.abs(X[:, 0]) + r < h - Tmax - 0.3)[0]
-    ii, jj, T = pairs(X, C, src, Tmax); tau = tau_hat(C, src, ii, jj, n, h, d) if (kind == 'tail' or any(m > 0 for m in ms)) else None
+    ii, jj, T = pairs(X, C, src, Tmax); tau = tau_hat(C, src, ii, jj, n, h, 4) if (kind == 'tail' or any(m > 0 for m in ms)) else None
     DX = X[jj, 1:] - X[src[ii], 1:]; EZ = np.exp(-np.outer(T, z)); acc['nsrc'] += len(src); acc['npair'] += len(T)
     for m in ms:
         from goldlab.world.propagator import weight as W

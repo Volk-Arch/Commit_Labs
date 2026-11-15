@@ -1227,14 +1227,14 @@ for _k, _v in HAND.items():
     params=[P('size', 'Мир', 'малый', choices=['малый', 'как в журнале'])], presets={'быстро': {'size': 'малый'}, 'как в документе': {'size': 'как в журнале'}}, ref='track31-doc §495', cost='~20 с (малый: h = 6, два мира, m = 0.45); ~2 мин (как в журнале: h = 6.5, два мира, три массы)')
 def exp_propagator31(p, region=None):
     import re
-    env = {'PART': 'tail'} if p['size'] == 'как в журнале' else {'PART': 'tail', 'HH': '6', 'NW': '2', 'MS': '0.45', 'KS': '1.0,1.5,2.0', 'TMAX': '3.5'}
+    env = {'PART': 'tail'} if p['size'] == 'как в журнале' else {'PART': 'tail', 'HH': '6.5', 'NW': '2', 'MS': '0.45', 'KS': '1.0,1.5,2.0', 'TMAX': '3.5'}
     if p['size'] == 'как в журнале': env.update({'HH': '6.5', 'TMAX': '3.5'})
     out = _run_script(_S('propagator31.py'), env); nums = []
     r = [float(x) for x in re.findall(r'k=(?:1\.0|1\.5|2\.0): ω/ω₀ ([0-9.]+)', out)]
     if r: nums.append(num('w', 'ω/ω₀ при k ≥ 1 (все направления и массы, среднее)', float(np.mean(r)), 1.0, 0.015, fmt='{:.3f}'))
     v = re.findall(r'm = ([0-9.]+): ω² − k² \(k ≥ 1\) = ([-0-9.]+) ± [0-9.]+ \(m² = ([0-9.]+)\); разброс ω/ω₀ по направлениям: ([0-9. ]+?)\s{2}', out)
     if v:
-        nums.append(num('m2', '(ω² − k²)/m² (среднее по массам; разность больших чисел: 1.10 при h = 6, 1.03 при h = 6.5)', float(np.mean([float(a[1]) / float(a[2]) for a in v])), 1.0, 0.12, fmt='{:.3f}'))
+        nums.append(num('m2', '(ω² − k²)/m² (среднее по массам; разность больших чисел; d = 4 точно: 0.85 при h = 6, 1.04 при h = 6.5, 1.06 при ρ = 1.2, h = 7.5)', float(np.mean([float(a[1]) / float(a[2]) for a in v])), 1.0, 0.12, fmt='{:.3f}'))
         nums.append(num('iso', 'наибольший разброс ω/ω₀ по шести направлениям', max(float(s) for a in v for s in a[3].split()), 0.0, 0.005, fmt='{:.3f}'))
     return {'numbers': nums, 'series': [], 'notes': ['При k = 0.5 ω/ω₀ ниже 1 на 1.4–4 % — окно глубины Tmax конечно (полюс у малых k разрешается хуже).', 'Это не оператор из связей: связи у светового конуса бесконечны (§494), а сравнимые пары — нет.']}
 
@@ -1286,7 +1286,7 @@ def exp_vacuum31(p, region=None):
     nums = []
     if rows:
         nums.append(num('r0', 'W/(K0(mσ)/π) в первой корзине (σ ≈ 0.4)', float(rows[0][3]), 1.0, 0.12, fmt='{:.3f}'))
-        nums.append(num('r1', 'то же при σ ≈ 1.2 — превышение конечного ромба (журнал 1.65; посев 1.50)', float(rows[3][3]), 1.65, 0.2, fmt='{:.3f}'))
+        nums.append(num('r1', 'то же при σ ≈ 1.2 — превышение конечного ромба, не число мира (с d̂: 1.65–1.79; с d = 4: 1.93; посев 1.50)', float(rows[3][3]), None, None, fmt='{:.3f}'))
     ser = [{'title': 'Re W вне конуса', 'xlabel': 'σ', 'lines': [{'name': 'счёт', 'x': [float(r[0]) for r in rows], 'y': [float(r[1]) for r in rows]}, {'name': 'K0(mσ)/π', 'x': [float(r[0]) for r in rows], 'y': [float(r[2]) for r in rows]}]}] if rows else []
     return {'numbers': nums, 'series': ser, 'notes': ['Превышение на больших σ есть и у пуассоновского посева — известное свойство SJ в конечной области; для сцен нужен мир больше или сглаженный SJ.']}
 

@@ -26,7 +26,7 @@ for kind in WORLDS:
     for h in HS:
         T0 = time.time(); X = world(kind, h); X = X[np.argsort(X[:, 0], kind='stable')]; n = len(X)
         print('%s, ρ = %g, полувысота %g: событий %d, память ≈ %.1f ГБ' % (kind, RHO, h, n, 4 * n * n * 8 / 1e9), flush=True)
-        C = causal(X); d, _ = mm_dim(C); tau = interval_tau(C, n, h, d)
+        C = causal(X); d, _ = mm_dim(C); tau = interval_tau(C, n, h, 4)          # d = 4 точно; d̂ — проверка (§523)
         r = np.linalg.norm(X[:, 1:], axis=1); cen = np.nonzero(np.abs(X[:, 0]) + r < CEN * h)[0]
         dx = X[cen][:, None, :] - X[cen][None, :, :]; s2 = (dx[..., 1:] ** 2).sum(-1) - dx[..., 0] ** 2; iu = np.triu_indices(len(cen), 1); s2 = s2[iu]; sp = s2 > 0.05; sig = np.sqrt(s2[sp])
         print('   d̂ = %.3f, центр %d событий, пар вне конуса %d, интервалы %.0f с' % (d, len(cen), sp.sum(), time.time() - T0), flush=True)

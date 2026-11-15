@@ -20,12 +20,14 @@ def A_d(d): return 2 ** (d - 1) * math.pi ** (d / 2 - 1) * gamma(d / 2)
 def pairs(X, C, src, Tmax):
     """сравнимые пары источник → будущее до Tmax: (номер источника в src, номер события, Δt)."""
     ii, jj = np.nonzero(C[src]); T = X[jj, 0] - X[src[ii], 0]; ok = T < Tmax; return ii[ok], jj[ok], T[ok]
-def tau_hat(C, src, ii, jj, n, h, d, a=0.5):
-    """интервал счётом: τ̂ = 2h·((N + a)/n)^{1/d}, N — событий строго между."""
+def tau_hat(C, src, ii, jj, n, h, d=4, a=0.5):
+    """интервал счётом: τ̂ = 2h·((N + a)/n)^{1/d}, N — событий строго между (n событий в ромбе высоты 2h). d = 4 — размерность ядра, она известна точно
+    (оценка по доле пар d̂ = 4.07–4.14 — только проверка; с d̂ вместо 4 ω² − k² меняется на ≤ 1 %, §523). a = ½ — названная поправка для пар с малым N:
+    у самого кристалла ⟨ρV⟩ − N = +0.26 при N = 0 и ≈ −0.55 при N ≥ 3; с a = 0 закон ω² − k² уходит ещё на 3 % (§523)."""
     Cf = C.astype(np.float32); N = (Cf[src] @ Cf)[ii, jj]; return 2 * h * ((N + a) / n) ** (1.0 / d)
 def weight(tau, m, kind='count'):
     """вес пары: 'count' — J0(mτ̂) (1 на пару при m = 0); 'tail' — −2mJ1(mτ̂)/τ̂ = 8π(G_m − G_0) в 3+1."""
-    if kind == 'tail': return -2 * m * j1(m * tau) / tau
+    if kind == 'tail': t = np.maximum(tau, 1e-12); return np.where(tau > 0, -2 * m * j1(m * t) / t, -m * m)
     return j0(m * tau) if m > 0 else np.ones(len(tau))
 
 # ---------- сумма по цепочкам (любая d) и поле на уголках (1+1) ----------
