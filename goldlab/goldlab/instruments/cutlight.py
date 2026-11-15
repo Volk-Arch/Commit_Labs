@@ -27,6 +27,12 @@ class GrowingMass:
         Br = float(s._Br(np.array([r]), M)[0]); g = np.zeros((4, 4))
         g[0, 0] = 1 - (At * At + A * A * s.w * s.w) - Bt * Bt; g[0, 1:] = g[1:, 0] = -(At * Ar + Bt * Br) * n; g[1:, 1:] = -(np.eye(3) + (Ar * Ar + Br * Br) * np.outer(n, n)); return g
 
+class GW:
+    """слабая гравитационная волна «+» вдоль z (вакуум Эйнштейна в первом порядке): ds² = dt² − (1 + h cos ω(t − z))dx² − (1 − h cos ω(t − z))dy² − dz². Метрикой, а не вложением:
+    сверка решателя на меняющемся срезе с известным ответом — время по плечу x: L + (h/2ω)[sin ω(t₀ + L) − sin ωt₀] + O(h²)."""
+    def __init__(s, h, w): s.h, s.w = h, w
+    def metric(s, x): c = s.h * math.cos(s.w * (x[0] - x[3])); return np.diag([1.0, -(1 + c), -(1 - c), -1.0])
+
 class GeoLight:
     def __init__(s, cut, e=1e-5): s.c = cut; s.e = e
     def gamma(s, x):

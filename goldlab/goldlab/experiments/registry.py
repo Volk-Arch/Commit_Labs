@@ -1836,12 +1836,13 @@ def exp_movfield31(p, region=None):
 
 @experiment(id='cutlight31', block='Лаборатория: мир из 50 строк', title='Путь в конусе по любому срезу: световая геодезическая самого среза — у неподвижного совпадает с точным временем до 10⁻⁸, у меняющегося (масса растёт) даёт своё',
     what='instruments.cutlight: метрика среза — функция места (без разложения на время и пространство), геодезическая и задача двух точек. (1) Неподвижный срез звезды (гладко) — против Optic; '
-         '(2) срез массы M(t) = 0.3(1 + εt) (недиагональная метрика) — свет мимо тела против неподвижного при M в начале, в середине и в конце пути.',
+         '(2) срез массы M(t) = 0.3(1 + εt) (недиагональная метрика) — свет мимо тела против неподвижного при M в начале, в середине и в конце пути; (3) слабая гравитационная волна поперёк плеча — '
+         'против формулы первого порядка (остаток растёт как h²).',
     params=[], presets={'как в документе': {}}, ref='track31-doc §531', cost='~20 мин')
 def exp_cutlight31(p, region=None):
     import math
     from goldlab.world import bent, law
-    from goldlab.instruments.cutlight import GeoLight, SmoothStatic, GrowingMass
+    from goldlab.instruments.cutlight import GeoLight, SmoothStatic, GrowingMass, GW
     tb = law.slice_shape(0.3, 3.0, 0.25, r_out=20); cs = SmoothStatic(tb, 0.25); rr = np.linspace(0, 20, 20001); f, h = cs.fh(rr); O = bent.Optic(dict(r=rr, f=f, h=h, Rs=3.0)); G = GeoLight(cs)
     rs = np.random.default_rng(0); dev = []
     for _ in range(3):
@@ -1850,7 +1851,11 @@ def exp_cutlight31(p, region=None):
         r2 = np.linspace(2.5, 25, 20001); f2 = 1 - 2 * M / r2; Os = bent.Optic(dict(r=r2, f=f2, h=1 / f2)); ra, rb = np.linalg.norm(a), np.linalg.norm(b); return Os.time(ra, rb, math.acos(a @ b / (ra * rb)))
     a, b = np.array([-7., 3, 0]), np.array([7., 3, 0]); gm = GrowingMass(0.3, 0.02, 0.4); T, _ = GeoLight(gm).time(np.r_[0.0, a], b)
     s0, sm, s1 = st(gm.M(0), a, b), st(gm.M(T / 2), a, b), st(gm.M(T), a, b)
+    gw = []
+    for hh in (1e-3, 1e-2):
+        Tg, _ = GeoLight(GW(hh, 0.3)).time(np.array([0.0, 0, 0, 0]), np.array([10.0, 0, 0])); gw.append(Tg - (10 + hh / 0.6 * (math.sin(3.0) - 0.0)))
     return {'numbers': [num('static', 'неподвижный срез: |геодезическая − Optic| (наибольшее из трёх пар)', float(max(dev)), 0.0, 1e-6, fmt='{:.1e}'),
+                        num('gw', 'гравитационная волна: отклонение от первого порядка при h = 10⁻² / при h = 10⁻³ (второй порядок → 100)', gw[1] / gw[0], 100.0, 15.0, fmt='{:.1f}'),
                         num('between', 'растущая масса: (время − по M в начале) / (по M в конце − по M в начале) — между ними', (T - s0) / (s1 - s0), 0.5, 0.1, fmt='{:.3f}'),
                         num('mid', 'растущая масса: время − неподвижное при M в середине пути', T - sm, None, None, fmt='{:+.4f}')],
             'series': [], 'notes': ['Время света %.6f; неподвижный срез при M в начале / середине / конце: %.6f / %.6f / %.6f.' % (T, s0, sm, s1),
