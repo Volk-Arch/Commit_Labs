@@ -129,10 +129,14 @@ svg text{fill:var(--ink2);font-size:11px}
         <span class="hint">цвет:</span><select id="s-col"><option value="r">красный</option><option value="g">зелёный</option><option value="b">синий</option></select></div>
       <div class="row"><span class="hint">скорость (доля c):</span> vx <input type="number" id="s-vx" step="0.05" value="0"> vy <input type="number" id="s-vy" step="0.05" value="0"> vz <input type="number" id="s-vz" step="0.05" value="0"></div>
       <div class="row hint" id="s-Erow" style="display:none">энергия света, МэВ <input type="number" id="s-E" step="0.5" value="5"></div>
+      <div class="row"><span class="hint">форма:</span><select id="s-shape"><option value="1">одна</option><option value="line">линия из 5</option><option value="sq">квадрат 3×3</option><option value="cube">куб 3×3×3</option><option value="ring">кольцо из 8 (с вращением)</option></select>
+        <span class="hint">шаг</span><input type="number" id="s-step" step="0.5" value="1"></div>
       <label class="sl">высота плоскости, куда кладём <span class="val" id="s-hv">0</span><input type="range" id="s-h" min="-6" max="6" step="0.5" value="0"></label>
       <p class="hint">Выбери частицу и щёлкни по сцене — она ляжет на клетку сетки (шаг 0.5). Массы фермионов — с кристалла, заряды — из битов.</p>
       <div class="list" id="s-list"></div>
-      <div class="row"><button class="b" id="s-clear">очистить</button><span class="hint" id="s-n"></span></div>
+      <div class="row"><button class="b" id="s-clear">очистить</button><button class="b" id="s-undo">↶ убрать последнее</button><span class="hint" id="s-n"></span></div>
+      <div class="row"><input id="s-name" placeholder="имя сборки" style="flex:1;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)"><button class="b" id="s-save">сохранить</button></div>
+      <div class="row"><select id="s-saved" style="flex:1"></select><button class="b" id="s-open">открыть</button></div>
     </div>
     <div class="card">
       <h3>Закон и условия</h3>
@@ -339,7 +343,17 @@ function drawSand(){
   VS.draw(); }
 VS.onclick = e => { if (SIM){ SIM = null; } const p = VS.onPlane(e, +$('#s-h').value); if (!p) return; const sn = v => Math.round(v * 2) / 2; const x = [sn(p[0]), sn(p[1]), +$('#s-h').value];
   const c = CAT[BRUSH]; const it = {sort:BRUSH, x, v:[+$('#s-vx').value, +$('#s-vy').value, +$('#s-vz').value], anti:$('#s-anti').checked}; if (c.colour && BRUSH !== 'g') it.colour = $('#s-col').value; if (c.mass === 0){ it.E = +$('#s-E').value; if (!it.v.some(v => v)) it.v = [1, 0, 0]; }
-  ITEMS.push(it); itemsList(); drawSand(); };
+  const sh = $('#s-shape').value, st = +$('#s-step').value || 1, add = [];
+  const off = sh === 'line' ? [-2,-1,0,1,2].map(k => [k*st, 0, 0]) : sh === 'sq' ? [-1,0,1].flatMap(a => [-1,0,1].map(b => [a*st, b*st, 0])) : sh === 'cube' ? [-1,0,1].flatMap(a => [-1,0,1].flatMap(b => [-1,0,1].map(c => [a*st, b*st, c*st]))) : sh === 'ring' ? [...Array(8).keys()].map(k => [2*st*Math.cos(k*Math.PI/4), 2*st*Math.sin(k*Math.PI/4), 0]) : [[0,0,0]];
+  off.forEach((o, k) => { const c2 = JSON.parse(JSON.stringify(it)); c2.x = x.map((a, i) => +(a + o[i]).toFixed(3));
+    if (sh === 'ring'){ const w = 0.12; c2.v = [it.v[0] - w*o[1], it.v[1] + w*o[0], it.v[2]]; } add.push(c2); });
+  ITEMS.push(...add); LAST.push(add.length); itemsList(); drawSand(); };
+let LAST = [];
+$('#s-undo').onclick = () => { const k = LAST.pop() || 1; ITEMS.splice(-k, k); SIM = null; itemsList(); drawSand(); };
+function savedList(){ let d = {}; try{ d = JSON.parse(localStorage.getItem('gl-builds') || '{}'); }catch(e){} $('#s-saved').innerHTML = Object.keys(d).map(k => `<option>${k}</option>`).join('') || '<option value="">нет сохранённых</option>'; return d; }
+$('#s-save').onclick = () => { const n = $('#s-name').value.trim() || ('сборка ' + new Date().toLocaleTimeString('ru')); const d = savedList(); d[n] = ITEMS; try{ localStorage.setItem('gl-builds', JSON.stringify(d)); }catch(e){} savedList(); };
+$('#s-open').onclick = () => { const d = savedList(); const n = $('#s-saved').value; if (d[n]){ ITEMS = JSON.parse(JSON.stringify(d[n])); SIM = null; itemsList(); drawSand(); } };
+savedList();
 $('#s-clear').onclick = () => { ITEMS = []; SIM = null; $('#s-ev').innerHTML = ''; itemsList(); drawSand(); };
 $('#s-load').onclick = async () => { ITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#s-preset').value)); SIM = null; const nm = $('#s-preset').value;
   if (nm.includes('пару')){ $('#s-T').value = 25; } if (nm.includes('нити') || nm.includes('кварк')) $('#s-s').value = 0.3; ['#s-s','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); itemsList(); drawSand(); };
