@@ -210,8 +210,17 @@ def project(cut, P, iters=6, check=True):
         S = cut.surf(t, X); D = cut.tangents(t, X); d = P - S; DE = D * ETA7; g = DE @ D.transpose(0, 2, 1)
         b = ~(np.abs(np.linalg.det(g)) > 1e-8) | ~np.isfinite(g).all((1, 2)); bad |= b; g[b] = np.diag([1.0, -1, -1, -1]); d[b] = 0; DE[b] = 0
         du = np.linalg.solve(g, DE @ d[..., None])[..., 0]; t += du[:, 0]; X += du[:, 1:]
-    d = P - cut.surf(t, X); n2 = -((d * d) @ ETA7); D = cut.tangents(t, X); res = np.abs(((D * ETA7) @ d[..., None])[..., 0]).max(1)
-    n2[bad | ~np.isfinite(n2) | (check & ~(res < 1e-3 * (1 + np.abs(P).max(1))))] = np.inf              # не сошлась проекция — не событие (иначе ложно в окне)
+    d = P - cut.surf(t, X); D = cut.tangents(t, X); res = np.abs(((D * ETA7) @ d[..., None])[..., 0]).max(1); tol = 1e-3 * (1 + np.abs(P).max(1))
+    slow = np.nonzero(~bad & ~(res < tol))[0]
+    if len(slow):                                                                    # не сошлись за iters шагов — дожать (до 60): молча выкинуть точку — потерять событие (§536)
+        tt, XX = t[slow].copy(), X[slow].copy(); Ps = P[slow]; bb = np.zeros(len(slow), bool)
+        for _ in range(60 - iters):
+            S = cut.surf(tt, XX); Dd = cut.tangents(tt, XX); dd = Ps - S; DE = Dd * ETA7; g = DE @ Dd.transpose(0, 2, 1)
+            b = ~(np.abs(np.linalg.det(g)) > 1e-8) | ~np.isfinite(g).all((1, 2)); bb |= b; g[b] = np.diag([1.0, -1, -1, -1]); dd[b] = 0; DE[b] = 0
+            du = np.linalg.solve(g, DE @ dd[..., None])[..., 0]; tt += du[:, 0]; XX += du[:, 1:]
+        t[slow], X[slow] = tt, XX; bad[slow] |= bb; d = P - cut.surf(t, X); D = cut.tangents(t, X); res = np.abs(((D * ETA7) @ d[..., None])[..., 0]).max(1)
+    n2 = -((d * d) @ ETA7)
+    n2[bad | ~np.isfinite(n2) | (check & ~(res < tol))] = np.inf              # не сошлась проекция — не событие (иначе ложно в окне)
     return t, X, n2
 
 def lattice_iso(rs):
@@ -263,7 +272,7 @@ def events_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75):
     rc = np.linalg.norm(c[1:]); Y = points(cut, np.asarray(c, float), h, Lm, sh, r_for_density(rho, 4), max(rc - h - 1, 0.0), rc + h + 1, disp=disp)
     return Y[np.argsort(Y[:, 0], kind='stable')]
 
-ORDER_VER = 'путь-по-срезу-1'                                                                        # меняется — старый кэш порядка не читается
+ORDER_VER = 'путь-по-срезу-2'                                                                        # 2: проекция дожимается до сходимости (§536)                                                                        # меняется — старый кэш порядка не читается
 
 def world_on_cut(tab, omega, c, h, rho, seed=0, disp=0.75, verbose=False, cache=True, diamond=False):
     """мир на срезе: события (events_on_cut) с порядком мира (Ordered, cut_order — путь по срезу). Порядок считается минуты — кэш на диске
