@@ -102,6 +102,7 @@ class H(BaseHTTPRequestHandler):
                 if w == 'cone': return self.send(PL.light_cone([float(v) for v in q['pt'].split(',')], float(q.get('H', 7)), float(q.get('rho', 2))))
                 if w == 'preset': return self.send(PL.preset(q['name']) if q['name'] in PL.PRESETS else PL.cluster(int(q.get('n', 60))))
                 if w == 'rscan': return self.send(PL.r_scan())
+                if w == 'atom': return self.send(PL.atom(float(q.get('alpha', 0.8)), float(q.get('m', 1.0)), q.get('how', 'σ̂'), 8, float(q.get('kappa', 0))))
             if u.path == '/api/lab': return self.send(lab_meta())
             if u.path == '/api/scenes':
                 fn = os.path.join(store.ROOT, '..', 'work', 'scenes.json')

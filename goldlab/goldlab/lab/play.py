@@ -301,3 +301,19 @@ R_DATA = [(2.0, 2.18, 0.07), (3.0, 2.21, 0.05), (5.0, 3.70, 0.15), (7.0, 3.60, 0
 def r_scan():
     """R по счёту вершины против опыта; поправка КХД (~1 + α_s/π, 4–10 %) в счёт не входит — она и есть разница."""
     return [dict(sqrt_s=e, R_model=r_ratio(e * MEV), R_data=Rd, dR=dR) for e, Rd, dR in R_DATA]
+
+
+# ---------- атом на срезе 3+1 из порядка (квантово) ----------
+_L31 = {}
+def atom(alpha=0.8, m=1.0, how='σ̂', nlev=8, kappa=0.0):
+    """частица массы m в поле ядра на срезе мира31 (моды — оператор «общее будущее», поле — счёт по цепочке ядра или его установившаяся часть 1/σ̂ из порядка;
+    тяготение ядра — темп). Возвращает события среза (места), уровни E − m, ⟨r⟩ и плотности |ψ|² уровней на событиях."""
+    from goldlab.world.lab import Lab31
+    if 'L' not in _L31: _L31['L'] = Lab31()
+    L = _L31['L']; U = L.field(alpha, how=how) if alpha else None; rate = None
+    if kappa: rate = 1 + L.field(kappa, how='σ̂') * 1.0
+    e, r, EV = L.levels(m, U, rate=rate, nlev=nlev); xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
+    D = (EV ** 2); D = D / D.max(0)
+    return dict(pts=np.round(xa, 3).tolist(), E=np.round(e, 5).tolist(), r=np.round(r, 3).tolist(), dens=np.round(D.T, 3).tolist(), n=int(len(xa)), R=float(L.R),
+                notes=['Срез мира31: %d событий, моды — оператор «общее будущее» Q (только порядок), полоса K ≤ K_res (%d мод).' % (len(xa), L.Vb.shape[1]),
+                       'Поле ядра — счёт событий его мировой линии (самая длинная цепочка мира) или установившаяся часть −α(1 − e^{−Λσ̂})/σ̂ на расстоянии из порядка.'])

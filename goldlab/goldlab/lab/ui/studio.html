@@ -87,6 +87,7 @@ svg text{fill:var(--ink2);font-size:11px}
   <button data-t="world" class="on">Мир 3D</button>
   <button data-t="sand">Песочница</button>
   <button data-t="coll">Коллайдер</button>
+  <button data-t="atom">Атом на срезе</button>
   <button data-t="exp">Опыты</button>
   <button data-t="classic">Конструктор и сцены</button>
   <button data-t="nums">Числа мира</button>
@@ -101,6 +102,7 @@ svg text{fill:var(--ink2);font-size:11px}
       <label class="sl">полувысота ромба H <span class="val" id="w-Hv">7</span><input type="range" id="w-H" min="3" max="12" step="0.5" value="7"></label>
       <label class="sl">густота событий ρ <span class="val" id="w-rv">2</span><input type="range" id="w-r" min="0.5" max="6" step="0.25" value="2"></label>
       <div class="row"><label><input type="checkbox" id="w-chain" checked> самая длинная цепочка (свободное падение)</label></div>
+      <div class="row"><label><input type="checkbox" id="w-lupa"> лупа ×τ: глубокие события — весь мир, увеличенный в τ (§590)</label></div>
       <div class="row"><button class="b go" id="w-go">построить</button><span class="hint" id="w-info"></span></div>
     </div>
     <div class="card">
@@ -168,6 +170,22 @@ svg text{fill:var(--ink2);font-size:11px}
   </div>
   <div class="stage"><canvas id="cc"></canvas><div class="ov" id="c-ov"></div><div class="ov2" id="c-ov2"></div>
     <div class="bar"><span class="hint">событие</span><span id="c-evs"></span><button class="b" id="c-play">▶</button><input type="range" id="c-f" min="0" max="0" value="0"></div></div>
+</section>
+
+<!-- АТОМ -->
+<section class="tab" id="t-atom">
+  <div class="side">
+    <div class="card">
+      <h3>Атом на срезе 3+1 из порядка</h3>
+      <p class="hint">Квантово: частица — амплитуда на событиях среза, моды — оператор «общее будущее» (только порядок). Ядро — вставленная частица, его мировая линия — самая длинная цепочка мира; поле — счёт её событий.</p>
+      <label class="sl">связь α (заряд ядра × α) <span class="val" id="a-av">0.8</span><input type="range" id="a-a" min="0" max="1.6" step="0.05" value="0.8"></label>
+      <label class="sl">масса частицы m (в зерне счёта) <span class="val" id="a-mv">1</span><input type="range" id="a-m" min="0.3" max="3" step="0.1" value="1"></label>
+      <div class="row">поле <select id="a-how"><option value="σ̂">1/σ̂ на расстоянии из порядка</option><option value="счёт">счёт по цепочке ядра</option></select></div>
+      <div class="row"><button class="b go" id="a-go">посчитать уровни</button><span class="hint" id="a-info"></span></div>
+    </div>
+    <div class="card"><h3>Уровни</h3><div id="a-lev" class="hint">—</div></div>
+  </div>
+  <div class="stage"><canvas id="ca"></canvas><div class="ov" id="a-ov"></div><div class="ov2" id="a-ov2"></div></div>
 </section>
 
 <section class="tab full" id="t-exp"><iframe data-src="/pult" title="Опыты"></iframe></section>
@@ -276,6 +294,9 @@ function drawWorld(cone){
     const ring = (z) => { const r = H - Math.abs(z); const o = []; for (let k = 0; k <= 64; k++) o.push([r*Math.cos(k/64*6.283), r*Math.sin(k/64*6.283), z]); return o; };
     VW.lines.push({pts:ring(0), c:css('--ink3'), w:1, a:.5}); VW.lines.push({pts:[[H,0,0],[0,0,H],[-H,0,0],[0,0,-H],[H,0,0]], c:css('--ink3'), w:1, a:.4});
     if ($('#w-chain').checked && WD.chain && WD.chain.length) VW.lines.push({pts:WD.chain.map(wpos), c:css('--gold'), w:3}); }
+  if ($('#w-lupa').checked && WD.mode === '2+1'){ const T = 1.6180339887; const sc = WD.pts.filter(p => Math.abs(p[0]) + Math.hypot(p[1], p[2]) < WD.H / T).map(p => wpos(p.map(v => v * T)));
+    const dp = P.filter((_, i) => WD.shadow[i] <= 1 / T + 1e-9); VW.points = [{pts:P, c:css('--ink3'), s:1.5, a:.35}, {pts:dp, c:css('--gold'), s:5, a:.9}, {pts:sc, c:css('--accent'), s:2, a:1}];
+    $('#w-ov2').textContent = `глубоких событий ${dp.length}; весь мир ×τ — ${sc.length} точек: синие точки ложатся в золотые`; }
   if (cone){ VW.points.push({pts:cone.future.map(wpos), c:'#e8862c', s:3.5, a:1}, {pts:cone.past.map(wpos), c:'#2c7be8', s:3.5, a:1}); VW.balls.push({p:wpos(cone.pt), c:css('--gold'), r:0.25, sel:true}); }
   VW.tg = [0,0,0]; VW.draw();
   $('#w-info').textContent = `событий ${WD.n.toLocaleString('ru')}` + (WD.shown < WD.n ? ` (показано ${WD.shown.toLocaleString('ru')})` : '');
@@ -285,7 +306,7 @@ function drawWorld(cone){
 VW.onclick = async e => { if (!WD || WD.mode !== '2+1') return; const P = WD.pts.map(wpos); const i = VW.nearest(e, P); if (i == null) return;
   const pt = WD.pts[i]; const c = await api(`/api/play/cone?pt=${pt.join(',')}&H=${$('#w-H').value}&rho=${$('#w-r').value}`); c.pt = pt; drawWorld(c);
   $('#w-ov2').textContent = `событие t = ${pt[0].toFixed(2)}: в будущем ${c.future.length}, в прошлом ${c.past.length}`; };
-$('#w-go').onclick = buildWorld; $('#w-mode').onchange = buildWorld; $('#w-chain').onchange = () => WD && drawWorld();
+$('#w-go').onclick = buildWorld; $('#w-mode').onchange = buildWorld; $('#w-chain').onchange = () => WD && drawWorld(); $('#w-lupa').onchange = () => WD && drawWorld();
 
 /* ---------- ПЕСОЧНИЦА ---------- */
 const VS = new View($('#cs')); VS.dist = 24; VS.pitch = 0.7; VS.grid = {n:12, s:1, h:0};
@@ -373,6 +394,20 @@ async function rscan(){ const R = await api('/api/play/rscan'); const W = 290, H
   for (const r of R) s += `<line x1="${xs(r.sqrt_s)}" x2="${xs(r.sqrt_s)}" y1="${ys(r.R_data - r.dR)}" y2="${ys(r.R_data + r.dR)}" stroke="${css('--accent')}" stroke-width="2"/><circle cx="${xs(r.sqrt_s)}" cy="${ys(r.R_data)}" r="3" fill="${css('--accent')}"/>`;
   s += `<text x="${W-150}" y="16" fill="${css('--gold')}">— счёт: 3·ΣQ²</text><text x="${W-150}" y="30" fill="${css('--accent')}">● опыт</text></svg>`;
   $('#c-r').innerHTML = s + '<p class="hint">√s в ГэВ. Ступени 2 → 10/3 → 11/3 — открываются c и b. Опыт выше на 4–7 %: это поправка от испускания глюонов (≈ α_s/π), в счёт вершины она не входит.</p>'; }
+
+/* ---------- АТОМ ---------- */
+const VA = new View($('#ca')); VA.dist = 22; VA.pitch = 0.5; let AT = null, ALEV = 0;
+slv('#a-a', '#a-av'); slv('#a-m', '#a-mv');
+function drawAtom(){ if (!AT) return; const d = AT.dens[ALEV]; const lay = [[], [], [], []];
+  AT.pts.forEach((p, i) => { const v = d[i]; if (v > 0.6) lay[3].push(p); else if (v > 0.3) lay[2].push(p); else if (v > 0.1) lay[1].push(p); else lay[0].push(p); });
+  VA.points = [{pts:lay[0], c:css('--ink3'), s:1.4, a:.25}, {pts:lay[1], c:css('--pt-edge'), s:3, a:.7}, {pts:lay[2], c:css('--accent'), s:4, a:.85}, {pts:lay[3], c:css('--gold'), s:5.5, a:1}];
+  VA.balls = [{p:[0,0,0], c:'#c4572a', r:0.35, label:'ядро'}]; VA.draw();
+  $('#a-ov').textContent = `уровень ${ALEV + 1}: E − m = ${AT.E[ALEV].toFixed(4)}, ⟨r⟩ = ${AT.r[ALEV].toFixed(2)} — точки среза окрашены по |ψ|²`; $('#a-ov2').textContent = `событий среза ${AT.n}`; }
+$('#a-go').onclick = async () => { $('#a-go').classList.add('busy'); $('#a-info').textContent = 'считаю…';
+  try{ AT = await api(`/api/play/atom?alpha=${$('#a-a').value}&m=${$('#a-m').value}&how=${encodeURIComponent($('#a-how').value)}`); }catch(e){ $('#a-info').textContent = e.message; $('#a-go').classList.remove('busy'); return; }
+  $('#a-go').classList.remove('busy'); $('#a-info').textContent = ''; ALEV = 0;
+  $('#a-lev').innerHTML = '<table class="t"><tr><th></th><th>E − m</th><th>⟨r⟩</th></tr>' + AT.E.map((e, i) => `<tr style="cursor:pointer" data-l="${i}"><td>${i + 1}</td><td>${e.toFixed(4)}</td><td>${AT.r[i].toFixed(2)}</td></tr>`).join('') + '</table>' + AT.notes.map(n => `<p class="hint">${n}</p>`).join('');
+  document.querySelectorAll('#a-lev tr[data-l]').forEach(tr => tr.onclick = () => { ALEV = +tr.dataset.l; drawAtom(); }); drawAtom(); };
 
 /* ---------- ЧИСЛА ---------- */
 function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><th>значение</th><th>где</th><th>статус</th></tr>' + N.numbers.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="hint">${r[2]}</td><td>${r[3]}</td></tr>`).join('') + '</table>';
