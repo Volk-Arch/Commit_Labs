@@ -30,9 +30,21 @@ def _cat():
     for s, m, Q, kind, src in [('γ', 0.0, 0, 'бозон', 'поворот кадра тени'), ('g', 0.0, 0, 'бозон', 'поворот кадра тени (цвет)'),
                                ('W', 80377.0, 1, 'бозон', 'опыт'), ('Z', 91188.0, 0, 'бозон', 'опыт'), ('H', 125200.0, 0, 'бозон', 'опыт (модель: 127.1 ± 0.9 ГэВ, §579)'),
                                ('p', 938.272, 1, 'составная', 'опыт (uud)'), ('n', 939.565, 0, 'составная', 'опыт (udd)'), ('π', 139.570, 1, 'составная', 'опыт (ud̄)'),
-                               ('π0', 134.977, 0, 'составная', 'опыт (uū − dd̄)'), ('He', 3727.38, 2, 'составная', 'опыт (ядро гелия)')]:
-        out[s] = dict(name=s, kind=kind, Q=float(Q), colour=(s == 'g'), mass=m, src=src, gen=0, bits='—', spin=1.0 if kind == 'бозон' else 0.5)
+                               ('π0', 134.977, 0, 'составная', 'опыт (uū − dd̄)'), ('K', 493.677, 1, 'составная', 'опыт (us̄)'), ('K0', 497.611, 0, 'составная', 'опыт (ds̄)'),
+                               ('Λ', 1115.683, 0, 'составная', 'опыт (uds)'), ('Ω', 1672.45, -1, 'составная', 'опыт (sss)'), ('J/ψ', 3096.9, 0, 'составная', 'опыт (cc̄)'),
+                               ('Υ', 9460.3, 0, 'составная', 'опыт (bb̄)'), ('D', 1869.66, 1, 'составная', 'опыт (cd̄)'), ('B', 5279.34, 1, 'составная', 'опыт (ub̄)'),
+                               ('d', 1875.613, 1, 'ядро', 'опыт (дейтрон: p + n)'), ('He', 3727.38, 2, 'ядро', 'опыт (ядро гелия)'), ('Li', 6533.83, 3, 'ядро', 'опыт (ядро лития-7)'),
+                               ('C', 11174.86, 6, 'ядро', 'опыт (ядро углерода-12)'), ('O', 14895.08, 8, 'ядро', 'опыт (ядро кислорода-16)'), ('Fe', 52089.8, 26, 'ядро', 'опыт (ядро железа-56)')]:
+        out[s] = dict(name=s, kind=kind, Q=float(Q), colour=(s == 'g'), mass=m, src=src, gen=0, bits='—', spin=1.0 if kind == 'бозон' else 0.5, life=LIFE.get(s))
+    for s in SORTS: out[s]['life'] = LIFE.get(s)
     return out
+
+# распады: продукты (двух- и трёхчастичные, биты и заряд сохраняются) и время жизни, с (опыт; μ, τ — поворот поколения через W). В песочнице время сжато: t_лаб = life_μ·(τ/τ_μ)^{1/4}
+LIFE = {'μ': 2.197e-6, 'τ': 2.903e-13, 'π': 2.603e-8, 'π0': 8.52e-17, 'K': 1.238e-8, 'K0': 5.1e-8, 'Λ': 2.632e-10, 'Ω': 8.21e-11, 'D': 1.04e-12, 'B': 1.64e-12,
+        'W': 3.2e-25, 'Z': 2.6e-25, 'H': 1.6e-22, 'J/ψ': 7.1e-21, 'Υ': 1.2e-20, 'n': 878.4}
+DECAY = {'μ': [('e', 0), ('ν2', 0), ('ν1', 1)], 'τ': [('μ', 0), ('ν3', 0), ('ν2', 1)], 'π': [('μ', 1), ('ν2', 0)], 'π0': [('γ', 0), ('γ', 0)], 'K': [('μ', 1), ('ν2', 0)],
+         'K0': [('π', 0), ('π', 1)], 'Λ': [('p', 0), ('π', 1)], 'Ω': [('Λ', 0), ('K', 1)], 'D': [('K', 1), ('π', 0), ('π', 0)], 'B': [('J/ψ', 0), ('K', 0)],
+         'W': [('e', 1), ('ν1', 0)], 'Z': [('μ', 0), ('μ', 1)], 'H': [('b', 0), ('b', 1)], 'J/ψ': [('μ', 0), ('μ', 1)], 'Υ': [('μ', 0), ('μ', 1)], 'n': [('p', 0), ('e', 0), ('ν1', 1)]}
 CAT = _cat()
 
 def catalog():
@@ -182,16 +194,18 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
                         emit('e', g_.x, pe * (0.9 * u + 0.44 * perp)); emit('e', g_.x, pe * (0.9 * u - 0.44 * perp), anti=True)
                         events.append(dict(t=round(t, 3), x=np.round(g_.x, 3).tolist(), kind='рождение пары', text=f'γ ({Eg:.2f} МэВ) у {c.label()} → e⁻ e⁺ (вершина, без моря)'))
                         break
-            # распады (поворот поколения)
+            # распады (поворот поколения через W; адроны — переворот кварка той же вершиной)
             if decays:
-                for b in [b for b in B if b.alive and b.sort in ('μ', 'τ')]:
-                    tau_l = t_mu * (CAT['μ']['mass'] / b.m) ** 5; g = b.energy() / b.m
+                for b in [b for b in B if b.alive and b.sort in DECAY]:
+                    tau_l = t_mu * (LIFE[b.sort] / LIFE['μ']) ** 0.25; g = b.energy() / max(b.m, 1e-9)
                     if rng.random() < dt / (tau_l * g):
-                        b.alive = False; b.died = t; d = 'e' if b.sort == 'μ' else ('μ' if rng.random() < 0.5 else 'e')
-                        u = rng.normal(size=3); u /= np.linalg.norm(u); pe = b.m / 3
-                        emit(d, b.x, b.p * CAT[d]['mass'] / b.m + pe * u, anti=b.anti); emit('ν2' if b.sort == 'μ' else 'ν3', b.x, b.p * 0.3 - pe * u * 0.5)
-                        emit('ν1', b.x, b.p * 0.2 - pe * u * 0.5, anti=True)
-                        events.append(dict(t=round(t, 3), x=np.round(b.x, 3).tolist(), kind='распад', text=f'{b.label()} → {d} ν ν̄ (поворот поколения через W)'))
+                        prods = DECAY[b.sort]; ms = [CAT[q]['mass'] for q, _ in prods]; Q = b.m - sum(ms)
+                        if Q <= 0: continue
+                        b.alive = False; b.died = t; n_ = len(prods); dirs = rng.normal(size=(n_, 3)); dirs -= dirs.mean(0); dirs /= np.linalg.norm(dirs, axis=1)[:, None] + 1e-12
+                        Ek = Q / n_; bet = b.p / b.energy()
+                        for (q, flip), mq, u in zip(prods, ms, dirs):
+                            pm = math.sqrt(max((Ek + mq) ** 2 - mq * mq, 0)); emit(q, b.x, _boost(u * pm, Ek + mq, bet), anti=(b.anti != bool(flip)) if q not in ('γ', 'π0') else False)
+                        events.append(dict(t=round(t, 3), x=np.round(b.x, 3).tolist(), kind='распад', text=f'{b.label()} → ' + ' '.join(('анти-' if (b.anti != bool(f)) and q not in ('γ',) else '') + q for q, f in prods)))
             for b in B:
                 if b.alive and np.abs(b.x).max() > box * 1.6: b.alive = False; b.died = t
         if on_crystal:

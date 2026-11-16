@@ -132,7 +132,7 @@ svg text{fill:var(--ink2);font-size:11px}
       <div class="row"><span class="hint">форма:</span><select id="s-shape"><option value="1">одна</option><option value="line">линия из 5</option><option value="sq">квадрат 3×3</option><option value="cube">куб 3×3×3</option><option value="ring">кольцо из 8 (с вращением)</option></select>
         <span class="hint">шаг</span><input type="number" id="s-step" step="0.5" value="1"></div>
       <label class="sl">высота плоскости, куда кладём <span class="val" id="s-hv">0</span><input type="range" id="s-h" min="-6" max="6" step="0.5" value="0"></label>
-      <p class="hint">Выбери частицу и щёлкни по сцене — она ляжет на клетку сетки (шаг 0.5). Массы фермионов — с кристалла, заряды — из битов.</p>
+      <p class="hint">Выбери частицу и щёлкни по сцене — она ляжет на клетку сетки (шаг 0.5). Массы фермионов — с кристалла, заряды — из битов; адроны и ядра — массы опыта. Нестабильные распадаются (время сжато: ∝ τ^¼).</p>
       <div class="list" id="s-list"></div>
       <div class="row"><button class="b" id="s-clear">очистить</button><button class="b" id="s-undo">↶ убрать последнее</button><span class="hint" id="s-n"></span></div>
       <div class="row"><input id="s-name" placeholder="имя сборки" style="flex:1;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)"><button class="b" id="s-save">сохранить</button></div>
@@ -273,7 +273,7 @@ function pcolor(sort, colour, cat){
   if (colour && QCOL[colour]) return QCOL[colour];
   const c = CAT[sort] || {}; if (sort === 'γ') return '#e8c02c'; if (sort === 'g') return '#c06cd6';
   if (c.kind === 'лептон') return sort.startsWith('ν') ? '#9aa0a6' : ({e:'#3a7bd5', 'μ':'#6a4fd0', 'τ':'#9b3fb8'})[sort] || '#3a7bd5';
-  if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
+  if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'ядро') return ({d:'#c48a5a', He:'#b07d1a', Li:'#a0662c', C:'#6b5b45', O:'#c0503a', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
 function pradius(sort){ const m = (CAT[sort] || {}).mass || 0; if (m === 0) return 0.13; return 0.16 + 0.07 * Math.log10(1 + m); }
 let CAT = {}, CATL = [];
 
@@ -319,11 +319,11 @@ slv('#s-a', '#s-av'); slv('#s-s', '#s-sv'); slv('#s-k', '#s-kv'); slv('#s-b', '#
 slv('#s-h', '#s-hv'); $('#s-h').addEventListener('input', () => { VS.grid.h = +$('#s-h').value; drawSand(); });
 function fmtm(m){ if (m === 0) return '0'; if (m < 1e-6) return (m*1e9).toPrecision(2) + ' мэВ'; if (m < 1e-3) return (m*1e6).toPrecision(2) + ' эВ'; if (m < 1) return (m*1e3).toPrecision(3) + ' кэВ'; if (m < 1000) return m.toPrecision(3) + ' МэВ'; return (m/1000).toPrecision(3) + ' ГэВ'; }
 function palette(){
-  const groups = [['лептон', 'лептоны'], ['кварк', 'кварки'], ['бозон', 'бозоны'], ['составная', 'составные']]; const el = $('#s-pal'); el.innerHTML = '';
+  const groups = [['лептон', 'лептоны'], ['кварк', 'кварки'], ['бозон', 'бозоны'], ['составная', 'адроны (составные)'], ['ядро', 'ядра']]; const el = $('#s-pal'); el.innerHTML = '';
   for (const [k, title] of groups){ const h = document.createElement('div'); h.className = 'grp'; h.textContent = title; el.appendChild(h); const g = document.createElement('div'); g.className = 'pal'; el.appendChild(g);
     for (const c of CATL.filter(c => c.kind === k)){ const b = document.createElement('button'); b.className = c.name === BRUSH ? 'on' : '';
       b.innerHTML = `<span class="nm"><i class="dot" style="background:${pcolor(c.name, c.colour && c.name !== 'g' ? $('#s-col').value : null)}"></i>${c.name}</span><span class="mm">${c.Q > 0 ? '+' : ''}${+c.Q.toFixed(2)} · ${fmtm(c.mass)}</span>`;
-      b.title = `${c.name}: заряд ${c.Q}, масса ${fmtm(c.mass)} — ${c.src}${c.bits !== '—' ? ', биты ' + c.bits : ''}`;
+      b.title = `${c.name}: заряд ${c.Q}, масса ${fmtm(c.mass)} — ${c.src}${c.bits !== '—' ? ', биты ' + c.bits : ''}${c.life ? ', живёт ' + c.life.toExponential(1) + ' с' : ''}`;
       b.onclick = () => { BRUSH = c.name; palette(); $('#s-Erow').style.display = c.mass === 0 ? '' : 'none'; }; g.appendChild(b); } } }
 $('#s-col').onchange = palette;
 function itemsList(){ const el = $('#s-list'); el.innerHTML = ''; ITEMS.forEach((it, i) => { const d = document.createElement('div');

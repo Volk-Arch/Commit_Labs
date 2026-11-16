@@ -28,13 +28,13 @@ def build11(L=W11['L'], rho=W11['rho']):
     r = rho * 5 ** 0.5 / 2; x, s = core.numbers(0.0, L - 1e-9, -r, r); o = np.argsort(x); x, s = x[o], s[o]
     out = dict(x=x, s=s, r=np.array(r), depth=depth(s * s, r), L=np.array(L), rho=np.array(rho)); np.savez(_path('мир11'), **out); return out
 
-def build31(rho=W31['rho'], h=W31['h'], R=W31['R'], T=W31['T']):
+def build31(rho=W31['rho'], h=W31['h'], R=W31['R'], T=W31['T'], name='мир31'):
     from goldlab.world.slice import slice_build
     T0 = time.time(); r = core.r_for_density(rho, 4); X, S = core.crystal([(-h, h)] * 4, r, shadow=True)
     keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= h; X, S = X[keep], S[keep]; o = np.argsort(X[:, 0], kind='stable'); X, S = X[o], S[o]
     B = slice_build(rho, h, R, T, X=X, full=True)
     out = {k: np.asarray(v) for k, v in B.items()}; out.update(S=S, depth=depth((S * S).sum(1), r), r=np.array(r), rho=np.array(rho), h=np.array(h), R=np.array(R), T=np.array(T))
-    np.savez(_path('мир31'), **out); print('мир31: %d событий, срез %d, %.0f с' % (len(X), int(B['nA']), time.time() - T0), flush=True); return out
+    np.savez(_path(name), **out); print('%s: %d событий, срез %d, %.0f с' % (name, len(X), int(B['nA']), time.time() - T0), flush=True); return out
 
 def bent_name(M, Rs, omega=0.25, seed=0): return 'мир31_масса%g_R%g_w%g_s%d_ромб_счёт' % (M, Rs, omega, seed)          # _ромб: ромб порядка мира (§536); _счёт: форма среза из счёта тела (§541)
 
@@ -61,6 +61,8 @@ def load(name):
     if not os.path.exists(p):
         if name.startswith('мир31_масса'):
             import re; M, Rs, w, s = re.match(r'мир31_масса([0-9.e-]+)_R([0-9.]+)_w([0-9.]+)_s(\d+)_ромб_счёт', name).groups(); build_bent31(float(M), float(Rs), float(w), int(s))
+        elif name.startswith('мир31_h'):                                                   # больший кусок того же мира: мир31_h16_R13 (§592)
+            import re; h, R = re.match(r'мир31_h([0-9.]+)_R([0-9.]+)', name).groups(); build31(h=float(h), R=float(R), name=name)
         else: {'мир11': build11, 'мир31': build31}[name]()
     z = np.load(p, allow_pickle=True); d = {k: z[k] for k in z.files}; _MEM[name] = d; return d
 
