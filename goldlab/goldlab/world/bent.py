@@ -239,16 +239,21 @@ def points(cut, c, h, Lm, sh, rw, rlo, rhi, disp=0.75, chunk=40, coords='ambient
     for k0 in range(0, len(ok_t), chunk):
         it0 = ok_t[k0:k0 + chunk]; W = tq[it0] ** 2; cols = [it0]
         for dq, n in ((dx, len(x)), (dy, len(y)), (dz, len(z))):
-            n0 = len(W); ii = np.repeat(np.arange(n0), n); jj = np.tile(np.arange(n), n0); Wn = W[ii] + dq[jj]; kk = Wn <= r2
-            cols = [c_[ii[kk]] for c_ in cols] + [jj[kk]]; W = Wn[kk]
+            n0 = len(W); B = max(1, 4_000_000 // max(n, 1)); II, JJ, WW = [], [], []               # кусками строк: память ~4·10⁶ пар, не n0·n (большие ромбы)
+            for b0 in range(0, n0, B):
+                ii = np.repeat(np.arange(b0, min(n0, b0 + B)), n); jj = np.tile(np.arange(n), len(ii) // n); Wn = W[ii] + dq[jj]; kk = Wn <= r2
+                II.append(ii[kk]); JJ.append(jj[kk]); WW.append(Wn[kk])
+            ii, jj = np.concatenate(II), np.concatenate(JJ); cols = [c_[ii] for c_ in cols] + [jj]; W = np.concatenate(WW)
         it, ix, iy, iz = cols
         if len(it) == 0: continue
-        Yp = np.stack([t[it], x[ix], y[iy], z[iz]], 1); Ys = np.stack([tq[it], xq[ix], yq[iy], zq[iz]], 1); Xp = (Yp - sh[:4]) @ Lm.T + ca
-        Q = Xp if cut.flatguess else np.concatenate([a_[:, None] if a_.ndim == 1 else a_ for a_ in cut.guess(np.concatenate([Xp, Ys[:, 1:]], 1))], 1); m = pref(Q, disp)   # грубо: в ромбе ли (места на срезе)
-        if not m.any(): continue
-        Xp, Ys = Xp[m], Ys[m]; P = np.concatenate([Xp, Ys[:, 1:]], 1); t2, X2, n2 = project(cut, P, iters=2, check=False)
-        m = (n2 + Ys[:, 0] ** 2 <= 1.05 * rw * rw) & pref(np.concatenate([t2[:, None], X2], 1), 0.05); P, Ys = P[m], Ys[m]
-        tt, XX, n2 = project(cut, P); acc = n2 + Ys[:, 0] ** 2 <= rw * rw; o = np.concatenate([tt[acc, None], XX[acc]], 1); outs.append(o[pref(o, 0.0)])
+        for q0 in range(0, len(it), 100_000):                                   # кусками кандидатов: проекция держит N×4×7 матриц
+            it_, ix_, iy_, iz_ = it[q0:q0 + 100_000], ix[q0:q0 + 100_000], iy[q0:q0 + 100_000], iz[q0:q0 + 100_000]
+            Yp = np.stack([t[it_], x[ix_], y[iy_], z[iz_]], 1); Ys = np.stack([tq[it_], xq[ix_], yq[iy_], zq[iz_]], 1); Xp = (Yp - sh[:4]) @ Lm.T + ca
+            Q = Xp if cut.flatguess else np.concatenate([a_[:, None] if a_.ndim == 1 else a_ for a_ in cut.guess(np.concatenate([Xp, Ys[:, 1:]], 1))], 1); m = pref(Q, disp)   # грубо: в ромбе ли (места на срезе)
+            if not m.any(): continue
+            Xp, Ys = Xp[m], Ys[m]; P = np.concatenate([Xp, Ys[:, 1:]], 1); t2, X2, n2 = project(cut, P, iters=2, check=False)
+            m = (n2 + Ys[:, 0] ** 2 <= 1.05 * rw * rw) & pref(np.concatenate([t2[:, None], X2], 1), 0.05); P, Ys = P[m], Ys[m]
+            tt, XX, n2 = project(cut, P); acc = n2 + Ys[:, 0] ** 2 <= rw * rw; o = np.concatenate([tt[acc, None], XX[acc]], 1); outs.append(o[pref(o, 0.0)])
     Xa = np.concatenate(outs) if outs else np.zeros((0, 4))
     return Xa if coords == 'cut' else cut.surf(Xa[:, 0], Xa[:, 1:4])                 # места на срезе (t, x, y, z) или объемлющие (T, x, y, z, x′, y′, z′)
 

@@ -4,15 +4,16 @@
 масса внутри r (растёт как r²); если бы вся масса была в центре — M/r (падает с r). Мера: разность «радиальные − касательные» в δ = D/|Δx| − 1 по корзинам радиуса, звезда минус
 плоский мир (та же машина, тот же ромб; вычитает свою анизотропию прибора).
 Запуск: python star31.py   (RHO = 8, HH = 6, RR = 3.5, MM = 0.3, RS = 3, OMEGA = 0.25, SEEDS = 0–5).
-Ромб — ромб порядка мира (world.bent.order_diamond, §536): вершины — места среза, свет в звезде медленнее, поэтому мир звезды строится выше (world.bent.diamond_size): ромб его порядка того же собственного 4-объёма, что плоский.
+Ромб — ромб порядка мира (world.bent.order_diamond, §536): вершины — места среза, свет в звезде медленнее, поэтому мир звезды строится выше (world.bent.diamond_size): ромб его порядка того же собственного 4-объёма, что плоский."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.instruments import bent as IB
 from goldlab.world import bent as WB
 from goldlab.instruments.slice import slice_build
 rho = float(os.environ.get('RHO', '8')); h = float(os.environ.get('HH', '6')); R = float(os.environ.get('RR', '3.5')); M = float(os.environ.get('MM', '0.3')); Rs = float(os.environ.get('RS', '3'))
-om = float(os.environ.get('OMEGA', '0.25')); hs = WB.diamond_size(star, np.zeros(4), h)   # мир звезды выше: ромб её порядка того же собственного 4-объёма, что плоский (§536); seeds = [int(v) for v in os.environ.get('SEEDS', '0,1,2,3,4,5').split(',')]; T = float(os.environ.get('TS', '2')); T0 = time.time()
+om = float(os.environ.get('OMEGA', '0.25')); seeds = [int(v) for v in os.environ.get('SEEDS', '0,1,2,3,4,5').split(',')]; T = float(os.environ.get('TS', '2')); T0 = time.time()
 star = IB.star(M, Rs, om); r = star['r']; flat = WB.embed(r, np.ones_like(r), np.ones_like(r), om); BINS = [(0.8, 1.6), (1.6, 2.4), (2.4, 3.2)]
+hs = WB.diamond_size(star, np.zeros(4), h)          # мир звезды выше: ромб её порядка того же собственного 4-объёма, что плоский ромб h (§536)
 print('звезда M = %g, R = %g (2M/R = %.2f), ω = %g; мир ρ = %g, ромб полувысоты %g вокруг центра, срез r < %g' % (M, Rs, 2 * M / Rs, om, rho, h, R), flush=True)
 def aniso(B, tab):
     """мера анизотропии без общей калибровки длины: a = ln(⟨D/L⟩ радиальных / ⟨D/L⟩ касательных) по корзинам радиуса; рядом — то же по точной собственной длине

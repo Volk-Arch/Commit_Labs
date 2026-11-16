@@ -36,7 +36,7 @@ def build31(rho=W31['rho'], h=W31['h'], R=W31['R'], T=W31['T']):
     out = {k: np.asarray(v) for k, v in B.items()}; out.update(S=S, depth=depth((S * S).sum(1), r), r=np.array(r), rho=np.array(rho), h=np.array(h), R=np.array(R), T=np.array(T))
     np.savez(_path('мир31'), **out); print('мир31: %d событий, срез %d, %.0f с' % (len(X), int(B['nA']), time.time() - T0), flush=True); return out
 
-def bent_name(M, Rs, omega=0.25, seed=0): return 'мир31_масса%g_R%g_w%g_s%d' % (M, Rs, omega, seed)
+def bent_name(M, Rs, omega=0.25, seed=0): return 'мир31_масса%g_R%g_w%g_s%d_ромб' % (M, Rs, omega, seed)          # _ромб: ромб порядка мира (§536)
 
 def build_bent31(M, Rs, omega=0.25, seed=0, rho=W31['rho'], h=W31['h'], R=W31['R'], T=W31['T']):
     """мир31 с вставленной массой M (шар радиуса Rs в центре): срез изогнут так, как велит закон среза (law.slice_shape — Эйнштейн, G из кристалла),
@@ -46,7 +46,8 @@ def build_bent31(M, Rs, omega=0.25, seed=0, rho=W31['rho'], h=W31['h'], R=W31['R
     from goldlab.world.bent import world_on_cut
     from goldlab.world.law import slice_shape
     T0 = time.time(); tab = slice_shape(M, Rs, omega, r_out=h + 8)
-    X = world_on_cut(tab, omega, np.zeros(4), h, rho, seed=seed); X = X[np.argsort(X[:, 0], kind='stable')]
+    from goldlab.world.bent import diamond_size
+    X = world_on_cut(tab, omega, np.zeros(4), diamond_size(tab, np.zeros(4), h), rho, seed=seed, diamond=True)   # ромб порядка того же собственного 4-объёма (§536); уже по времени
     B = slice_build(rho, h, R, T, X=X, full=True); out = {k: np.asarray(v) for k, v in B.items()}
     out['XA'] = out['XA'][:, :4]; out['xc'] = out['xc'][:4]                                   # места на срезе: (t, x, y, z) точки среза; тени — только для порядка
     out.update(tabr=tab['r'], tabf=tab['f'], tabh=tab['h'], M=np.array(M), Rs=np.array(Rs), omega=np.array(omega), seed=np.array(seed), rho=np.array(rho), h=np.array(h), R=np.array(R), T=np.array(T))
@@ -59,7 +60,7 @@ def load(name):
     p = _path(name)
     if not os.path.exists(p):
         if name.startswith('мир31_масса'):
-            import re; M, Rs, w, s = re.match(r'мир31_масса([0-9.e-]+)_R([0-9.]+)_w([0-9.]+)_s(\d+)', name).groups(); build_bent31(float(M), float(Rs), float(w), int(s))
+            import re; M, Rs, w, s = re.match(r'мир31_масса([0-9.e-]+)_R([0-9.]+)_w([0-9.]+)_s(\d+)_ромб', name).groups(); build_bent31(float(M), float(Rs), float(w), int(s))
         else: {'мир11': build11, 'мир31': build31}[name]()
     z = np.load(p, allow_pickle=True); d = {k: z[k] for k in z.files}; _MEM[name] = d; return d
 
