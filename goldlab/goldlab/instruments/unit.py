@@ -1,8 +1,7 @@
 """ЕДИНИЦА И НАВЕДЁННЫЕ СИЛЫ — одна цепочка «шаг кристалла в планковских длинах и зерно» (вместо сценариев ga1_31, ga2_31, b3_31, g2_31, g3_31, k10_31, k10b_31, sec6_31 и ядра adcolor_31;
 журнал track31-doc §90, §97–105, §115, §205, §361, §400, §468, §484).
   1. Статистика тонких меток (stats): алфавит, число меток, отношение ⟨x′²⟩/⟨y′²⟩, ā₄ и ā (Калуца — Клейн).
-  2. Молекулы горизонта (Доу — Соркин; Бартон и др. 2019) на 4D-кристалле: world, count, lorentz, molecules — n на ā². Измерено (§468, 2800 миров): N_MOL = 0.1219 ± 0.0014.
-  3. Единица: (ā₄/ℓ_P)² = 4n·Σ√ρ_y/√(Σρ_y) — каждая тонкая метка свой вид (§400): unit(), grain().
+  2–3. Единица и зерно — из наведённой G той же башни (цена вакуума за кривизну, канон 09; §205): unit(), grain() (молекулы Доу — Соркина убраны, §538).
   4. Башня мод — оператор порядка на тонких метках (thin_families.thin_H, секторы поворотов на 90°): |λ|, ⟨Γ₇⟩ и вес каждой моды по (класс метки, компонента спинора) — tower(),
      кэш work/adcolor_tower.npz (первый счёт ~4 мин).
   5. Наведённые α⁻¹ и G от набора мод и самосогласование α_инд(s) = α₄,бег(M(s)) (бег Пати — Салама — physics.sm_running): induced(); зерно по орбитам цепочки 2 + 6
@@ -23,63 +22,11 @@ def stats(rho, k=6):
     rho4 = (math.pi ** 2 / 2) * Z / 25; rho_l = (math.pi ** 2 / 2) * r ** 4 / 25
     return dict(r=r, alph=np.sort(np.round(c, 3)), labels=len(I), ratio=x2 / y2, y2=y2, a4=rho4 ** -0.25, a=rho_l ** -0.25, Neff=rho4 / rho_l)
 
-# ---------- 2. молекулы горизонта ----------
-N_MOL, DN_MOL = 0.1219, 0.0014          # §468: molecules('crystal', 1.0, L=12, D=3) на сидах 0–1999 (+ D = 4 и L = 16 по 400 миров), среднее с весами
-def r4(rho): return r_window(rho, 4)
-from goldlab.world.regions import shifted as world          # кусок мира со сдвигом окна (или пуассоновский для сравнения) — строит мир, не прибор (world/regions)
-def count(X, D, L):
-    """молекулы горизонта: p₋ ≺ p₊; p₋ в прошлом Σ снаружи H; p₊ в прошлом Σ внутри H; p₊ — единственное событие прошлого Σ в будущем p₋. Поперечная площадь L × L."""
-    t, x = X[:, 0], X[:, 1]; tr = np.abs(X[:, 2:]).max(1); past = np.nonzero(t < 0)[0]; Xp = X[past]
-    cand = past[(x[past] > t[past]) & (tr[past] < L / 2) & (t[past] > -D) & (x[past] < D)]; N = 0; ones = 0
-    for i in cand:
-        d = Xp - X[i]; fut = (d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 1e-12); k = np.count_nonzero(fut)
-        if k == 1:
-            ones += 1; j = past[np.nonzero(fut)[0][0]]
-            if x[j] < t[j]: N += 1
-    return N, ones, len(cand)
-def count_edge(X, T, D):
-    """молекулы через кромку ромба высоты T (низ — (−T/2, 0), срез Σ: t = 0, кромка — сфера r = T/2): p₋ ≺ p₊ в прошлом Σ; p₋ снаружи (r > t + T/2),
-    p₊ внутри (r < t + T/2); p₊ — единственное событие прошлого Σ в будущем p₋. Кандидаты p₋ — на глубину D под Σ и в слое D за конусом."""
-    t = X[:, 0]; r = np.sqrt((X[:, 1:] ** 2).sum(1)); past = np.nonzero(t < 0)[0]; Xp = X[past]
-    cand = past[(r[past] > t[past] + T / 2) & (t[past] > -D) & (r[past] < t[past] + T / 2 + D)]; N = 0
-    for i in cand:
-        d = Xp - X[i]; fut = (d[:, 0] > 0) & (d[:, 0] ** 2 - (d[:, 1:] ** 2).sum(1) > 1e-12)
-        if np.count_nonzero(fut) == 1:
-            j = past[np.nonzero(fut)[0][0]]
-            if r[j] < t[j] + T / 2: N += 1
-    return N
-def molecules_edge(T=8.0, D=2.5, eta=0.6, nseed=20, S0=0, rho=1.0):
-    """n на кромке ромба (сфера радиуса T/2) — на ā²: (n, ошибка, счёт по мирам). Кристалл с той же процедурой, что molecules (сдвиг окна, буст, поворот)."""
-    ell = rho ** -0.25; Ns = []
-    for s in range(nseed):
-        rs = np.random.default_rng(700 + S0 + s); Lam = lorentz(rs, eta); E = math.cosh(eta) + math.sinh(eta); R0 = (T / 2 + D + 1) * E + D * E
-        X = world('crystal', rho, [(-R0, R0)] * 4, seed=S0 + s + 1); Y = X @ Lam.T; Y[:, 0] -= rs.uniform(0, 1)
-        rr = np.sqrt((Y[:, 1:] ** 2).sum(1)); sel = (Y[:, 0] < 0) & (Y[:, 0] > -D - 0.5) & (rr < T / 2 + D + 0.5)
-        Ns.append(count_edge(Y[sel], T, D))
-    A = math.pi * T * T / ell ** 2; return np.mean(Ns) / A, np.std(Ns) / math.sqrt(nseed) / A, Ns
-def lorentz(rs, eta_max):
-    """случайный буст (быстрота до eta_max) и поворот — Σ и H не совпадают с осями кристалла."""
-    n = rs.normal(size=3); n /= np.linalg.norm(n); eta = rs.uniform(0, eta_max); ch, sh = math.cosh(eta), math.sinh(eta)
-    B = np.eye(4); B[0, 0] = ch; B[0, 1:] = sh * n; B[1:, 0] = sh * n; B[1:, 1:] += (ch - 1) * np.outer(n, n)
-    q, _ = np.linalg.qr(rs.normal(size=(3, 3))); R = np.eye(4); R[1:, 1:] = q; return R @ B
-def molecules(kind='crystal', rho=1.0, L=12.0, D=3.0, eta=0.6, nseed=8, S0=0):
-    """n = молекул на площадь ā² (горизонт Риндлера, срез t′ = сдвиг): (n, ошибка, счёт по мирам, почти-максимальных на площадь)."""
-    ell = rho ** -0.25; Ns, On = [], []
-    for s in range(nseed):
-        rs = np.random.default_rng(100 + S0 + s); Lam = lorentz(rs, eta); E = math.cosh(eta) + math.sinh(eta); R0 = (L / 2 + D + 2) * E + D * E
-        X = world(kind, rho, [(-R0, R0)] * 4, seed=S0 + s + 1); Y = X @ Lam.T; Y[:, 0] -= rs.uniform(0, 1)
-        sel = (Y[:, 0] < 0) & (Y[:, 0] > -D - 0.5) & (np.abs(Y[:, 1]) < D + 1) & (np.abs(Y[:, 2:]).max(1) < L / 2 + D + 1)
-        N, ones, nc = count(Y[sel], D, L); Ns.append(N); On.append(ones)
-    A = L * L / ell ** 2; return np.mean(Ns) / A, np.std(Ns) / math.sqrt(nseed) / A, Ns, np.mean(On) / A
-
-# ---------- 3. единица и зерно ----------
-def unit(rho=0.24, w=None, n4=N_MOL, dn4=DN_MOL):
-    """ā₄/ℓ_P из молекул горизонта: (ā₄/ℓ_P)² = 4n·Σ√ρ_y/√(Σρ_y) по меткам y (§400)."""
-    r = r_window(rho); w = 2 * r if w is None else w; c, cp = numbers(-w / 2, w / 2, -r, r); m = len(c)
-    I = np.indices((m,) * 6).reshape(6, -1).T; Y2 = (cp[I] ** 2).sum(1); Rr = r * r - Y2[Y2 < r * r]; ry = (math.pi ** 2 / 2) * Rr ** 2 / 25
-    S = np.sqrt(ry).sum() / np.sqrt(ry.sum()); x = math.sqrt(4 * n4 * S)
-    return dict(r=r, alph=m, labels=len(Rr), neff=S * S, a=x, da=x * 0.5 * dn4 / n4, a4=ry.sum() ** -0.25)
-def grain(rho=0.24): return 1.22e19 / (unit(rho)['a'] * 3.38)                       # ГэВ
+# ---------- 2–3. единица и зерно — из наведённой G той же башни (§205; молекулы Доу — Соркина убраны, §538) ----------
+def unit(rho=None):
+    """ā₄/ℓ_P — цена, которую платит вакуум башни за кривизну (наведённая G, самосогласование с α, §205): {'a': ā₄/ℓ_P, 'grain': ГэВ}. rho — для старых вызовов (не нужен)."""
+    g = GRAINS_FULL; return dict(a=float(g[0]), grain=float(g[1]))
+def grain(rho=None): return unit()['grain']                                          # ГэВ
 
 # ---------- 4. башня мод ----------
 WORK = TF.WORK; LEP, QRK = [0, 7], [1, 2, 3, 4, 5, 6]                                   # компоненты спинора s = 4b₁ + 2b₂ + b₃: бесцветные 000 и 111, цветные — остальные
@@ -142,7 +89,8 @@ def orbit_grains():
 def _lambda_L():
     fn, ft = os.path.join(WORK, 'orbit_grains.npz'), os.path.join(WORK, 'adcolor_tower.npz')
     if not os.path.exists(ft): tower()
-    if os.path.exists(fn) and os.path.getmtime(fn) >= os.path.getmtime(ft): g = np.load(fn)['g']
-    else: g = np.array(orbit_grains()); np.savez(fn, g=g)
-    return g
-GRAINS = _lambda_L(); LAMBDA_L = float(GRAINS[1] / GRAINS[2])                           # зерно бесцветной орбиты / цветной = 1.234 (§484)
+    z = np.load(fn) if os.path.exists(fn) and os.path.getmtime(fn) >= os.path.getmtime(ft) else None
+    if z is not None and 'full' in z.files: return z['g'], z['full']
+    lam, chi, P8 = tower(); _, gr = induced(lam); r = gr(P8.sum(1)); full = np.array([r[2], r[3]])
+    g = np.array(orbit_grains()) if z is None else z['g']; np.savez(fn, g=g, full=full); return g, full
+GRAINS, GRAINS_FULL = _lambda_L(); LAMBDA_L = float(GRAINS[1] / GRAINS[2])                           # зерно бесцветной орбиты / цветной = 1.234 (§484)

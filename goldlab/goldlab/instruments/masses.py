@@ -26,7 +26,7 @@ C = Cof()                                                                       
 Fd, Fl = Ftex(-.5), Ftex(1.5)                                                       # три обода: низ (клебш −1/2), лептон (+3/2)
 
 # ---------- 3. единица и зерно (instruments.unit) ----------
-from goldlab.instruments.unit import N_MOL, DN_MOL, unit, grain, LAMBDA_L
+from goldlab.instruments.unit import unit, grain, LAMBDA_L
 MG = float(os.environ['MG']) if 'MG' in os.environ else grain(); lgMG = math.log10(MG); v = 246.22
 LREAD = lgMG - 20 * math.log10(tau)                                                 # П7′: ступень ниже зерна
 

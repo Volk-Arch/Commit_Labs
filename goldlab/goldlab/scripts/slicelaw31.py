@@ -15,7 +15,11 @@ def kfit(r, y, M):
     u = M / r; A = np.stack([np.ones(len(u)), -u], 1); co, *_ = np.linalg.lstsq(A, y, rcond=None); return co[1] / co[0]
 
 if __name__ == '__main__':
-    T0 = time.time(); M = float(os.environ.get('M', '0.5')); rho = float(os.environ.get('RHO', '8')); h = float(os.environ.get('HH', '6')); r0 = float(os.environ.get('R0', '8'))
+    T0 = time.time(); M = float(os.environ.get('M', '0.5')); rho = float(os.environ.get('RHO', '8'))
+    if 'BODY' in os.environ:                                                     # тело — частицы, M — из G мира (§538)
+        from goldlab.instruments.bent import body_from_env
+        (NB, M), = body_from_env(rho); print('тело: %.3g частиц %s → M = %.4f (G мира)' % (NB, os.environ.get('SORT', 'e'), M), flush=True)
+    h = float(os.environ.get('HH', '6')); r0 = float(os.environ.get('R0', '8'))
     Dt = float(os.environ.get('DT', '3')); Rs = float(os.environ.get('RS', '2.5')); R = float(os.environ.get('RR', '3.5'))
     das = [v if ':' in v else float(v) for v in os.environ.get('DAS', '0,-0.04,0.02').split(',')]     # число — срез Р–Т с δA; 'Mf:Mh' — развязанный срез (калибровка)
     seeds = [int(v) for v in os.environ.get('SEEDS', '0,1').split(',')]

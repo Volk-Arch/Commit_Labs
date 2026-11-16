@@ -5,6 +5,30 @@ import math, os, numpy as np
 from goldlab.world import bent as WB
 from goldlab.world.core import r_for_density
 
+# ---------- G в мире: масса тела → форма среза (§538) ----------
+def planck(rho):
+    """длина Планка в единицах мира плотности ρ: ℓ_P = ā₄/(ā₄/ℓ_P); ā₄ = ρ^(−1/4) — шаг всех событий 4D, ā₄/ℓ_P — наведённая G башни (цена вакуума за кривизну, instruments.unit)."""
+    from goldlab.instruments.unit import unit
+    return rho ** -0.25 / unit()['a']
+
+def body_mass(N, sort='e'):
+    """масса тела из N частиц сорта sort (ГэВ) — массы с кристалла (instruments.masses → world.particle)."""
+    from goldlab.instruments import masses; from goldlab.world import particle
+    masses.use_in_world(); return N * particle.crystal_mass(sort)
+
+def body_M(N, sort='e', rho=1.0):
+    """гравитационный радиус тела /2 в единицах мира: M = G·m = ℓ_P·m/M_P (ħ = c = 1; M_P = 1.22·10¹⁹ ГэВ — перевод ГэВ ↔ ℓ_P, тот же, что у зерна)."""
+    from goldlab.physics.sm_running import MP
+    return planck(rho) * body_mass(N, sort) / MP
+
+def body_from_env(rho, var='BODY', sort_var='SORT'):
+    """тела опыта из окружения: BODY = «N₁,N₂,…» — числа частиц сорта SORT (по умолчанию e); 0 — мир без массы. Возвращает [(N, M)] — M из G мира (body_M)."""
+    import os
+    sort = os.environ.get(sort_var, 'e'); out = []
+    for v in os.environ[var].split(','):
+        N = float(v); out.append((N, 0.0 if N == 0 else body_M(N, sort, rho)))
+    return out
+
 def schwarzschild(M, omega=0.4, r_in=1.8, r_out=20.0, n=2000):
     r = np.linspace(r_in, r_out, n); return WB.embed(r, 1 - 2 * M / r, 1 / (1 - 2 * M / r), omega, M)
 def star(M, Rs, omega=0.25, r_out=20.0, n=4000):

@@ -11,6 +11,10 @@ from goldlab.instruments import bent as IB
 from goldlab.world import bent as WB
 from goldlab.instruments.slice import slice_build
 rho = float(os.environ.get('RHO', '8')); h = float(os.environ.get('HH', '6')); R = float(os.environ.get('RR', '3.5')); M = float(os.environ.get('MM', '0.3')); Rs = float(os.environ.get('RS', '3'))
+if 'BODY' in os.environ:                                                         # тело — частицы, M — из G мира (§538)
+    from goldlab.instruments.bent import body_from_env
+    (NB, M), = body_from_env(rho); print('звезда: %.3g частиц %s → M = %.4f (G мира)' % (NB, os.environ.get('SORT', 'e'), M), flush=True)
+
 om = float(os.environ.get('OMEGA', '0.25')); seeds = [int(v) for v in os.environ.get('SEEDS', '0,1,2,3,4,5').split(',')]; T = float(os.environ.get('TS', '2')); T0 = time.time()
 star = IB.star(M, Rs, om); r = star['r']; flat = WB.embed(r, np.ones_like(r), np.ones_like(r), om); BINS = [(0.8, 1.6), (1.6, 2.4), (2.4, 3.2)]
 hs = WB.diamond_size(star, np.zeros(4), h)          # мир звезды выше: ромб её порядка того же собственного 4-объёма, что плоский ромб h (§536)

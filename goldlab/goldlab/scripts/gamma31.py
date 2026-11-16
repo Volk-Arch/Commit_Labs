@@ -11,7 +11,11 @@ from goldlab.instruments.bent import bent_world, pairs_fit
 
 if __name__ == '__main__':
     T0 = time.time(); rho = float(os.environ.get('RHO', '8')); h = float(os.environ.get('HH', '6')); r0 = float(os.environ.get('R0', '8')); R = float(os.environ.get('RR', '3.5'))
-    Ms = [float(v) for v in os.environ.get('MS', '0,0.5').split(',')]; seeds = [int(v) for v in os.environ.get('SEEDS', '0,1').split(',')]; Mfit = float(os.environ.get('MFIT', max(Ms)))
+    Ms = [float(v) for v in os.environ.get('MS', '0,0.5').split(',')]; seeds = [int(v) for v in os.environ.get('SEEDS', '0,1').split(',')]
+    if 'BODY' in os.environ:                                                     # тело — частицы, M — из G мира (§538)
+        from goldlab.instruments.bent import body_from_env
+        Ms = [M_ for _, M_ in body_from_env(rho)]; print('тела: ' + ', '.join('%s → M = %.4f' % (('%.3g частиц %s' % (N_, os.environ.get('SORT', 'e'))) if N_ else 'без массы', M_) for N_, M_ in body_from_env(rho)), flush=True)
+    Mfit = float(os.environ.get('MFIT', max(Ms)))
     for M in Ms:
         gs = []
         for sd in seeds:
