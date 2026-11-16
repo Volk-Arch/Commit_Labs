@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лаборатория τ</title>
+<style>
+:root{
+  --bg:#f3f1ec; --panel:#ffffff; --ink:#1d1b16; --ink2:#5b574d; --ink3:#8b8679; --line:#e2ddd2; --gold:#a8730d; --gold2:#d9a441;
+  --chip:#f6f2e8; --accent:#2c5fa8; --good:#2e7d4f; --bad:#b03a2e; --canvas:#fbfaf7; --grid:#e6e1d6;
+  --pt-deep:#a8730d; --pt-edge:#7a95c4; --pt-point:#c64a4a;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#141310; --panel:#1d1b17; --ink:#ece8de; --ink2:#b5ae9f; --ink3:#857f72; --line:#322e27; --gold:#e0ac4a; --gold2:#f0c56e;
+  --chip:#26231d; --accent:#7aa7e8; --good:#5cc08a; --bad:#e07b6f; --canvas:#100f0c; --grid:#24211b;
+  --pt-deep:#e0ac4a; --pt-edge:#6f8fc8; --pt-point:#e06a6a; } }
+:root[data-theme="dark"]{
+  --bg:#141310; --panel:#1d1b17; --ink:#ece8de; --ink2:#b5ae9f; --ink3:#857f72; --line:#322e27; --gold:#e0ac4a; --gold2:#f0c56e;
+  --chip:#26231d; --accent:#7aa7e8; --good:#5cc08a; --bad:#e07b6f; --canvas:#100f0c; --grid:#24211b;
+  --pt-deep:#e0ac4a; --pt-edge:#6f8fc8; --pt-point:#e06a6a; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+header{padding:18px 24px 0;display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+h1{margin:0;font-size:22px;letter-spacing:-.01em}
+h1 b{color:var(--gold);font-weight:700}
+.sub{color:var(--ink2);max-width:760px;margin:4px 0 0;font-size:13px}
+nav{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{background:none;border:0;padding:9px 14px;font:inherit;color:var(--ink2);cursor:pointer;border-bottom:2px solid transparent}
+nav button.on{color:var(--ink);border-bottom-color:var(--gold);font-weight:600}
+main{padding:16px 24px 24px}
+.tab{display:none}.tab.on{display:grid;grid-template-columns:330px 1fr;gap:16px}
+.tab.full.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{margin:0 0 8px;font-size:14px}
+.side{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 150px);overflow:auto}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+label.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:12px;color:var(--ink2);margin:6px 0}
+label.sl input{grid-column:1/3;width:100%}
+.val{font-variant-numeric:tabular-nums;color:var(--ink)}
+.hint{font-size:12px;color:var(--ink3)}
+button.b{background:var(--chip);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font:inherit;color:var(--ink);cursor:pointer}
+button.b:hover{border-color:var(--gold2)}
+button.go{background:var(--gold);color:#fff;border-color:var(--gold);font-weight:600}
+select,input[type=number]{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+input[type=number]{width:64px}
+.pal{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.pal button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:var(--chip);border:1px solid var(--line);border-radius:7px;padding:5px 6px;cursor:pointer;font:inherit;color:var(--ink);min-width:0}
+.pal button.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.pal .nm{font-weight:600;display:flex;align-items:center;gap:5px}
+.pal .mm{font-size:10px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);margin:10px 0 4px}
+.stage{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:560px;height:calc(100vh - 150px)}
+.stage canvas{width:100%;height:100%;display:block;cursor:grab}
+.stage canvas.place{cursor:crosshair}
+.ov{position:absolute;left:12px;top:10px;font-size:12px;color:var(--ink2);pointer-events:none;max-width:60%}
+.ov2{position:absolute;right:12px;top:10px;font-size:12px;color:var(--ink2);text-align:right;pointer-events:none}
+.bar{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.bar input[type=range]{flex:1}
+.list{font-size:12px;max-height:180px;overflow:auto;border-top:1px solid var(--line);margin-top:6px}
+.list div{display:flex;justify-content:space-between;gap:6px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.list button{background:none;border:0;color:var(--bad);cursor:pointer}
+.ev{font-size:12px;max-height:150px;overflow:auto}
+.ev div{padding:2px 0;border-bottom:1px dashed var(--line)}
+table.t{border-collapse:collapse;width:100%;font-size:12px}
+table.t td,table.t th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.t th{color:var(--ink3);font-weight:500}
+.pbar{height:6px;background:var(--gold2);border-radius:3px}
+iframe{width:100%;height:calc(100vh - 140px);border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.st{font-weight:600}
+.err{color:var(--bad);font-size:12px}
+.busy{opacity:.55;pointer-events:none}
+svg text{fill:var(--ink2);font-size:11px}
+@media (max-width:900px){.tab.on{grid-template-columns:1fr}.side{max-height:none}.stage{height:70vh}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Лаборатория золотого мира <b>τ</b></h1>
+    <p class="sub">Мир — две строки: событие есть, если его тень в окне; «раньше» — если разность в световом конусе. Частицы — биты событий, каждая — цепочка событий мира. Мир не хранится: куски строятся потоком там, где смотрим.</p>
+  </div>
+  <div style="margin-left:auto"><button class="b" id="theme">тема</button></div>
+</header>
+<nav id="nav">
+  <button data-t="world" class="on">Мир 3D</button>
+  <button data-t="sand">Песочница</button>
+  <button data-t="coll">Коллайдер</button>
+  <button data-t="exp">Опыты</button>
+  <button data-t="classic">Конструктор и сцены</button>
+  <button data-t="nums">Числа мира</button>
+</nav>
+<main>
+<!-- МИР -->
+<section class="tab on" id="t-world">
+  <div class="side">
+    <div class="card">
+      <h3>Кусок мира</h3>
+      <div class="row"><select id="w-mode"><option value="2+1">2+1: ромб, время вверх</option><option value="3+1">3+1: пространство в один момент</option></select></div>
+      <label class="sl">полувысота ромба H <span class="val" id="w-Hv">7</span><input type="range" id="w-H" min="3" max="12" step="0.5" value="7"></label>
+      <label class="sl">густота событий ρ <span class="val" id="w-rv">2</span><input type="range" id="w-r" min="0.5" max="6" step="0.25" value="2"></label>
+      <div class="row"><label><input type="checkbox" id="w-chain" checked> самая длинная цепочка (свободное падение)</label></div>
+      <div class="row"><button class="b go" id="w-go">построить</button><span class="hint" id="w-info"></span></div>
+    </div>
+    <div class="card">
+      <h3>Что видно</h3>
+      <div class="legend"><span><i class="dot" style="background:var(--pt-deep)"></i> тень у центра окна — глубокое событие</span><span><i class="dot" style="background:var(--pt-edge)"></i> тень у края</span><span><i class="dot" style="background:var(--pt-point)"></i> «точка»: тонкий мир — одна метка (§235)</span></div>
+      <p class="hint">Щёлкни по событию — покажу его световой конус: будущее (оранжевым) и прошлое (синим) — это и есть порядок. Цепочка — самый длинный путь от низа ромба к верху: так падает свободное тело. Тянуть — вращать, колесо — приблизить, правая кнопка — сдвиг.</p>
+    </div>
+  </div>
+  <div class="stage"><canvas id="cw"></canvas><div class="ov" id="w-ov"></div><div class="ov2" id="w-ov2"></div></div>
+</section>
+
+<!-- ПЕСОЧНИЦА -->
+<section class="tab" id="t-sand">
+  <div class="side">
+    <div class="card">
+      <h3>Готовые сборки</h3>
+      <div class="row"><select id="s-preset"></select><button class="b" id="s-load">положить</button></div>
+      <div class="row"><button class="b" id="s-cluster">облако из 80 масс (только тяготение)</button></div>
+    </div>
+    <div class="card">
+      <h3>Что положить</h3>
+      <div id="s-pal"></div>
+      <div class="row"><label><input type="checkbox" id="s-anti"> античастица</label>
+        <span class="hint">цвет:</span><select id="s-col"><option value="r">красный</option><option value="g">зелёный</option><option value="b">синий</option></select></div>
+      <div class="row"><span class="hint">скорость (доля c):</span> vx <input type="number" id="s-vx" step="0.05" value="0"> vy <input type="number" id="s-vy" step="0.05" value="0"> vz <input type="number" id="s-vz" step="0.05" value="0"></div>
+      <div class="row hint" id="s-Erow" style="display:none">энергия света, МэВ <input type="number" id="s-E" step="0.5" value="5"></div>
+      <label class="sl">высота плоскости, куда кладём <span class="val" id="s-hv">0</span><input type="range" id="s-h" min="-6" max="6" step="0.5" value="0"></label>
+      <p class="hint">Выбери частицу и щёлкни по сцене — она ляжет на клетку сетки (шаг 0.5). Массы фермионов — с кристалла, заряды — из битов.</p>
+      <div class="list" id="s-list"></div>
+      <div class="row"><button class="b" id="s-clear">очистить</button><span class="hint" id="s-n"></span></div>
+    </div>
+    <div class="card">
+      <h3>Закон и условия</h3>
+      <label class="sl">заряды α (счёт событий источника) <span class="val" id="s-av">1</span><input type="range" id="s-a" min="0" max="3" step="0.1" value="1"></label>
+      <label class="sl">нить цвета σ <span class="val" id="s-sv">0.3</span><input type="range" id="s-s" min="0" max="1" step="0.05" value="0.3"></label>
+      <label class="sl">тяготение κ, ×10⁻⁵ <span class="val" id="s-kv">0</span><input type="range" id="s-k" min="0" max="20" step="0.5" value="0"></label>
+      <label class="sl">магнитное поле B <span class="val" id="s-bv">0</span><input type="range" id="s-b" min="0" max="1" step="0.05" value="0"></label>
+      <label class="sl">густота мира ρ (событий на единицу 4-объёма) <span class="val" id="s-rv">4</span><input type="range" id="s-r" min="1" max="16" step="1" value="4"></label>
+      <label class="sl">длительность T <span class="val" id="s-Tv">30</span><input type="range" id="s-T" min="5" max="120" step="5" value="30"></label>
+      <div class="row"><label><input type="checkbox" id="s-cr" checked> частицы — цепочки событий кристалла</label></div>
+      <div class="row"><label><input type="checkbox" id="s-dec" checked> распады (поворот поколения)</label></div>
+      <div class="row"><button class="b go" id="s-go">запустить</button><span class="hint" id="s-info"></span></div>
+      <div class="err" id="s-err"></div>
+    </div>
+    <div class="card"><h3>Вершины</h3><div class="ev" id="s-ev"><span class="hint">здесь появятся аннигиляции, рождение пар и распады</span></div></div>
+  </div>
+  <div class="stage"><canvas id="cs" class="place"></canvas><div class="ov" id="s-ov"></div><div class="ov2" id="s-ov2"></div>
+    <div class="bar"><button class="b" id="s-play">▶</button><input type="range" id="s-f" min="0" max="0" value="0"><span class="hint val" id="s-t">t = 0</span></div></div>
+</section>
+
+<!-- КОЛЛАЙДЕР -->
+<section class="tab" id="t-coll">
+  <div class="side">
+    <div class="card">
+      <h3>Пучки</h3>
+      <div class="row">пучок A <select id="c-a"></select></div>
+      <div class="row">пучок B <select id="c-b"></select><label><input type="checkbox" id="c-anti" checked> античастица</label></div>
+      <label class="sl">энергия пучка, ГэВ <span class="val" id="c-Ev">5</span><input type="range" id="c-E" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
+      <label class="sl">поле детектора B <span class="val" id="c-Bv">0.6</span><input type="range" id="c-B" min="0" max="2" step="0.1" value="0.6"></label>
+      <div class="row">событий <select id="c-n"><option>60</option><option selected>200</option><option>1000</option></select><button class="b go" id="c-go">столкнуть</button></div>
+      <p class="hint">Каналы — из битов: вершина сохраняет биты, частица со своей античастицей — ноль битов, поэтому через свет рождается любая пара f f̄ выше порога. Вес — заряд² × число цветов (счёт вершины). Следы гнутся в поле: знак кривизны — знак заряда.</p>
+    </div>
+    <div class="card"><h3>Итог</h3><div id="c-sum" class="hint">столкни пучки</div></div>
+    <div class="card"><h3>R = адроны / μμ: счёт вершины против опыта</h3><div id="c-r"></div></div>
+  </div>
+  <div class="stage"><canvas id="cc"></canvas><div class="ov" id="c-ov"></div><div class="ov2" id="c-ov2"></div>
+    <div class="bar"><span class="hint">событие</span><span id="c-evs"></span><button class="b" id="c-play">▶</button><input type="range" id="c-f" min="0" max="0" value="0"></div></div>
+</section>
+
+<section class="tab full" id="t-exp"><iframe data-src="/pult" title="Опыты"></iframe></section>
+<section class="tab full" id="t-classic"><iframe data-src="/classic" title="Конструктор и сцены"></iframe></section>
+<section class="tab full" id="t-nums"><div class="card"><h3>Числа мира — что выведено из кристалла</h3><div id="n-tab"></div><h3 style="margin-top:16px">Что задано руками</h3><div id="n-hand"></div></div></section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+async function api(p, body){ const r = await fetch(p, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {}); const j = await r.json(); if (j && j.error) throw new Error(j.error); return j; }
+
+/* ---------- тема ---------- */
+$('#theme').onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try{localStorage.setItem('gl-theme', r.dataset.theme)}catch(e){} views.forEach(v => v.draw()); };
+try{ const t = localStorage.getItem('gl-theme'); if (t) document.documentElement.dataset.theme = t; }catch(e){}
+
+/* ---------- вкладки ---------- */
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.t));
+  const fr = document.querySelector('#t-' + b.dataset.t + ' iframe'); if (fr && !fr.src) fr.src = fr.dataset.src;
+  views.forEach(v => v.resize());
+  try{ localStorage.setItem('gl-tab', b.dataset.t) }catch(e){}
+});
+
+/* ---------- 3D без библиотек ---------- */
+const views = [];
+class View {
+  constructor(cv){ this.cv = cv; this.ctx = cv.getContext('2d'); this.yaw = -0.9; this.pitch = 0.45; this.dist = 26; this.tg = [0,0,0]; this.points = []; this.lines = []; this.balls = []; this.labels = []; this.grid = null; this.onclick = null; views.push(this);
+    let drag = null, moved = 0;
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('mousedown', e => { drag = {x:e.clientX, y:e.clientY, b:e.button, sh:e.shiftKey}; moved = 0; cv.style.cursor = 'grabbing'; });
+    window.addEventListener('mouseup', e => { if (drag && moved < 4 && this.onclick && drag.b === 0) this.onclick(e); drag = null; cv.style.cursor = ''; });
+    window.addEventListener('mousemove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+      if (drag.b === 2 || drag.sh){ const B = this.basis(); const k = this.dist / 700; for (let i = 0; i < 3; i++) this.tg[i] += (-dx * B.r[i] + dy * B.u[i]) * k; }
+      else { this.yaw -= dx * 0.008; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + dy * 0.008)); }
+      this.draw(); });
+    cv.addEventListener('wheel', e => { e.preventDefault(); this.dist *= Math.exp(e.deltaY * 0.001); this.dist = Math.max(3, Math.min(200, this.dist)); this.draw(); }, {passive:false});
+    let pinch = null;
+    cv.addEventListener('touchstart', e => { if (e.touches.length === 1) drag = {x:e.touches[0].clientX, y:e.touches[0].clientY, b:0}; else if (e.touches.length === 2) pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); moved = 0; }, {passive:true});
+    cv.addEventListener('touchmove', e => { if (e.touches.length === 2 && pinch){ const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); this.dist *= pinch / d; pinch = d; this.draw(); return; }
+      if (!drag) return; const t = e.touches[0]; const dx = t.clientX - drag.x, dy = t.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy); drag.x = t.clientX; drag.y = t.clientY; this.yaw -= dx * 0.008; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + dy * 0.008)); this.draw(); }, {passive:true});
+    cv.addEventListener('touchend', () => { drag = null; pinch = null; });
+    new ResizeObserver(() => this.resize()).observe(cv);
+  }
+  resize(){ const r = this.cv.getBoundingClientRect(); if (!r.width) return; const d = devicePixelRatio || 1; this.cv.width = r.width * d; this.cv.height = r.height * d; this.W = r.width; this.H = r.height; this.ctx.setTransform(d,0,0,d,0,0); this.draw(); }
+  basis(){ const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    const eye = [this.tg[0] + this.dist*cp*cy, this.tg[1] + this.dist*cp*sy, this.tg[2] + this.dist*sp]; const f = [-cp*cy, -cp*sy, -sp];
+    let r = [f[1]*1 - f[2]*0, f[2]*0 - f[0]*1, 0]; const n = Math.hypot(r[0], r[1]) || 1; r = [r[0]/n, r[1]/n, 0]; const u = [r[1]*f[2] - r[2]*f[1], r[2]*f[0] - r[0]*f[2], r[0]*f[1] - r[1]*f[0]];
+    return {eye, f, r, u}; }
+  proj(p, B){ const v = [p[0]-B.eye[0], p[1]-B.eye[1], p[2]-B.eye[2]]; const z = v[0]*B.f[0] + v[1]*B.f[1] + v[2]*B.f[2]; if (z < 0.1) return null;
+    const F = Math.min(this.W, this.H) * 1.1; return [this.W/2 + F*(v[0]*B.r[0] + v[1]*B.r[1] + v[2]*B.r[2])/z, this.H/2 - F*(v[0]*B.u[0] + v[1]*B.u[1] + v[2]*B.u[2])/z, z]; }
+  ray(e){ const rc = this.cv.getBoundingClientRect(); const sx = e.clientX - rc.left, sy = e.clientY - rc.top; const B = this.basis(); const F = Math.min(this.W, this.H) * 1.1;
+    const a = (sx - this.W/2)/F, b = -(sy - this.H/2)/F; const d = [B.f[0] + a*B.r[0] + b*B.u[0], B.f[1] + a*B.r[1] + b*B.u[1], B.f[2] + a*B.r[2] + b*B.u[2]]; return {o:B.eye, d, sx, sy}; }
+  onPlane(e, h){ const R = this.ray(e); if (Math.abs(R.d[2]) < 1e-6) return null; const t = (h - R.o[2]) / R.d[2]; if (t < 0) return null; return [R.o[0] + t*R.d[0], R.o[1] + t*R.d[1], h]; }
+  nearest(e, pts){ const rc = this.cv.getBoundingClientRect(); const sx = e.clientX - rc.left, sy = e.clientY - rc.top; const B = this.basis(); let best = null, bd = 100;
+    pts.forEach((p, i) => { const q = this.proj(p, B); if (!q) return; const d = Math.hypot(q[0]-sx, q[1]-sy); if (d < bd){ bd = d; best = i; } }); return bd < 10 ? best : null; }
+  draw(){ const c = this.ctx; if (!this.W) return; c.clearRect(0, 0, this.W, this.H); const B = this.basis();
+    if (this.grid){ const g = this.grid; c.strokeStyle = css('--grid'); c.lineWidth = 1; c.beginPath();
+      for (let k = -g.n; k <= g.n; k++){ const a = this.proj([k*g.s, -g.n*g.s, g.h], B), b = this.proj([k*g.s, g.n*g.s, g.h], B), a2 = this.proj([-g.n*g.s, k*g.s, g.h], B), b2 = this.proj([g.n*g.s, k*g.s, g.h], B);
+        if (a && b){ c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } if (a2 && b2){ c.moveTo(a2[0], a2[1]); c.lineTo(b2[0], b2[1]); } } c.stroke(); }
+    for (const P of this.points){ c.fillStyle = P.c; c.globalAlpha = P.a ?? 0.8; const s = P.s || 2; for (const p of P.pts){ const q = this.proj(p, B); if (q) c.fillRect(q[0] - s/2, q[1] - s/2, s, s); } }
+    c.globalAlpha = 1;
+    for (const L of this.lines){ c.strokeStyle = L.c; c.lineWidth = L.w || 1.5; c.globalAlpha = L.a ?? 1; c.setLineDash(L.dash || []); c.beginPath(); let on = false;
+      for (const p of L.pts){ const q = this.proj(p, B); if (!q){ on = false; continue; } if (!on){ c.moveTo(q[0], q[1]); on = true; } else c.lineTo(q[0], q[1]); } c.stroke(); }
+    c.setLineDash([]); c.globalAlpha = 1;
+    const bs = this.balls.map(b => ({b, q:this.proj(b.p, B)})).filter(x => x.q).sort((x, y) => y.q[2] - x.q[2]);
+    const F = Math.min(this.W, this.H) * 1.1;
+    for (const {b, q} of bs){ const r = Math.max(2.5, F * b.r / q[2]); const gr = c.createRadialGradient(q[0] - r/3, q[1] - r/3, r/5, q[0], q[1], r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, b.c); gr.addColorStop(1, b.c);
+      c.fillStyle = gr; c.beginPath(); c.arc(q[0], q[1], r, 0, 7); c.fill();
+      if (b.anti){ c.strokeStyle = css('--canvas'); c.lineWidth = Math.max(1.5, r/3); c.beginPath(); c.arc(q[0], q[1], r*0.45, 0, 7); c.stroke(); }
+      if (b.sel){ c.strokeStyle = css('--gold'); c.lineWidth = 2; c.beginPath(); c.arc(q[0], q[1], r + 3, 0, 7); c.stroke(); }
+      if (b.label && r > 3){ c.fillStyle = css('--ink'); c.font = '11px sans-serif'; c.fillText(b.label, q[0] + r + 2, q[1] - r/2); } }
+    for (const T of this.labels){ const q = this.proj(T.p, B); if (q){ c.fillStyle = T.c || css('--ink3'); c.font = '12px sans-serif'; c.fillText(T.t, q[0] + 4, q[1] - 4); } }
+  }
+}
+
+/* ---------- цвета частиц ---------- */
+const QCOL = {r:'#d64545', g:'#3f9d4f', b:'#3d6fd1'};
+function pcolor(sort, colour, cat){
+  if (colour && QCOL[colour]) return QCOL[colour];
+  const c = CAT[sort] || {}; if (sort === 'γ') return '#e8c02c'; if (sort === 'g') return '#c06cd6';
+  if (c.kind === 'лептон') return sort.startsWith('ν') ? '#9aa0a6' : ({e:'#3a7bd5', 'μ':'#6a4fd0', 'τ':'#9b3fb8'})[sort] || '#3a7bd5';
+  if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
+function pradius(sort){ const m = (CAT[sort] || {}).mass || 0; if (m === 0) return 0.13; return 0.16 + 0.07 * Math.log10(1 + m); }
+let CAT = {}, CATL = [];
+
+/* ---------- МИР ---------- */
+const VW = new View($('#cw')); VW.dist = 30; VW.pitch = 0.25;
+let WD = null;
+function slv(id, out, f){ const e = $(id); const o = $(out); const u = () => o.textContent = f ? f(+e.value) : e.value; e.addEventListener('input', u); u(); }
+slv('#w-H', '#w-Hv'); slv('#w-r', '#w-rv');
+async function buildWorld(){
+  const mode = $('#w-mode').value; $('#w-go').classList.add('busy'); $('#w-info').textContent = 'строю потоком…';
+  try{ WD = await api(`/api/play/world?mode=${encodeURIComponent(mode)}&H=${$('#w-H').value}&rho=${$('#w-r').value}`); }
+  catch(e){ $('#w-info').textContent = e.message; $('#w-go').classList.remove('busy'); return; }
+  $('#w-go').classList.remove('busy'); drawWorld(); }
+function wpos(p){ return WD.mode === '2+1' ? [p[1], p[2], p[0]] : [p[1], p[2], p[3]]; }
+function drawWorld(cone){
+  const deep = [], edge = [], point = []; const P = WD.pts.map(wpos);
+  WD.shadow.forEach((s, i) => (s*s > 0.877 ? point : s < 0.6 ? deep : edge).push(P[i]));
+  const dense = P.length > 15000; const sz = dense ? 1.6 : 2.6;
+  VW.points = [{pts:deep, c:css('--pt-deep'), s:sz}, {pts:edge, c:css('--pt-edge'), s:sz}, {pts:point, c:css('--pt-point'), s:sz}];
+  VW.lines = []; VW.balls = []; VW.labels = [];
+  if (WD.mode === '2+1'){ const H = WD.H; const ax = [[0,0,-H],[0,0,H]]; VW.lines.push({pts:ax, c:css('--ink3'), w:1, dash:[4,4]}); VW.labels.push({p:[0,0,H], t:'время'});
+    const ring = (z) => { const r = H - Math.abs(z); const o = []; for (let k = 0; k <= 64; k++) o.push([r*Math.cos(k/64*6.283), r*Math.sin(k/64*6.283), z]); return o; };
+    VW.lines.push({pts:ring(0), c:css('--ink3'), w:1, a:.5}); VW.lines.push({pts:[[H,0,0],[0,0,H],[-H,0,0],[0,0,-H],[H,0,0]], c:css('--ink3'), w:1, a:.4});
+    if ($('#w-chain').checked && WD.chain && WD.chain.length) VW.lines.push({pts:WD.chain.map(wpos), c:css('--gold'), w:3}); }
+  if (cone){ VW.points.push({pts:cone.future.map(wpos), c:'#e8862c', s:3.5, a:1}, {pts:cone.past.map(wpos), c:'#2c7be8', s:3.5, a:1}); VW.balls.push({p:wpos(cone.pt), c:css('--gold'), r:0.25, sel:true}); }
+  VW.tg = [0,0,0]; VW.draw();
+  $('#w-info').textContent = `событий ${WD.n.toLocaleString('ru')}` + (WD.shown < WD.n ? ` (показано ${WD.shown.toLocaleString('ru')})` : '');
+  $('#w-ov').textContent = WD.mode === '2+1' ? 'Ромб 2+1: |t| + |x| < H. Ось вверх — время. Каждая точка — событие кристалла.' : 'Пространство 3D в один момент (тонкий слой времени) — события кристалла.';
+  $('#w-ov2').textContent = `«точек» ${(100*point.length/Math.max(P.length,1)).toFixed(0)} % · цепочка ${WD.chain ? WD.chain.length : 0} событий`;
+}
+VW.onclick = async e => { if (!WD || WD.mode !== '2+1') return; const P = WD.pts.map(wpos); const i = VW.nearest(e, P); if (i == null) return;
+  const pt = WD.pts[i]; const c = await api(`/api/play/cone?pt=${pt.join(',')}&H=${$('#w-H').value}&rho=${$('#w-r').value}`); c.pt = pt; drawWorld(c);
+  $('#w-ov2').textContent = `событие t = ${pt[0].toFixed(2)}: в будущем ${c.future.length}, в прошлом ${c.past.length}`; };
+$('#w-go').onclick = buildWorld; $('#w-mode').onchange = buildWorld; $('#w-chain').onchange = () => WD && drawWorld();
+
+/* ---------- ПЕСОЧНИЦА ---------- */
+const VS = new View($('#cs')); VS.dist = 24; VS.pitch = 0.7; VS.grid = {n:12, s:1, h:0};
+let ITEMS = [], BRUSH = 'e', SIM = null, FR = 0, PLAY = false;
+slv('#s-a', '#s-av'); slv('#s-s', '#s-sv'); slv('#s-k', '#s-kv'); slv('#s-b', '#s-bv'); slv('#s-T', '#s-Tv'); slv('#s-r', '#s-rv');
+slv('#s-h', '#s-hv'); $('#s-h').addEventListener('input', () => { VS.grid.h = +$('#s-h').value; drawSand(); });
+function fmtm(m){ if (m === 0) return '0'; if (m < 1e-6) return (m*1e9).toPrecision(2) + ' мэВ'; if (m < 1e-3) return (m*1e6).toPrecision(2) + ' эВ'; if (m < 1) return (m*1e3).toPrecision(3) + ' кэВ'; if (m < 1000) return m.toPrecision(3) + ' МэВ'; return (m/1000).toPrecision(3) + ' ГэВ'; }
+function palette(){
+  const groups = [['лептон', 'лептоны'], ['кварк', 'кварки'], ['бозон', 'бозоны'], ['составная', 'составные']]; const el = $('#s-pal'); el.innerHTML = '';
+  for (const [k, title] of groups){ const h = document.createElement('div'); h.className = 'grp'; h.textContent = title; el.appendChild(h); const g = document.createElement('div'); g.className = 'pal'; el.appendChild(g);
+    for (const c of CATL.filter(c => c.kind === k)){ const b = document.createElement('button'); b.className = c.name === BRUSH ? 'on' : '';
+      b.innerHTML = `<span class="nm"><i class="dot" style="background:${pcolor(c.name, c.colour && c.name !== 'g' ? $('#s-col').value : null)}"></i>${c.name}</span><span class="mm">${c.Q > 0 ? '+' : ''}${+c.Q.toFixed(2)} · ${fmtm(c.mass)}</span>`;
+      b.title = `${c.name}: заряд ${c.Q}, масса ${fmtm(c.mass)} — ${c.src}${c.bits !== '—' ? ', биты ' + c.bits : ''}`;
+      b.onclick = () => { BRUSH = c.name; palette(); $('#s-Erow').style.display = c.mass === 0 ? '' : 'none'; }; g.appendChild(b); } } }
+$('#s-col').onchange = palette;
+function itemsList(){ const el = $('#s-list'); el.innerHTML = ''; ITEMS.forEach((it, i) => { const d = document.createElement('div');
+  d.innerHTML = `<span><i class="dot" style="background:${pcolor(it.sort, it.colour)}"></i> ${it.anti ? 'анти-' : ''}${it.sort} (${it.x.map(v => v.toFixed(1)).join(', ')})${it.v && it.v.some(v => v) ? ' v=(' + it.v.map(v => (+v).toFixed(2)).join(', ') + ')' : ''}</span>`;
+  const x = document.createElement('button'); x.textContent = '×'; x.onclick = () => { ITEMS.splice(i, 1); SIM = null; itemsList(); drawSand(); }; d.appendChild(x); el.appendChild(d); });
+  $('#s-n').textContent = ITEMS.length ? `частиц: ${ITEMS.length}` : ''; }
+function drawSand(){
+  VS.lines = []; VS.balls = []; VS.points = []; VS.labels = [];
+  if (!SIM){ for (const it of ITEMS){ const c = pcolor(it.sort, it.colour); VS.balls.push({p:it.x, c, r:pradius(it.sort), anti:it.anti, label:(it.anti ? '' : '') + it.sort});
+      if (it.v && it.v.some(v => v)) VS.lines.push({pts:[it.x, it.x.map((a, k) => a + 4*it.v[k])], c, w:2}); }
+    $('#s-ov').textContent = ITEMS.length ? 'Сборка готова: «запустить» — частицы пойдут по цепочкам кристалла.' : 'Выбери частицу слева и щёлкни по сетке — положу её в мир.'; VS.draw(); return; }
+  const f = SIM.frames[FR] || []; const t = FR * SIM.dt; const by = Object.fromEntries(SIM.bodies.map(b => [b.id, b]));
+  for (const b of SIM.bodies){ const tr = b.trail.filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VS.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:b.m === 0 ? 1.2 : 1.8, a:b.m === 0 ? 0.8 : 0.9, dash:b.sort.startsWith('ν') ? [3,3] : null}); }
+  for (const [id, x, y, z] of f){ const b = by[id]; VS.balls.push({p:[x, y, z], c:pcolor(b.sort, b.colour), r:pradius(b.sort), anti:b.anti, label:f.length > 16 ? '' : b.label}); }
+  $('#s-t').textContent = `t = ${t.toFixed(1)}`; const ev = SIM.events.filter(e => e.t <= t);
+  $('#s-ov').textContent = ev.length ? ev[ev.length - 1].text : 'Следы — цепочки событий кристалла (частица переходит на событие в будущем конусе прошлого).';
+  VS.draw(); }
+VS.onclick = e => { if (SIM){ SIM = null; } const p = VS.onPlane(e, +$('#s-h').value); if (!p) return; const sn = v => Math.round(v * 2) / 2; const x = [sn(p[0]), sn(p[1]), +$('#s-h').value];
+  const c = CAT[BRUSH]; const it = {sort:BRUSH, x, v:[+$('#s-vx').value, +$('#s-vy').value, +$('#s-vz').value], anti:$('#s-anti').checked}; if (c.colour && BRUSH !== 'g') it.colour = $('#s-col').value; if (c.mass === 0){ it.E = +$('#s-E').value; if (!it.v.some(v => v)) it.v = [1, 0, 0]; }
+  ITEMS.push(it); itemsList(); drawSand(); };
+$('#s-clear').onclick = () => { ITEMS = []; SIM = null; $('#s-ev').innerHTML = ''; itemsList(); drawSand(); };
+$('#s-load').onclick = async () => { ITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#s-preset').value)); SIM = null; const nm = $('#s-preset').value;
+  if (nm.includes('пару')){ $('#s-T').value = 25; } if (nm.includes('нити') || nm.includes('кварк')) $('#s-s').value = 0.3; ['#s-s','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); itemsList(); drawSand(); };
+$('#s-cluster').onclick = async () => { ITEMS = await api('/api/play/preset?name=облако&n=80'); $('#s-a').value = 0; $('#s-k').value = 2; $('#s-T').value = 60; ['#s-a','#s-k','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); SIM = null; itemsList(); drawSand(); };
+$('#s-go').onclick = async () => { if (!ITEMS.length) return; $('#s-err').textContent = ''; $('#s-go').classList.add('busy'); $('#s-info').textContent = 'считаю…';
+  const body = {items:ITEMS, T:+$('#s-T').value, frames:Math.round(4 * +$('#s-T').value), alpha:+$('#s-a').value, sigma:+$('#s-s').value, kappa:+$('#s-k').value * 1e-5, Bz:+$('#s-b').value, decays:$('#s-dec').checked, on_crystal:$('#s-cr').checked, rho:+$('#s-r').value};
+  try{ SIM = await api('/api/play/run', body); }catch(e){ $('#s-err').textContent = e.message; $('#s-go').classList.remove('busy'); $('#s-info').textContent = ''; return; }
+  $('#s-go').classList.remove('busy'); FR = 0; $('#s-f').max = SIM.frames.length - 1; $('#s-f').value = 0;
+  const st = SIM.bodies.filter(b => b.steps).reduce((a, b) => [a[0] + b.stops, a[1] + b.steps], [0, 0]);
+  $('#s-info').textContent = `частиц ${SIM.bodies.length}, вершин ${SIM.events.length}`; $('#s-ov2').textContent = st[1] ? `шагов по цепочкам ${st[1]}, из них остановок ${st[0]}` : '';
+  $('#s-ev').innerHTML = SIM.events.length ? SIM.events.map(e => `<div><span class="st">t = ${e.t.toFixed(1)}</span> · ${e.kind}: ${e.text}</div>`).join('') : '<span class="hint">вершин не было</span>';
+  PLAY = true; $('#s-play').textContent = '⏸'; tick(); };
+$('#s-f').oninput = () => { FR = +$('#s-f').value; drawSand(); };
+$('#s-play').onclick = () => { PLAY = !PLAY; $('#s-play').textContent = PLAY ? '⏸' : '▶'; if (PLAY){ if (SIM && FR >= SIM.frames.length - 1) FR = 0; tick(); } };
+function tick(){ if (!PLAY || !SIM) return; FR = Math.min(FR + 1, SIM.frames.length - 1); $('#s-f').value = FR; drawSand(); if (FR >= SIM.frames.length - 1){ PLAY = false; $('#s-play').textContent = '▶'; return; } setTimeout(() => requestAnimationFrame(tick), 40); }
+
+/* ---------- КОЛЛАЙДЕР ---------- */
+const VC = new View($('#cc')); VC.dist = 42; VC.pitch = 0.3;
+let COL = null, CSHOW = 0, CF = 0, CPLAY = false;
+const cE = () => Math.pow(10, +$('#c-E').value);
+slv('#c-E', '#c-Ev', v => { const E = Math.pow(10, v); return E < 10 ? E.toFixed(2) : E < 1000 ? E.toFixed(0) : (E/1000).toFixed(2) + ' ТэВ'; }); slv('#c-B', '#c-Bv');
+function detector(){ const L = []; const ring = (z, R) => { const o = []; for (let k = 0; k <= 48; k++) o.push([R*Math.cos(k/48*6.283), R*Math.sin(k/48*6.283), z]); return o; };
+  for (const z of [-10, 10]) for (const R of [3, 7, 10]) L.push({pts:ring(z, R), c:css('--ink3'), w:1, a:.35});
+  for (let k = 0; k < 8; k++){ const a = k/8*6.283; L.push({pts:[[10*Math.cos(a), 10*Math.sin(a), -10], [10*Math.cos(a), 10*Math.sin(a), 10]], c:css('--ink3'), w:1, a:.25}); }
+  L.push({pts:[[0,0,-14],[0,0,14]], c:css('--ink3'), w:1, dash:[5,5], a:.6}); return L; }
+function drawColl(){ VC.lines = detector(); VC.balls = []; VC.labels = [{p:[0,0,14], t:'пучок'}];
+  if (COL && COL.shows[CSHOW]){ const S = COL.shows[CSHOW].sim; const t = CF * S.dt; const by = Object.fromEntries(S.bodies.map(b => [b.id, b]));
+    for (const b of S.bodies){ const tr = b.trail.filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VC.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:2, dash:b.sort.startsWith('ν') || b.sort === 'γ' ? [4,3] : null}); }
+    const fr = S.frames[CF] || []; for (const [id, x, y, z] of fr){ const b = by[id]; VC.balls.push({p:[x, y, z], c:pcolor(b.sort, b.colour), r:0.22, anti:b.anti, label:fr.length > 14 ? '' : b.label}); }
+    $('#c-ov').textContent = `событие ${CSHOW + 1}: ${COL.shows[CSHOW].channel} — ${COL.shows[CSHOW].how}`; }
+  VC.draw(); }
+function cevs(){ const el = $('#c-evs'); el.innerHTML = ''; (COL ? COL.shows : []).forEach((s, i) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = i + 1; b.style.padding = '2px 8px'; if (i === CSHOW) b.style.borderColor = css('--gold');
+  b.onclick = () => { CSHOW = i; CF = 0; cevs(); $('#c-f').max = COL.shows[i].sim.frames.length - 1; CPLAY = true; ctick(); }; el.appendChild(b); }); }
+function ctick(){ if (!CPLAY || !COL) return; const S = COL.shows[CSHOW].sim; CF = Math.min(CF + 1, S.frames.length - 1); $('#c-f').value = CF; drawColl(); if (CF >= S.frames.length - 1){ CPLAY = false; $('#c-play').textContent = '▶'; return; } setTimeout(() => requestAnimationFrame(ctick), 45); }
+$('#c-play').onclick = () => { CPLAY = !CPLAY; $('#c-play').textContent = CPLAY ? '⏸' : '▶'; if (CPLAY){ CF = 0; ctick(); } };
+$('#c-f').oninput = () => { CF = +$('#c-f').value; drawColl(); };
+$('#c-go').onclick = async () => { $('#c-go').classList.add('busy'); $('#c-sum').textContent = 'сталкиваю…';
+  try{ COL = await api('/api/play/collide', {a:$('#c-a').value, b:$('#c-b').value, anti_b:$('#c-anti').checked, E:cE()*1000, n:+$('#c-n').value, Bz:+$('#c-B').value}); }
+  catch(e){ $('#c-sum').textContent = e.message; $('#c-go').classList.remove('busy'); return; }
+  $('#c-go').classList.remove('busy'); CSHOW = 0; CF = 0; cevs(); if (COL.shows.length) $('#c-f').max = COL.shows[0].sim.frames.length - 1;
+  const tot = Object.values(COL.tally).reduce((a, b) => a + b, 0) || 1;
+  let h = `<p>√s = <b>${(COL.sqrt_s/1000).toPrecision(4)} ГэВ</b>${COL.R != null ? ` · R по счёту вершины = <b>${COL.R.toFixed(2)}</b>` : ''}</p><table class="t"><tr><th>канал</th><th>вероятность</th><th>из ${tot}</th></tr>`;
+  for (const c of COL.channels.slice().sort((a, b) => b.p - a.p)) h += `<tr><td>${c.final}<div class="hint">${c.how}</div></td><td style="width:90px"><div class="pbar" style="width:${Math.max(2, 90*c.p)}px"></div>${(100*c.p).toFixed(1)} %</td><td>${COL.tally[c.final] || 0}</td></tr>`;
+  $('#c-sum').innerHTML = h + '</table>' + COL.notes.map(n => `<p class="hint">${n}</p>`).join('');
+  CPLAY = true; $('#c-play').textContent = '⏸'; ctick(); };
+async function rscan(){ const R = await api('/api/play/rscan'); const W = 290, H = 150, x0 = 34, y0 = 12, xs = v => x0 + (Math.log10(v) - 0.2) / (1.6 - 0.2) * (W - x0 - 8), ys = v => H - 22 - (v - 1.5) / 2.8 * (H - 22 - y0);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="${x0}" y1="${H-22}" x2="${W-6}" y2="${H-22}" stroke="currentColor" opacity=".3"/>`;
+  for (const v of [2, 3, 4]) s += `<text x="4" y="${ys(v)+4}">${v}</text><line x1="${x0}" x2="${W-6}" y1="${ys(v)}" y2="${ys(v)}" stroke="currentColor" opacity=".08"/>`;
+  for (const e of [2, 5, 10, 30]) s += `<text x="${xs(e)-6}" y="${H-6}">${e}</text>`;
+  let path = ''; R.forEach((r, i) => { path += (i ? 'L' : 'M') + xs(r.sqrt_s) + ' ' + ys(r.R_model); });
+  s += `<path d="${path}" fill="none" stroke="${css('--gold')}" stroke-width="2"/>`;
+  for (const r of R) s += `<line x1="${xs(r.sqrt_s)}" x2="${xs(r.sqrt_s)}" y1="${ys(r.R_data - r.dR)}" y2="${ys(r.R_data + r.dR)}" stroke="${css('--accent')}" stroke-width="2"/><circle cx="${xs(r.sqrt_s)}" cy="${ys(r.R_data)}" r="3" fill="${css('--accent')}"/>`;
+  s += `<text x="${W-150}" y="16" fill="${css('--gold')}">— счёт: 3·ΣQ²</text><text x="${W-150}" y="30" fill="${css('--accent')}">● опыт</text></svg>`;
+  $('#c-r').innerHTML = s + '<p class="hint">√s в ГэВ. Ступени 2 → 10/3 → 11/3 — открываются c и b. Опыт выше на 4–7 %: это поправка от испускания глюонов (≈ α_s/π), в счёт вершины она не входит.</p>'; }
+
+/* ---------- ЧИСЛА ---------- */
+function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><th>значение</th><th>где</th><th>статус</th></tr>' + N.numbers.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="hint">${r[2]}</td><td>${r[3]}</td></tr>`).join('') + '</table>';
+  $('#n-hand').innerHTML = '<table class="t">' + N.hand.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('') + '</table>'; }
+
+/* ---------- старт ---------- */
+(async () => {
+  const C = await api('/api/play/catalog'); CATL = C.catalog; CAT = Object.fromEntries(CATL.map(c => [c.name, c]));
+  $('#s-preset').innerHTML = C.presets.map(p => `<option>${p}</option>`).join(''); palette(); itemsList(); drawSand(); nums(C.numbers);
+  const beams = CATL.filter(c => ['лептон', 'кварк'].includes(c.kind) || ['p'].includes(c.name)).map(c => `<option>${c.name}</option>`).join(''); $('#c-a').innerHTML = beams; $('#c-b').innerHTML = beams;
+  drawColl(); rscan(); buildWorld();
+  try{ const t = localStorage.getItem('gl-tab'); if (t) document.querySelector(`#nav button[data-t="${t}"]`)?.click(); }catch(e){}
+})();
+</script>
+</body>
+</html>

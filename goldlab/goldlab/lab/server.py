@@ -90,8 +90,18 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path in ('/pult', '/pult.html'):                         # пульт опытов (параметры, графики) — открывается и внутри лаборатории
                 with open(UI, 'rb') as f: return self.send(f.read().replace(b'/*BOOT*/', b'window.GOLDLAB_MODE="live";'), ctype='text/html')
-            if u.path in ('/', '/index.html', '/lab'):                     # лаборатория: конструктор + мир + сцены + опыты + числа мира
+            if u.path in ('/', '/index.html', '/studio'):                  # студия: мир 3D, песочница, коллайдер, опыты, конструктор (lab/ui/studio.html)
+                with open(os.path.join(os.path.dirname(UI), 'studio.html'), 'rb') as f: return self.send(f.read(), ctype='text/html')
+            if u.path in ('/lab', '/classic'):                             # прежний конструктор: сцены, уровни, числа мира
                 with open(os.path.join(os.path.dirname(UI), 'lab.html'), 'rb') as f: return self.send(f.read(), ctype='text/html')
+            if u.path.startswith('/api/play/'):
+                from goldlab.lab import play as PL
+                w = u.path.split('/')[-1]
+                if w == 'catalog': return self.send(dict(catalog=PL.catalog(), presets=list(PL.PRESETS), numbers=_numbers()))
+                if w == 'world': return self.send(PL.world_view(q.get('mode', '2+1'), float(q.get('H', 7)), float(q.get('rho', 2)), int(q.get('cap', 60000))))
+                if w == 'cone': return self.send(PL.light_cone([float(v) for v in q['pt'].split(',')], float(q.get('H', 7)), float(q.get('rho', 2))))
+                if w == 'preset': return self.send(PL.preset(q['name']) if q['name'] in PL.PRESETS else PL.cluster(int(q.get('n', 60))))
+                if w == 'rscan': return self.send(PL.r_scan())
             if u.path == '/api/lab': return self.send(lab_meta())
             if u.path == '/api/scenes':
                 fn = os.path.join(store.ROOT, '..', 'work', 'scenes.json')
@@ -113,6 +123,17 @@ class H(BaseHTTPRequestHandler):
             return self.send({'error': str(ex)}, 500)
     def do_POST(self):
         u = urlparse(self.path); n = int(self.headers.get('Content-Length', 0)); body = json.loads(self.rfile.read(n) or b'{}')
+        if u.path.startswith('/api/play/'):
+            from goldlab.lab import play as PL
+            w = u.path.split('/')[-1]
+            try:
+                if w == 'run':
+                    o = {k: body[k] for k in ('T', 'frames', 'alpha', 'sigma', 'kappa', 'Bz', 'rho', 'decays', 'life', 'box', 'on_crystal', 'seed') if k in body}
+                    return self.send(PL.simulate(body.get('items', []), **o))
+                if w == 'collide':
+                    return self.send(PL.collide(body.get('a', 'e'), body.get('b', 'e'), bool(body.get('anti_b', True)), float(body.get('E', 5000)), int(body.get('n', 60)), float(body.get('Bz', 0.6)), int(body.get('seed', 0))))
+            except Exception as ex:
+                return self.send({'error': f'{type(ex).__name__}: {ex}', 'trace': traceback.format_exc()[-800:]}, 400)
         if u.path == '/api/lab/describe':
             from goldlab.lab import world as LW
             try: return self.send({'lines': LW.describe(body), 'est': LW.estimate(body)})
@@ -140,6 +161,10 @@ class H(BaseHTTPRequestHandler):
                 except Exception: pass
             return self.send({'ok': True})
         return self.send({'error': 'нет такого пути'}, 404)
+
+def _numbers():
+    from goldlab.lab import numbers as C
+    return dict(numbers=C.NUMBERS, hand=C.HAND)
 
 def instruments():
     """каталог приборов и готовой физики: функции модулей instruments/ и physics/ (слой — имя модуля), какие сценарии их импортируют и какие опыты эти сценарии запускают."""
