@@ -1,4 +1,4 @@
-"""ЗАМКНУТАЯ СИСТЕМА «МИР + ТЕНЬ» НА КРИСТАЛЛЕ (1+1; то же правило в 3+1 — dim = 4) — квант на звеньях порядка без отбора и без вакуума (журнал `bell-chain-doc` шаги 11–20, канон 10).
+"""ЗАМКНУТАЯ СИСТЕМА «МИР + ТЕНЬ» НА КРИСТАЛЛЕ (1+1 и 3+1 — dim = 4, одно правило) — квант на звеньях порядка без отбора и без вакуума (журнал `bell-chain-doc` шаги 11–20, канон 10).
 Мир — то же правило ядра (world.core.crystal, ромб |t| + |x| ≤ L, центр окна — 0, поэтому мир зеркален x → −x). Амплитуда живёт на звеньях
 (связях порядка: i ≺ j без событий между). Событие — переход без потерь на всех своих ногах: ядро K_ji = exp(−(d_out_j · d_in_i)/m₀), · — произведение
 Минковского векторов ног (не меняется ни бустом, ни зеркалом), событие = ближайшая к K изометрия (полярное разложение). Лишние входы или выходы
@@ -15,12 +15,18 @@ P = np.diag([1.0, -1.0])                                      # зеркало x
 def mink(a, b): return a[..., 0] * b[..., 0] - (a[..., 1:] * b[..., 1:]).sum(-1)
 
 def frame(X, b):
-    """координаты в системе, где ось с быстротой b вертикальна."""
-    c, s = math.cosh(b), math.sinh(b); return np.c_[c * X[:, 0] - s * X[:, 1], -s * X[:, 0] + c * X[:, 1]]
+    """координаты в системе, где ось с быстротой b (буст вдоль x) вертикальна; поперечные оси — как были."""
+    c, s = math.cosh(b), math.sinh(b); return np.c_[c * X[:, 0] - s * X[:, 1], -s * X[:, 0] + c * X[:, 1], X[:, 2:]]
+
+def along_x(M, dim):
+    """движение (t, x) — буст или зеркало — в мире dim измерений: остальные оси не трогает (кристалл 3+1 — те же оси, шар тени общий)."""
+    E = np.eye(dim); E[:2, :2] = M; return E
 
 class Closed:
-    def __init__(self, rho=4.0, L=24.0, m0=2.0, tol=1e-9, dim=2):
-        X, W = crystal([(-L, L)] * dim, r_for_density(rho, dim), shadow=True); keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= L
+    def __init__(self, rho=4.0, L=24.0, m0=2.0, tol=1e-9, dim=2, wt=None):
+        """wt — смотреть только в слое |y|, |z| ≤ wt (3+1: длинный по t, x мир в памяти; кристалл и правило те же)."""
+        box = [(-L, L)] * 2 + [(-(wt if wt else L), wt if wt else L)] * (dim - 2)
+        X, W = crystal(box, r_for_density(rho, dim), shadow=True); keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= L
         X, W = X[keep], W[keep]; o = np.lexsort(tuple(X[:, i] for i in range(X.shape[1] - 1, -1, -1))); self.X, self.W = X[o], W[o]; n = self.n = len(self.X)
         R = self.R = precedes(self.X); Rf = R.astype(np.float32); Lk = R & ((Rf @ Rf) == 0)                     # звенья — связи порядка
         I, J = np.nonzero(Lk); self.edges = list(zip(I.tolist(), J.tolist())); self.E = len(self.edges); self.d = self.X[J] - self.X[I]
@@ -35,7 +41,7 @@ class Closed:
                 Vm = A[:, kp] @ Bt[kp]                                                # частичная изометрия; вырожденное — в резервуар
             else: Vm = np.zeros((len(lo), len(li)))
             self.legs.append((li, lo, Vm))
-        self.Pimg = np.array([self.img(k, P, P) for k in range(n)]) if dim == 2 else None
+        self.dim = dim; Pd = along_x(P, dim); self.Pimg = np.array([self.img(k, Pd, Pd) for k in range(n)])       # зеркало x → −x
 
     def img(self, k, M, Ms):
         """событие-образ k при движении кристалла (M в мире, Ms в тени); −1 — образа нет в ромбе."""

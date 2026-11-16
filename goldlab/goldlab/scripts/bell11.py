@@ -3,28 +3,37 @@
 по тому же полярному правилу (ядро exp(−d_out·d_in/m₀) на векторах ног) → детекторы. У Боба — зеркальный прибор P(·): его матрица совпадает с Алисиной точно.
 Вещественный делитель в зеркальной геометрии делить не может (полярное разложение [[α, β], [β, α]] — 1 или обмен), поэтому Y — вне оси зеркала.
 Синглет — из симметрии: амплитуда пары Mᵀ = (чётность накачки)·M; нечётная накачка ⇒ C = 1. Настройка прибора без пластинок — выбор события-делителя.
-Запуск: python bell11.py (RHO = 4, LW = 24, M0 = 2, COND = 0.1)."""
+Запуск: python bell11.py (RHO = 4, LW = 24, M0 = 2, COND = 0.1). DIM = 4 — тот же опыт в 3+1 (RHO = 1, LW = 8): то же зеркало x → −x и тот же золотой буст вдоль x,
+поперечные оси y, z — как были (кристалл 3+1 переходит в себя); установки — у оси x (|y|, |z| ≤ WT)."""
 import os, sys, math, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.instruments import closed as CL
-COND = float(os.environ.get('COND', '0.1')); M0 = float(os.environ.get('M0', '2.0')); RHO = float(os.environ.get('RHO', '4')); LW = float(os.environ.get('LW', '24'))
-S = CL.Closed(rho=RHO, L=LW, m0=M0); X = S.X; n = S.n; R = S.R
-K = 2
-H, Hs = CL.P @ np.linalg.matrix_power(CL.G, K), CL.P @ np.linalg.matrix_power(CL.GS, K)
+DIM = int(os.environ.get('DIM', '2')); D4 = DIM == 4
+COND = float(os.environ.get('COND', '0.1')); M0 = float(os.environ.get('M0', '2.0')); RHO = float(os.environ.get('RHO', '1' if D4 else '4')); LW = float(os.environ.get('LW', '24'))
+SC = LW / 24; WT = float(os.environ.get('WT', '1.5')); NQ = int(os.environ.get('NQ', '200' if D4 else '100000'))   # SC — масштаб геометрии установок; WT — поперечная ширина в 3+1
+S = CL.Closed(rho=RHO, L=LW, m0=M0, dim=DIM, wt=WT if D4 else None); X = S.X; n = S.n; R = S.R
+SPW = float(os.environ.get('SPW', '2.5'))                                                   # делитель — не дальше SPW по времени от световодов
+tr = (np.abs(X[:, 2:]) <= WT).all(1) if D4 else np.ones(n, bool)                     # у оси x
+K = int(os.environ.get('K', '2'))
+H, Hs = CL.along_x(CL.P @ np.linalg.matrix_power(CL.G, K), DIM), CL.along_x(CL.P @ np.linalg.matrix_power(CL.GS, K), DIM)
 Xa = CL.frame(X, -K * CL.ETA0 / 2)
 quads = []
-for A1 in [k for k in range(n) if 1.0 <= Xa[k, 0] <= 5.0 and 0.2 <= Xa[k, 1] <= 3.5]:
+AT = [float(v) for v in os.environ.get('AT', '1.0,5.0').split(',')]; AX = [float(v) for v in os.environ.get('AX', '0.2,3.5').split(',')]   # где световоды Алисы
+for A1 in [k for k in range(n) if tr[k] and AT[0] <= Xa[k, 0] <= AT[1] and AX[0] <= Xa[k, 1] <= AX[1]]:
     A2 = S.img(A1, H, Hs)
     if A2 < 0: continue
+    if S.Pimg[A1] < 0 or S.Pimg[A2] < 0: continue
     quads.append((A1, A2, int(S.Pimg[A1]), int(S.Pimg[A2])))
+quads = quads[:NQ]
 rec = sorted({k for q in quads for k in q})
 beta, col = S.backward(rec)
 
 def pump_field(inj):
     _, _, r = S.run(inj, record=set(range(n))); return np.array([r[k][0] for k in range(n)]).real
-odd = {j: np.sign(X[j, 1]) for j in range(n) if abs(X[j, 0] + 11) <= 0.45 and abs(X[j, 1]) <= 3.0 and X[j, 1] != 0}
+HW = max(0.45, 0.45 * SC / RHO ** 0.25 * 4 ** 0.25) if D4 else 0.45
+odd = {j: np.sign(X[j, 1]) for j in range(n) if tr[j] and abs(X[j, 0] + 11 * SC) <= HW and abs(X[j, 1]) <= 3.0 * max(SC, 0.5) and X[j, 1] != 0}
 p = pump_field({k: np.array([v / math.sqrt(len(odd))]) for k, v in odd.items()})
-strip = [j for j in range(n) if abs(X[j, 0] + 7) <= 0.45 and abs(X[j, 1]) <= 3.0]
+strip = [j for j in range(n) if tr[j] and abs(X[j, 0] + 7 * SC) <= HW and abs(X[j, 1]) <= 3.0 * max(SC, 0.5)]
 def Mq(q, srcs=strip):
     iA = [col[q[0]], col[q[1]]]; iB = [col[q[2]], col[q[3]]]; M = np.zeros((2, 2))
     for s in srcs:
@@ -39,7 +48,7 @@ def splitter(A1, A2):
     """лучший делитель Y для пары световодов из A1, A2: Y в будущем обоих, выходы — два звена Y→d."""
     best = None
     for Y in np.nonzero(R[A1] & R[A2])[0]:
-        if Xa[Y, 0] - max(Xa[A1, 0], Xa[A2, 0]) > 2.5: continue
+        if Xa[Y, 0] - max(Xa[A1, 0], Xa[A2, 0]) > SPW: continue
         din = np.array([X[Y] - X[A1], X[Y] - X[A2]])
         ds = outl[Y]
         for i in range(len(ds)):
@@ -101,7 +110,7 @@ print('\nБЕЗ ПЛАСТИНОК И ПОЛЯ: настройка Алисы �
 def options(A1, A2):
     out = []
     for Y in np.nonzero(R[A1] & R[A2])[0]:
-        if Xa[Y, 0] - max(Xa[A1, 0], Xa[A2, 0]) > 2.5: continue
+        if Xa[Y, 0] - max(Xa[A1, 0], Xa[A2, 0]) > SPW: continue
         din = np.array([X[Y] - X[A1], X[Y] - X[A2]]); ds = outl[Y]
         for i in range(len(ds)):
             for j in range(i + 1, len(ds)):
