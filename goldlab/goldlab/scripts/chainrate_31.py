@@ -15,13 +15,8 @@ def longest(X):
 def lis11(h, rho=1.0, shift=None):
     """1+1: самая длинная цепочка в ромбе полувысоты h кристалла плотности ρ — возрастающая подпоследовательность по световым координатам (i ≺ j ⟺ u_i < u_j и v_i < v_j);
     возвращает k₂ = L/(2h·√ρ_факт). Масса — повороты в плоскости движения (§395), поэтому верх лестницы — это число (§563)."""
-    X = crystal([(-h, h)] * 2, r_for_density(rho, 2), shift=shift); X = X[np.abs(X[:, 0]) + np.abs(X[:, 1]) < h]
-    u = X[:, 0] + X[:, 1]; v = X[:, 0] - X[:, 1]; o = np.lexsort((-v, u)); tails = []
-    for y in v[o].tolist():
-        k = bisect.bisect_left(tails, y)
-        if k == len(tails): tails.append(y)
-        else: tails[k] = y
-    return (len(tails) + 1) / (2 * h * math.sqrt(len(X) / (2 * h * h)))
+    from goldlab.world import stream as WS
+    X, rf = WS.diamond(h, 2, rho, shift); return (len(WS.longest(X)) + 1) / (2 * h * math.sqrt(rf))
 
 def run(hs, rho=1.0, seed=1, poisson=True):
     """[(h, событий кристалла, k4 кристалла, k4 Пуассона)] — k4 по фактической плотности событий в ромбе."""
