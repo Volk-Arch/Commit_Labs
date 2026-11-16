@@ -6,6 +6,7 @@
   prec(A, B) — A ≺ B для двух наборов координат (по кускам);
   count_between(X, S, A) — для пар (s ∈ S, a ∈ A), s ≺ a: число событий X строго между ними, без матрицы
      (фильтр: для любого единичного n̂ событие интервала лежит в полосе t − n̂·x ∈ (w_s, w_a); n̂ берётся вдоль пары — полоса тонкая);
+  count_many(X, S, A) — то же для многих пар сразу: N = C(S, E)·C(E, A) по кускам мира E (отбор E по t ± |x|; видеокарта — если есть cupy); в сотни раз быстрее (расчётная сессия, `gwzonefast_31`);
   tau_hat(N, rho, dim) — интервал из числа событий (3+1: τ̂ = (24(N + ½)/(πρ))^{1/4}; 1+1: τ̂ = (2(N + ½)/ρ)^{1/2});
   longest(X) — самая длинная цепочка (1+1 — возрастающая подпоследовательность по световым координатам, O(n log n); иначе — ДП по кускам)."""
 import math, bisect
@@ -40,6 +41,23 @@ def count_between(X, S, A, w_sort=None):
             d1 = E - s; d2 = a - E
             N[i, j] = int(((d1[:, 0] > 0) & (d1[:, 0] ** 2 > (d1[:, 1:] ** 2).sum(1)) & (d2[:, 0] > 0) & (d2[:, 0] ** 2 > (d2[:, 1:] ** 2).sum(1))).sum())
     return N
+
+def count_many(X, S, A, step=None):
+    """N[i, j] = #{e ∈ X : S_i ≺ e ≺ A_j} для всех пар сразу (0, если S_i не раньше A_j): произведение матриц «раньше» по кускам мира; берутся только события, которые вообще
+    могут лежать между S и A (отбор по t − |x| и t + |x|). Кусок — не больше 2²² событий (сумма во float32 точная)."""
+    try:
+        import cupy as xp; asnp = xp.asnumpy
+    except Exception:
+        xp = np; asnp = np.asarray
+    S = np.atleast_2d(S); A = np.atleast_2d(A); r = np.linalg.norm(X[:, 1:], axis=1); u = X[:, 0] - r; v = X[:, 0] + r
+    rS = np.linalg.norm(S[:, 1:], axis=1); rA = np.linalg.norm(A[:, 1:], axis=1)
+    E = X[(u > (S[:, 0] - rS).min() - 1e-9) & (v > (S[:, 0] + rS).min() - 1e-9) & (u < (A[:, 0] - rA).max() + 1e-9) & (v < (A[:, 0] + rA).max() + 1e-9)]
+    def before(P, Q):
+        d = Q[None, :, :] - P[:, None, :]; return (d[..., 0] > 0) & (d[..., 0] ** 2 > (d[..., 1:] ** 2).sum(-1))
+    Sg, Ag = xp.asarray(S), xp.asarray(A); N = xp.zeros((len(S), len(A)), dtype=xp.int64); step = step or max(1000, min(1 << 22, int(3e7 // max(len(S), len(A), 1))))
+    for i in range(0, len(E), step):
+        e = xp.asarray(E[i:i + step]); N += xp.rint(before(Sg, e).astype(xp.float32) @ before(e, Ag).astype(xp.float32)).astype(xp.int64)
+    return asnp(N)
 
 def tau_hat(N, rho, dim=4):
     """интервал из числа событий между концами (объём ромба — по счёту)."""
