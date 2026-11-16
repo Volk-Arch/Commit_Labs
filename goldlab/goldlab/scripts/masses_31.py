@@ -9,7 +9,7 @@ lt = math.log(TAU)
 Yw, Yp, r = thin_labels(0.24); a, b = depth(Yw, Yp, r); gens = generations(Yw, Yp, r)
 print('1. меток %d; поколения (пережившие k шагов назад) %s; неподвижная точка ×τ — метка %s (центр окна)' % (len(Yw), gens, np.nonzero(np.all(np.abs(Yw) < 1e-12, 1))[0].tolist()))
 C = M.C; print('2. места поворота C(k) = %.1f, %.3f, %.4f — ступени ×%.2f ×%.2f (τ^%.2f, τ^%.2f)' % (*C, C[0] / C[1], C[1] / C[2], math.log(C[0] / C[1]) / lt, math.log(C[1] / C[2]) / lt))
-u = M.unit(); print('3. единица — наведённая G башни (цена вакуума за кривизну, §205): ā₄/ℓ_P = %.2f; зерно %.3e ГэВ' % (u['a'], u['grain']))
+u = M.unit(); print('3. единица — молекулы горизонта на порядке, зерно 1/(√2·a_c) (без вакуума, §544): ā₄/ℓ_P = %.2f; зерно %.3e ГэВ' % (u['a'], u['grain']))
 print('4. форма связи (чистые спиноры событий): ' + '; '.join('r = %d — F = %s' % (q, S10.F_of_form(q)) for q in (1, 3, 5)))
 X = crystal([(0, 3)] + [(-2, 2)] * 3, r_for_density(1.0, 4)); Cr = precedes(X)
 for nm, Sv in (('всё ×τ', np.full(4, TAU)), ('плоскость (t, x¹) ×τ', np.array([TAU, TAU, 1, 1])), ('плоскость (x², x³) ×τ', np.array([1, 1, TAU, TAU])), ('ось x¹ ×τ', np.array([1, TAU, 1, 1]))):
