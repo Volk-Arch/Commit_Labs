@@ -154,7 +154,7 @@ class Lab31:
         def mv(v): return mv_(v.reshape(M, M)).ravel()
         ev = eigsh(LinearOperator((M * M, M * M), matvec=mv, dtype=float), k=k, which='SA', tol=1e-8)[0]; return np.sort(ev) - m1 - m2, M
 
-    def pair_evolve(self, m1, m2, coupling, x1, k1, x2, k2, ts, lamg=0.75, Kmax=1.5, w1=1.6, w2=1.0, U1=None, U2=None, dens=False, progress=None, kappa=None):
+    def pair_evolve(self, m1, m2, coupling, x1, k1, x2, k2, ts, lamg=0.75, Kmax=1.5, w1=1.6, w2=1.0, U1=None, U2=None, dens=False, progress=None, kappa=None, mom=False):
         """две частицы во времени на срезе — одна амплитуда на парах событий: ψ(t) = e^{−iHt}ψ₀, H как в pair_levels (энергии отсчитаны от m₁ + m₂; kappa — тяготение пары темпом);
         ψ₀ — произведение пакетов, вставленных в места x₁, x₂ с импульсами k₁, k₂ (место и импульс — вставка частицы; места событий — только для чтения).
         Возвращает средние места обеих частиц по времени (T × 2 × 3) и норму в полосе."""
@@ -166,10 +166,16 @@ class Lab31:
         sh = (m1 + m2) if kappa else 0.0
         R = float(np.abs(np.linalg.eigvalsh(h1 - (m1 * np.eye(M) if kappa else 0))).max() + np.abs(np.linalg.eigvalsh(h2 - (m2 * np.eye(M) if kappa else 0))).max() + np.abs(U).max()) * 1.05
         if kappa: R += 1.05 * (m1 + m2) * float(np.abs(law.static31(np.array([1e-9]), kappa * max(m1, m2), lamg, self.g))[0])   # запас на темп
-        out = []; D_ = []; t = 0.0
+        out = []; D_ = []; t = 0.0; Pm = []
+        if mom:                                                                     # прибор импульса по модам (§589): p_j = (i/2)[h², y_j] в полосе, h² = k² + m² — свободная часть
+            kk = self.k[self.k <= Kmax]; Y = [Vb.T @ (xa[:, j][:, None] * Vb) for j in range(3)]
+            Pop = lambda m: [0.5j * ((kk ** 2)[:, None] - (kk ** 2)[None, :]) * Yj for Yj in Y]; P1, P2 = Pop(m1), Pop(m2)
         for tt in ts:
             if tt > t + 1e-12: C = cheb(mv, R, c_exp(R, tt - t), C); t = tt
             S = Vb @ C @ Vb.T; q = np.abs(S) ** 2; n = q.sum(); out.append(np.stack([q.sum(1) @ xa, q.sum(0) @ xa]) / n)
+            if mom:
+                nc = (np.abs(C) ** 2).sum(); Pm.append([[float(np.real(np.vdot(C, Pj @ C)) / nc) for Pj in P1], [float(np.real(np.vdot(C, C @ Pj.T)) / nc) for Pj in P2]])
             if dens: D_.append((q.sum(1) / n, q.sum(0) / n))
             if progress and progress(len(out) / len(ts)) is False: break
+        if mom: return np.array(out), np.array(Pm)
         return (np.array(out), D_) if dens else np.array(out)
