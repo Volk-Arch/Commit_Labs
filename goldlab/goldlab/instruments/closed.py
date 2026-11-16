@@ -1,4 +1,4 @@
-"""ЗАМКНУТАЯ СИСТЕМА «МИР + ТЕНЬ» НА КРИСТАЛЛЕ 1+1 — квант на звеньях порядка без отбора и без вакуума (журнал `bell-chain-doc` шаги 11–20, канон 10).
+"""ЗАМКНУТАЯ СИСТЕМА «МИР + ТЕНЬ» НА КРИСТАЛЛЕ (1+1; то же правило в 3+1 — dim = 4) — квант на звеньях порядка без отбора и без вакуума (журнал `bell-chain-doc` шаги 11–20, канон 10).
 Мир — то же правило ядра (world.core.crystal, ромб |t| + |x| ≤ L, центр окна — 0, поэтому мир зеркален x → −x). Амплитуда живёт на звеньях
 (связях порядка: i ≺ j без событий между). Событие — переход без потерь на всех своих ногах: ядро K_ji = exp(−(d_out_j · d_in_i)/m₀), · — произведение
 Минковского векторов ног (не меняется ни бустом, ни зеркалом), событие = ближайшая к K изометрия (полярное разложение). Лишние входы или выходы
@@ -12,16 +12,16 @@ G = np.array([[TAU, ST], [ST, TAU]])                          # золотой �
 GS = np.array([[-1 / TAU, 1 / ST], [-1 / ST, -1 / TAU]])      # он же в тени: поворот на 128.17°
 P = np.diag([1.0, -1.0])                                      # зеркало x → −x (в мире и в тени)
 
-def mink(a, b): return a[..., 0] * b[..., 0] - a[..., 1] * b[..., 1]
+def mink(a, b): return a[..., 0] * b[..., 0] - (a[..., 1:] * b[..., 1:]).sum(-1)
 
 def frame(X, b):
     """координаты в системе, где ось с быстротой b вертикальна."""
     c, s = math.cosh(b), math.sinh(b); return np.c_[c * X[:, 0] - s * X[:, 1], -s * X[:, 0] + c * X[:, 1]]
 
 class Closed:
-    def __init__(self, rho=4.0, L=24.0, m0=2.0, tol=1e-9):
-        X, W = crystal([(-L, L), (-L, L)], r_for_density(rho, 2), shadow=True); keep = np.abs(X[:, 0]) + np.abs(X[:, 1]) <= L
-        X, W = X[keep], W[keep]; o = np.lexsort((X[:, 1], X[:, 0])); self.X, self.W = X[o], W[o]; n = self.n = len(self.X)
+    def __init__(self, rho=4.0, L=24.0, m0=2.0, tol=1e-9, dim=2):
+        X, W = crystal([(-L, L)] * dim, r_for_density(rho, dim), shadow=True); keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= L
+        X, W = X[keep], W[keep]; o = np.lexsort(tuple(X[:, i] for i in range(X.shape[1] - 1, -1, -1))); self.X, self.W = X[o], W[o]; n = self.n = len(self.X)
         R = self.R = precedes(self.X); Rf = R.astype(np.float32); Lk = R & ((Rf @ Rf) == 0)                     # звенья — связи порядка
         I, J = np.nonzero(Lk); self.edges = list(zip(I.tolist(), J.tolist())); self.E = len(self.edges); self.d = self.X[J] - self.X[I]
         self.m0 = m0; self.f = np.ones(self.E); self.key = {tuple(np.round(np.r_[self.X[k], self.W[k]], 9)): k for k in range(n)}
@@ -35,7 +35,7 @@ class Closed:
                 Vm = A[:, kp] @ Bt[kp]                                                # частичная изометрия; вырожденное — в резервуар
             else: Vm = np.zeros((len(lo), len(li)))
             self.legs.append((li, lo, Vm))
-        self.Pimg = np.array([self.img(k, P, P) for k in range(n)])
+        self.Pimg = np.array([self.img(k, P, P) for k in range(n)]) if dim == 2 else None
 
     def img(self, k, M, Ms):
         """событие-образ k при движении кристалла (M в мире, Ms в тени); −1 — образа нет в ромбе."""
@@ -73,3 +73,13 @@ class Closed:
         """однородное поле закрученного среза: фаза ноги a → b = (B/2)(t_a x_b − x_a t_b)."""
         a = np.array([e[0] for e in self.edges]); b = np.array([e[1] for e in self.edges]); X = self.X
         self.f = np.exp(1j * B / 2 * (X[a, 0] * X[b, 1] - X[a, 1] * X[b, 0])) if B else np.ones(self.E)
+
+def shadow_share(S, nsrc=8, tmax=None, seed=0):
+    """доля нормы, входящей в событие, которая уходит в тень (средняя по событиям с входом) — «незнание» на событие (Λ, §538)."""
+    X = S.X; rng = np.random.default_rng(seed); L = np.abs(X[:, 0]).max(); tmax = 0.5 * L if tmax is None else tmax
+    cand = np.nonzero((np.abs(X[:, 0] + 0.5 * L) < 1) & (np.linalg.norm(X[:, 1:], axis=1) < 2))[0]; out = []
+    for s in rng.choice(cand, min(nsrc, len(cand)), replace=False):
+        res, amp, _ = S.run({int(s): np.array([1.0 + 0j])})
+        vin = np.array([(np.abs(amp[li][:, 0]) ** 2).sum() if len(li) else 0.0 for li, _, _ in S.legs])
+        m = (vin > 1e-12) & (np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) < L - 2); out.append(float((res[m, 0] / vin[m]).mean()))
+    return np.array(out)
