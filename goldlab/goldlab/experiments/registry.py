@@ -1571,11 +1571,11 @@ def exp_shapiro31(p, region=None):
             for k in A: A[k] = A[k] + a[k]
             for k in src: sh.append(float(np.median(LF.t_metric(X[k, 1:], X[far, 1:], f, h) - np.linalg.norm(X[far, 1:] - X[k, 1:], axis=1))))
         R[M] = (LF.half(A['w'] / np.maximum(A['n'], 1), bins), float(np.mean(sh)))
-    shap = R[0.3][1]; dw = shap + R[0.3][0] - R[0.0][0]
+    shap = R[_M31()][1]; dw = shap + R[_M31()][0] - R[0.0][0]
     return {'numbers': [num('delay', 'задержка света в порядке мира / Шапиро по метрике среза', dw / shap, 1.0, 0.1, rel=True, fmt='{:.2f}'),
                         num('flat', 'фронт без массы (u, 50 %): свет пустого мира', R[0.0][0], 0.0, 0.15, fmt='{:.2f}'),
                         num('shapiro', 'задержка Шапиро по метрике (медиана по приёмникам)', shap, None, None, fmt='{:.2f}')],
-            'notes': ['Фронт (u, 50 %%): с массой %.2f, без массы %.2f.' % (R[0.3][0], R[0.0][0]),
+            'notes': ['Фронт (u, 50 %%): с массой %.2f, без массы %.2f.' % (R[_M31()][0], R[0.0][0]),
                       'Порядок мира с массой — путь по срезу, а не прямая в объемлющем (там была половина задержки, §521) и не цепочки событий (там свет пустого мира отставал, §526). '
                       'Без массы срез плоский и порядок — ровно правило ядра «разность в конусе».']}
 
@@ -1609,8 +1609,8 @@ def exp_countvol31(p, region=None):
             X = bent.events_on_cut(tb, 0.25, np.zeros(4), W['h'], W['rho'], seed=s)[:, :4]; r = np.linalg.norm(X[:, 1:], axis=1)
             acc[M].append(np.histogram(r[np.abs(X[:, 0]) < 3], bins=bins)[0])
         acc[M] = np.array(acc[M], float)
-    rc = 0.5 * (bins[1:] + bins[:-1]); ratio = acc[0.3].sum(0) / acc[0.0].sum(0); out = rc > 4
-    nord = 1 - 4 * 0.3 / rc
+    rc = 0.5 * (bins[1:] + bins[:-1]); ratio = acc[_M31()].sum(0) / acc[0.0].sum(0); out = rc > 4
+    nord = 1 - 4 * _M31() / rc
     return {'numbers': [num('out', 'снаружи тела (r > 4): событий с массой / без массы (Эйнштейн — 1)', float(ratio[out].mean()), 1.0, 0.02, rel=True, fmt='{:.4f}'),
                         num('nord', 'то же у Нордстрёма при том же темпе (≈ 1 − 4M/r, среднее снаружи)', float(nord[out].mean()), None, None, fmt='{:.3f}')],
             'series': [{'title': 'Событий в слое r: с массой / без', 'xlabel': 'r', 'lines': [{'name': 'кристалл', 'x': rc.tolist(), 'y': ratio.tolist()},
@@ -1681,17 +1681,17 @@ def exp_diamond31(p, region=None):
         for s in range(nw):
             X = bent.events_on_cut(tb, 0.25, np.zeros(4), W['h'], W['rho'], seed=s)[:, :4]
             for g, c in G.items(): res.setdefault((M, g), []).append(diamonds(X, tb, c, tau, W['rho']))
-    tb = law.slice_shape(0.3, 3.0, 0.25, r_out=20); O = bent.Optic(tb); exact = {}
+    tb = law.slice_shape(_M31(), 3.0, 0.25, r_out=20); O = bent.Optic(tb); exact = {}
     for g in G:
         r0 = float(g); x0 = np.array([r0, 0, 0.]); D = tau / (2 * math.sqrt(np.interp(r0, O.r, O.f))); smax = 1.25 * D
         xs, ws = np.polynomial.legendre.leggauss(160); sv = 0.5 * smax * (xs + 1); wv = 0.5 * smax * ws; mu, wm = np.polynomial.legendre.leggauss(64); S, MU = np.meshgrid(sv, mu, indexing='ij')
         Z = np.stack([r0 + S.ravel() * MU.ravel(), S.ravel() * np.sqrt(1 - MU.ravel() ** 2), np.zeros(S.size)], 1); rr = np.linalg.norm(Z, axis=1)
         Tz = O.time(np.full(len(Z), r0), rr, np.arccos(np.clip(Z[:, 0] / np.maximum(rr, 1e-300), -1, 1))) if r0 > 0 else O.time(np.zeros(len(Z)), rr, np.zeros(len(Z)))
         V = (np.outer(wv, wm).ravel() * 2 * math.pi * S.ravel() ** 2 * np.sqrt(np.interp(rr, O.r, O.f) * np.interp(rr, O.r, O.h)) * 2 * np.maximum(D - Tz, 0)).sum(); exact[g] = V / (math.pi * tau ** 4 / 24) - 1
-    d = {g: (float(np.concatenate(res[(0.3, g)]).mean() - np.concatenate(res[(0.0, g)]).mean()), float(math.hypot(np.concatenate(res[(0.3, g)]).std() / math.sqrt(len(np.concatenate(res[(0.3, g)]))),
+    d = {g: (float(np.concatenate(res[(_M31(), g)]).mean() - np.concatenate(res[(0.0, g)]).mean()), float(math.hypot(np.concatenate(res[(_M31(), g)]).std() / math.sqrt(len(np.concatenate(res[(_M31(), g)]))),
               np.concatenate(res[(0.0, g)]).std() / math.sqrt(len(np.concatenate(res[(0.0, g)])))))) for g in G}
     from goldlab.world.core import r_for_density
-    Mst, Rst = 0.3, 3.0; rhm = 3 * Mst / (4 * math.pi * Rst ** 3)
+    Mst, Rst = _M31(), 3.0; rhm = 3 * Mst / (4 * math.pi * Rst ** 3)
     def Rsc(r):                                                          # R = 8π(ρ − 3p), внутренний Шварцшильд; закон окна — r_w²R/12 (window31)
         if r >= Rst: return 0.0
         a_, b_ = math.sqrt(1 - 2 * Mst * r * r / Rst ** 3), math.sqrt(1 - 2 * Mst / Rst); return 8 * math.pi * (rhm - 3 * rhm * (a_ - b_) / (3 * b_ - a_))
