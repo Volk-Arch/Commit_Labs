@@ -16,7 +16,7 @@ def _clean(o):
 def versions():
     """отпечатки ядра и приборов: прогон помнит, каким миром и какими способами смотреть он посчитан (подкрутить незаметно нельзя)."""
     import hashlib; here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = {}
-    for fn in ('world/core.py', 'world/order.py', 'world/regions.py', 'world/threads.py', 'instruments/slice.py', 'instruments/lattice.py', 'instruments/field.py'):
+    for fn in ('world/core.py', 'world/order.py', 'world/regions.py', 'world/threads.py', 'instruments/slice.py', 'instruments/field.py'):
         p = os.path.join(here, fn)
         if os.path.exists(p): out[fn] = hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12]
     return out

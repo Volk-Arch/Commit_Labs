@@ -105,3 +105,15 @@ def schwinger_lf(m, nb=14, nq=400, annihilation=True):
 def thooft(m, k=3, nb=16, nq=500):
     """M_n (в единицах g) для равных масс; решатель возвращает три низших μ², чётные и нечётные по x ↔ 1 − x вместе."""
     mu2, _ = schwinger_lf(m, nb, nq, annihilation=False); return np.sqrt(np.maximum(mu2[:k], 0))
+
+def dirac_orbitals(Vfun, c, m=1.0, nlev=3, N=512, Lg=64.0, locmax=40.0):
+    """[эталон] непрерывный Дирак H = −i c σ_z ∂x + m σ_x + V (спектральная производная): уровни частицы и формы (u + v)."""
+    xg = (np.arange(N) - N / 2) * (Lg / N); h = Lg / N; kf = 2 * np.pi * np.fft.fftfreq(N, d=h)
+    D = np.real_if_close(np.fft.ifft(1j * kf[:, None] * np.fft.fft(np.eye(N), axis=0), axis=0)); V = np.diag(Vfun(xg))
+    ev, vec = np.linalg.eigh(np.block([[-1j * c * D + V, m * np.eye(N)], [m * np.eye(N), 1j * c * D + V]]))
+    loc = lambda i: (np.abs(vec[:N, i]) ** 2 + np.abs(vec[N:, i]) ** 2) @ xg ** 2
+    idx = [i for i in np.argsort(ev) if ev[i] > 0 and loc(i) < locmax][:nlev]; shapes, dens = [], []
+    for i in idx:
+        f = vec[:N, i] + vec[N:, i]; f = np.real(f * np.exp(-1j * np.angle(f[np.argmax(np.abs(f))]))); shapes.append(f / np.abs(f).max())
+        dens.append((np.abs(vec[:N, i]) ** 2 + np.abs(vec[N:, i]) ** 2) / h)
+    return xg, ev[idx], shapes, dens, vec[:, idx]

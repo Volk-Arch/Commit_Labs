@@ -12,8 +12,6 @@ import os, math, time, numpy as np
 from scipy.special import sici
 from goldlab.world import regions as Wd
 from goldlab.instruments.slice import *
-from goldlab.instruments.lattice import *
-from goldlab.physics.lattice_qm import * # чтение порядка и приборы — goldlab/instruments31.py
 from goldlab.instruments.slice import slice_build as build
 from goldlab.physics.reference import grid_levels, grid_xyz
 

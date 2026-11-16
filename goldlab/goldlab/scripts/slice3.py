@@ -15,8 +15,6 @@ from scipy.special import jv, j1, gamma
 from scipy.optimize import brentq
 from goldlab.world import regions as Wd
 from goldlab.instruments.slice import *
-from goldlab.instruments.lattice import *
-from goldlab.physics.lattice_qm import *
 from goldlab.physics.reference import salpeter_s, salpeter_3d, grid_levels, grid_xyz, eri_grid # чтение порядка и приборы — goldlab/instruments31.py
 
 
