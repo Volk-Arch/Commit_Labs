@@ -121,6 +121,7 @@ svg text{fill:var(--ink2);font-size:11px}
       <h3>Готовые сборки</h3>
       <div class="row"><select id="s-preset"></select><button class="b" id="s-load">положить</button></div>
       <div class="row"><button class="b" id="s-cluster">облако из 80 масс (только тяготение)</button></div>
+      <div class="row"><button class="b" id="s-dust">шар пыли разлетается (Фридман)</button></div>
     </div>
     <div class="card">
       <h3>Что положить</h3>
@@ -142,7 +143,7 @@ svg text{fill:var(--ink2);font-size:11px}
       <h3>Закон и условия</h3>
       <label class="sl">заряды α (счёт событий источника) <span class="val" id="s-av">1</span><input type="range" id="s-a" min="0" max="3" step="0.1" value="1"></label>
       <label class="sl">нить цвета σ <span class="val" id="s-sv">0.3</span><input type="range" id="s-s" min="0" max="1" step="0.05" value="0.3"></label>
-      <label class="sl">тяготение κ, ×10⁻⁵ <span class="val" id="s-kv">0</span><input type="range" id="s-k" min="0" max="20" step="0.5" value="0"></label>
+      <label class="sl">тяготение κ, ×10⁻⁵ <span class="val" id="s-kv">0</span><input type="range" id="s-k" min="0" max="20" step="0.05" value="0"></label>
       <label class="sl">магнитное поле B <span class="val" id="s-bv">0</span><input type="range" id="s-b" min="0" max="1" step="0.05" value="0"></label>
       <label class="sl">густота мира ρ (событий на единицу 4-объёма) <span class="val" id="s-rv">4</span><input type="range" id="s-r" min="1" max="16" step="1" value="4"></label>
       <label class="sl">длительность T <span class="val" id="s-Tv">30</span><input type="range" id="s-T" min="5" max="120" step="5" value="30"></label>
@@ -362,6 +363,8 @@ $('#s-clear').onclick = () => { ITEMS = []; SIM = null; $('#s-ev').innerHTML = '
 $('#s-load').onclick = async () => { ITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#s-preset').value)); SIM = null; const nm = $('#s-preset').value;
   if (nm.includes('пару')){ $('#s-T').value = 25; } if (nm.includes('нити') || nm.includes('кварк')) $('#s-s').value = 0.3; ['#s-s','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); itemsList(); drawSand(); };
 $('#s-cluster').onclick = async () => { ITEMS = await api('/api/play/preset?name=облако&n=80'); $('#s-a').value = 0; $('#s-k').value = 2; $('#s-T').value = 60; ['#s-a','#s-k','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); SIM = null; itemsList(); drawSand(); };
+$('#s-dust').onclick = async () => { ITEMS = await api('/api/play/preset?name=пыль'); $('#s-a').value = 0; $('#s-k').value = 0.05; $('#s-T').value = 120; $('#s-cr').checked = false; ['#s-a','#s-k','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); SIM = null; itemsList(); drawSand();
+  $('#s-ov').textContent = 'Хаббловский разлёт чуть медленнее критического: шар расширится, остановится и сожмётся — Фридман с той массой, что положили (каждая сфера — по массе внутри).'; };
 $('#s-go').onclick = async () => { if (!ITEMS.length) return; $('#s-err').textContent = ''; $('#s-go').classList.add('busy'); $('#s-info').textContent = 'считаю…';
   const body = {items:ITEMS, T:+$('#s-T').value, frames:Math.round(4 * +$('#s-T').value), alpha:+$('#s-a').value, sigma:+$('#s-s').value, kappa:+$('#s-k').value * 1e-5, Bz:+$('#s-b').value, decays:$('#s-dec').checked, on_crystal:$('#s-cr').checked, rho:+$('#s-r').value};
   try{ SIM = await api('/api/play/run', body); }catch(e){ $('#s-err').textContent = e.message; $('#s-go').classList.remove('busy'); $('#s-info').textContent = ''; return; }

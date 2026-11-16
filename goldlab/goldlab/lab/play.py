@@ -245,6 +245,14 @@ def cluster(n=60, R=8.0, seed=1):
         out.append(dict(sort='n', x=x.tolist(), v=v.tolist()))
     return out
 
+def dust(n=150, R=6.0, kappa=5e-7, f=0.75, seed=2):
+    """шар пыли с хаббловским разлётом v = H·x — «мир с веществом во времени» в малом: по счёту (каждая сфера — по массе внутри, §541) это Фридман с той массой, что положили;
+    H = f·√(2κM/R³) (f < 1 — разлёт останавливается и шар сжимается обратно)."""
+    rng = np.random.default_rng(seed); M = n * CAT['n']['mass']; H = f * math.sqrt(2 * kappa * M / R ** 3); out = []
+    for _ in range(n):
+        x = rng.normal(size=3); x = x / np.linalg.norm(x) * R * rng.random() ** (1 / 3); out.append(dict(sort='n', x=x.tolist(), v=(H * x).tolist()))
+    return out
+
 # ---------- коллайдер ----------
 def _sqrt_s(a, b, E):
     ma, mb = CAT[a]['mass'], CAT[b]['mass']; Ea = max(E, ma); Eb = max(E, mb); pa = math.sqrt(max(Ea * Ea - ma * ma, 0)); pb = math.sqrt(max(Eb * Eb - mb * mb, 0))

@@ -100,7 +100,7 @@ class H(BaseHTTPRequestHandler):
                 if w == 'catalog': return self.send(dict(catalog=PL.catalog(), presets=list(PL.PRESETS), numbers=_numbers()))
                 if w == 'world': return self.send(PL.world_view(q.get('mode', '2+1'), float(q.get('H', 7)), float(q.get('rho', 2)), int(q.get('cap', 60000))))
                 if w == 'cone': return self.send(PL.light_cone([float(v) for v in q['pt'].split(',')], float(q.get('H', 7)), float(q.get('rho', 2))))
-                if w == 'preset': return self.send(PL.preset(q['name']) if q['name'] in PL.PRESETS else PL.cluster(int(q.get('n', 60))))
+                if w == 'preset': return self.send(PL.preset(q['name']) if q['name'] in PL.PRESETS else (PL.dust() if q['name'] == 'пыль' else PL.cluster(int(q.get('n', 60)))))
                 if w == 'rscan': return self.send(PL.r_scan())
                 if w == 'flight': return self.send(PL.flight(alpha=float(q.get('alpha', 0.8)), k=float(q.get('k', 0.6)), b=float(q.get('b', 1.5)), m2=float(q.get('m2', 30))))
                 if w == 'atom': return self.send(PL.atom(float(q.get('alpha', 0.8)), float(q.get('m', 1.0)), q.get('how', 'σ̂'), 8, float(q.get('kappa', 0))))
