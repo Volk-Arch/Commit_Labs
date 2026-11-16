@@ -331,3 +331,21 @@ def atom(alpha=0.8, m=1.0, how='σ̂', nlev=8, kappa=0.0):
     return dict(pts=np.round(xa, 3).tolist(), E=np.round(e, 5).tolist(), r=np.round(r, 3).tolist(), dens=np.round(D.T, 3).tolist(), n=int(len(xa)), R=float(L.R),
                 notes=['Срез мира31: %d событий, моды — оператор «общее будущее» Q (только порядок), полоса K ≤ K_res (%d мод).' % (len(xa), L.Vb.shape[1]),
                        'Поле ядра — счёт событий его мировой линии (самая длинная цепочка мира) или установившаяся часть −α(1 − e^{−Λσ̂})/σ̂ на расстоянии из порядка.'])
+
+_FL = {}
+def flight(m1=1.0, m2=30.0, alpha=0.8, k=0.6, b=1.5, T=14.0, frames=15, Kmax=1.5):
+    """две частицы одной амплитудой на парах событий среза (world.lab.Lab31.pair_evolve): лёгкая m₁ из (−5, b, 0) с импульсом k мимо тяжёлой m₂ в центре; связь α на расстоянии из порядка.
+    Кадры — плотности обеих частиц на событиях среза (только заметные события) и импульсы по модам."""
+    key = (m1, m2, alpha, k, b, T, frames, Kmax)
+    if key in _FL: return _FL[key]
+    from goldlab.world.lab import Lab31
+    if 'L' not in _L31: _L31['L'] = Lab31()
+    L = _L31['L']; ts = np.linspace(0, T, frames)
+    (pos, D), = [L.pair_evolve(m1, m2, alpha, (-5.0, b, 0.0), (k, 0.0, 0.0), (0.0, 0.0, 0.0), (0, 0, 0), ts, Kmax=Kmax, dens=True)]
+    xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; fr = []
+    for d1, d2 in D:
+        s1 = np.nonzero(d1 > d1.max() * 0.02)[0]; s2 = np.nonzero(d2 > d2.max() * 0.02)[0]
+        fr.append(dict(i1=s1.tolist(), v1=np.round(d1[s1] / d1.max(), 3).tolist(), i2=s2.tolist(), v2=np.round(d2[s2] / d2.max(), 3).tolist()))
+    out = dict(pts=np.round(xa, 3).tolist(), frames=fr, ts=ts.tolist(), pos=np.round(pos, 3).tolist(),
+               notes=['Одна амплитуда на парах событий среза (%d × %d мод), поле — счёт на расстоянии из порядка; места частиц — только чтение.' % ((L.k <= Kmax).sum(), (L.k <= Kmax).sum())])
+    _FL[key] = out; return out

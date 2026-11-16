@@ -188,6 +188,10 @@ svg text{fill:var(--ink2);font-size:11px}
       <div class="row"><button class="b go" id="a-go">посчитать уровни</button><span class="hint" id="a-info"></span></div>
     </div>
     <div class="card"><h3>Уровни</h3><div id="a-lev" class="hint">—</div></div>
+    <div class="card"><h3>Пролёт: лёгкая мимо тяжёлой (квантово)</h3>
+      <p class="hint">Две частицы — одна амплитуда на парах событий среза; лёгкая (m = 1) летит мимо тяжёлой (m = 30). Синим — где лёгкая, золотым — тяжёлая. Считается 1–3 минуты один раз.</p>
+      <label class="sl">прицельное расстояние <span class="val" id="f-bv">1.5</span><input type="range" id="f-b" min="0" max="4" step="0.5" value="1.5"></label>
+      <div class="row"><button class="b go" id="f-go">запустить пролёт</button><span class="hint" id="f-info"></span></div></div>
   </div>
   <div class="stage"><canvas id="ca"></canvas><div class="ov" id="a-ov"></div><div class="ov2" id="a-ov2"></div></div>
 </section>
@@ -422,6 +426,17 @@ $('#a-go').onclick = async () => { $('#a-go').classList.add('busy'); $('#a-info'
   $('#a-go').classList.remove('busy'); $('#a-info').textContent = ''; ALEV = 0;
   $('#a-lev').innerHTML = '<table class="t"><tr><th></th><th>E − m</th><th>⟨r⟩</th></tr>' + AT.E.map((e, i) => `<tr style="cursor:pointer" data-l="${i}"><td>${i + 1}</td><td>${e.toFixed(4)}</td><td>${AT.r[i].toFixed(2)}</td></tr>`).join('') + '</table>' + AT.notes.map(n => `<p class="hint">${n}</p>`).join('');
   document.querySelectorAll('#a-lev tr[data-l]').forEach(tr => tr.onclick = () => { ALEV = +tr.dataset.l; drawAtom(); }); drawAtom(); };
+
+let FL = null, FF = 0;
+slv('#f-b', '#f-bv');
+function drawFlight(){ if (!FL) return; const f = FL.frames[FF]; const P = FL.pts; const L1 = [[], []], L2 = [[], []];
+  f.i1.forEach((i, k) => L1[f.v1[k] > 0.4 ? 1 : 0].push(P[i])); f.i2.forEach((i, k) => L2[f.v2[k] > 0.4 ? 1 : 0].push(P[i]));
+  VA.points = [{pts:P, c:css('--ink3'), s:1.2, a:.18}, {pts:L2[0], c:css('--gold2'), s:3, a:.6}, {pts:L2[1], c:css('--gold'), s:5, a:1}, {pts:L1[0], c:css('--pt-edge'), s:3, a:.6}, {pts:L1[1], c:css('--accent'), s:5, a:1}];
+  const ps = FL.pos[FF]; VA.balls = []; VA.lines = [{pts:FL.pos.slice(0, FF + 1).map(p => p[0]), c:css('--accent'), w:2}, {pts:FL.pos.slice(0, FF + 1).map(p => p[1]), c:css('--gold'), w:2}];
+  VA.draw(); $('#a-ov').textContent = `t = ${FL.ts[FF].toFixed(1)} — лёгкая (синие события) и тяжёлая (золотые) на событиях среза; линии — их средние места`; }
+$('#f-go').onclick = async () => { $('#f-go').classList.add('busy'); $('#f-info').textContent = 'считаю (1–3 мин)…';
+  try{ FL = await api(`/api/play/flight?b=${$('#f-b').value}`); }catch(e){ $('#f-info').textContent = e.message; $('#f-go').classList.remove('busy'); return; }
+  $('#f-go').classList.remove('busy'); $('#f-info').textContent = FL.notes[0]; FF = 0; const step = () => { drawFlight(); if (FF < FL.frames.length - 1){ FF++; setTimeout(step, 350); } }; step(); };
 
 /* ---------- ЧИСЛА ---------- */
 function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><th>значение</th><th>где</th><th>статус</th></tr>' + N.numbers.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="hint">${r[2]}</td><td>${r[3]}</td></tr>`).join('') + '</table>';
