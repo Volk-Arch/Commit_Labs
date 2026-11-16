@@ -30,3 +30,23 @@ def cone_world(k, rho, h, chunk=512):
 def vacuum(B, masses):
     """энергия вакуума среза ½Σ√(k² + m²) по модам оператора «общее будущее» (k — из символа слоя, world.slice)."""
     kk = np.asarray(B['kk']); return np.array([0.5 * np.sqrt(kk ** 2 + m * m).sum() for m in masses])
+
+def cone_slice(W, R, T, rho=1.0):
+    """срез мира на конусе тем же правилом, что world.slice.slice_build, но по собственным координатам кристалла (t, r, z — числа событий ядра; счётные t̂, r̂
+    рассчитаны на плоский ромб и на конусе лгут): максимальная антицепь по |t| в шаре √(r² + z²) < R, слой будущего 0 < t ≤ T, оператор «общее будущее» Q,
+    моды k(λ) по символу слоя (d_s = 3). На каждой четверти конуса — те же события; различие между k — только связи через ось."""
+    from goldlab.world.slice import rel_rows
+    from scipy.special import jv, gamma
+    X = np.asarray(W); t = X[:, 0]; rr = np.sqrt((X[:, 1:3] ** 2).sum(1) + X[:, 3] ** 2); g = rho ** -0.25; ds = 3
+    cand = np.nonzero((np.abs(t) < 1.5 * g) & (rr < R + 2))[0]; cand = cand[np.lexsort((np.round(X[cand, 3], 9), np.round(rr[cand], 9), np.abs(t[cand])))]
+    Cc = rel_rows(W, cand, cand); rel = Cc | Cc.T; blocked = np.zeros(len(cand), bool); ch = []
+    for i in range(len(cand)):
+        if not blocked[i]: ch.append(i); blocked |= rel[i]; blocked[i] = True
+    A = cand[np.array(ch)]; A = A[rr[A] < R]; del Cc, rel
+    slab = np.nonzero((t > 0) & (t <= T) & (rr < R + T + 0.5))[0]; Fm = rel_rows(W, A, slab).astype(np.float32)
+    Q = (Fm @ Fm.T).astype(np.float64); rs = Q.sum(1); Dm = 1 / np.sqrt(rs); lamQ = np.linalg.eigvalsh(Dm[:, None] * Q * Dm[None, :])
+    tz = t[slab][rr[slab] < R]
+    def sym(k): x = np.maximum(k * tz, 1e-9); j = gamma(ds / 2 + 1) * (2 / x) ** (ds / 2) * jv(ds / 2, x); return np.sum(tz ** (2 * ds) * j ** 2) / np.sum(tz ** (2 * ds))
+    ks = np.linspace(1e-4, 8.0, 1500); sv = np.minimum.accumulate(np.array([sym(q) for q in ks]))
+    kk = np.minimum(np.interp(-np.clip(lamQ, sv[-1], 1.0), -sv, ks), 3.0)
+    return dict(A=A, nA=len(A), kk=kk, lamQ=lamQ, rA=rr[A], tA=t[A])
