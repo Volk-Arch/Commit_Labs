@@ -1905,8 +1905,9 @@ def exp_bentworld31(p, region=None):
     from goldlab.instruments.bent import ruler_fit
     M, Rs = 0.3, 3.0; L0 = Lab31(world=store.bent_name(0.0, Rs, 0.25, 0)); LM = Lab31(world=store.bent_name(M, Rs, 0.25, 0))
     mf = lambda r: np.where(r < Rs, M * r ** 3 / Rs ** 3, M)
-    g0 = ruler_fit(dict(XA=L0.W['XA'], Dord=L0.W['Dord']), mf, L0.R, 1.5, 4.0); gM = ruler_fit(dict(XA=LM.W['XA'], Dord=LM.W['Dord']), mf, LM.R, 1.5, 4.0)
-    g6 = ruler_fit(dict(XA=LM.W['XA'], Dord=LM.W['Dord']), mf, LM.R, 1.5, 6.0)[0] - ruler_fit(dict(XA=L0.W['XA'], Dord=L0.W['Dord']), mf, L0.R, 1.5, 6.0)[0]
+    tb = dict(r=LM.W['tabr'], h=LM.W['tabh'])                             # ожидание — точные собственные длины тех же пар (§536)
+    g0 = ruler_fit(dict(XA=L0.W['XA'], Dord=L0.W['Dord']), mf, L0.R, 1.5, 4.0, tb); gM = ruler_fit(dict(XA=LM.W['XA'], Dord=LM.W['Dord']), mf, LM.R, 1.5, 4.0, tb)
+    g6 = ruler_fit(dict(XA=LM.W['XA'], Dord=LM.W['Dord']), mf, LM.R, 1.5, 6.0, tb)[0] - ruler_fit(dict(XA=L0.W['XA'], Dord=L0.W['Dord']), mf, L0.R, 1.5, 6.0, tb)[0]
     def rate(L): r = np.linalg.norm(L.W['XA'][:, 1:4], axis=1); return np.sqrt(np.interp(r, LM.W['tabr'], LM.W['tabf']))
     rows = {}
     for m in (0.02, 4.0):

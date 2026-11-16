@@ -13,15 +13,25 @@ def star(M, Rs, omega=0.25, r_out=20.0, n=4000):
     sf = np.where(r < Rs, 1.5 * math.sqrt(1 - 2 * M / Rs) - 0.5 * np.sqrt(1 - 2 * M * r ** 2 / Rs ** 3), np.sqrt(1 - 2 * M / np.maximum(r, 1e-12)))
     tab = WB.embed(r, sf ** 2, h, omega, M); tab['m'] = m; tab['Rs'] = Rs; return tab
 world = WB.world_on_cut                 # события на изогнутом срезе строит мир сверки (world/bent), прибор только читает
-def ruler_fit(B, mfun, R, lo=1.5, hi=4.0):
-    """подгонка линейки по парам событий среза: δ = D/|Δx| − 1 = a(L) + β·u + γ·u·cos²α, u = m(r)/r в середине пары. (γ, ошибка, β, ошибка, пар, разброс)."""
+def ruler_fit(B, mfun, R, lo=1.5, hi=4.0, tab=None):
+    """подгонка линейки по парам событий среза: δ = ln(D/|Δx|) = a(L) + β·u + γ·u·cos²α, u = m(r)/r в середине пары. (γ, ошибка, β, ошибка, пар, разброс)."""
     X = np.array(B['XA'])[:, 1:4]; D = np.array(B['Dord'], float); n = len(X); iu = np.triu_indices(n, 1)
     dx = X[iu[1]] - X[iu[0]]; L = np.linalg.norm(dx, axis=1); mid = 0.5 * (X[iu[1]] + X[iu[0]]); rm = np.linalg.norm(mid, axis=1)
     c = np.abs((dx * mid).sum(1)) / np.maximum(L * rm, 1e-12); d = D[iu]; cen = np.median(X, 0); inner = np.linalg.norm(X - cen, axis=1) < R - 0.6
     ok = np.isfinite(d) & (L > lo) & (L < hi) & inner[iu[0]] & inner[iu[1]] & (rm > 0.3)
-    dl = d[ok] / L[ok] - 1; u = mfun(rm[ok]) / rm[ok]; c2 = c[ok] ** 2; Lb = np.digitize(L[ok], np.linspace(lo, hi, 6))
+    dl = np.log(d[ok] / L[ok]);          # ln(D/L): общий масштаб линейки (калибровка по r̂) уходит в a(L), а не множителем в γ (§536)
+    u = mfun(rm[ok]) / rm[ok]; c2 = c[ok] ** 2; Lb = np.digitize(L[ok], np.linspace(lo, hi, 6))
+    if tab is not None: c2 = exact_aniso(X[iu[0]][ok], X[iu[1]][ok], tab) / np.maximum(u, 1e-12)   # точная собственная длина пары по таблице среза (вместо u·cos²α в середине): γ = 1 у Эйнштейна, §536
     A = np.stack([(Lb == k).astype(float) for k in np.unique(Lb)] + [u, u * c2], 1); coef, *_ = np.linalg.lstsq(A, dl, rcond=None); res = dl - A @ coef
     cov = np.linalg.inv(A.T @ A) * res.var(); return coef[-1], math.sqrt(cov[-1, -1]), coef[-2], math.sqrt(cov[-2, -2]), int(ok.sum()), float(res.std())
+
+def exact_aniso(a, b, tab, k=16, chunk=200000):
+    """ln(собственная длина / |Δx|) прямого отрезка a → b по таблице среза: ds² = h(r)(r̂·dx)² + |dx|² − (r̂·dx)² (r — площадной; кривизна пути — второй порядок)."""
+    u = (np.arange(k) + 0.5) / k; out = np.zeros(len(a))
+    for q in range(0, len(a), chunk):
+        A, D = a[q:q + chunk], b[q:q + chunk] - a[q:q + chunk]; L = np.linalg.norm(D, axis=1); P = A[:, None, :] + u[None, :, None] * D[:, None, :]; rr = np.linalg.norm(P, axis=2)
+        cr = (P * D[:, None, :]).sum(2) / np.maximum(rr * L[:, None], 1e-12); hh = np.interp(rr, tab['r'], tab['h']); out[q:q + chunk] = np.log(np.sqrt(hh * cr ** 2 + 1 - cr ** 2).mean(1))
+    return out
 
 def split(Mf, Mh, omega=0.4, r_in=1.8, r_out=20.0, n=2000):
     """развязанный срез (калибровка приборов, §23): ход часов f = 1 − 2M_f/r и пространство h = 1/(1 − 2M_h/r) задаются независимо. Не решение уравнений."""
@@ -54,7 +64,8 @@ def pairs_fit(B, Mfit, R, lo=1.5, hi=4.0):
     c = np.abs((dx * mid).sum(1)) / np.maximum(L * rm, 1e-12); d = D[iu]
     cen = np.median(X, 0); inner = np.linalg.norm(X - cen, axis=1) < R - 0.6
     ok = np.isfinite(d) & (L > lo) & (L < hi) & inner[iu[0]] & inner[iu[1]]
-    dl = d[ok] / L[ok] - 1; u = Mfit / rm[ok]; c2 = c[ok] ** 2; Lb = np.digitize(L[ok], np.linspace(lo, hi, 6))
+    dl = np.log(d[ok] / L[ok]);          # ln(D/L): общий масштаб линейки (калибровка по r̂) уходит в a(L), а не множителем в γ (§536)
+    u = Mfit / rm[ok]; c2 = c[ok] ** 2; Lb = np.digitize(L[ok], np.linspace(lo, hi, 6))
     cols = [(Lb == k).astype(float) for k in np.unique(Lb)] + [u, u * c2]
     A = np.stack(cols, 1); coef, *_ = np.linalg.lstsq(A, dl, rcond=None); res = dl - A @ coef
     cov = np.linalg.inv(A.T @ A) * res.var()
