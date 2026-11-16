@@ -346,6 +346,12 @@ def flight(m1=1.0, m2=30.0, alpha=0.8, k=0.6, b=1.5, T=14.0, frames=15, Kmax=1.5
     Кадры — плотности обеих частиц на событиях среза (только заметные события) и импульсы по модам."""
     key = (m1, m2, alpha, k, b, T, frames, Kmax)
     if key in _FL: return _FL[key]
+    import os, json
+    from goldlab.world.store import ROOT
+    fn = os.path.join(ROOT, 'flight_%s.json' % '_'.join('%g' % v for v in key))
+    if os.path.exists(fn):
+        with open(fn, encoding='utf-8') as f: _FL[key] = json.load(f)
+        return _FL[key]
     from goldlab.world.lab import Lab31
     if 'L' not in _L31: _L31['L'] = Lab31()
     L = _L31['L']; ts = np.linspace(0, T, frames)
@@ -356,4 +362,8 @@ def flight(m1=1.0, m2=30.0, alpha=0.8, k=0.6, b=1.5, T=14.0, frames=15, Kmax=1.5
         fr.append(dict(i1=s1.tolist(), v1=np.round(d1[s1] / d1.max(), 3).tolist(), i2=s2.tolist(), v2=np.round(d2[s2] / d2.max(), 3).tolist()))
     out = dict(pts=np.round(xa, 3).tolist(), frames=fr, ts=ts.tolist(), pos=np.round(pos, 3).tolist(),
                notes=['Одна амплитуда на парах событий среза (%d × %d мод), поле — счёт на расстоянии из порядка; места частиц — только чтение.' % ((L.k <= Kmax).sum(), (L.k <= Kmax).sum())])
-    _FL[key] = out; return out
+    _FL[key] = out
+    try:
+        with open(fn, 'w', encoding='utf-8') as f: json.dump(out, f)
+    except Exception: pass
+    return out
