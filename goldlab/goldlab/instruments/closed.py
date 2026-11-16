@@ -1,0 +1,75 @@
+"""ЗАМКНУТАЯ СИСТЕМА «МИР + ТЕНЬ» НА КРИСТАЛЛЕ 1+1 — квант на звеньях порядка без отбора и без вакуума (журнал `bell-chain-doc` шаги 11–20, канон 10).
+Мир — то же правило ядра (world.core.crystal, ромб |t| + |x| ≤ L, центр окна — 0, поэтому мир зеркален x → −x). Амплитуда живёт на звеньях
+(связях порядка: i ≺ j без событий между). Событие — переход без потерь на всех своих ногах: ядро K_ji = exp(−(d_out_j · d_in_i)/m₀), · — произведение
+Минковского векторов ног (не меняется ни бустом, ни зеркалом), событие = ближайшая к K изометрия (полярное разложение). Лишние входы или выходы
+(их в мире поровну) — в резервуар тени: |v_in|² − |v_out|² уходит туда, полная норма «мир + тень» сохраняется точно. Скрытых ног нет (шаг 19).
+Динамика вещественна; комплексность — только от поля закрученного среза (тест Renou)."""
+import math, numpy as np
+from goldlab.world.core import crystal, precedes, r_for_density, TAU
+
+ST = math.sqrt(TAU); ETA0 = math.acosh(TAU)
+G = np.array([[TAU, ST], [ST, TAU]])                          # золотой буст в мире (t, x) — переводит кристалл в себя
+GS = np.array([[-1 / TAU, 1 / ST], [-1 / ST, -1 / TAU]])      # он же в тени: поворот на 128.17°
+P = np.diag([1.0, -1.0])                                      # зеркало x → −x (в мире и в тени)
+
+def mink(a, b): return a[..., 0] * b[..., 0] - a[..., 1] * b[..., 1]
+
+def frame(X, b):
+    """координаты в системе, где ось с быстротой b вертикальна."""
+    c, s = math.cosh(b), math.sinh(b); return np.c_[c * X[:, 0] - s * X[:, 1], -s * X[:, 0] + c * X[:, 1]]
+
+class Closed:
+    def __init__(self, rho=4.0, L=24.0, m0=2.0, tol=1e-9):
+        X, W = crystal([(-L, L), (-L, L)], r_for_density(rho, 2), shadow=True); keep = np.abs(X[:, 0]) + np.abs(X[:, 1]) <= L
+        X, W = X[keep], W[keep]; o = np.lexsort((X[:, 1], X[:, 0])); self.X, self.W = X[o], W[o]; n = self.n = len(self.X)
+        R = self.R = precedes(self.X); Rf = R.astype(np.float32); Lk = R & ((Rf @ Rf) == 0)                     # звенья — связи порядка
+        I, J = np.nonzero(Lk); self.edges = list(zip(I.tolist(), J.tolist())); self.E = len(self.edges); self.d = self.X[J] - self.X[I]
+        self.m0 = m0; self.f = np.ones(self.E); self.key = {tuple(np.round(np.r_[self.X[k], self.W[k]], 9)): k for k in range(n)}
+        ein = [[] for _ in range(n)]; eout = [[] for _ in range(n)]
+        for e, (a, b) in enumerate(self.edges): eout[a].append(e); ein[b].append(e)
+        self.outl = [[self.edges[e][1] for e in eout[k]] for k in range(n)]; self.legs = []
+        for k in range(n):
+            li, lo = np.array(ein[k], int), np.array(eout[k], int)
+            if len(li) and len(lo):
+                A, s, Bt = np.linalg.svd(np.exp(-mink(self.d[lo][:, None, :], self.d[li][None, :, :]) / m0), full_matrices=False); kp = s > tol * s.max()
+                Vm = A[:, kp] @ Bt[kp]                                                # частичная изометрия; вырожденное — в резервуар
+            else: Vm = np.zeros((len(lo), len(li)))
+            self.legs.append((li, lo, Vm))
+        self.Pimg = np.array([self.img(k, P, P) for k in range(n)])
+
+    def img(self, k, M, Ms):
+        """событие-образ k при движении кристалла (M в мире, Ms в тени); −1 — образа нет в ромбе."""
+        return self.key.get(tuple(np.round(np.r_[M @ self.X[k], Ms @ self.W[k]], 9)), -1)
+
+    def run(self, inj, record=None, slices=None):
+        """inj: {событие: амплитуды} — излучаются в симметричную моду выходов. record — где снять ⟨s|v_in⟩; slices — времена, где считать норму «мир + тень»."""
+        ncol = len(next(iter(inj.values()))); amp = np.zeros((self.E, ncol), complex); rec = {}; res = np.zeros((self.n, ncol))
+        for k in range(self.n):                                                     # события уже по времени
+            li, lo, Vm = self.legs[k]; vin = amp[li] if len(li) else np.zeros((0, ncol), complex)
+            if record is not None and k in record: rec[k] = vin.sum(0) / math.sqrt(max(len(li), 1))
+            vout = Vm @ vin if len(li) and len(lo) else np.zeros((len(lo), ncol), complex)
+            res[k] = (np.abs(vin) ** 2).sum(0) - (np.abs(vout) ** 2).sum(0)
+            if k in inj and len(lo): vout = vout + np.outer(np.ones(len(lo)) / math.sqrt(len(lo)), inj[k])
+            amp[lo] = vout * self.f[lo][:, None]
+        out = (res, amp, rec)
+        if slices is not None:
+            ea = np.array([e[0] for e in self.edges]); eb = np.array([e[1] for e in self.edges]); X = self.X
+            out += (np.array([(np.abs(amp[(X[ea, 0] < t) & (X[eb, 0] >= t)]) ** 2).sum(0) + res[X[:, 0] < t].sum(0) for t in slices]),)
+        return out
+
+    def backward(self, rec_events):
+        """β[e, c]: амплитуда с ноги e до ⟨s|v_in⟩ в rec_events[c] (сопряжённый ход)."""
+        col = {k: i for i, k in enumerate(rec_events)}; nc = len(rec_events); dt = complex if np.iscomplexobj(self.f) else float
+        beta = np.zeros((self.E, nc), dt)
+        for k in reversed(range(self.n)):
+            li, lo, Vm = self.legs[k]
+            if len(li):
+                b = Vm.T @ beta[lo] if len(lo) else np.zeros((len(li), nc), dt)
+                if k in col: b[:, col[k]] += 1 / math.sqrt(len(li))
+                beta[li] = b * self.f[li][:, None]
+        return beta, col
+
+    def set_field(self, B):
+        """однородное поле закрученного среза: фаза ноги a → b = (B/2)(t_a x_b − x_a t_b)."""
+        a = np.array([e[0] for e in self.edges]); b = np.array([e[1] for e in self.edges]); X = self.X
+        self.f = np.exp(1j * B / 2 * (X[a, 0] * X[b, 1] - X[a, 1] * X[b, 0])) if B else np.ones(self.E)

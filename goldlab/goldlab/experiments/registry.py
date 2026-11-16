@@ -2030,3 +2030,27 @@ def run(exp_id, params=None, region=None):
         if q['choices'] is None and pr.get(q['name']) is not None: pr[q['name']] = float(pr[q['name']])
     T0 = time.time(); res = e['run'](pr, region); res['seconds'] = round(time.time() - T0, 1); res['params'] = pr; res['region'] = region; res['exp'] = exp_id
     return res
+
+
+@experiment(id='bell11', block='Лаборатория: мир из 50 строк', title='Белл на приборах из самого кристалла 1+1: замкнутая система «мир + тень», синглет из зеркала, делитель — событие кристалла',
+    what='Замкнутая система (instruments/closed.py): амплитуда на связях порядка, событие — ближайшая изометрия к ядру exp(−d_out·d_in/m₀) (не меняется ни бустом, ни зеркалом), '
+         'лишние ноги — в резервуар тени, норма «мир + тень» точная. Нечётная накачка распадается в событиях среды → пара в синглете (C = 1, без подбора). '
+         'Приборы Алисы и Боба — события кристалла (делитель — событие вне оси зеркала), разнесены: ни одной причинной связи. Настройка — выбор события-делителя, всё вещественно.',
+    params=[], presets={'как в документе': {}}, ref='bell-chain-doc шаги 12–17 (S = 2.828 во всех 24 установках, норма точная, сигнал 0)', cost='~5 с')
+def exp_bell11(p, region=None):
+    import re
+    from goldlab.instruments import closed as CL
+    out = _run_script(_S('bell11.py'), {}); nums = []
+    m = re.search(r'нечётная накачка: C от ([0-9.]+) до ([0-9.]+)', out)
+    if m: nums.append(num('C', 'запутанность пары из нечётной накачки (синглет — 1)', float(m.group(1)), 1.0, 1e-6, fmt='{:.6f}'))
+    m = re.search(r'установок с ≥ 2 разнесёнными делителями: (\d+); S .*?лучший ([0-9.]+), медиана ([0-9.]+), > 2 у (\d+)', out)
+    if m:
+        nums += [num('S', 'S Белла на приборах из кристалла, лучший (2√2 = 2.8284)', float(m.group(2)), 2 * math.sqrt(2), 0.01, fmt='{:.4f}'),
+                 num('Smed', 'S, медиана по установкам', float(m.group(3)), 2 * math.sqrt(2), 0.02, fmt='{:.4f}'),
+                 num('nviol', 'установок с S > 2 из всех', float(m.group(4)) / float(m.group(1)), 1.0, 0.0, fmt='{:.3f}')]
+    caus = [int(x) for x in re.findall(r'причинных связей между всеми 4 приборами Алиса–Боб (\d+)', out)]
+    if caus: nums.append(num('caus', 'причинных связей между приборами Алисы и Боба', float(max(caus)), 0.0, 0.0, fmt='{:.0f}'))
+    S = CL.Closed(); X = S.X; src = int(np.argmin(np.abs(X[:, 0] + 6) + np.abs(X[:, 1])))
+    _, _, _, nm = S.run({src: np.array([1.0 + 0j])}, slices=[X[src, 0] + 0.5, 0.0, 5.0, 10.0])
+    nums.append(num('norm', 'полная норма «мир + тень» на срезах (точно 1)', float(np.abs(nm[:, 0] - 1).max()), 0.0, 1e-9, fmt='{:.1e}'))
+    return {'numbers': nums, 'series': [], 'notes': ['Руками — только геометрия установок (какие события — источник, световоды, делители); правило события одно для всех.']}
