@@ -30,12 +30,12 @@ def body_from_env(rho, var='BODY', sort_var='SORT'):
     return out
 
 def schwarzschild(M, omega=0.4, r_in=1.8, r_out=20.0, n=2000):
+    """срез снаружи тела: темп f = 1 − 2M/r (счёт тела), счёт = объём ⇒ h = 1/f (§524) — тот же, что law.slice_shape снаружи."""
     r = np.linspace(r_in, r_out, n); return WB.embed(r, 1 - 2 * M / r, 1 / (1 - 2 * M / r), omega, M)
 def star(M, Rs, omega=0.25, r_out=20.0, n=4000):
-    """звезда постоянной плотности (внутренний Шварцшильд): m(r) = M·r³/Rs³ внутри; √f = 3/2·√(1 − 2M/Rs) − 1/2·√(1 − 2Mr²/Rs³); снаружи — Шварцшильд."""
-    r = np.linspace(0.0, r_out, n); m = np.where(r < Rs, M * r ** 3 / Rs ** 3, M); h = 1 / (1 - 2 * m / np.maximum(r, 1e-12)); h[0] = 1.0
-    sf = np.where(r < Rs, 1.5 * math.sqrt(1 - 2 * M / Rs) - 0.5 * np.sqrt(1 - 2 * M * r ** 2 / Rs ** 3), np.sqrt(1 - 2 * M / np.maximum(r, 1e-12)))
-    tab = WB.embed(r, sf ** 2, h, omega, M); tab['m'] = m; tab['Rs'] = Rs; return tab
+    """звезда постоянной плотности — тот же срез, что задаёт тело в мире (world.law.slice_shape: темп из счёта тела, каждая сфера — по массе внутри неё, §541)."""
+    from goldlab.world.law import slice_shape
+    return slice_shape(M, Rs, omega, r_out, n)
 world = WB.world_on_cut                 # события на изогнутом срезе строит мир сверки (world/bent), прибор только читает
 def ruler_fit(B, mfun, R, lo=1.5, hi=4.0, tab=None):
     """подгонка линейки по парам событий среза: δ = ln(D/|Δx|) = a(L) + β·u + γ·u·cos²α, u = m(r)/r в середине пары. (γ, ошибка, β, ошибка, пар, разброс)."""

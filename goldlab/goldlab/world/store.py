@@ -36,10 +36,10 @@ def build31(rho=W31['rho'], h=W31['h'], R=W31['R'], T=W31['T']):
     out = {k: np.asarray(v) for k, v in B.items()}; out.update(S=S, depth=depth((S * S).sum(1), r), r=np.array(r), rho=np.array(rho), h=np.array(h), R=np.array(R), T=np.array(T))
     np.savez(_path('мир31'), **out); print('мир31: %d событий, срез %d, %.0f с' % (len(X), int(B['nA']), time.time() - T0), flush=True); return out
 
-def bent_name(M, Rs, omega=0.25, seed=0): return 'мир31_масса%g_R%g_w%g_s%d_ромб' % (M, Rs, omega, seed)          # _ромб: ромб порядка мира (§536)
+def bent_name(M, Rs, omega=0.25, seed=0): return 'мир31_масса%g_R%g_w%g_s%d_ромб_счёт' % (M, Rs, omega, seed)          # _ромб: ромб порядка мира (§536); _счёт: форма среза из счёта тела (§541)
 
 def build_bent31(M, Rs, omega=0.25, seed=0, rho=W31['rho'], h=W31['h'], R=W31['R'], T=W31['T']):
-    """мир31 с вставленной массой M (шар радиуса Rs в центре): срез изогнут так, как велит закон среза (law.slice_shape — Эйнштейн, G из кристалла),
+    """мир31 с вставленной массой M (шар радиуса Rs в центре): срез изогнут так, как задаёт тело (law.slice_shape — темп из счёта тела, сферы — по массе внутри, §541; G — мира),
     события — то же правило окна на изогнутом срезе (world.bent.world_on_cut), порядок — «разность в конусе» в объемлющем R^{1,7}. M = 0 — тот же кусок без массы
     (тот же поворот и сдвиг решётки, seed): разность миров — только масса. Срез и моды — тем же прибором, что у мира31."""
     from goldlab.world.slice import slice_build
@@ -60,7 +60,7 @@ def load(name):
     p = _path(name)
     if not os.path.exists(p):
         if name.startswith('мир31_масса'):
-            import re; M, Rs, w, s = re.match(r'мир31_масса([0-9.e-]+)_R([0-9.]+)_w([0-9.]+)_s(\d+)_ромб', name).groups(); build_bent31(float(M), float(Rs), float(w), int(s))
+            import re; M, Rs, w, s = re.match(r'мир31_масса([0-9.e-]+)_R([0-9.]+)_w([0-9.]+)_s(\d+)_ромб_счёт', name).groups(); build_bent31(float(M), float(Rs), float(w), int(s))
         else: {'мир11': build11, 'мир31': build31}[name]()
     z = np.load(p, allow_pickle=True); d = {k: z[k] for k in z.files}; _MEM[name] = d; return d
 

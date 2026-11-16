@@ -117,3 +117,11 @@ def dirac_orbitals(Vfun, c, m=1.0, nlev=3, N=512, Lg=64.0, locmax=40.0):
         f = vec[:N, i] + vec[N:, i]; f = np.real(f * np.exp(-1j * np.angle(f[np.argmax(np.abs(f))]))); shapes.append(f / np.abs(f).max())
         dens.append((np.abs(vec[:N, i]) ** 2 + np.abs(vec[N:, i]) ** 2) / h)
     return xg, ev[idx], shapes, dens, vec[:, idx]
+
+
+def einstein_ball(M, Rs, r):
+    """ЭТАЛОН (не в мире): внутренний и внешний Шварцшильд — решение уравнения Эйнштейна для шара постоянной плотности, G = 1. (f, h) на r; для сверки с law.slice_shape."""
+    rr = np.maximum(r, 1e-12); m = np.where(r < Rs, M * r ** 3 / Rs ** 3, M); h = 1 / (1 - 2 * m / rr)
+    sf = np.where(r < Rs, 1.5 * np.sqrt(1 - 2 * M / Rs) - 0.5 * np.sqrt(np.clip(1 - 2 * M * r ** 2 / Rs ** 3, 0, None)), np.sqrt(np.maximum(1 - 2 * M / rr, 0)))
+    return sf ** 2, h
+
