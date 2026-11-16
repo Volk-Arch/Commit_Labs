@@ -2054,3 +2054,38 @@ def exp_bell11(p, region=None):
     _, _, _, nm = S.run({src: np.array([1.0 + 0j])}, slices=[X[src, 0] + 0.5, 0.0, 5.0, 10.0])
     nums.append(num('norm', 'полная норма «мир + тень» на срезах (точно 1)', float(np.abs(nm[:, 0] - 1).max()), 0.0, 1e-9, fmt='{:.1e}'))
     return {'numbers': nums, 'series': [], 'notes': ['Руками — только геометрия установок (какие события — источник, световоды, делители); правило события одно для всех.']}
+
+
+@experiment(id='starshow31', block='Лаборатория: мир из 50 строк', title='Показ: тело из частиц гнёт мир — где событий меньше (3D, мир31)',
+    what='Тело — 4·10²² электронов (масса с кристалла), M = G·m из G мира; срез изогнут законом Эйнштейна, события — то же окно на срезе. '
+         'Объём 1 — сколько событий в слое |t| < 3 на ячейку координат с телом против мира без тела (те же сдвиги решётки); объём 2 — теория √(f·h)·(1 + r_w²R/12): '
+         'объём ячейки по метрике среза плюс закон окна внутри вещества. Снаружи тела f·h = 1 — разницы нет; внутри — меньше (часы там идут медленнее, f < 1).',
+    params=[P('worlds', 'Миров (сдвиг окна)', 2, 1, 4, 1)], presets={'как в документе': {'worlds': 3}, 'быстро': {'worlds': 1}}, ref='§524, §529, §538', cost='~1 мин')
+def exp_starshow31(p, region=None):
+    from goldlab.world import law, bent, store
+    from goldlab.world.core import r_for_density
+    from goldlab.lab import show3d as V
+    W = store.W31; nw = int(p.get('worlds', 2)); M = _M31(); Rs = 3.0; n = 8; half = 6.0; H = {}     # ячейка 1.5 — в ней ~20 событий на мир (мельче — пусто, отношение врёт)
+    for m_ in (M, 0.0):
+        tb = law.slice_shape(m_, Rs, 0.25, r_out=W['h'] + 8); G = np.zeros((n,) * 3)
+        for s in range(nw):
+            X = np.asarray(bent.events_on_cut(tb, 0.25, np.zeros(4), W['h'], W['rho'], seed=s))[:, :4]; X = X[np.abs(X[:, 0]) < 3]
+            ij = ((X[:, 1:] + half) / (2 * half) * n).astype(int); ok = np.all((ij >= 0) & (ij < n), 1)
+            np.add.at(G, tuple(ij[ok].T), 1)
+        H[m_] = (G, tb)
+    H1, H0 = H[M][0], H[0.0][0]; G1 = np.where(H0 > 0, H1 / np.maximum(H0, 1), 1.0); tb = H[M][1]
+    c = (np.arange(n) + 0.5) / n * 2 * half - half; R3 = np.sqrt(c[:, None, None] ** 2 + c[None, :, None] ** 2 + c[None, None, :] ** 2)
+    rho_m = np.where(R3 < Rs, 3 * M / (4 * math.pi * Rs ** 3), 0.0); rw = r_for_density(W['rho'], 4)
+    G2 = np.sqrt(np.interp(R3, tb['r'], tb['f']) * np.interp(R3, tb['r'], tb['h'])) * (1 + rw ** 2 * 8 * math.pi * rho_m / 12)
+    inner, outer = R3 < Rs, R3 > Rs + 1
+    rin = H1[inner].sum() / H0[inner].sum(); tin = (G2 * H0)[inner].sum() / H0[inner].sum()           # суммы по области, не среднее отношений ячеек
+    nums = [num('in', 'внутри тела: событий с телом / без, к теории (√(f·h)·(1 + r_w²R/12))', float(rin / tin), 1.0, 0.03, rel=True, fmt='{:.3f}'),
+            num('out', 'снаружи: событий с телом / без (Эйнштейн — 1)', float(H1[outer].sum() / H0[outer].sum()), 1.0, 0.02, rel=True, fmt='{:.3f}'),
+            num('rin', 'внутри тела: событий с телом / без (сам счёт)', float(rin), None, None, fmt='{:.3f}'),
+            num('sig', 'статистическая ошибка отношения внутри (√(1/N₁ + 1/N₀))', float(math.sqrt(1 / H1[inner].sum() + 1 / H0[inner].sum())), None, None, fmt='{:.3f}'),
+            num('M', 'M = G·m тела из 4·10²² электронов (G мира)', M, None, None, fmt='{:.4f}')]
+    vols = [V.volume('где событий меньше: тело из частиц гнёт мир', [np.clip(1 - G1, 0, None), np.clip(1 - G2, 0, None)],
+                               ['счёт: 1 − событий с телом / без тела (слой |t| < 3)', 'теория: 1 − √(f·h)·(1 + r_w²R/12)'], 2 * half / n,
+                               [{'p': [half, half, half], 'c': '#e08a74', 'r': Rs / (2 * half / n), 'label': 'тело: шар радиуса 3'}],
+                               'Цвет — насколько событий в ячейке координат меньше, чем в мире без тела. Недостача — внутри шара; снаружи — столько же, как требует Эйнштейн.', nmax=8, common=True, gamma=1.0)]
+    return {'numbers': nums, 'series': [], 'volumes': vols, 'notes': ['Руками — только тело: сколько электронов и радиус; G — мира, форма среза — закон Эйнштейна.']}
