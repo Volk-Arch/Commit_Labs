@@ -1,7 +1,7 @@
 """ЧАСТОТА СОБЫТИЙ НА САМОЙ ДЛИННОЙ ЦЕПОЧКЕ (журнал track31-doc §561): сколько событий одного вида приходится на единицу собственного времени цепочке, которая проходит их больше всех.
 События одной тонкой метки — 4D-кристалл (окно — толстая тень), поэтому мир — world.core.crystal при плотности ρ. Ромб полувысоты h, порядок — конус Минковского,
 k4 = L/(2h·ρ^{1/4}). Это «поворот на каждом событии» — верх лестницы масс без угла: зерно = k4/a_c. Контроль — посев Пуассона той же плотности.
-Запуск: python chainrate_31.py 5 7 10 13 16 (h; 16 — ~5 мин)."""
+Запуск: python chainrate_31.py 5 7 10 13 16 (h; 16 — ~5 мин); python chainrate_31.py scan — k4 при радиусах окна R0·τ^{j/8} (период самоподобия, ~2 мин)."""
 import os, sys, math, time, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.world.core import crystal, r_for_density
@@ -23,5 +23,20 @@ def run(hs, rho=1.0, seed=1, poisson=True):
         out.append((h, len(X), kc, kp)); print('h = %g: событий %d; кристалл k4 = %.4f; Пуассон k4 = %s;  %.0f с' % (h, len(X), kc, '—' if kp is None else '%.4f' % kp, time.time() - T0), flush=True)
     return out
 
+def scan(N=20000, seed=3):
+    """k4 при радиусе окна r = R0·τ^{j/8}, j = 0…8 (R0 — окно ρ* = 0.24, центральная метка; другие метки — меньшие окна), три сдвига тени на радиус, ~N событий."""
+    from goldlab.world.iterate import r_window
+    tau = (1 + 5 ** .5) / 2; R0 = r_window(0.24); rng = np.random.default_rng(seed); out = []
+    for j in range(9):
+        r = R0 * tau ** (j / 8); ks = []
+        for s in range(3):
+            sh = [0.0] + list(rng.uniform(-0.3, 0.3, 3)) if s else None
+            rho = len(crystal([(-3, 3)] * 4, r, shift=sh)) / 6 ** 4; h = 0.5 * (24 * N / (math.pi * rho)) ** 0.25
+            X = crystal([(-h, h)] * 4, r, shift=sh); X = X[np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) < h]; V = math.pi * (2 * h) ** 4 / 24
+            ks.append(longest(X) / (2 * h * (len(X) / V) ** 0.25))
+        out.append((r / R0, ks)); print('r/R0 = %.4f: k4 = %s' % (r / R0, ' '.join('%.3f' % k for k in ks)), flush=True)
+    return out
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['scan']: scan(); sys.exit()
     run([float(a) for a in (sys.argv[1:] or ['5', '7', '10'])])
