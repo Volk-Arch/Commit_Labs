@@ -256,9 +256,12 @@ def dust(n=150, R=6.0, kappa=5e-7, f=0.75, seed=2, sort='n'):
     return out
 
 
-def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24):
-    """Кадры живого расширения: окно r(η) или пыль с пересчётом профиля массы и сноса.
-    Для пыли a(t) читается из текущих положений, не подставляется из готовой формулы."""
+def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24, solver='slice'):
+    """Окно r(η), самосогласованная пыль, прежний попарный контроль или заселённый мир.
+    a(t) всегда читается из текущих положений, а не подставляется из готовой формулы."""
+    if mode == 'matter':
+        from goldlab.lab.grow import grow_world
+        return grow_world()
     from goldlab.world import regions as Wd
     frames, stats = [], []
     if mode == 'window':
@@ -268,10 +271,15 @@ def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24):
             frames.append(dict(pts=np.round(P, 4).tolist(), shadow=np.round(np.linalg.norm(S, axis=1) / r, 4).tolist()))
             stats.append(dict(eta=eta, r=r, a=1 + rate * eta, N=len(P)))
         return dict(frames=frames, stats=stats, notes=['Окно r(η) — условие опыта. События и тени — core.crystal; число N считается заново на каждом кадре.'])
+    if solver not in ('slice', 'pairwise'): raise ValueError(solver)
     kappa = 5e-7 * CAT['n']['mass'] / CAT[sort]['mass']             # одинаковая полная гравитационная масса у D и n
     items = dust(n=n, R=R, kappa=kappa, sort=sort)
-    sim = simulate(items, T=150.0, frames=max(steps - 1, 30), alpha=0.0, sigma=0.0, kappa=kappa,
-                   on_crystal=False, decays=False, box=80.0)
+    if solver == 'slice':
+        from goldlab.lab.live import simulate_slice
+        sim = simulate_slice(items, T=150.0, frames=max(steps - 1, 30), kappa=kappa)
+    else:
+        sim = simulate(items, T=150.0, frames=max(steps - 1, 30), alpha=0.0, sigma=0.0, kappa=kappa,
+                       on_crystal=False, decays=False, box=80.0)
     from scipy.integrate import solve_ivp
     GM = kappa * n * CAT[sort]['mass']; H0 = 0.75 * math.sqrt(2 * GM / R ** 3)
     times = np.asarray(sim['times'], float)
@@ -280,15 +288,21 @@ def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24):
     rms0 = None
     for k, pos in enumerate(sim['frames']):
         xyz = np.asarray([p[1:] for p in pos], float); masses = np.array([body_mass[p[0]] for p in pos])
-        r = np.linalg.norm(xyz, axis=1); order = np.argsort(r); enclosed = np.cumsum(masses[order]); rr = r[order]
+        r = np.linalg.norm(xyz, axis=1); order = np.argsort(r); rr = r[order]
+        enclosed = np.cumsum(masses[order]) - (masses[order] if solver == 'slice' else 0.0)
         beta = np.sqrt(2 * kappa * enclosed / np.maximum(rr, 1e-9)) if len(rr) else np.zeros(0)
         rms = float(np.sqrt(np.mean(r ** 2))) if len(r) else 0.0; rms0 = rms if rms0 is None else rms0
         frames.append(dict(pts=np.round(xyz, 4).tolist()))
         stats.append(dict(eta=float(times[k]), r=rms, a=rms / rms0 if rms0 else 1.0, N=len(pos), beta_max=float(beta[-1]) if len(beta) else 0.0,
-                          friedmann=float((rms / rms0) / sol.y[0][k]) if rms0 else 1.0))
-    return dict(frames=frames, stats=stats, bodies=sim['bodies'], T=sim['T'], dt=sim['dt'], times=sim['times'],
-                notes=['Пыль: движение и масштаб a(t) считаются из текущих координат; профиль m(r) и β(r) показаны на каждом кадре.',
-                       'Прежний шаг по координатному времени сохранён: layers() не заменяется без сверки с уровнями высоты. Трёхпроходная самосогласованность и остаток < 10⁻⁸ ещё не реализованы; a(t) не вложено.'])
+                          friedmann=float((rms / rms0) / sol.y[0][k]) if rms0 else 1.0,
+                          proper_min=float(min(sim['proper_times'][k])) if solver == 'slice' else float(times[k]),
+                          proper_max=float(max(sim['proper_times'][k])) if solver == 'slice' else float(times[k])))
+    notes = (['Пыль: движение и масштаб a(t) считаются из текущих координат; профиль m(r) и β(r) показаны на каждом кадре.',
+              'Прежний попарный интегратор сохранён как контроль. Его растущий остаток к Фридману не скрывается.'] if solver == 'pairwise' else
+             ['Самосогласованная пыль: один профиль m(r) для силы и сноса, три прохода неявных трапеций на каждом подшаге.',
+              f"Остаток после третьего прохода: {sim['residual']:.3e}; 128 подшагов на кадр. Собственные времена частиц отдельно, layers() сохранён."])
+    return dict(kind='dust', solver=solver, frames=frames, stats=stats, bodies=sim['bodies'], T=sim['T'], dt=sim['dt'], times=sim['times'],
+                residual=sim.get('residual'), passes=sim.get('passes'), sub=sim.get('sub'), notes=notes)
 
 # ---------- коллайдер ----------
 def _sqrt_s(a, b, E):

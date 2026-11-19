@@ -20,6 +20,7 @@
   --chip:#26231d; --accent:#7aa7e8; --good:#5cc08a; --bad:#e07b6f; --canvas:#100f0c; --grid:#24211b;
   --pt-deep:#e0ac4a; --pt-edge:#6f8fc8; --pt-point:#e06a6a; }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
 header{padding:18px 24px 0;display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
 h1{margin:0;font-size:22px;letter-spacing:-.01em}
@@ -204,13 +205,14 @@ svg text{fill:var(--ink2);font-size:11px}
   <div class="side">
     <div class="card">
       <h3>Живое расширение</h3>
-      <div class="row">режим <select id="e-mode"><option value="window">окно r(η): кристалл растёт</option><option value="dust">пыль: вещество и профиль</option></select></div>
-      <div class="row">сорт <select id="e-sort"><option value="D">D — тёмный</option><option value="n">n — видимый</option></select></div>
-      <div class="row">частиц <select id="e-n"><option>60</option><option selected>150</option><option>240</option></select></div>
-      <label class="sl">начальный радиус R <span class="val" id="e-Rv">6</span><input type="range" id="e-R" min="3" max="10" step="0.5" value="6"></label>
-      <label class="sl">темп окна <span class="val" id="e-ratev">0.08</span><input type="range" id="e-rate" min="0.01" max="0.2" step="0.01" value="0.08"></label>
+      <div class="row">режим <select id="e-mode"><option value="window">окно r(η): кристалл растёт</option><option value="dust">пыль: вещество ↔ срез</option><option value="matter">заселённый мир: атомы и кварки</option></select></div>
+      <div class="row" id="e-solver-row">решатель <select id="e-solver"><option value="slice">срез: 3 прохода</option><option value="pairwise">прежний попарный контроль</option></select></div>
+      <div class="row" id="e-sort-row">сорт <select id="e-sort"><option value="D">D — тёмный</option><option value="n">n — видимый</option></select></div>
+      <div class="row" id="e-n-row">частиц <select id="e-n"><option>60</option><option selected>150</option><option>240</option></select></div>
+      <label class="sl" id="e-R-row">начальный радиус R <span class="val" id="e-Rv">6</span><input type="range" id="e-R" min="3" max="10" step="0.5" value="6"></label>
+      <label class="sl" id="e-rate-row">темп окна <span class="val" id="e-ratev">0.08</span><input type="range" id="e-rate" min="0.01" max="0.2" step="0.01" value="0.08"></label>
       <div class="row"><button class="b go" id="e-go">вырастить</button><button class="b" id="e-play" title="проиграть / пауза" disabled>▶</button><span class="hint" id="e-info"></span></div>
-      <p class="hint">События и ядра — цветные точки на кристалле, не шарики. Прозрачная оболочка не скрывает частицы внутри. Силы пыли пересчитываются по текущим координатам; β — диагностика профиля, самосогласованный срез ещё не замкнут.</p>
+      <p class="hint">Ядра — цветные события, не шарики. Прозрачные облака не закрывают содержимое. Пыль считается тремя проходами до измеренного остатка. В заселённом мире архивный движок меняет атомы и молекулы, а кварки связаны цветной нитью.</p>
     </div>
     <div class="card"><h3>Счёт по кадрам</h3><div id="e-stats" class="hint">—</div></div>
   </div>
@@ -454,11 +456,31 @@ async function rscan(){ const R = await api('/api/play/rscan'); const W = 290, H
 /* ---------- РАСШИРЕНИЕ ---------- */
 const VE = new View($('#ce')); VE.dist = 24; VE.pitch = 0.55; let EXP = null, EF = 0, EPLAY = false;
 slv('#e-R', '#e-Rv'); slv('#e-rate', '#e-ratev');
-function esync(){ const dust = $('#e-mode').value === 'dust'; $('#e-sort').disabled = !dust; $('#e-n').disabled = !dust; $('#e-rate').disabled = dust; }
+function esync(){ const mode = $('#e-mode').value, dust = mode === 'dust';
+  $('#e-solver-row').hidden = !dust; $('#e-sort-row').hidden = !dust; $('#e-n-row').hidden = !dust;
+  $('#e-R-row').hidden = mode === 'matter'; $('#e-rate-row').hidden = mode !== 'window'; }
 $('#e-mode').onchange = esync; esync();
+const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a'};
+function drawMatter(f, s){
+  for (const cl of f.clouds){
+    const color = MCOL[cl.kind] || '#6682a6', layers = [[], [], []];
+    cl.pts.forEach((p, i) => { const d = cl.dens[i]; layers[d > .45 ? 2 : d > .15 ? 1 : 0].push(p); });
+    VE.points.push({pts:layers[0], c:color, s:1.5, a:.25}, {pts:layers[1], c:color, s:2.5, a:.58}, {pts:layers[2], c:color, s:4, a:.92});
+    if (cl.pts.length){ const center = cl.pts.reduce((a, p) => a.map((v, i) => v + p[i] / cl.pts.length), [0,0,0]);
+      VE.halos.push({p:center, c:color, r:cl.kind === 'молекула H₂' ? 5 : 4, a:.07}); VE.labels.push({p:center, t:cl.kind, c:color}); }
+  }
+  VE.points.push({pts:f.nuclei.map(n => n.p), c:css('--gold'), s:5.5, a:1});
+  const byId = Object.fromEntries((EXP.bodies || []).map(b => [b.id, b])), xyz = Object.fromEntries(f.particles.map(p => [p[0], p.slice(1)])), bound = {};
+  for (const [a, b, kind] of f.links){ if (xyz[a] && xyz[b]){ VE.lines.push({pts:[xyz[a], xyz[b]], c:kind === 'барион' ? '#9b7b42' : '#6682a6', w:2, a:.65}); (bound[kind] ??= []).push(xyz[a], xyz[b]); } }
+  for (const [kind, pts] of Object.entries(bound)){ const center = pts.reduce((v, p) => v.map((x, i) => x + p[i] / pts.length), [0,0,0]); VE.labels.push({p:center, t:kind, c:kind === 'барион' ? '#9b7b42' : '#6682a6'}); }
+  for (const b of EXP.bodies || []){ const tr = (b.trail || []).filter(p => p[0] <= s.eta + 1e-9).map(p => p.slice(1)); if (tr.length > 1) VE.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:1, a:.35}); }
+  VE.points.push({pts:f.particles.map(p => p.slice(1)), c:'#8a7a63', s:3.5, a:.95});
+  f.particles.forEach(p => { const b = byId[p[0]]; if (b) VE.points.push({pts:[p.slice(1)], c:pcolor(b.sort, b.colour), s:4.5, a:1}); });
+}
 function drawExpand(){ if (!EXP) return; EF = Math.min(EF, EXP.frames.length - 1); const f = EXP.frames[EF], s = EXP.stats[EF];
   VE.points = []; VE.lines = []; VE.balls = []; VE.halos = []; VE.labels = []; VE.grid = null;
-  if (EXP.stats[0].beta_max !== undefined){
+  if (EXP.kind === 'matter') drawMatter(f, s);
+  else if (EXP.stats[0].beta_max !== undefined){
     VE.points = [{pts:f.pts, c:pcolor($('#e-sort').value), s:2.5, a:.85}];
     VE.halos = [{p:[0,0,0], c:'#6682a6', r:Math.max(s.r * 1.5, 1), a:.13}];
     for (const b of EXP.bodies || []){ const tr = (b.trail || []).filter(p => p[0] <= s.eta + 1e-9).map(p => p.slice(1)); if (tr.length > 1) VE.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:1.2, a:.45}); }
@@ -467,15 +489,16 @@ function drawExpand(){ if (!EXP) return; EF = Math.min(EF, EXP.frames.length - 1
     VE.points = [{pts:far, c:css('--pt-point'), s:1.5, a:.45}, {pts:edge, c:css('--pt-edge'), s:2.2, a:.75}, {pts:deep, c:css('--gold'), s:2.8, a:.9}];
     VE.halos = [{p:[0,0,0], c:'#6682a6', r:s.r, a:.13}];
   }
-  VE.dist = Math.max(12, s.r * 4.2); VE.draw();
-  $('#e-ov').textContent = `${$('#e-mode').value === 'dust' ? 'Пыль' : 'Окно'}: η = ${s.eta.toFixed(1)}, a = ${s.a.toFixed(3)}, N = ${s.N}`;
-  $('#e-ov2').textContent = `r = ${s.r.toFixed(2)}${s.beta_max !== undefined ? ` · β = ${s.beta_max.toFixed(3)}` : ''}`;
-  $('#e-stats').innerHTML = EXP.stats.map((q, i) => `<div class="row" style="cursor:pointer;${i === EF ? 'color:var(--gold)' : ''}" data-frame="${i}">η ${q.eta.toFixed(1)} · a ${q.a.toFixed(3)}${q.friedmann !== undefined ? ` · к/Ф ${q.friedmann.toFixed(3)}` : ''} · N ${q.N}</div>`).join('');
+  VE.dist = Math.max(EXP.kind === 'matter' ? 24 : 12, s.r * (EXP.kind === 'matter' ? 3.4 : 4.2)); VE.draw();
+  const title = EXP.kind === 'matter' ? 'Заселённый мир' : EXP.kind === 'dust' ? 'Пыль' : 'Окно';
+  $('#e-ov').textContent = `${title}: η = ${s.eta.toFixed(1)}, a = ${s.a.toFixed(3)}, N = ${s.N}`;
+  $('#e-ov2').textContent = EXP.kind === 'matter' ? `ядер ${s.nuclei} · электронов ${s.electrons} · кварков ${s.quarks} · норма ${s.norm.toFixed(8)}` : `r = ${s.r.toFixed(2)}${s.beta_max !== undefined ? ` · β = ${s.beta_max.toFixed(3)}` : ''}${EXP.residual !== null && EXP.residual !== undefined ? ` · остаток ${EXP.residual.toExponential(2)}` : ''}`;
+  $('#e-stats').innerHTML = EXP.stats.map((q, i) => `<div class="row" style="cursor:pointer;${i === EF ? 'color:var(--gold)' : ''}" data-frame="${i}">η ${q.eta.toFixed(1)} · a ${q.a.toFixed(3)}${q.friedmann !== undefined ? ` · к/Ф ${q.friedmann.toFixed(3)}` : ''}${q.norm !== undefined ? ` · норма ${q.norm.toFixed(6)}` : ''} · N ${q.N}</div>`).join('');
   document.querySelectorAll('#e-stats [data-frame]').forEach(el => el.onclick = () => { EF = +el.dataset.frame; $('#e-f').value = EF; epause(); drawExpand(); });
 }
 function epause(){ EPLAY = false; $('#e-play').textContent = '▶'; }
-$('#e-go').onclick = async () => { if ($('#e-go').disabled) return; epause(); $('#e-go').disabled = true; $('#e-play').disabled = true; $('#e-go').classList.add('busy'); $('#e-info').textContent = 'выращиваю…';
-  try{ EXP = await api(`/api/play/expand?mode=${$('#e-mode').value}&sort=${$('#e-sort').value}&n=${$('#e-n').value}&R=${$('#e-R').value}&rate=${$('#e-rate').value}&steps=24`); }
+$('#e-go').onclick = async () => { if ($('#e-go').disabled) return; epause(); $('#e-go').disabled = true; $('#e-play').disabled = true; $('#e-go').classList.add('busy'); $('#e-info').textContent = $('#e-mode').value === 'matter' ? 'движок считает мир (до минуты)…' : 'выращиваю…';
+  try{ EXP = await api(`/api/play/expand?mode=${$('#e-mode').value}&sort=${$('#e-sort').value}&n=${$('#e-n').value}&R=${$('#e-R').value}&rate=${$('#e-rate').value}&steps=24&solver=${$('#e-solver').value}`); }
   catch(e){ $('#e-info').textContent = e.message; $('#e-go').disabled = false; $('#e-play').disabled = !EXP; $('#e-go').classList.remove('busy'); return; }
   $('#e-go').disabled = false; $('#e-play').disabled = false; $('#e-go').classList.remove('busy'); $('#e-info').textContent = EXP.notes[0]; EF = 0; $('#e-f').max = EXP.frames.length - 1; $('#e-f').value = 0; drawExpand(); };
 $('#e-f').oninput = () => { EF = +$('#e-f').value; epause(); drawExpand(); };

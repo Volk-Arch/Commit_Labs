@@ -1,0 +1,93 @@
+"""Заселённый мир: архивный engine31/sandbox считает атомы и молекулы, play — кварки и цвет.
+Предметы выращиваются один раз и берутся из work/engine/objects; перенос, скорость, растяжение H₂ и внешнее поле —
+операции той же архивной Scene, не новые декоративные правила.
+"""
+import numpy as np
+from goldlab.lab import sandbox as SB
+
+
+class GrowScene(SB.Scene):
+    """Scene с чтением отдельных электронных облаков на каждом штатном кадре движка."""
+    def __init__(self, *args, samples=100, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.groups = []; self.cloud_frames = []; self.samples = samples
+    def add_tracked(self, kind, pos, vel=(0, 0, 0), **kw):
+        before_e, before_n = len(self.electrons), len(self.nuclei)
+        self.add(kind, pos=pos, vel=vel, **kw)
+        self.groups.append(dict(kind=kind, pos=np.array(pos, float), vel=np.array(vel, float),
+                                electrons=list(range(before_e, len(self.electrons))), nuclei=list(range(before_n, len(self.nuclei))),
+                                stretch=float(kw.get('stretch', 0.0))))
+    def _cloud(self, group, frame_index):
+        center = group['pos'] + group['vel'] * self.t
+        cutoff = 17 if group['kind'] == 'молекула H₂' else 14
+        mask = np.all(np.abs(self.W.X - center) <= cutoff, axis=-1)
+        xyz = self.W.X[mask]
+        dens = np.zeros(len(xyz))
+        for ei in group['electrons']: dens += np.abs(self.electrons[ei]['psi'][mask]) ** 2
+        if not len(xyz) or dens.sum() <= 0: return dict(kind=group['kind'], pts=[], dens=[])
+        k = min(self.samples, len(xyz)); rng = np.random.default_rng(1000 + 37 * frame_index + len(group['kind']))
+        take = rng.choice(len(xyz), k, replace=False, p=dens / dens.sum())
+        d = dens[take]; d = d / max(float(d.max()), 1e-30)
+        return dict(kind=group['kind'], pts=np.round(xyz[take], 3).tolist(), dens=np.round(d, 4).tolist())
+    def frame(self, axis=1):
+        k = len(self.cloud_frames)
+        clouds = [self._cloud(g, k) for g in self.groups]
+        nuclei = []
+        for gi, g in enumerate(self.groups):
+            for ni in g['nuclei']:
+                n = self.nuclei[ni]
+                nuclei.append(dict(group=gi, Z=n['Z'], p=np.round(g['pos'] + g['vel'] * self.t + (n['pos'] - g['pos']), 3).tolist()))
+        self.cloud_frames.append(dict(clouds=clouds, nuclei=nuclei))
+        return super().frame(axis)
+
+
+def _quarks():
+    items = [
+        dict(sort='u', x=[-17, -2, -8], v=[0.02, 0, 0], colour='r'),
+        dict(sort='u', x=[-13, -2, -8], v=[-0.02, 0, 0], anti=True, colour='r'),
+        dict(sort='u', x=[12, -3, -8], v=[0, 0.015, 0], colour='r'),
+        dict(sort='u', x=[15, 0, -8], v=[-0.01, -0.01, 0], colour='g'),
+        dict(sort='d', x=[13, 2, -8], v=[0.01, -0.005, 0], colour='b'),
+        dict(sort='d', x=[-3, 15, 8], v=[0.015, 0, 0], colour='g'),
+        dict(sort='d', x=[1, 15, 8], v=[-0.015, 0, 0], anti=True, colour='g'),
+    ]
+    return items, [(0, 1, 'мезон'), (2, 3, 'барион'), (2, 4, 'барион'), (3, 4, 'барион'), (5, 6, 'мезон')]
+
+
+def grow_world(T=12.0, samples=100):
+    """Пять связанных объектов на решётке 80³ и семь кварков в двух мезонах и барионе.
+    Электроны эволюционируются архивной Scene; ядра движутся по начальным скоростям, цвет — нитью play.simulate.
+    """
+    from goldlab.lab import play as PL
+    sc = GrowScene(N=80, samples=samples)
+    sc.hartree = True
+    sc.add_tracked('молекула H₂', (-14, -10, 0), vel=(0.010, 0, 0))
+    sc.add_tracked('водород', (0, -10, 0), vel=(0, -0.015, 0))
+    sc.add_tracked('гелий', (14, -10, 0), vel=(0.010, 0.005, 0))
+    sc.add_tracked('литий', (-10, 12, 0), vel=(0, -0.010, 0))
+    sc.add_tracked('молекула H₂', (12, 12, 0), vel=(-0.005, 0.010, 0), stretch=1.0)
+    items, links = _quarks()
+    sim = PL.simulate(items, T=T, frames=12, alpha=0.0, sigma=0.03, kappa=0.0,
+                      on_crystal=False, decays=False, vertices=False, box=80.0)
+    norm0 = SB.INSTRUMENTS['норма'](sc)
+    sc.frame()                                                     # настоящий t = 0; дальше движок даёт t = 0.5, 1, 2, …
+    engine_frames = []
+    hist = sc.run(T=T, dt=0.5, every=2, measure=('норма',), frames=engine_frames)
+    norms = [norm0] + [h['норма'] for h in hist]
+    clouds = [sc.cloud_frames[0]] + sc.cloud_frames[2:]             # 0, 1, 2, … — как у кварковых кадров
+    if len(clouds) != len(sim['frames']): raise RuntimeError((len(clouds), len(sim['frames'])))
+    frames, stats = [], []
+    rms0 = None
+    for k, (cloud, qpos) in enumerate(zip(clouds, sim['frames'])):
+        nuc_xyz = np.array([n['p'] for n in cloud['nuclei']], float)
+        q_xyz = np.array([p[1:] for p in qpos], float)
+        all_xyz = np.concatenate([nuc_xyz, q_xyz]) if len(nuc_xyz) else q_xyz
+        rms = float(np.sqrt(np.mean(np.sum(all_xyz ** 2, axis=1)))); rms0 = rms if rms0 is None else rms0
+        frames.append(dict(clouds=cloud['clouds'], nuclei=cloud['nuclei'], particles=qpos, links=links))
+        stats.append(dict(eta=float(sim['times'][k]), r=rms, a=rms / rms0, N=len(qpos) + len(cloud['nuclei']),
+                          nuclei=len(cloud['nuclei']), electrons=len(sc.electrons), quarks=len(qpos), molecules=2,
+                          norm=float(norms[k])))
+    return dict(kind='matter', frames=frames, stats=stats, bodies=sim['bodies'], T=T, dt=T / 12,
+                objects=[dict(kind=g['kind'], electrons=len(g['electrons']), nuclei=len(g['nuclei']), stretch=g['stretch']) for g in sc.groups],
+                notes=['Архивный engine31/sandbox: H, He, Li и две H₂ на решётке 80³; электронные амплитуды меняются движком, не перебором картинок.',
+                       'Два мезона и барион: кварки с цветом и нитью play.simulate. Начальные скорости ядер — вход; эта сцена не является самосогласованной гравитацией.'])

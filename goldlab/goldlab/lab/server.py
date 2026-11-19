@@ -104,7 +104,7 @@ class H(BaseHTTPRequestHandler):
                 if w == 'rscan': return self.send(PL.r_scan())
                 if w == 'flight': return self.send(PL.flight(alpha=float(q.get('alpha', 0.8)), k=float(q.get('k', 0.6)), b=float(q.get('b', 1.5)), m2=float(q.get('m2', 30))))
                 if w == 'atom': return self.send(PL.atom(float(q.get('alpha', 0.8)), float(q.get('m', 1.0)), q.get('how', 'σ̂'), 8, float(q.get('kappa', 0))))
-                if w == 'expand': return self.send(PL.expand_world(q.get('mode', 'window'), q.get('sort', 'D'), int(q.get('n', 150)), float(q.get('R', 6.0)), float(q.get('rate', 0.08)), int(q.get('steps', 24))))
+                if w == 'expand': return self.send(PL.expand_world(q.get('mode', 'window'), q.get('sort', 'D'), int(q.get('n', 150)), float(q.get('R', 6.0)), float(q.get('rate', 0.08)), int(q.get('steps', 24)), q.get('solver', 'slice')))
             if u.path == '/api/lab': return self.send(lab_meta())
             if u.path == '/api/scenes':
                 fn = os.path.join(store.ROOT, '..', 'work', 'scenes.json')
