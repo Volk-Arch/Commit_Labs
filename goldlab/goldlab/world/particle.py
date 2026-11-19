@@ -28,17 +28,24 @@ SORTS = {'e': ('e', 1), 'μ': ('e', 2), 'τ': ('e', 3), 'ν1': ('ν', 1), 'ν2':
          'u': ('u', 1), 'c': ('u', 2), 't': ('u', 3), 'd': ('d', 1), 's': ('d', 2), 'b': ('d', 3)}
 
 MASSES = {}                                  # масса сорта (ГэВ) — её читает прибор instruments.masses с кристалла и кладёт сюда (masses.use_in_world); мир масс не хранит
-def set_masses(m): MASSES.update({k: float(v) for k, v in m.items()})
+MASSES_SOURCE = None                         # 'кристалл' или внешний источник — чтобы подмена масс не была молчаливой
+def set_masses(m, source='заданные внешне'):
+    global MASSES_SOURCE
+    MASSES.update({k: float(v) for k, v in m.items()}); MASSES_SOURCE = source
 def crystal_mass(sort):
     if sort not in MASSES: raise KeyError('масса сорта %s не задана: instruments.masses.use_in_world() кладёт массы кристалла' % sort)
     return MASSES[sort]
 
 LIGHT = 'γ'                                  # свет: не набор битов, а поворот кадра тени (калибровочное поле — часть геометрии, канон 09); вставляется как безмассовая амплитуда без заряда
+DARK = 'D'                                   # тёмный сорт вне FAMILY/SORTS: нет индекса тени ⇒ нет битов, зарядов и вершин; масса — зерно MG
 class Particle:
-    """вставленная частица: сорт, место x (1+1 — число, 3+1 — вектор), импульс k; anti — античастица (заряды обратные). Сорт 'γ' — свет: масса 0, зарядов нет, бозон."""
+    """Вставленная частица: сорт, место и импульс. γ — свет; D — тёмный вещественный скаляр без битов, сам себе античастица."""
     def __init__(self, sort, x=0.0, k=0.0, anti=False, width=6.0):
         self.sort, self.anti, self.x, self.k, self.width = sort, anti, x, k, width
         if sort == LIGHT: self.gen, self.bits = 0, None; self.q = dict(kind='γ', Y=_F(0), T3=_F(0), Q=_F(0), colour=False); return
+        if sort == DARK:
+            self.anti = False; self.gen, self.bits = 0, None
+            self.q = dict(kind='тёмное', Y=_F(0), T3=_F(0), Q=_F(0), colour=False); return       # from_bits для D не вызывается
         fam, gen = SORTS[sort]; self.gen = gen; self.bits = FAMILY[fam]; self.q = from_bits(self.bits)
     @property
     def charge(self): return float(-self.q['Q'] if self.anti else self.q['Q'])
@@ -47,7 +54,7 @@ class Particle:
     @property
     def mass(self): return 0.0 if self.sort == LIGHT else crystal_mass(self.sort)
     @property
-    def boson(self): return self.sort == LIGHT
+    def boson(self): return self.sort in (LIGHT, DARK)
     def __repr__(self): return '%s%s(x=%s, k=%s, Q=%+.3g)' % ('анти-' if self.anti else '', self.sort, self.x, self.k, self.charge)
 
 def grid_masses(particles, top=0.3):

@@ -23,7 +23,7 @@ def coeffs(groups, fermions, scalars):
     n = len(groups); b = np.zeros(n); B = np.zeros((n, n))
     def CS(i, r):
         kind, N = groups[i]
-        if kind == 'U1': y = Fr(r) * N; return y * y, y * y
+        if kind == 'U1': y2 = Fr(r) * Fr(r) * N; return y2, y2
         return casimir_su(N, r)
     def dim(i, r):
         kind, N = groups[i]

@@ -5,6 +5,7 @@
 Молекулы горизонта (правило S = A/4G) из единицы убраны (§563).
 Вакуумная машина (башня мод, наведённые α и G, таблицы цены моды Вильсона) убрана целиком (§551): вакуума в модели нет (§517)."""
 import math, os
+from functools import lru_cache
 import numpy as np
 from goldlab.world.core import numbers, crystal
 from goldlab.world.iterate import r_window
@@ -13,21 +14,24 @@ from goldlab.physics import sm_running as SM
 
 # ---------- 1. статистика тонких меток ----------
 def stats(rho, k=6):
+    """Выводимые статистики окна: Q = |y′|², w = (r² − Q)²;
+    x2 = Σw·(r² − Q)/(6Σw) = ⟨r_ℓ²⟩/6, y2 = Σw·Q/(6Σw).
+    N_eff = ρ₄/ρ_ℓ = Σw/max w; ā₄ = ρ₄^(−1/4), a_c = ā₄·N_eff^(1/4)."""
     r = TF.r_of_rho(rho); c, cp = numbers(-r, r, -r, r); m = len(c); I = np.indices((m,) * k).reshape(k, -1).T
     Q = (cp[I] ** 2).sum(1); ok = Q < r * r; I = I[ok]; R2 = r * r - Q[ok]; V = R2 ** 2; Z = V.sum()
     x2 = (V * R2).sum() / 6 / Z; y2 = (V[:, None] * cp[I] ** 2).sum() / k / Z
     rho4 = (math.pi ** 2 / 2) * Z / 25; rho_l = (math.pi ** 2 / 2) * r ** 4 / 25
-    return dict(r=r, alph=np.sort(np.round(c, 3)), labels=len(I), ratio=x2 / y2, y2=y2, a4=rho4 ** -0.25, a=rho_l ** -0.25, Neff=rho4 / rho_l)
+    return dict(r=r, alph=np.sort(np.round(c, 3)), labels=len(I), ratio=x2 / y2, x2=x2, y2=y2, a4=rho4 ** -0.25, a=rho_l ** -0.25, Neff=rho4 / rho_l)
 
 # ---------- 2. шаг слоя, единица и зерно (§553, §563) ----------
-AB = 0.178                                                              # ā₄ — шаг всех событий 4D (ед. мира, stats(0.24)['a4'])
-_w = (TF.R2 - TF.y2) ** 2; _w = _w / _w.sum()
-A_C = AB * (_w.sum() / _w.max()) ** 0.25                                # a_c — шаг событий одного вида (одной тонкой метки) = ā₄·N_eff^{1/4}, N_eff = Σw/max w = 520
-X_UNIT = math.pi * math.sqrt(2)                                         # ā₄/ℓ_P: G = ā₄²/(2π²) — счёт поворотов (§553); геометрия тени даёт α₄⁻¹ 45.1, α_L⁻¹ 35.8 (бег 44.6, 35.9)
+X_UNIT = math.pi * math.sqrt(2)                                         # ā₄/ℓ_P: G = ā₄²/(2π²) — счёт поворотов (§553); связи из геометрии тени сравниваем с бегом на самосогласованном шаге КК, не на зерне масс
 K2 = 2 / math.sqrt(math.pi)                                             # событий на единицу собственного времени у самой длинной цепочки кристалла 1+1, на √ρ (замер 1.1283 ± 0.0005, §563)
+@lru_cache(maxsize=None)
 def unit(rho=0.24):
-    """ā₄/ℓ_P = π√2 (счёт поворотов, §553) и зерно масс (ГэВ). Ни молекул горизонта (правило S = A/4G), ни бустов, ни вакуума."""
-    return dict(a=X_UNIT, grain=SM.MP * K2 / (X_UNIT * A_C / AB))
+    """ā₄/ℓ_P = π√2 (счёт поворотов, §553) и зерно масс (ГэВ) при плотности rho.
+    a_c/ā₄ = N_eff^(1/4); ни молекул горизонта, ни бустов, ни вакуума."""
+    s = stats(rho)
+    return dict(a=X_UNIT, grain=SM.MP * K2 / (X_UNIT * s['Neff'] ** 0.25))
 def grain(rho=0.24):
     """зерно масс (ГэВ) — верх лестницы, поворот на каждом событии: M = k₂/a_c. Масса — повороты в плоскости движения цепочки (§395), там события одного вида — кристалл 1+1
     плотности 1/a_c²; самая длинная его цепочка проходит k₂ = 1.1283 событий на единицу собственного времени на √ρ (опыт `chainrate31`; = 2r/√5 при ρ = πr²/5 ⇒ k₂ = 2/√π).

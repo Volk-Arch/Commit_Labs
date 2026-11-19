@@ -16,7 +16,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from goldlab.world.core import crystal, TAU
 from goldlab.world.particle import SORTS, FAMILY, from_bits, crystal_mass
-from goldlab.instruments.masses import use_in_world as _masses
+from goldlab.instruments.masses import use_in_world as _masses, dark_mass
 _masses()
 
 MEV = 1000.0
@@ -32,18 +32,20 @@ def _cat():
                                ('p', 938.272, 1, 'составная', 'опыт (uud)'), ('n', 939.565, 0, 'составная', 'опыт (udd)'), ('π', 139.570, 1, 'составная', 'опыт (ud̄)'),
                                ('π0', 134.977, 0, 'составная', 'опыт (uū − dd̄)'), ('K', 493.677, 1, 'составная', 'опыт (us̄)'), ('K0', 497.611, 0, 'составная', 'опыт (ds̄)'),
                                ('Λ', 1115.683, 0, 'составная', 'опыт (uds)'), ('Ω', 1672.45, -1, 'составная', 'опыт (sss)'), ('J/ψ', 3096.9, 0, 'составная', 'опыт (cc̄)'),
-                               ('Υ', 9460.3, 0, 'составная', 'опыт (bb̄)'), ('D', 1869.66, 1, 'составная', 'опыт (cd̄)'), ('B', 5279.34, 1, 'составная', 'опыт (ub̄)'),
-                               ('d', 1875.613, 1, 'ядро', 'опыт (дейтрон: p + n)'), ('He', 3727.38, 2, 'ядро', 'опыт (ядро гелия)'), ('Li', 6533.83, 3, 'ядро', 'опыт (ядро лития-7)'),
+                               ('Υ', 9460.3, 0, 'составная', 'опыт (bb̄)'), ('D+', 1869.66, 1, 'составная', 'опыт (cd̄)'), ('B', 5279.34, 1, 'составная', 'опыт (ub̄)'),
+                               ('dH', 1875.613, 1, 'ядро', 'опыт (дейтрон: p + n)'), ('He', 3727.38, 2, 'ядро', 'опыт (ядро гелия)'), ('Li', 6533.83, 3, 'ядро', 'опыт (ядро лития-7)'),
                                ('C', 11174.86, 6, 'ядро', 'опыт (ядро углерода-12)'), ('O', 14895.08, 8, 'ядро', 'опыт (ядро кислорода-16)'), ('Fe', 52089.8, 26, 'ядро', 'опыт (ядро железа-56)')]:
         out[s] = dict(name=s, kind=kind, Q=float(Q), colour=(s == 'g'), mass=m, src=src, gen=0, bits='—', spin=1.0 if kind == 'бозон' else 0.5, life=LIFE.get(s))
+    out['D'] = dict(name='D', kind='тёмное', Q=0.0, colour=False, mass=dark_mass() * MEV,
+                    src='зерно кристалла; без индекса тени и вершин (§597)', gen=0, bits='—', spin=0.0, life=None)
     for s in SORTS: out[s]['life'] = LIFE.get(s)
     return out
 
 # распады: продукты (двух- и трёхчастичные, биты и заряд сохраняются) и время жизни, с (опыт; μ, τ — поворот поколения через W). В песочнице время сжато: t_лаб = life_μ·(τ/τ_μ)^{1/4}
-LIFE = {'μ': 2.197e-6, 'τ': 2.903e-13, 'π': 2.603e-8, 'π0': 8.52e-17, 'K': 1.238e-8, 'K0': 5.1e-8, 'Λ': 2.632e-10, 'Ω': 8.21e-11, 'D': 1.04e-12, 'B': 1.64e-12,
+LIFE = {'μ': 2.197e-6, 'τ': 2.903e-13, 'π': 2.603e-8, 'π0': 8.52e-17, 'K': 1.238e-8, 'K0': 5.1e-8, 'Λ': 2.632e-10, 'Ω': 8.21e-11, 'D+': 1.04e-12, 'B': 1.64e-12,
         'W': 3.2e-25, 'Z': 2.6e-25, 'H': 1.6e-22, 'J/ψ': 7.1e-21, 'Υ': 1.2e-20, 'n': 878.4}
 DECAY = {'μ': [('e', 0), ('ν2', 0), ('ν1', 1)], 'τ': [('μ', 0), ('ν3', 0), ('ν2', 1)], 'π': [('μ', 1), ('ν2', 0)], 'π0': [('γ', 0), ('γ', 0)], 'K': [('μ', 1), ('ν2', 0)],
-         'K0': [('π', 0), ('π', 1)], 'Λ': [('p', 0), ('π', 1)], 'Ω': [('Λ', 0), ('K', 1)], 'D': [('K', 1), ('π', 0), ('π', 0)], 'B': [('J/ψ', 0), ('K', 0)],
+         'K0': [('π', 0), ('π', 1)], 'Λ': [('p', 0), ('π', 1)], 'Ω': [('Λ', 0), ('K', 1)], 'D+': [('K', 1), ('π', 0), ('π', 0)], 'B': [('J/ψ', 0), ('K', 0)],
          'W': [('e', 1), ('ν1', 0)], 'Z': [('μ', 0), ('μ', 1)], 'H': [('b', 0), ('b', 1)], 'J/ψ': [('μ', 0), ('μ', 1)], 'Υ': [('μ', 0), ('μ', 1)], 'n': [('p', 0), ('e', 0), ('ν1', 1)]}
 CAT = _cat()
 
@@ -91,7 +93,7 @@ def light_cone(pt, H=8.0, rho=1.0):
 class Body:
     __slots__ = ('sort', 'anti', 'colour', 'm', 'q', 'x', 'p', 'alive', 'ev', 'trail', 'id', 'born', 'died', 'stops', 'steps')
     def __init__(self, sort, x, v=(0, 0, 0), anti=False, colour=None, pid=0, t=0.0):
-        c = CAT[sort]; self.sort, self.anti, self.id = sort, bool(anti), pid; self.m = c['mass']; self.q = -c['Q'] if anti else c['Q']
+        c = CAT[sort]; self.sort, self.anti, self.id = sort, bool(anti) and sort != 'D', pid; self.m = c['mass']; self.q = -c['Q'] if self.anti else c['Q']
         self.colour = (colour or 'r') if c['colour'] and sort != 'g' else ('g8' if sort == 'g' else None)
         self.x = np.array(x, float); v = np.array(v, float); sp = np.linalg.norm(v)
         if self.m == 0: v = v / sp if sp > 0 else np.array([1.0, 0, 0]); self.p = v * 1.0
@@ -245,12 +247,12 @@ def cluster(n=60, R=8.0, seed=1):
         out.append(dict(sort='n', x=x.tolist(), v=v.tolist()))
     return out
 
-def dust(n=150, R=6.0, kappa=5e-7, f=0.75, seed=2):
-    """шар пыли с хаббловским разлётом v = H·x — «мир с веществом во времени» в малом: по счёту (каждая сфера — по массе внутри, §541) это Фридман с той массой, что положили;
+def dust(n=150, R=6.0, kappa=5e-7, f=0.75, seed=2, sort='n'):
+    """Шар пыли с хаббловским разлётом; sort='D' даёт отдельную тёмную сцену, массу меняет только сорт.
     H = f·√(2κM/R³) (f < 1 — разлёт останавливается и шар сжимается обратно)."""
-    rng = np.random.default_rng(seed); M = n * CAT['n']['mass']; H = f * math.sqrt(2 * kappa * M / R ** 3); out = []
+    rng = np.random.default_rng(seed); M = n * CAT[sort]['mass']; H = f * math.sqrt(2 * kappa * M / R ** 3); out = []
     for _ in range(n):
-        x = rng.normal(size=3); x = x / np.linalg.norm(x) * R * rng.random() ** (1 / 3); out.append(dict(sort='n', x=x.tolist(), v=(H * x).tolist()))
+        x = rng.normal(size=3); x = x / np.linalg.norm(x) * R * rng.random() ** (1 / 3); out.append(dict(sort=sort, x=x.tolist(), v=(H * x).tolist()))
     return out
 
 # ---------- коллайдер ----------
@@ -328,8 +330,18 @@ def r_scan():
 # ---------- атом на срезе 3+1 из порядка (квантово) ----------
 _L31 = {}
 def atom(alpha=0.8, m=1.0, how='σ̂', nlev=8, kappa=0.0):
-    """частица массы m в поле ядра на срезе мира31 (моды — оператор «общее будущее», поле — счёт по цепочке ядра или его установившаяся часть 1/σ̂ из порядка;
-    тяготение ядра — темп). Возвращает события среза (места), уровни E − m, ⟨r⟩ и плотности |ψ|² уровней на событиях."""
+    """Атом на срезе 3+1. Для D при m = M_D/2 и kappa = α_G — точная кулоновская 3+1-задача;
+    для обычных частиц — прежний решатель на модах мира31. Возвращает уровни, ⟨r⟩ и плотности."""
+    if kappa and m > 1e6:                                                   # D: точное решение, не маленькая сетка мира31
+        from goldlab.instruments import dark as Dm
+        A = Dm.coulomb_atom(); g = np.linspace(-20.0, 20.0, 61); xx, yy = np.meshgrid(g, g); rr = np.sqrt(xx * xx + yy * yy)
+        d1 = np.exp(-2 * rr); d2 = ((2 - rr) ** 2) * np.exp(-rr) / 8
+        return dict(pts=np.round(np.c_[xx.ravel(), yy.ravel(), np.zeros(rr.size)], 3).tolist(),
+                    E=[-A['binding'], -A['binding'] / 4], r=[1.5 * A['a0_steps'], 6.0 * A['a0_steps']],
+                    dens=np.round(np.stack([d1 / d1.max(), d2 / d2.max()]).reshape(2, -1), 5).tolist(), n=int(rr.size), R=20.0,
+                    alpha_G=A['alpha'], a0_planck=A['a0_planck'], a0_steps=A['a0_steps'], binding=A['binding'], fraction=A['fraction'], dissociation=A['residual'],
+                    notes=['D: точная кулоновская 3+1-задача с μ = M_D/2 и U = −α_G/r; сеточной ошибки нет.',
+                           'Радиус — в шагах ā₄, координаты картинки — в a₀; уровни 1s и 2s. В 1+1 спектр другой (Эйри) и не сравнивается.'])
     from goldlab.world.lab import Lab31
     if 'L' not in _L31: _L31['L'] = Lab31()
     L = _L31['L']; U = L.field(alpha, how=how) if alpha else None; rate = None

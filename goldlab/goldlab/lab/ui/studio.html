@@ -211,13 +211,23 @@ async function api(p, body){ const r = await fetch(p, body ? {method:'POST', hea
 $('#theme').onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try{localStorage.setItem('gl-theme', r.dataset.theme)}catch(e){} views.forEach(v => v.draw()); };
 try{ const t = localStorage.getItem('gl-theme'); if (t) document.documentElement.dataset.theme = t; }catch(e){}
 
-/* ---------- вкладки ---------- */
+/* ---------- вкладки: одна оболочка, без вложенной старой главной ---------- */
+function unifyFrame(fr){
+  const clean = () => { try{
+    const d = fr.contentDocument; if (!d) return;
+    const st = d.createElement('style'); st.dataset.unified = '1';
+    st.textContent = 'body{padding:0!important}.wrap{max-width:none!important}header,nav{display:none!important}';
+    d.head.appendChild(st);
+  }catch(e){} };
+  fr.addEventListener('load', clean); clean();
+}
+document.querySelectorAll('.tab.full iframe').forEach(unifyFrame);
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.t));
   const fr = document.querySelector('#t-' + b.dataset.t + ' iframe'); if (fr && !fr.src) fr.src = fr.dataset.src;
   views.forEach(v => v.resize());
-  try{ localStorage.setItem('gl-tab', b.dataset.t) }catch(e){}
+  try{ localStorage.setItem('gl-tab', b.dataset.t); history.replaceState(null, '', '#' + b.dataset.t); }catch(e){}
 });
 
 /* ---------- 3D без библиотек ---------- */
@@ -278,7 +288,7 @@ function pcolor(sort, colour, cat){
   if (colour && QCOL[colour]) return QCOL[colour];
   const c = CAT[sort] || {}; if (sort === 'γ') return '#e8c02c'; if (sort === 'g') return '#c06cd6';
   if (c.kind === 'лептон') return sort.startsWith('ν') ? '#9aa0a6' : ({e:'#3a7bd5', 'μ':'#6a4fd0', 'τ':'#9b3fb8'})[sort] || '#3a7bd5';
-  if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'ядро') return ({d:'#c48a5a', He:'#b07d1a', Li:'#a0662c', C:'#6b5b45', O:'#c0503a', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
+  if (c.kind === 'тёмное') return '#697587'; if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'ядро') return ({dH:'#c48a5a', He:'#b07d1a', Li:'#a0662c', C:'#6b5b45', O:'#c0503a', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
 function pradius(sort){ const m = (CAT[sort] || {}).mass || 0; if (m === 0) return 0.13; return 0.16 + 0.07 * Math.log10(1 + m); }
 let CAT = {}, CATL = [];
 
@@ -324,7 +334,7 @@ slv('#s-a', '#s-av'); slv('#s-s', '#s-sv'); slv('#s-k', '#s-kv'); slv('#s-b', '#
 slv('#s-h', '#s-hv'); $('#s-h').addEventListener('input', () => { VS.grid.h = +$('#s-h').value; drawSand(); });
 function fmtm(m){ if (m === 0) return '0'; if (m < 1e-6) return (m*1e9).toPrecision(2) + ' мэВ'; if (m < 1e-3) return (m*1e6).toPrecision(2) + ' эВ'; if (m < 1) return (m*1e3).toPrecision(3) + ' кэВ'; if (m < 1000) return m.toPrecision(3) + ' МэВ'; return (m/1000).toPrecision(3) + ' ГэВ'; }
 function palette(){
-  const groups = [['лептон', 'лептоны'], ['кварк', 'кварки'], ['бозон', 'бозоны'], ['составная', 'адроны (составные)'], ['ядро', 'ядра']]; const el = $('#s-pal'); el.innerHTML = '';
+  const groups = [['лептон', 'лептоны'], ['кварк', 'кварки'], ['бозон', 'бозоны'], ['составная', 'адроны (составные)'], ['ядро', 'ядра'], ['тёмное', 'тёмный сектор (только тяготение)']]; const el = $('#s-pal'); el.innerHTML = '';
   for (const [k, title] of groups){ const h = document.createElement('div'); h.className = 'grp'; h.textContent = title; el.appendChild(h); const g = document.createElement('div'); g.className = 'pal'; el.appendChild(g);
     for (const c of CATL.filter(c => c.kind === k)){ const b = document.createElement('button'); b.className = c.name === BRUSH ? 'on' : '';
       b.innerHTML = `<span class="nm"><i class="dot" style="background:${pcolor(c.name, c.colour && c.name !== 'g' ? $('#s-col').value : null)}"></i>${c.name}</span><span class="mm">${c.Q > 0 ? '+' : ''}${+c.Q.toFixed(2)} · ${fmtm(c.mass)}</span>`;
@@ -451,7 +461,7 @@ function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><
   $('#s-preset').innerHTML = C.presets.map(p => `<option>${p}</option>`).join(''); palette(); itemsList(); drawSand(); nums(C.numbers);
   const beams = CATL.filter(c => ['лептон', 'кварк'].includes(c.kind) || ['p'].includes(c.name)).map(c => `<option>${c.name}</option>`).join(''); $('#c-a').innerHTML = beams; $('#c-b').innerHTML = beams;
   drawColl(); rscan(); buildWorld();
-  try{ const t = localStorage.getItem('gl-tab'); if (t) document.querySelector(`#nav button[data-t="${t}"]`)?.click(); }catch(e){}
+  try{ const t = location.hash.slice(1) || localStorage.getItem('gl-tab'); if (t) document.querySelector(`#nav button[data-t="${t}"]`)?.click(); }catch(e){}
 })();
 </script>
 </body>

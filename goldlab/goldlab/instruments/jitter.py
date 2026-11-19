@@ -57,3 +57,42 @@ def a4():
 def alpha(nu, a=None): return 0.5 / (a4() if a is None else a) ** 2 / math.sqrt(nu)      # α = ½(ℓ_P/ā₄)²/√ν
 def nu_window(lo=0.02, hi=0.04, a=None):
     a = a4() if a is None else a; return (0.5 / a ** 2 / hi) ** 2, (0.5 / a ** 2 / lo) ** 2
+
+
+def _observer_2d(rng, r, spread=1000.0):
+    c = rng.uniform(-spread, spread, 2); P, Q = crystal_sh([(c[0] - 1, c[0] + 1), (c[1] - 1, c[1] + 1)], r)
+    if not len(P): return None
+    i = np.argmin(((P - c) ** 2).sum(1)); return P[i], Q[i]
+
+
+def _diamond_2d(po, T, eta, r):
+    dt, dx = T * math.cosh(eta), T * math.sinh(eta); hw = T / 2 * math.exp(eta) + 0.5
+    P, Q = crystal_sh([(po[0] - dt - 0.2, po[0] + 0.2), (po[1] - dx - hw, po[1] + hw)], r)
+    d = P - po; e = d + np.array([dt, dx])
+    mask = (d[:, 0] < 0) & (d[:, 0] ** 2 - d[:, 1] ** 2 > 1e-12) & (e[:, 0] > 0) & (e[:, 0] ** 2 - e[:, 1] ** 2 > 1e-12)
+    return Q, mask
+
+
+def sign_jitter(T, eta=0.8, rho=1.0, nworlds=200, nseed=60, seed=20261118, k=16, eps=0.02, dim=2):
+    """Дисперсия знака-кошки по зёрнам при фиксированном ромбе, затем по местам.
+    dim=2 — проверенная геометрия ТЗ; dim=4 — экспериментальный режим, спаривание осей не проверено."""
+    from goldlab.world.sign import signs, action_sum
+    r = r_for_density(rho, dim); rng = np.random.default_rng(seed); masks = []
+    for _ in range(nworlds):
+        if dim == 2:
+            ob = _observer_2d(rng, r)
+            if ob is None: continue
+            Q, inside_mask = _diamond_2d(ob[0], T, eta, r)
+        else:
+            ob = observer(rng, r, spread=1000.0)
+            if ob is None: continue
+            _, Q, inside_mask, _ = diamond(ob[0], T, eta, r)
+        if inside_mask.sum() > 1: masks.append((inside_mask, Q))
+    S = [[] for _ in masks]; Ns = [int(mask.sum()) for mask, _ in masks]
+    for j in range(nseed):
+        for k_, (mask, Q) in enumerate(masks):
+            sg = signs(Q, r, seed + 1 + j * len(masks) + k_, k=k, eps=eps)
+            S[k_].append(action_sum(sg, mask))
+    nu = [np.var(s, ddof=1) / n for s, n in zip(S, Ns)]; sig = [np.std(s, ddof=1) / math.sqrt(n) for s, n in zip(S, Ns)]
+    return dict(N=float(np.mean(Ns)), nu=float(np.mean(nu)), sigma=float(np.mean(sig)), observations=sum(map(len, S)),
+                seed=seed, worlds=len(masks), assignments=nseed, eta=eta, rho=rho, k=k, eps=eps, dim=dim)

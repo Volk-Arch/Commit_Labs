@@ -7,7 +7,7 @@
 import base64
 import numpy as np
 from goldlab.world.particle import Particle, SORTS, crystal_mass, from_bits, FAMILY
-from goldlab.instruments.masses import use_in_world as _masses
+from goldlab.instruments.masses import use_in_world as _masses, dark_mass
 _masses()
 
 WORLDS = [dict(name='кристалл 1+1', what='цепочка мира, точный порядок: любые сорта из битов с массами кристалла; столкновения, связь, тяготение'),
@@ -18,6 +18,7 @@ def sorts():
     for s, (fam, gen) in SORTS.items():
         q = from_bits(FAMILY[fam]); out.append(dict(name=s, gen=gen, Q=str(q['Q']), colour=q['colour'], kind=q['kind'], mass=crystal_mass(s), bits=''.join(map(str, FAMILY[fam]))))
     out.append(dict(name='γ', gen=0, Q='0', colour=False, kind='свет', mass=0.0, bits='—'))          # свет — поворот кадра тени, не набор битов
+    out.append(dict(name='D', gen=0, Q='0', colour=False, kind='тёмное', mass=dark_mass(), bits='—'))  # D — вне спинорных 16, без индекса тени
     return out
 
 COND11 = {'поле зарядов (счёт)': dict(what='каждое событие заряда даёт ±½ точке: энергия пары −½·g·q₁q₂·|r| (одноимённые расталкиваются, разноимённые стянуты нитью)', param=('g', 'связь g', 0.02)),

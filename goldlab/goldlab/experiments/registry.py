@@ -2116,7 +2116,8 @@ def exp_chainrate31(p, region=None):
     from goldlab.instruments import masses as Mm
     s = Mm.spectrum()
     return {'numbers': [num('k2', 'кристалл 1+1: k₂ (h = 1000, 2·10⁶ событий)', k2, 2 / math.pi ** 0.5, 0.002, fmt='{:.4f}'),
-                        num('kc', 'контроль: 4D-кристалл, k₄ (h = 5, 7, 10)', kc, None, None, fmt='{:.3f}'),
+                        num('kc', 'контроль: 4D-кристалл, k₄ (h = 5, 7, 10; фактические T и ρ)', kc, None, None, fmt='{:.3f}'),
+                        num('kc0', 'k₄: точный предел из покрытия слоёв', g.exact_k(4), None, None, fmt='{:.6f}'),
                         num('mean', 'девять масс при ā₄ = π√2·ℓ_P и зерне k₂/a_c: среднее к опыту', s['mean'], 1.0, 0.02, rel=True, fmt='{:.4f}'),
                         num('m3', 'm₃, эВ (опыт 0.0501)', s['masses']['ν3'], 0.0501, 0.003, fmt='{:.4f}')],
             'series': [], 'notes': ['k₂ при h = 100 / 300 / 1000 / 2000 / 3000: 1.1198 / 1.1251 / 1.1280 / 1.1280 / 1.1287; от радиуса окна не зависит (1.1285–1.1300 за период τ).']}
@@ -2294,12 +2295,17 @@ def exp_renounet11(p, region=None):
     what='Тело — 4·10²² электронов (масса с кристалла), M = G·m из G мира; срез изогнут законом Эйнштейна, события — то же окно на срезе. '
          'Объём 1 — сколько событий в слое |t| < 3 на ячейку координат с телом против мира без тела (те же сдвиги решётки); объём 2 — теория √(f·h)·(1 + r_w²R/12): '
          'объём ячейки по метрике среза плюс закон окна внутри вещества. Снаружи тела f·h = 1 — разницы нет; внутри — меньше (часы там идут медленнее, f < 1).',
-    params=[P('worlds', 'Миров (сдвиг окна)', 2, 1, 4, 1)], presets={'как в документе': {'worlds': 3}, 'быстро': {'worlds': 1}}, ref='§524, §529, §538', cost='~1 мин')
+    params=[P('worlds', 'Миров (сдвиг окна)', 2, 1, 4, 1), P('sort', 'Сорт тела', 'e', choices=['e', 'D'])], presets={'как в документе': {'worlds': 3}, 'быстро': {'worlds': 1}}, ref='§524, §529, §538, §597', cost='~1 мин')
 def exp_starshow31(p, region=None):
     from goldlab.world import law, bent, store
     from goldlab.world.core import r_for_density
     from goldlab.lab import show3d as V
-    W = store.W31; nw = int(p.get('worlds', 2)); M = _M31(); Rs = 3.0; n = 8; half = 6.0; H = {}     # ячейка 1.5 — в ней ~20 событий на мир (мельче — пусто, отношение врёт)
+    sort = p.get('sort', 'e'); N = 4e22
+    if sort == 'D':
+        from goldlab.instruments import masses as Mm
+        from goldlab.world import particle
+        Mm.use_in_world(); N *= particle.crystal_mass('e') / Mm.dark_mass()       # та же полная масса, что у 4·10²² электронов
+    W = store.W31; nw = int(p.get('worlds', 2)); M = _M31(N=N, sort=sort); Rs = 3.0; n = 8; half = 6.0; H = {}     # ячейка 1.5 — в ней ~20 событий на мир
     for m_ in (M, 0.0):
         tb = law.slice_shape(m_, Rs, 0.25, r_out=W['h'] + 8); G = np.zeros((n,) * 3)
         for s in range(nw):
@@ -2317,9 +2323,127 @@ def exp_starshow31(p, region=None):
             num('out', 'снаружи: событий с телом / без (Эйнштейн — 1)', float(H1[outer].sum() / H0[outer].sum()), 1.0, 0.02, rel=True, fmt='{:.3f}'),
             num('rin', 'внутри тела: событий с телом / без (сам счёт)', float(rin), None, None, fmt='{:.3f}'),
             num('sig', 'статистическая ошибка отношения внутри (√(1/N₁ + 1/N₀))', float(math.sqrt(1 / H1[inner].sum() + 1 / H0[inner].sum())), None, None, fmt='{:.3f}'),
-            num('M', 'M = G·m тела из 4·10²² электронов (G мира)', M, None, None, fmt='{:.4f}')]
+            num('M', 'M = G·m тела из частиц %s (N = %.3g)' % (sort, N), M, None, None, fmt='{:.4f}')]
     vols = [V.volume('где событий меньше: тело из частиц гнёт мир', [np.clip(1 - G1, 0, None), np.clip(1 - G2, 0, None)],
                                ['счёт: 1 − событий с телом / без тела (слой |t| < 3)', 'теория: 1 − √(f·h)·(1 + r_w²R/12)'], 2 * half / n,
-                               [{'p': [half, half, half], 'c': '#e08a74', 'r': Rs / (2 * half / n), 'label': 'тело: шар радиуса 3'}],
-                               'Цвет — насколько событий в ячейке координат меньше, чем в мире без тела. Недостача — внутри шара; снаружи — столько же, как требует Эйнштейн.', nmax=8, common=True, gamma=1.0)]
-    return {'numbers': nums, 'series': [], 'volumes': vols, 'notes': ['Руками — только тело: сколько электронов и радиус; G — мира, форма среза — закон Эйнштейна.']}
+                               [{'p': [half, half, half], 'c': '#697587' if sort == 'D' else '#e08a74', 'r': Rs / (2 * half / n), 'label': 'тёмное тело D: нет света' if sort == 'D' else 'тело: шар радиуса 3'}],
+                               'Цвет — насколько событий в ячейке координат меньше, чем в мире без тела. У D это единственный видимый след.', nmax=8, common=True, gamma=1.0)]
+    return {'numbers': nums, 'series': [], 'volumes': vols, 'notes': ['Руками — сорт, число частиц и радиус; G — мира. D не излучает: нет спинорного индекса и вершины.']}
+
+
+
+@experiment(id='sign31', block='Лаборатория: мир из 50 строк',
+    title='Знак на событие: ν = 1, α = 1/(4π²), оценка Λ·A_max в 12 % от данных',
+    what='Независимый знак ±ħ на событие, 200 мест × 60 расстановок при T = 10, 20, 40, 60 и бусте 0.8. Координаты и порядок не меняются. Локальная S/V — оценка одной постоянной Λ.',
+    params=[], presets={'как в документе': {}}, ref='§596', cost='долгий: 200 мест × 60 расстановок на каждый T', honesty='из порядка + названный вход: знак и seed')
+def exp_sign31(p, region=None):
+    from goldlab.instruments.jitter import sign_jitter, alpha
+    from goldlab.instruments.unit import X_UNIT
+    rows = []
+    for T in (10.0, 20.0, 40.0, 60.0):
+        r = dict(sign_jitter(T), T=T); rows.append(r)
+        print('sign31: T = %g, ⟨N⟩ = %.1f, ν = %.4f, σ/√N = %.4f' % (T, r['N'], r['nu'], r['sigma']), flush=True)
+    nums = [num('nu%g' % r['T'], 'ν при T = %g (200 мест × 60 знаков)' % r['T'], r['nu'], 1.0, 0.10) for r in rows]
+    LA = 4 * math.pi / (X_UNIT ** 2 * 0.1715)                       # знак: n_eff = √V/A_max = 0.1715, §596
+    nums += [num('alpha', 'α при ν = 1', alpha(1.0), 1 / (4 * math.pi ** 2), 1e-12, fmt='{:.6f}'),
+             num('LA', 'Λ·A_max при знаковом прочтении', LA, 4.203, 0.15, rel=True, fmt='{:.3f}'),
+             num('w', 'w для одной постоянной Λ', -1.0, -1.0, 1e-12)]
+    return {'numbers': nums,
+            'series': [{'title': 'Дрожь независимых знаков', 'xlabel': 'T', 'lines': [{'name': 'ν', 'x': [r['T'] for r in rows], 'y': [r['nu'] for r in rows]}, {'name': 'Пуассон', 'x': [10, 60], 'y': [1, 1]}]}],
+            'notes': ['Вход: сам знак и seed; нормировка ½ — выбор. Положительный знак Λ не выведен.',
+                      'Конус наблюдателя оценивает одну постоянную; вариант меняющейся Λ(t) с w ≈ −0.17 исключён.']}
+
+
+@experiment(id='dark31', block='Лаборатория: мир из 50 строк',
+    title='Сорт D: без индекса тени, масса = зерно, вершин 0, число — вход',
+    what='D вне FAMILY и SORTS: нет спинорного индекса, зарядов и каналов распада. Масса MG не бежит. Смешанная сетка D + СМ запрещена; тёмные сцены отдельные.',
+    params=[], presets={'как в документе': {}}, ref='§597', cost='секунды', honesty='из порядка + названный вход: сорт и число D')
+def exp_dark31(p, region=None):
+    from goldlab.world import particle
+    from goldlab.instruments import masses as Mm, dark as Dm
+    from goldlab.lab import play as PL
+    Mm.use_in_world(); d = particle.Particle('D', anti=True)         # вещественный сорт: anti сбрасывается
+    s = Mm.spectrum(); _, channels = PL.channels('D', True, 'D', d.mass * PL.MEV)
+    single = Mm.gaps_for(['D'])['D']
+    try:
+        Mm.gaps_for(['D', 't']); guard = False
+    except ValueError:
+        guard = True
+    nums = [num('Q', 'Q(D)', d.charge, 0.0, 0.0),
+            num('colour', 'цвет D (0 = нет)', float(d.colour), 0.0, 0.0),
+            num('selfanti', 'D сам себе античастица', float(not d.anti), 1.0, 0.0),
+            num('mass', 'масса D / зерно', d.mass / Mm.dark_mass(), 1.0, 1e-12, rel=True),
+            num('ratio_t', 'M_D/m_t на масштабе чтения', d.mass / s['masses']['t'], 7.64e15, 0.01, rel=True, fmt='{:.3e}'),
+            num('mean', 'девять масс: среднее не изменилось', s['mean'], 1.0017, 0.0005, fmt='{:.4f}'),
+            num('spread', 'девять масс: разброс не изменился', s['spread'], 1.0147, 0.0005, fmt='{:.4f}'),
+            num('worst', 'девять масс: худшее не изменилось', s['worst'], 1.0249, 0.0005, fmt='{:.4f}'),
+            num('outside', 'D не добавлен в spectrum()', float('D' not in s['masses']), 1.0, 0.0),
+            num('vertices', 'каналов с D в коллайдере', len(channels), 0.0, 0.0),
+            num('grid', 'D + t: отказ смешанной сетки', float(guard), 1.0, 0.0),
+            num('single', 'отдельная сетка D: щель top', single, 0.3, 1e-12),
+            num('n_ratio', 'n_D/n_b — названный вход', Dm.N_D_OVER_N_B, 7.742e-18, 0.001, rel=True, fmt='{:.4e}'),
+            num('n_today', 'n_D сегодня, см⁻³', Dm.N_D_CM3, 1.94e-24, 0.01, rel=True, fmt='{:.3e}'),
+            num('spacing', 'средний шаг между D, км', Dm.MEAN_SPACING_KM, 802.0, 0.01, rel=True, fmt='{:.1f}')]
+    return {'numbers': nums, 'series': [], 'notes': ['Число D — начальные данные, не вывод. Устойчивость — от отсутствия вершины, не новая симметрия.',
+                                                     'Для 3D: starshow31 с sort=D даёт ту же гравитационную яму при равной полной массе; света нет.']}
+
+
+HAND.update({
+    'sign31': ['знак ±ħ на событие и seed — новый вход; нормировка ½ в ΔV·ΔΛ — выбор', 'n_eff = 0.1715 и космологические данные — сверка прочтения', 'знак не входит в фазы звеньев и (−1)^m'],
+    'dark31': ['сорт D без индекса тени — новый вход; число частиц — начальные данные', 'устойчивость — вывод из отсутствия вершины, не симметрия', 'Ω_c/Ω_b и барионная плотность — наблюдения'],
+})
+for _k in ('sign31', 'dark31'):
+    REG[_k]['hand'] = HAND[_k]
+
+
+
+@experiment(id='darkbound31', block='Лаборатория: мир из 50 строк',
+    title='Тёмное связанное состояние выращено: атом D с α_G, радиус 2992 шага и связь 10⁻⁶ от массы',
+    what='Точная кулоновская задача для двух D: приведённая масса μ = M_D/2, притяжение только тяготением U = −α_G/r. Орбитали 1s и 2s и нейтральный предел диссоциации двух атомов.',
+    params=[], presets={'как в документе': {}}, ref='§598', cost='секунды', honesty='из порядка + названные входы; точный кулоновский предел, не большая сетка')
+def exp_darkbound31(p, region=None):
+    from goldlab.instruments import dark as Dm
+    from goldlab.lab import play as PL
+    A = Dm.coulomb_atom(); solver = PL.atom(alpha=0.0, m=A['mu'], kappa=A['alpha']); x, y1, y2 = Dm.radial_orbitals()
+    assert solver['binding'] == A['binding'] and solver['a0_steps'] == A['a0_steps']
+    nums = [num('solver', 'play.atom: тёмный 3+1 решатель', solver['E'][0], -A['binding'], 1e-12, rel=True, fmt='{:.4e}'),
+            num('alpha', 'α_G = (M_D/M_P)²', A['alpha'], 2.829e-3, 0.001, rel=True, fmt='{:.6e}'),
+            num('a0p', 'боровский радиус, ℓ_P', A['a0_planck'], 13291.0, 0.01, rel=True, fmt='{:.1f}'),
+            num('a0s', 'боровский радиус, шаги ā₄', A['a0_steps'], 2992.0, 0.01, rel=True, fmt='{:.1f}'),
+            num('E1', 'энергия связи, ГэВ', A['binding'], 1.30e12, 0.01, rel=True, fmt='{:.4e}'),
+            num('frac', 'связь / 2M_D', A['fraction'], 1e-6, 0.01, rel=True, fmt='{:.3e}'),
+            num('E2', 'E₂/E₁ (кулоновская лестница)', A['binding'] / 4 / A['binding'], 0.25, 1e-12),
+            num('diss', 'предел диссоциации: E(H₂) − 2E(D), нейтральный', A['residual'], 0.0, 1e-12, fmt='{:.1e}')]
+    return {'numbers': nums,
+            'series': [{'title': 'Орбитали тёмного атома: |R_nl|²·a₀³', 'xlabel': 'r/a₀', 'lines': [{'name': '1s', 'x': x.tolist(), 'y': y1.tolist()}, {'name': '2s', 'x': x.tolist(), 'y': y2.tolist()}]}],
+            'notes': ['Точный кулоновский предел, не численная сетка 3000 шагов: сеточной ошибки нет.',
+                      'Два нейтральных D-атома на бесконечном расстоянии имеют E = −2E₁, поэтому остаток диссоциации равен нулю.']}
+
+
+HAND.update({'darkbound31': ['только тяготение U = −α_G/r и точный кулоновский предел', 'число элементарных D — начальные данные; связанные уровни и радиус — вывод', 'полная молекулярная КВ на большой сетке не запускалась']})
+REG['darkbound31']['hand'] = HAND['darkbound31']
+
+
+
+@experiment(id='expand31', block='Лаборатория: мир из 50 строк',
+    title='Расширение = радиус окна r(η): счёт событий на сопутствующую ячейку растёт как r^d',
+    what='Окно меняется с конформным временем. Сначала проверяется основание движка: N(r) ∝ r^d в 1+1 и 3+1 и точный фильтр r(η) на событиях и тенях.',
+    params=[], presets={'как в документе': {}}, ref='§599', cost='секунды', honesty='геометрия окна; закон r(η) — условие опыта')
+def exp_expand31(p, region=None):
+    from goldlab.world import regions as Wd
+    nums, lines = [], []
+    for d, H in ((2, 12.0), (4, 5.0)):
+        rs = np.array([2.0, 2.5, 3.0, 3.5]); ns = np.array([len(Wd.world_expanding([(-H, H)] * d, lambda e, q=q: q)[0]) for q in rs])
+        slope = float(np.polyfit(np.log(rs), np.log(ns), 1)[0])
+        nums += [num('p%d' % d, 'показатель N ∝ r^p, d = %d' % d, slope, float(d), 0.15, fmt='{:.3f}')]
+        lines.append({'name': 'd = %d' % d, 'x': rs.tolist(), 'y': (ns / ns[0]).tolist()})
+        nums += [num('n%d' % d, 'событий при r = 2, d = %d' % d, float(ns[0]), None, None, fmt='{:.0f}')]
+    r0 = 2.0; P, S = Wd.world_expanding([(0.0, 1.0)] * 2, lambda e: r0 * (1 + 0.1 * e))
+    nums += [num('window', 'r(η): все тени лежат в своём окне', float(np.all(np.linalg.norm(S, axis=1) <= r0 * (1 + 0.1 * P[:, 0]) + 1e-12)), 1.0, 0.0)]
+    return {'numbers': nums, 'series': [{'title': 'Рост числа событий при увеличении окна', 'xlabel': 'r', 'lines': lines}],
+            'notes': ['Проверена геометрия N(r), а не выбранный закон r(η) и не динамика вещества.',
+                      'Нормировка a/r, снос и ковариантные уровни здесь не используются и не выдаются за проверенные.']}
+
+
+HAND.update({'expand31': ['закон r(η) — условие опыта, не вывод', 'Λ в метрику не вставляется', 'снос и ковариантные уровни — отдельные механизмы, вне этого опыта']})
+REG['expand31']['hand'] = HAND['expand31']

@@ -97,14 +97,19 @@ def _density(ls):
 
 def families():
     fn = os.path.join(WORK, 'thin_families.npz')
-    if os.path.exists(fn): return np.load(fn)['amp']
+    if os.path.exists(fn):
+        with np.load(fn) as z:
+            # Прежний кэш без радиуса не считаем доверенным: пересчитываем.
+            if 'r' in z:
+                assert abs(float(z['r']) - R0) < 1e-9, 'кэш thin_families от другого радиуса окна'
+                return z['amp']
     amp = np.zeros((3, nt))
     for k in range(3):
         ls = np.where(y2 < rk(k))[0]; dens = _density(ls)
         for t in range(nt):
             m_ = lab[ls] == t
             if m_.any(): assert dens[m_].max() - dens[m_].min() < 1e-10; amp[k, t] = np.sqrt(dens[m_][0])
-    np.savez(fn, amp=amp); return amp
+    np.savez(fn, amp=amp, r=R0); return amp
 
 amp = families(); wsh = amp ** 2 * Nt; G = np.einsum('it,jt,t->ij', amp, amp, Nt)
 rim = lambda val: sum(np.outer(amp[:, t], amp[:, t]) * Nt[t] for t in range(nt) if abs(t2[t] - val) < 1e-6)

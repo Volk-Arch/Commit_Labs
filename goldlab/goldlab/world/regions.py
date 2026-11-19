@@ -102,3 +102,12 @@ def shifted(kind, rho, box, seed):
         return crystal(box, r, shift=sh if seed else None)
     vol = np.prod([b - a for a, b in box]); n = rs.poisson(rho * vol)
     return np.column_stack([rs.uniform(a, b, n) for a, b in box])
+
+
+def world_expanding(box, r_of_eta):
+    """Мир с радиусом окна, зависящим от конформного времени η.
+    Правило существования прежнее: событие есть ⟺ тень в шаре r(η). Координаты и порядок не меняются."""
+    rmax = max(r_of_eta(e) for e in (box[0][0], box[0][1]))
+    P, S = crystal(box, rmax, shadow=True)
+    keep = np.linalg.norm(S, axis=1) <= r_of_eta(P[:, 0]) + 1e-12
+    return P[keep], S[keep]
