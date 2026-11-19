@@ -15,16 +15,14 @@ X = crystal([(0, 3)] + [(-2, 2)] * 3, r_for_density(1.0, 4)); Cr = precedes(X)
 for nm, Sv in (('всё ×τ', np.full(4, TAU)), ('плоскость (t, x¹) ×τ', np.array([TAU, TAU, 1, 1])), ('плоскость (x², x³) ×τ', np.array([1, 1, TAU, TAU])), ('ось x¹ ×τ', np.array([1, TAU, 1, 1]))):
     print('   порядок: %-22s «раньше» изменилось у доли пар %.3f' % (nm, (precedes(X * Sv) != Cr).sum() / Cr.sum()))
 G = TF.G; print('5. текстура: перекрытия семейств G: 5917–245 %.4f, 245–13 %.4f; вес обода мира 13 %.8f (48/49 = %.8f)' % (G[0, 1], G[1, 2], TF.RB[2, 2], 48 / 49))
-for nm, sg, mode in (('диагональ, два обода (§316)', (0, 1, -1), 'naive'), ('Шур, три обода', (-1, 1, -1), 'schur')):
-    fd, fl = TF.Ftex(-.5, sg, mode), TF.Ftex(1.5, sg, mode)
-    print('   %-28s F низ %s | F лептон %s | лептон/низ %s | (F_μ/F_e)/(F_s/F_d) = %.2f (опыт 10.61 ± 0.2)' % (nm + ':', ' '.join('%.4f' % x for x in fd), ' '.join('%.4f' % x for x in fl), ' '.join('%.4f' % x for x in fl / fd), (fl[1] / fl[2]) / (fd[1] / fd[2])))
+fd, fl = TF.Ftex(-.5), TF.Ftex(1.5)
+print('   %-28s F низ %s | F лептон %s | лептон/низ %s | (F_μ/F_e)/(F_s/F_d) = %.2f (опыт 10.61 ± 0.2)' % ('Шур, обода §420:', ' '.join('%.4f' % x for x in fd), ' '.join('%.4f' % x for x in fl), ' '.join('%.4f' % x for x in fl / fd), (fl[1] / fl[2]) / (fd[1] / fd[2])))
 print('6. показатель поворота n = 20(1 + a) + 10F + (4 − 2a)f (третье / второе / первое поколение): ' + '; '.join('%s %s' % (nm, [M.ladder(F, f, q) for q in range(3)]) for nm, F, f in (('ν^cν^c', 0, 0), ('верх', 4, 4), ('низ и лептон', 4, 6))))
 print('7. автомат (зерно %.3e ГэВ из единицы; первое поколение τ⁻%d от зерна):' % (M.MG, M.N_FIRST))
-for nm, kw in (('канон: зеркало + три обода', dict(up='зеркало', rims='три')), ('зеркало, два обода', dict(up='зеркало', rims='два')), ('зеркало, без части 15', dict(up='зеркало', rims='нет'))):
-    uq, d, e, _ = M.model(**kw)
-    for lab, lm in (('на зерне', M.lgMG), ('на ступень ниже зерна', M.LREAD)):
-        rr, mean, spr, worst = M.compare(lm, uq, d, e)
-        print('   %-28s %-22s модель/опыт %s | среднее ×%.3f, разброс ×%.3f, худшее ×%.3f' % (nm, lab, ' '.join('%s %.2f' % (q, x) for q, x in zip(M.names, rr)), mean, spr, worst))
+uq, d, e, _ = M.model()
+for lab, lm in (('на зерне', M.lgMG), ('на ступень ниже зерна', M.LREAD)):
+    rr, mean, spr, worst = M.compare(lm, uq, d, e)
+    print('   %-28s %-22s модель/опыт %s | среднее ×%.3f, разброс ×%.3f, худшее ×%.3f' % ('направление + обода §420', lab, ' '.join('%s %.2f' % (q, x) for q, x in zip(M.names, rr)), mean, spr, worst))
 s0 = M.spectrum(lepton_orbit=False); s = M.spectrum()
 print('8. лептонный сектор — места поворота пар, λ_L = 2/τ (λ_L = %.3f): модель/опыт %s | среднее ×%.3f, разброс ×%.3f, худшее ×%.3f' % (M.LAMBDA_L, ' '.join('%s %.2f' % kv for kv in s['ratio'].items()), s['mean'], s['spread'], s['worst']))
 for lab, q in (('одно зерно (без орбит)', s0), ('зерно своей орбиты', s)):
