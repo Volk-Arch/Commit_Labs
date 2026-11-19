@@ -6,7 +6,7 @@
   4. Нейтрино: дираковский поворот = верх (UD), заряженные лептоны Ue, вакуум без метки поколения — демократический столбец (columns), углы и Ярлског (angles, jarlskog);
      перекрытия семейств в поколениях (G_gen, из thin_families)."""
 import numpy as np
-from goldlab.instruments.masses import C, P1, Nt, t2, rk, R2, model
+from goldlab.instruments.masses import C, P1, Nt, t2, rk, R2, model, tau
 from goldlab.instruments import thin_families as TF
 
 EXP_CKM = dict(us=0.2250, cb=0.0410, ub=0.00369, td=0.0086, ts=0.0403, J=3.08e-5)
@@ -28,6 +28,16 @@ def amps(source='места', mirror=True):
     else: d21, d32 = np.sqrt(d[2] / d[1]), np.sqrt(d[1] / d[0]); m21, m32 = np.sqrt(d[1] / d[0]), np.sqrt(d[2] / d[1])
     if not mirror: m21, m32 = (np.sqrt(u[2] / u[1]), np.sqrt(u[1] / u[0])) if source == 'массы' else (d21, d32)
     return d21, d32, m21, m32
+def amps_edge():
+    """Краевое правило направления вместо зеркала П4 (00-СБОРКА §2.1; проба CKM ✓, механизм ◐).
+    Верх идёт против хода сжатия тени (§434/§441). Его ступень 2–1 — краевая k=0 (цель k=−1 вне лестницы),
+    она опирается только на сошедшиеся события (есть предок под ×τ; доля τ⁻¹⁰ = τ⁻⁴·τ⁻⁶, §451) ⇒ амплитуда √τ⁻¹⁰ = τ⁻⁵.
+    Ступень 3–2 (k=1) идёт внутри лестницы — без подавления. Низ добирает сумму квадратов (V_us сохранён).
+    Возвращает (низ 2–1, низ 3–2, верх 2–1, верх 3–2); фаза низа π/2 — §441. Все шесть чисел CKM в 2–13 % от опыта
+    (зеркало П4: V_ub ×2.15, V_td ×0.71, J ×1.52). τ⁻⁵ = 0.0902 = tan θ₁₂(верх) опыта (0.2 %)."""
+    a, b = A_32, B_21; S2 = a * a + b * b
+    u21 = tau ** -5; d21 = np.sqrt(S2 - tau ** -10)
+    return d21, a, u21, b
 PH = [(0, 0), (np.pi / 2, 0), (0, np.pi / 2), (np.pi / 2, np.pi / 2)]
 def fmt(r): return '  '.join('%s %.4g (×%.2f)' % (k, r[k], r[k] / EXP_CKM[k]) for k in ('us', 'cb', 'ub', 'td', 'ts', 'J'))
 def near(r, tol=0.1): return abs(r['us'] / EXP_CKM['us'] - 1) < tol and abs(r['cb'] / EXP_CKM['cb'] - 1) < tol
