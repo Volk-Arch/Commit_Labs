@@ -2553,3 +2553,29 @@ def exp_proton31(p, region=None):
 
 HAND.update({'proton31': ['нерелятивистская КВ на решётке 12³, K = 5 — приближение', 'одетые массы gaps_for, σ = 0.1936 ГэВ² и α_s = 0.5 — входы', 'цветовой синглет как парный коэффициент 2/3; глюонов нет']})
 REG['proton31']['hand'] = HAND['proton31']
+
+
+@experiment(id='livefull31', block='Лаборатория: мир из 50 строк',
+    title='Петля вещество↔срез в полном 3D (без сферического среднего): N-body со смягчением + плотностный снос H(x)·x; a/Фридман≈1.04, residual≤1e-8; soft→0 сингулярен на близких парах',
+    what='simulate_slice(mode=full3d): сила прямым суммированием (soft=0.1), снос — локальный Фридман H(x)=√(2κρ/3) из сглаженной плотности (h=1.8). 150 частиц, R=6, хаббловский разлёт. Закон расширения выпадает из самосогласования; сферический режим live31 сохранён отдельно.',
+    params=[], presets={'как в документе': {}}, ref='§613; 00-СБОРКА §3.3', cost='~10 с',
+    honesty='начальные сорт/место/импульс — вход; soft=0.1, h=1.8 — численные параметры; soft→0 сингулярен')
+def exp_livefull31(p, region=None):
+    from scipy.integrate import solve_ivp
+    from goldlab.lab import play as PL
+    from goldlab.lab.live import simulate_slice
+    sort = 'n'; n = 150; kappa = 5e-7 * PL.CAT['n']['mass'] / PL.CAT[sort]['mass']
+    items = PL.dust(n=n, R=6.0, kappa=kappa, sort=sort)
+    sim = simulate_slice(items, T=150.0, frames=15, kappa=kappa, sub=32, mode='full3d', soft=0.1)
+    GM = kappa * n * PL.CAT[sort]['mass']; H0 = 0.75 * math.sqrt(2 * GM / 6 ** 3)
+    sol = solve_ivp(lambda t, y: [y[1], -GM / (6 ** 3 * y[0] ** 2)], [0, 150], [1, H0], t_eval=np.linspace(0, 150, 16), rtol=1e-8)
+    fr = np.array(sim['frames']); rms = np.sqrt((fr[:, :, 1:] ** 2).sum(-1).mean(1)); a = rms / rms[0]
+    nums = [num('residual', 'невязка положения (full3d, soft=0.1)', sim['residual'], 0.0, 1e-6, fmt='{:.2e}'),
+            num('a150', 'a(150)/Фридман (full3d)', a[-1] / sol.y[0][-1], 1.0, 0.05, fmt='{:.6f}')]
+    return {'numbers': nums, 'series': [],
+            'notes': ['Полный 3D N-body + плотностный снос H(x)·x; soft=0.1 рабочий (soft→0 сингулярен на близких парах, §613).',
+                      'Сферический live31 сохранён (a/Фридман 0.995); полный 3D 1.037 — дискретная graininess + смягчение, continuum-предел сингулярен.']}
+
+
+HAND.update({'livefull31': ['начальные сорт/место/импульс (dustball) — вход', 'soft=0.1, h_drift=1.8 — численные параметры (soft→0 сингулярен)', 'κ — условие опыта']})
+REG['livefull31']['hand'] = HAND['livefull31']
