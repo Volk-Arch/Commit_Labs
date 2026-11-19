@@ -460,7 +460,7 @@ function esync(){ const mode = $('#e-mode').value, dust = mode === 'dust';
   $('#e-solver-row').hidden = !dust; $('#e-sort-row').hidden = !dust; $('#e-n-row').hidden = !dust;
   $('#e-R-row').hidden = mode === 'matter'; $('#e-rate-row').hidden = mode !== 'window'; }
 $('#e-mode').onchange = esync; esync();
-const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a'};
+const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a', 'протон uud (КВ)':'#8e5bd6', 'нейтрон udd (КВ)':'#a66a9b'};
 function drawMatter(f, s){
   for (const cl of f.clouds){
     const color = MCOL[cl.kind] || '#6682a6', layers = [[], [], []];
@@ -492,7 +492,7 @@ function drawExpand(){ if (!EXP) return; EF = Math.min(EF, EXP.frames.length - 1
   VE.dist = Math.max(EXP.kind === 'matter' ? 24 : 12, s.r * (EXP.kind === 'matter' ? 3.4 : 4.2)); VE.draw();
   const title = EXP.kind === 'matter' ? 'Заселённый мир' : EXP.kind === 'dust' ? 'Пыль' : 'Окно';
   $('#e-ov').textContent = `${title}: η = ${s.eta.toFixed(1)}, a = ${s.a.toFixed(3)}, N = ${s.N}`;
-  $('#e-ov2').textContent = EXP.kind === 'matter' ? `ядер ${s.nuclei} · электронов ${s.electrons} · кварков ${s.quarks} · норма ${s.norm.toFixed(8)}` : `r = ${s.r.toFixed(2)}${s.beta_max !== undefined ? ` · β = ${s.beta_max.toFixed(3)}` : ''}${EXP.residual !== null && EXP.residual !== undefined ? ` · остаток ${EXP.residual.toExponential(2)}` : ''}`;
+  $('#e-ov2').textContent = EXP.kind === 'matter' ? `ядер ${s.nuclei} · электронов ${s.electrons} · кварков ${s.quarks} · барионов ${s.baryons} · норма ${s.norm.toFixed(8)}` : `r = ${s.r.toFixed(2)}${s.beta_max !== undefined ? ` · β = ${s.beta_max.toFixed(3)}` : ''}${EXP.residual !== null && EXP.residual !== undefined ? ` · остаток ${EXP.residual.toExponential(2)}` : ''}`;
   $('#e-stats').innerHTML = EXP.stats.map((q, i) => `<div class="row" style="cursor:pointer;${i === EF ? 'color:var(--gold)' : ''}" data-frame="${i}">η ${q.eta.toFixed(1)} · a ${q.a.toFixed(3)}${q.friedmann !== undefined ? ` · к/Ф ${q.friedmann.toFixed(3)}` : ''}${q.norm !== undefined ? ` · норма ${q.norm.toFixed(6)}` : ''} · N ${q.N}</div>`).join('');
   document.querySelectorAll('#e-stats [data-frame]').forEach(el => el.onclick = () => { EF = +el.dataset.frame; $('#e-f').value = EF; epause(); drawExpand(); });
 }

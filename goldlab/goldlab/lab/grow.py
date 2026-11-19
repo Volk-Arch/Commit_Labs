@@ -55,10 +55,9 @@ def _quarks():
 
 
 def grow_world(T=12.0, samples=100):
-    """Пять связанных объектов на решётке 80³ и семь кварков в двух мезонах и барионе.
-    Электроны эволюционируются архивной Scene; ядра движутся по начальным скоростям, цвет — нитью play.simulate.
-    """
+    """Атомы и H₂ архивной Scene, КВ-протон/нейтрон и классические кварки play."""
     from goldlab.lab import play as PL
+    from goldlab.physics.baryons import proton, neutron
     sc = GrowScene(N=80, samples=samples)
     sc.hartree = True
     sc.add_tracked('молекула H₂', (-14, -10, 0), vel=(0.010, 0, 0))
@@ -69,6 +68,8 @@ def grow_world(T=12.0, samples=100):
     items, links = _quarks()
     sim = PL.simulate(items, T=T, frames=12, alpha=0.0, sigma=0.03, kappa=0.0,
                       on_crystal=False, decays=False, vertices=False, box=80.0)
+    baryons = [('протон uud (КВ)', proton(K=5, cache=True), np.array([-22, 18, -12], float)),
+               ('нейтрон udd (КВ)', neutron(K=5, cache=True), np.array([22, 18, -12], float))]
     norm0 = SB.INSTRUMENTS['норма'](sc)
     sc.frame()                                                     # настоящий t = 0; дальше движок даёт t = 0.5, 1, 2, …
     engine_frames = []
@@ -79,15 +80,18 @@ def grow_world(T=12.0, samples=100):
     frames, stats = [], []
     rms0 = None
     for k, (cloud, qpos) in enumerate(zip(clouds, sim['frames'])):
+        extra = [dict(kind=label, pts=(np.asarray(b['cloud']['pts']) + center).tolist(), dens=b['cloud']['dens']) for label, b, center in baryons]
         nuc_xyz = np.array([n['p'] for n in cloud['nuclei']], float)
         q_xyz = np.array([p[1:] for p in qpos], float)
-        all_xyz = np.concatenate([nuc_xyz, q_xyz]) if len(nuc_xyz) else q_xyz
+        b_xyz = np.array([center for _, _, center in baryons], float)
+        all_xyz = np.concatenate([nuc_xyz, q_xyz, b_xyz])
         rms = float(np.sqrt(np.mean(np.sum(all_xyz ** 2, axis=1)))); rms0 = rms if rms0 is None else rms0
-        frames.append(dict(clouds=cloud['clouds'], nuclei=cloud['nuclei'], particles=qpos, links=links))
-        stats.append(dict(eta=float(sim['times'][k]), r=rms, a=rms / rms0, N=len(qpos) + len(cloud['nuclei']),
-                          nuclei=len(cloud['nuclei']), electrons=len(sc.electrons), quarks=len(qpos), molecules=2,
+        frames.append(dict(clouds=cloud['clouds'] + extra, nuclei=cloud['nuclei'], particles=qpos, links=links))
+        stats.append(dict(eta=float(sim['times'][k]), r=rms, a=rms / rms0, N=len(qpos) + len(cloud['nuclei']) + len(baryons),
+                          nuclei=len(cloud['nuclei']), electrons=len(sc.electrons), quarks=len(qpos), molecules=2, baryons=len(baryons),
                           norm=float(norms[k])))
-    return dict(kind='matter', frames=frames, stats=stats, bodies=sim['bodies'], T=T, dt=T / 12,
-                objects=[dict(kind=g['kind'], electrons=len(g['electrons']), nuclei=len(g['nuclei']), stretch=g['stretch']) for g in sc.groups],
+    objects = [dict(kind=g['kind'], electrons=len(g['electrons']), nuclei=len(g['nuclei']), stretch=g['stretch']) for g in sc.groups]
+    objects += [dict(kind=label, mass=b['mass'], rms_fm=b['rms_fm'], determinants=b['determinants'], cache=b['cache']) for label, b, _ in baryons]
+    return dict(kind='matter', frames=frames, stats=stats, bodies=sim['bodies'], T=T, dt=T / 12, objects=objects,
                 notes=['Архивный engine31/sandbox: H, He, Li и две H₂ на решётке 80³; электронные амплитуды меняются движком, не перебором картинок.',
-                       'Два мезона и барион: кварки с цветом и нитью play.simulate. Начальные скорости ядер — вход; эта сцена не является самосогласованной гравитацией.'])
+                       'uud и udd — малые КВ с вычисленными облаками; ещё два мезона и барион — кварки с цветом play. Гравитационная самосогласованность не заявляется.'])
