@@ -157,14 +157,14 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
         b = Body(it['sort'], it.get('x', (0, 0, 0)), it.get('v', (0, 0, 0)), it.get('anti', False), it.get('colour'), pid); pid += 1
         if b.m == 0: b.p = b.p * float(it.get('E', 1.0))
         B.append(b)
-    dtf = T / frames; sub = 12; dt = dtf / sub; t = 0.0; events = []; frames_out = []; shift = None
+    dtf = T / frames; sub = 12; dt = dtf / sub; t = 0.0; events = []; frames_out = []; times = []; shift = None
     me = CAT['e']['mass']; t_mu = life
     def emit(sort, x, p, anti=False, colour=None):
         nonlocal pid
         b = Body(sort, x, (0, 0, 0), anti, colour, pid, t); b.p = np.array(p, float); pid += 1; B.append(b); return b
     for f in range(frames + 1):
         # кадр
-        frames_out.append([[b.id, *np.round(b.x, 3).tolist()] for b in B if b.alive])
+        times.append(float(t)); frames_out.append([[b.id, *np.round(b.x, 3).tolist()] for b in B if b.alive])
         if f == frames: break
         for _ in range(sub):
             live = [b for b in B if b.alive]; F, U = _forces(live, alpha, sigma, kappa, lam, Bz)
@@ -220,7 +220,7 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
         if progress and progress((f + 1) / frames) is False: break
     bodies = [dict(id=b.id, sort=b.sort, label=b.label(), anti=b.anti, colour=b.colour, m=b.m, q=b.q, born=round(b.born, 3), died=None if b.died is None else round(b.died, 3),
                    trail=b.trail, stops=b.stops, steps=b.steps) for b in B]
-    return dict(bodies=bodies, frames=frames_out, events=events, T=T, dt=dtf, box=box,
+    return dict(bodies=bodies, frames=frames_out, events=events, T=T, dt=dtf, times=times, box=box,
                 notes=['Частица — цепочка событий кристалла (потоком, без хранения мира); ход — сумма цепочек = классический путь (§584).',
                        'Закон — счёт: заряды −α q₁q₂(1 − e^{−Λr})/r, цвет — нить σ·казимир·r, тяготение — темп от масс; связи — условия опыта.'])
 
@@ -254,6 +254,41 @@ def dust(n=150, R=6.0, kappa=5e-7, f=0.75, seed=2, sort='n'):
     for _ in range(n):
         x = rng.normal(size=3); x = x / np.linalg.norm(x) * R * rng.random() ** (1 / 3); out.append(dict(sort=sort, x=x.tolist(), v=(H * x).tolist()))
     return out
+
+
+def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24):
+    """Кадры живого расширения: окно r(η) или пыль с пересчётом профиля массы и сноса.
+    Для пыли a(t) читается из текущих положений, не подставляется из готовой формулы."""
+    from goldlab.world import regions as Wd
+    frames, stats = [], []
+    if mode == 'window':
+        r0 = r_dim(1.0, 3); box = [(-R, R)] * 3
+        for k in range(steps):
+            eta = float(k); r = r0 * (1 + rate * eta); P, S = Wd.world_expanding(box, lambda e, rr=r: rr)
+            frames.append(dict(pts=np.round(P, 4).tolist(), shadow=np.round(np.linalg.norm(S, axis=1) / r, 4).tolist()))
+            stats.append(dict(eta=eta, r=r, a=1 + rate * eta, N=len(P)))
+        return dict(frames=frames, stats=stats, notes=['Окно r(η) — условие опыта. События и тени — core.crystal; число N считается заново на каждом кадре.'])
+    kappa = 5e-7 * CAT['n']['mass'] / CAT[sort]['mass']             # одинаковая полная гравитационная масса у D и n
+    items = dust(n=n, R=R, kappa=kappa, sort=sort)
+    sim = simulate(items, T=150.0, frames=max(steps - 1, 30), alpha=0.0, sigma=0.0, kappa=kappa,
+                   on_crystal=False, decays=False, box=80.0)
+    from scipy.integrate import solve_ivp
+    GM = kappa * n * CAT[sort]['mass']; H0 = 0.75 * math.sqrt(2 * GM / R ** 3)
+    times = np.asarray(sim['times'], float)
+    sol = solve_ivp(lambda t, y: [y[1], -GM / (R ** 3 * y[0] ** 2)], [0, float(times[-1])], [1, H0], t_eval=times, rtol=1e-8)
+    body_mass = {b['id']: b['m'] for b in sim['bodies']}
+    rms0 = None
+    for k, pos in enumerate(sim['frames']):
+        xyz = np.asarray([p[1:] for p in pos], float); masses = np.array([body_mass[p[0]] for p in pos])
+        r = np.linalg.norm(xyz, axis=1); order = np.argsort(r); enclosed = np.cumsum(masses[order]); rr = r[order]
+        beta = np.sqrt(2 * kappa * enclosed / np.maximum(rr, 1e-9)) if len(rr) else np.zeros(0)
+        rms = float(np.sqrt(np.mean(r ** 2))) if len(r) else 0.0; rms0 = rms if rms0 is None else rms0
+        frames.append(dict(pts=np.round(xyz, 4).tolist()))
+        stats.append(dict(eta=float(times[k]), r=rms, a=rms / rms0 if rms0 else 1.0, N=len(pos), beta_max=float(beta[-1]) if len(beta) else 0.0,
+                          friedmann=float((rms / rms0) / sol.y[0][k]) if rms0 else 1.0))
+    return dict(frames=frames, stats=stats, bodies=sim['bodies'], T=sim['T'], dt=sim['dt'], times=sim['times'],
+                notes=['Пыль: движение и масштаб a(t) считаются из текущих координат; профиль m(r) и β(r) показаны на каждом кадре.',
+                       'Прежний шаг по координатному времени сохранён: layers() не заменяется без сверки с уровнями высоты. Трёхпроходная самосогласованность и остаток < 10⁻⁸ ещё не реализованы; a(t) не вложено.'])
 
 # ---------- коллайдер ----------
 def _sqrt_s(a, b, E):

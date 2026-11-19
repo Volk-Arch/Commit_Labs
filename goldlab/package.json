@@ -1,0 +1,9 @@
+{
+  "name": "goldlab-studio",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Локальный предпросмотр лаборатории золотого мира",
+  "scripts": {
+    "dev": "node dev.cjs"
+  }
+}
