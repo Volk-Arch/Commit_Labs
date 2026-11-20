@@ -98,32 +98,42 @@ def grow_world(T=12.0, samples=100):
 
 
 def grow_world_crystal(T=12.0, samples=140, frames=12):
-    """Заселённый мир на КРИСТАЛЛЕ (единый оператор F), ДИНАМИКА: электроны атомов эволюционируют ψ(t)=e^{−iHt}ψ₀
-    на модах среза мир31 (Чебышёв, как F-пробы §626/§628); облака |ψ|² на событиях среза меняются во времени
-    (суперпозиция 1s+2p нестационарна — облако осциллирует). Барионы — малая КВ с выведенными массами кварков.
-    Не архивный engine31. Геометрия среза пока фиксирована (самосогласованная перестройка из вещества unified.step — следующий шаг);
-    масштаб атомов — калибровка atom31s (атом помещается в срез R=9), физическое предсказание из выведенных m_e+α — §633."""
+    """Заселённый мир на КРИСТАЛЛЕ (единый оператор F): ДИНАМИка + САМОСОГЛАСОВАННАЯ ГЕОМЕТРИЯ.
+    Электроны эволюционируют ψ(t)=e^{−iHt}ψ₀ на модах среза мир31 (Чебышёв, как F-пробы §626/§628); темп событий
+    N=1+Φ пересчитывается из ТЕКУЩЕЙ плотности вещества |ψ|² на событиях среза (Φ — счёт массы, law.static31),
+    H=√N·H₀·√N+U (§467, операторно — не mean-field): вещество гнёт срез, срез ведёт вещество (петля F).
+    Барионы — малая КВ с выведенными массами кварков. Не архивный engine31.
+    Масштаб атомов — калибровка atom31s (атом помещается в срез R=9, m~1): на этом масштабе темп видим (N<1);
+    физический атом (выведенные m_e+α, гравитация ничтожна) — предсказание §633. Полная перестройка среза (bent.world_on_cut
+    из плотности, unified.step) — offline-сектор F; здесь самосогласованный темп на событиях среза (операторный, дёшево)."""
     from goldlab.world.lab import Lab31
     from goldlab.world.mir import cheb, c_exp
+    from goldlab.world import law
     from goldlab.physics.baryons import proton, neutron
     L = Lab31(); xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
+    D = L.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))
+    K = law.static31(D, 1.0, 0.75, L.g)                              # ядро Φ: счёт массы на расстоянии из порядка
     rng = np.random.default_rng(7)
     specs = [('водород', 0.8, 1.0, [-12.0, -6.0, 0.0]), ('гелий⁺', 1.6, 1.0, [12.0, -6.0, 0.0]), ('водород', 0.8, 1.0, [0.0, 10.0, 0.0])]
-    ts = np.linspace(0.0, T, frames)
-    atom_frames = []; nuclei0 = []; electrons = 0
+    ts = np.linspace(0.0, T, frames); dt = T / (frames - 1)
+    atom_frames = []; nuclei0 = []; electrons = 0; Nrange = [1.0, 1.0]
     for kind, al, m, pos in specs:
-        U = L.field(al, how='σ̂')
-        Hb = L.Vb.T @ ((U + L.wall)[:, None] * L.Vb) + np.diag(np.sqrt(L.k ** 2 + m * m))
-        e, EVb = np.linalg.eigh(Hb)
-        c0 = (EVb[:, 0] + EVb[:, 1]) / np.sqrt(2.0)                  # суперпозиция 1s+2p — нестационарна, облако осциллирует
-        R = 1.05 * float(np.abs(e).max()); mul = lambda v: Hb @ v
-        d0 = np.abs(L.Vb @ c0) ** 2
-        take = rng.choice(len(xa), min(samples, len(xa)), replace=False, p=d0 / d0.sum())   # фиксированные события — плавная анимация
+        U = L.field(al, how='σ̂'); E = np.sqrt(L.k ** 2 + m * m); Uw = (U + L.wall)[:, None] * L.Vb
+        H0 = L.Vb.T @ Uw + np.diag(E); e, EVb = np.linalg.eigh(H0)
+        c = (EVb[:, 0] + EVb[:, 1]) / np.sqrt(2.0)                   # суперпозиция 1s+2p — нестационарна
+        d0 = np.abs(L.Vb @ c) ** 2
+        take = rng.choice(len(xa), min(samples, len(xa)), replace=False, p=d0 / d0.sum())
         pts = np.round(xa[take] + np.asarray(pos), 3).tolist(); cf = []
-        for t in ts:
-            c = cheb(mul, R, c_exp(R, float(t)), c0) if t > 0 else c0
-            d = np.abs(L.Vb @ c) ** 2
-            cf.append(dict(kind=kind, pts=pts, dens=np.round(d[take] / d[take].max(), 4).tolist()))
+        for k in range(frames):
+            dens = np.abs(L.Vb @ c) ** 2; dens = dens / dens.sum()
+            Phi = m * (K @ dens)                                     # Φ из текущей плотности вещества (счёт массы)
+            N = np.maximum(1.0 + Phi, 0.01); sN = np.sqrt(N)         # темп N=1+Φ, оператор H=√N·H₀·√N
+            Nrange = [min(Nrange[0], float(N.min())), max(Nrange[1], float(N.max()))]
+            S = L.Vb.T @ (sN[:, None] * L.Vb)
+            Hb = S @ (E[:, None] * S) + L.Vb.T @ Uw                  # самосогласованный H на этом кадре
+            R = 1.05 * float(np.abs(np.linalg.eigvalsh(Hb)).max())
+            cf.append(dict(kind=kind, pts=pts, dens=np.round(dens[take] / dens[take].max(), 4).tolist()))
+            if k < frames - 1: c = cheb(lambda v: Hb @ v, R, c_exp(R, dt), c)   # эволюция на самосогласованном H
         atom_frames.append(cf)
         nuclei0.append(dict(group=len(nuclei0), Z=1, p=np.round(np.asarray(pos), 3).tolist())); electrons += 1
     baryons = [('протон uud (КВ)', proton(K=5, cache=True), np.array([-20.0, 14.0, -8.0])),
@@ -134,7 +144,7 @@ def grow_world_crystal(T=12.0, samples=140, frames=12):
                   quarks=0, molecules=0, baryons=len(baryons), norm=1.0) for k in range(frames)]
     objects = [dict(kind=k, electrons=1, nuclei=1) for k, _, _, _ in specs]
     objects += [dict(kind=l, mass=b['mass'], rms_fm=b['rms_fm'], determinants=b['determinants']) for l, b, _ in baryons]
-    return dict(kind='matter', frames=fr, stats=stats, bodies=[], T=T, dt=T / (frames - 1), objects=objects,
-                notes=['Кристалл F, ДИНАМИКА: электроны атомов эволюционируют ψ(t)=e^{−iHt}ψ₀ на модах среза мир31 (Чебышёв), облака |ψ|² осциллируют (суперпозиция 1s+2p). Не архивный engine31.',
-                       'Барионы — малая КВ с выведенными массами кварков. Геометрия среза пока фиксирована; самосогласованная перестройка из вещества (unified.step) — следующий шаг.',
-                       'Масштаб атомов — калибровка atom31s (атом помещается в срез); физическое предсказание из выведенных m_e+α — §633.'])
+    return dict(kind='matter', frames=fr, stats=stats, bodies=[], T=T, dt=dt, objects=objects,
+                notes=['Кристалл F: ДИНАМИка + САМОСОГЛАСОВАННАЯ ГЕОМЕТРИя — темп N=1+Φ из текущей плотности |ψ|² (счёт массы), H=√N·H₀·√N+U (§467, операторно); вещество гнёт срез, срез ведёт вещество. Темп N∈[%.3f, %.3f].' % (Nrange[0], Nrange[1]),
+                       'Эволюция ψ(t)=e^{−iHt}ψ₀ Чебышёвым на модах среза мир31 (суперпозиция 1s+2p осциллирует); барионы — малая КВ с выведенными массами кварков. Не архивный engine31.',
+                       'Масштаб атомов — калибровка atom31s (темп видим); физический атом (выведенные m_e+α, гравитация ничтожна) — §633. Полная перестройка среза bent.world_on_cut из плотности (unified.step) — offline-сектор F.'])
