@@ -102,8 +102,8 @@ class Lab31:
     """срез 3+1 из порядка (мир31): моды — оператор «общее будущее» Q, энергия √(k² + m²) (в полосе разрешения по закону Вейля);
     вставленная частица-ядро — самая длинная цепочка мира от нижней вершины к центру среза (её мировая линия); поле — счёт событий ядра (law.count_field31)
     или его установившаяся часть на расстоянии из порядка σ̂ (law.static31); тяготение — темп N = 1 + Φ, H = √N·H₀·√N."""
-    def __init__(self, wall=5.0, wallw=1.0, world='мир31'):
-        W = self.W = store.load(world); self.A = W['A']; self.R = float(W['R']); self.g = float(W['g'])
+    def __init__(self, wall=5.0, wallw=1.0, world='мир31', W=None):
+        W = self.W = store.load(world) if W is None else W; self.A = W['A']; self.R = float(W['R']); self.g = float(W['g'])   # W — готовый срез (единый оператор F строит геометрию из вещества, world/unified.py)
         self.inb = W['kk'] <= float(W['Kres']); self.Vb = W['V'][:, self.inb]; self.k = W['kk'][self.inb]
         self.ic = int(W['ic']); sig = W['Dord'][:, self.ic]; self.sigma = np.where(np.isfinite(sig), sig, np.nanmax(np.where(np.isfinite(sig), sig, np.nan)))
         self.rA = np.linalg.norm(W['XA'][:, 1:] - W['xc'][1:], axis=1); self.wall = np.where(W['rhA'] > self.R - wallw, wall, 0.0); self._chain = None

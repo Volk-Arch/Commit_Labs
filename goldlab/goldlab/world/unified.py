@@ -1,0 +1,136 @@
+"""ЕДИНЫЙ ОПЕРАТОР МИРА F (план IV; журнал §629). Ядро строит И эволюционирует: Z_{n+1} = F(Z_n), Z = (срез, вещество ψ).
+Один оператор, три чтения одного H: solve_slice (геометрия/поле из счёта вещества) → propagate (ψ по модам среза) → levels (стационарные решения того же H).
+Все чтения — массы, поля, атомы, гравитация, Λ — представления одного F, без смены правил между ними.
+
+Геометрия среза — ИЗ СЧЁТА ВЕЩЕСТВА, не статичный кристалл:
+  плотность массы ρ(r) → m(r) = ∫4πr'²ρ dr' (масса внутри), Φ(r) = −[m(r)/r + 4π∫_r^∞ ρ r' dr'] (счёт 1/σ, ньютон. потенциал плотности);
+  f = 1+2Φ, h = 1/(1−2m/r), f·h = 1 (§524, счёт=объём) — обобщение law.slice_shape (шар постоянной плотности) на любое вещество;
+  → bent.embed/world_on_cut (события на изогнутом срезе в R^{1,7}, порядок — путь по срезу, Optic точно) → slice.slice_build (моды «общего будущего», k(λ), Dord).
+  Без уравнения Эйнштейна; сверка — physics.reference.einstein_ball (h точно всюду, f снаружи точно, внутри до 0.7%, §541).
+
+Вещество — квантовые состояния на модах ТОГО ЖЕ среза (world/lab.Lab31, W=готовый срез). Обратная связь вещество→геометрия ОПЕРАТОРНАЯ
+(темп N=1+Φ, H=√N·H₀·√N §467; поле U из счёта law.count_field31/static31) — не mean-field из ⟨x⟩ (§626/§628: среднее поле теряет квантовую корреляцию).
+
+Самосогласованность: стационарные решения (атом/барион/звезда) — неподвижные точки F (итерация геометрия↔вещество до сходимости);
+динамика — эволюция ψ с перестройкой геометрии из текущей плотности. Начальные данные — сорт/место/импульс частиц (как T_μν в ОТО), не костыль.
+Время счёта не ограничено (world_on_cut — минуты на мир, кэш work/order). Архитектура полная: stationary и step — один и тот же solve_slice/propagate.
+"""
+import numpy as np
+from scipy.integrate import cumulative_trapezoid
+from goldlab.world import law, bent
+from goldlab.world import slice as sl
+from goldlab.world.lab import Lab31
+from goldlab.world.mir import cheb, c_exp
+
+
+# ---------- solve_slice: геометрия из плотности вещества ----------
+def mass_enclosed(rho_r, r):
+    """m(r) = ∫₀^r 4πr'²ρ(r') dr' — масса внутри радиуса (счёт вещества)."""
+    r = np.asarray(r, float); rho_r = np.asarray(rho_r, float)
+    return cumulative_trapezoid(4 * np.pi * r ** 2 * rho_r, r, initial=0.0)
+
+
+def phi_count(rho_r, r):
+    """Φ(r) = −[m(r)/r + 4π∫_r^∞ ρ(r')r' dr'] — потенциал счёта 1/σ сферической плотности (ньютон. потенциал массы).
+    Для шара постоянной плотности совпадает с law.body_count (снаружи −M/r, внутри −M(3Rs²−r²)/(2Rs³)). Возвращает (Φ, m)."""
+    r = np.asarray(r, float); rho_r = np.asarray(rho_r, float)
+    m = mass_enclosed(rho_r, r)
+    tail_int = 4 * np.pi * r * rho_r
+    tail = np.trapezoid(tail_int, r) - cumulative_trapezoid(tail_int, r, initial=0.0)   # ∫_r^∞
+    Phi = -(m / np.maximum(r, 1e-12) + tail)
+    Phi[0] = -tail[0]                                                                    # r=0: m/r → 0 (m ~ r³)
+    return Phi, m
+
+
+def slice_from_density(rho_r, r, omega=0.25):
+    """форма среза из произвольной сферической плотности массы rho_r(r) — обобщение law.slice_shape (шар) на любое вещество.
+    f=1+2Φ, h=1/(1−2m/r), f·h=1 (§524); Φ — счёт 1/σ плотности (phi_count). Без Эйнштейна. Для шара = law.slice_shape (сверка einstein_ball).
+    Возвращает таблицу вложения bent.embed (r, f, h, A, B, m, M)."""
+    r = np.asarray(r, float); rho_r = np.asarray(rho_r, float)
+    Phi, m = phi_count(rho_r, r)
+    f = 1 + 2 * Phi
+    h = 1 / (1 - 2 * m / np.maximum(r, 1e-12)); h[0] = 1.0
+    M = float(m[-1])
+    tab = bent.embed(r, f, h, omega, M); tab['m'] = m; tab['Rs'] = float(r[-1]); return tab
+
+
+def geometry_from_matter(source, omega=0.25, h=12.0, R=9.0, T=3.0, rho=1.0, seed=0, r_out=None, n=4000, verbose=False):
+    """solve_slice: геометрия среза из вещества. source = {'M','Rs'} (шар постоянной плотности) или {'rho_r','r'} (произвольная плотность).
+    таблица среза (slice_from_density / law.slice_shape) → bent.world_on_cut (события+порядок, ромб собственного 4-объёма §536) → slice.slice_build (моды/Dord).
+    Возвращает срез (dict, как store.build_bent31, но без записи файла) — готов для Lab31(W=срез)."""
+    if 'rho_r' in source:
+        tab = slice_from_density(source['rho_r'], source['r'], omega)
+    else:
+        tab = law.slice_shape(source['M'], source['Rs'], omega, r_out=r_out or h + 8, n=n)
+    c = np.zeros(4)
+    X = bent.world_on_cut(tab, omega, c, bent.diamond_size(tab, c, h), rho, seed=seed, diamond=True, verbose=verbose)
+    S = sl.slice_build(rho, h, R, T, X=X, full=True)
+    S['XA'] = S['XA'][:, :4]; S['xc'] = S['xc'][:4]
+    S['tabr'] = tab['r']; S['tabf'] = tab['f']; S['tabh'] = tab['h']; S['M'] = float(tab.get('M', 0.0)); S['omega'] = omega
+    return S
+
+
+# ---------- единый оператор F ----------
+class UnifiedF:
+    """единый оператор мира F: Z = (срез, вещество). solve_slice (геометрия из вещества) → levels/propagate (вещество на том же срезе).
+    Стационарные решения — неподвижные точки (stationary); динамика — step с перестройкой геометрии. Один H, без смены правил."""
+    def __init__(self, source, omega=0.25, h=12.0, R=9.0, T=3.0, rho=1.0, seed=0, wall=5.0, wallw=1.0):
+        self.source = source; self.omega = omega; self.h = h; self.R = R; self.T = T; self.rho = rho; self.seed = seed
+        self.wall = wall; self.wallw = wallw; self.slice = None; self.lab = None
+
+    def solve_slice(self, verbose=False):
+        """перестроить геометрию среза из текущего вещества (self.source) и прибор вещества на ней."""
+        self.slice = geometry_from_matter(self.source, self.omega, self.h, self.R, self.T, self.rho, self.seed, verbose=verbose)
+        self.lab = Lab31(wall=self.wall, wallw=self.wallw, W=self.slice)
+        return self.slice
+
+    def levels(self, m, U=None, rate=None, nlev=8):
+        """стационарные решения вещества массы m на текущем срезе (H=√N·H₀·√N+U+стенка): (E−m, ⟨r⟩, состояния)."""
+        if self.lab is None: self.solve_slice()
+        return self.lab.levels(m, U, rate, nlev)
+
+    def field(self, coupling, lamg=0.75, how='σ̂'):
+        """поле из счёта на текущем срезе (law.static31/count_field31)."""
+        if self.lab is None: self.solve_slice()
+        return self.lab.field(coupling, lamg, how)
+
+    def stationary(self, m, iters=6, mix=0.5, nbins=48, r_max=None, verbose=False):
+        """самосогласованное стационарное решение: нижнее состояние вещества массы m задаёт плотность → геометрию → вещество… до неподвижной точки.
+        Атом/барион/звезда — неподвижные точки F (план IV). Плотность |ψ|² бьётся по радиусам в ρ(r), источник перестраивается (mix — смешивание для устойчивости).
+        Возвращает историю энергий E−m (сходимость = неподвижная точка). Геометрия перестраивается из вещества на каждой итерации (world_on_cut, минуты)."""
+        self.solve_slice(verbose=verbose)
+        r_out = self.h + 8                                                       # таблица среза покрывает весь срез; вещество внутри R, дальше ρ=0
+        r_grid = np.linspace(1e-6, r_out, nbins + 1); r_mid = 0.5 * (r_grid[1:] + r_grid[:-1])
+        shell_vol = 4 * np.pi / 3 * (r_grid[1:] ** 3 - r_grid[:-1] ** 3)
+        hist = []; prev_rho = None
+        for it in range(iters):
+            ev, rr, EV = self.lab.levels(m, nlev=1)
+            dens = np.abs(EV[:, 0]) ** 2; dens /= dens.sum()
+            bi = np.clip(np.digitize(self.lab.rA, r_grid) - 1, 0, nbins - 1)
+            rho_r = np.bincount(bi, weights=dens, minlength=nbins) * m / np.maximum(shell_vol, 1e-12)
+            if prev_rho is not None: rho_r = (1 - mix) * prev_rho + mix * rho_r
+            prev_rho = rho_r; self.source = {'rho_r': rho_r, 'r': r_mid}
+            hist.append(float(ev[0]))
+            if verbose: print('  F stationary it=%d: E−m=%.5f, M_вещества=%.4f' % (it, ev[0], m), flush=True)
+            if it < iters - 1: self.solve_slice(verbose=verbose)
+        return hist
+
+    def step(self, psi, dt, m, U=None, rate=None):
+        """динамический шаг F: эволюция ψ на текущем срезе (propagate), затем перестройка геометрии из новой плотности (solve_slice).
+        ψ — амплитуды на модах среза; после перестройки геометрии моды меняются — ψ переносится на новые моды (перекрытие). Возвращает (ψ_new, slice)."""
+        if self.lab is None: self.solve_slice()
+        Vb = self.lab.Vb; k = self.lab.k
+        E = np.sqrt(k ** 2 + m * m); Uw = self.lab.wall + (0 if U is None else U)
+        if rate is None: Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
+        else: S = Vb.T @ (np.sqrt(rate)[:, None] * Vb); Hb = S @ (E[:, None] * S) + Vb.T @ (Uw[:, None] * Vb)
+        R = 1.05 * float(np.abs(np.linalg.eigvalsh(Hb)).max())
+        psi_new = cheb(lambda v: Hb @ v, R, c_exp(R, dt), psi)
+        dens = np.abs(Vb @ psi_new) ** 2; dens /= dens.sum()
+        # перестройка геометрии из новой плотности и перенос ψ на новые моды (перекрытием)
+        nbins = 48; r_grid = np.linspace(1e-6, self.h + 8, nbins + 1); r_mid = 0.5 * (r_grid[1:] + r_grid[:-1])
+        shell_vol = 4 * np.pi / 3 * (r_grid[1:] ** 3 - r_grid[:-1] ** 3)
+        bi = np.clip(np.digitize(self.lab.rA, r_grid) - 1, 0, nbins - 1)
+        rho_r = np.bincount(bi, weights=dens, minlength=nbins) * m / np.maximum(shell_vol, 1e-12)
+        Vold = Vb @ psi_new; self.source = {'rho_r': rho_r, 'r': r_mid}; self.solve_slice()
+        psi_on_new = self.lab.Vb.T @ Vold; psi_on_new /= np.linalg.norm(psi_on_new)   # перенос перекрытием (адиабатический)
+        return psi_on_new, self.slice
