@@ -45,8 +45,9 @@ def world_json(kind, rho, L):
     w = Wd.make(kind, rho=rho, L=L); return {'t': w.t.round(4).tolist(), 'x': w.x.round(4).tolist(), 'n': w.n, 'L': L, 'kind': kind, 'rho': rho}
 
 def lab_meta():
-    from goldlab.lab import numbers as C, particles as P, world as LW, orderworlds as OW
-    gen = [dict(bits=g['bits'], kind=g['kind'], Q=str(g['Q']), Y=str(g['Y'])) for g in P.generation()]
+    from goldlab.lab import numbers as C, world as LW, orderworlds as OW
+    from goldlab.world.particle import generation
+    gen = [dict(bits=g['bits'], kind=g['kind'], Q=str(g['Q']), Y=str(g['Y'])) for g in generation()]
     ow = dict(worlds=OW.WORLDS, sorts=OW.sorts(), cond11=[dict(name=k, **v) for k, v in OW.COND11.items()], cond31=[dict(name=k, **v) for k, v in OW.COND31.items()])
     return dict(ow, numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=[], conditions=[], instruments=[], sizes=[], grid=[48],
                 durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
