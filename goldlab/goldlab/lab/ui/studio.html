@@ -151,6 +151,8 @@ svg text{fill:var(--ink2);font-size:11px}
       <label class="sl">масса m <span class="val" id="u-amv">1</span><input type="range" id="u-am" min="0.3" max="3" step="0.1" value="1"></label>
       <div class="row"><button class="b" id="u-levels">уровни атома</button><button class="b" id="u-flight">пролёт (b=1.5)</button></div>
       <div class="row"><button class="b" id="u-crystal">кристалл 3+1</button><span class="hint">щёлкни по событию — световой конус</span></div>
+      <div class="row"><button class="b" id="u-phason">кристалл 1+1</button><span class="hint">сдвиг окна</span><input type="number" id="u-phseed" value="0" style="width:60px;font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)"><button class="b" id="u-phrnd">другой</button><label><input type="checkbox" id="u-phshadow"> тень</label></div>
+      <canvas id="u-phcv" style="width:100%;aspect-ratio:1/1;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:none"></canvas>
       <div id="u-lev" class="hint">—</div>
     </div>
     <div class="card">
@@ -339,6 +341,24 @@ $('#u-flight').onclick = async () => { $('#u-info').textContent = 'считаю 
   UVIEW = 'flight'; UFF = 0; $('#u-info').textContent = UFL.notes[0]; const step = () => { uDraw(); if (UFF < UFL.frames.length - 1){ UFF++; setTimeout(step, 350); } }; step(); };
 $('#u-crystal').onclick = async () => { $('#u-info').textContent = 'строю кристалл…'; try{ UCRY = await api('/api/play/world?mode=3%2B1&H=7&rho=2'); }catch(e){ $('#u-info').textContent = e.message; return; }
   UVIEW = 'crystal'; UCONE = null; $('#u-info').textContent = 'кристалл 3+1 — щёлкни по событию: световой конус'; uDraw(); };
+/* фазон: кристалл 1+1 со сдвигом окна (бывшая вкладка Мир в lab-classic) — 2D, тень, конус по клику */
+let UPH = null, UPHSEL = -1;
+async function uPhLoad(){ const s = +$('#u-phseed').value || 0; if (UPH && UPH.seed === s){ $('#u-phcv').style.display = 'block'; uPhDraw(); return; }
+  UPH = await api(`/api/crystal?L=11&rho=1&seed=${s}`); UPHSEL = -1; $('#u-phcv').style.display = 'block'; uPhDraw(); $('#u-info').textContent = 'кристалл 1+1: сдвиг окна (фазон) меняет события; щёлкни — конус'; }
+function uPhDraw(){ const D = UPH; if (!D) return; const cv = $('#u-phcv'), dpr = devicePixelRatio || 1, W = cv.clientWidth * dpr, H = cv.clientHeight * dpr; cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.fillStyle = css('--panel'); c.fillRect(0, 0, W, H);
+  const sh = $('#u-phshadow').checked, n = D.t.length, pad = 18 * dpr, sc = Math.min(W, H) / 2 - pad;
+  if (sh){ const R = D.r * 1.15, M = (x, y) => [W/2 + x/R*sc, H/2 - y/R*sc]; c.strokeStyle = css('--violet'); c.lineWidth = 1.5 * dpr; c.beginPath(); const o = M(D.s[1], D.s[0]); c.arc(o[0], o[1], D.r/R*sc, 0, 7); c.stroke();
+    for (let i = 0; i < n; i++){ const p = M(D.xp[i], D.tp[i]); c.fillStyle = i === UPHSEL ? css('--gold') : css('--violet'); c.globalAlpha = i === UPHSEL ? 1 : .75; c.beginPath(); c.arc(p[0], p[1], (i === UPHSEL ? 5 : 2.4) * dpr, 0, 7); c.fill(); } c.globalAlpha = 1; return; }
+  const L = D.L * 1.04, M = (t, x) => [W/2 + x/L*sc, H/2 - t/L*sc], s = UPHSEL;
+  for (let i = 0; i < n; i++){ let col = css('--muted'), r = 2.4; if (s >= 0){ const dt = D.t[i] - D.t[s], dx = D.x[i] - D.x[s]; if (i === s){ col = css('--gold'); r = 5; } else if (dt*dt - dx*dx > 1e-9){ col = dt > 0 ? css('--future') : css('--past'); r = 3; } }
+    const p = M(D.t[i], D.x[i]); c.fillStyle = col; c.beginPath(); c.arc(p[0], p[1], r * dpr, 0, 7); c.fill(); } }
+$('#u-phason').onclick = () => uPhLoad().catch(e => $('#u-info').textContent = e.message);
+$('#u-phrnd').onclick = () => { $('#u-phseed').value = 1 + Math.floor(Math.random() * 999); uPhLoad(); };
+$('#u-phseed').onchange = () => uPhLoad();
+$('#u-phshadow').onchange = () => uPhDraw();
+$('#u-phcv').onclick = e => { const D = UPH; if (!D) return; const r = $('#u-phcv').getBoundingClientRect(), dpr = devicePixelRatio || 1, W = r.width * dpr, H = r.height * dpr, pad = 18 * dpr, sc = Math.min(W, H) / 2 - pad, px = (e.clientX - r.left) * dpr, py = (e.clientY - r.top) * dpr; let best = -1, bd = 1e9;
+  const sh = $('#u-phshadow').checked, R = D.r * 1.15, L = D.L * 1.04; for (let i = 0; i < D.t.length; i++){ const p = sh ? [W/2 + D.xp[i]/R*sc, H/2 - D.tp[i]/R*sc] : [W/2 + D.x[i]/L*sc, H/2 - D.t[i]/L*sc]; const d = (p[0]-px)**2 + (p[1]-py)**2; if (d < bd){ bd = d; best = i; } } UPHSEL = best; uPhDraw();
+  if (best >= 0) $('#u-info').textContent = `событие t=${D.t[best].toFixed(2)}, x=${D.x[best].toFixed(2)} · тень t′=${D.tp[best].toFixed(2)}, x′=${D.xp[best].toFixed(2)} (прошлое/будущее подсвечены)`; };
 /* коллайдер во Вселенной: пучки → каналы из битов, R против опыта, событие в детекторе */
 let UCOL = null, UCSHOW = 0, UCF = 0, UCPLAY = false;
 const ucE = () => Math.pow(10, +$('#u-cE').value);
