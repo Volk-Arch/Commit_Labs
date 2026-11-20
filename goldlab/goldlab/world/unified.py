@@ -45,13 +45,21 @@ def phi_count(rho_r, r):
 def slice_from_density(rho_r, r, omega=0.25):
     """форма среза из произвольной сферической плотности массы rho_r(r) — обобщение law.slice_shape (шар) на любое вещество.
     f=1+2Φ, h=1/(1−2m/r), f·h=1 (§524); Φ — счёт 1/σ плотности (phi_count). Без Эйнштейна. Для шара = law.slice_shape (сверка einstein_ball).
-    Возвращает таблицу вложения bent.embed (r, f, h, A, B, m, M)."""
+    ω — калибровка вложения (закрутка среза в R^{1,7}): метрика f,h от неё не зависит (f=1−ω²A², A=√(1−f)/ω); при произвольной плотности
+    вложение требует достаточно большого ω (A′² ≤ h−1) — подбираем адаптивно, физика не меняется. Возвращает таблицу bent.embed (+ 'omega')."""
     r = np.asarray(r, float); rho_r = np.asarray(rho_r, float)
     Phi, m = phi_count(rho_r, r)
     f = 1 + 2 * Phi
     h = 1 / (1 - 2 * m / np.maximum(r, 1e-12)); h[0] = 1.0
-    M = float(m[-1])
-    tab = bent.embed(r, f, h, omega, M); tab['m'] = m; tab['Rs'] = float(r[-1]); return tab
+    M = float(m[-1]); om = float(omega)
+    for _ in range(16):
+        try:
+            tab = bent.embed(r, f, h, om, M); break
+        except ValueError:
+            om *= 2.0                                                          # вложение невозможно при этом ω — увеличиваем калибровку (f,h те же)
+    else:
+        raise ValueError('вложение среза невозможно даже при большом ω (проверить f,h)')
+    tab['m'] = m; tab['Rs'] = float(r[-1]); tab['omega'] = om; return tab
 
 
 def geometry_from_matter(source, omega=0.25, h=12.0, R=9.0, T=3.0, rho=1.0, seed=0, r_out=None, n=4000, verbose=False):
@@ -61,12 +69,13 @@ def geometry_from_matter(source, omega=0.25, h=12.0, R=9.0, T=3.0, rho=1.0, seed
     if 'rho_r' in source:
         tab = slice_from_density(source['rho_r'], source['r'], omega)
     else:
-        tab = law.slice_shape(source['M'], source['Rs'], omega, r_out=r_out or h + 8, n=n)
+        tab = law.slice_shape(source['M'], source['Rs'], omega, r_out=r_out or h + 8, n=n); tab['omega'] = float(omega)
+    om = float(tab['omega'])                                                     # фактическая калибровка вложения (адаптивная у плотности)
     c = np.zeros(4)
-    X = bent.world_on_cut(tab, omega, c, bent.diamond_size(tab, c, h), rho, seed=seed, diamond=True, verbose=verbose)
+    X = bent.world_on_cut(tab, om, c, bent.diamond_size(tab, c, h), rho, seed=seed, diamond=True, verbose=verbose)
     S = sl.slice_build(rho, h, R, T, X=X, full=True)
     S['XA'] = S['XA'][:, :4]; S['xc'] = S['xc'][:4]
-    S['tabr'] = tab['r']; S['tabf'] = tab['f']; S['tabh'] = tab['h']; S['M'] = float(tab.get('M', 0.0)); S['omega'] = omega
+    S['tabr'] = tab['r']; S['tabf'] = tab['f']; S['tabh'] = tab['h']; S['M'] = float(tab.get('M', 0.0)); S['omega'] = om
     return S
 
 
