@@ -1,194 +1,11 @@
-<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Золотая лаборатория</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap">
-<style>
-:root {
-  --paper: #eceff3; --panel: #f7f8fa; --ink: #14171d; --muted: #5a6270; --line: #c7cdd7;
-  --gold: #a87a0a; --gold-soft: rgba(168,122,10,.14); --cyan: #1a6a86; --wall: #8a3b2e; --violet: #6a4fa3; --dot: rgba(20,23,29,.30);
-  --ok: #2f7a3a; --near: #9a6a00; --off: #b03a2e;
-  --f-display: "Unbounded", "Onest", system-ui, sans-serif;
-  --f-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --paper: #0d1015; --panel: #141920; --ink: #e5e8ee; --muted: #8f97a6; --line: #29303b;
-  --gold: #e3b640; --gold-soft: rgba(227,182,64,.16); --cyan: #55b6d6; --wall: #e08a74; --violet: #a891e0; --dot: rgba(229,232,238,.32);
-  --ok: #6cc47a; --near: #e0b040; --off: #f0806e; color-scheme: dark } }
-:root[data-theme="dark"] {
-  --paper: #0d1015; --panel: #141920; --ink: #e5e8ee; --muted: #8f97a6; --line: #29303b;
-  --gold: #e3b640; --gold-soft: rgba(227,182,64,.16); --cyan: #55b6d6; --wall: #e08a74; --violet: #a891e0; --dot: rgba(229,232,238,.32);
-  --ok: #6cc47a; --near: #e0b040; --off: #f0806e; color-scheme: dark }
-* { box-sizing: border-box }
-html, body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--f-body) }
-button, input, select { font: inherit; color: inherit }
-header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap }
-header h1 { font: 700 18px/1.2 var(--f-display); margin: 0; letter-spacing: .01em }
-header h1 span { color: var(--gold) }
-.badge { font: 500 12px var(--f-mono); padding: 3px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted) }
-.badge.live { color: var(--ok); border-color: var(--ok) }
-header .sp { flex: 1 }
-.ghost { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; color: var(--muted) }
-.ghost:hover { color: var(--ink); border-color: var(--muted) }
-main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 280px; gap: 0; min-height: calc(100vh - 60px) }
-aside { padding: 16px; border-right: 1px solid var(--line); overflow: auto }
-aside.right { border-right: none; border-left: 1px solid var(--line) }
-section.center { padding: 18px 22px 40px; overflow: auto; min-width: 0 }
-.blk { font: 500 11px var(--f-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 0 6px }
-.blk:first-child { margin-top: 0 }
-details.rest > summary.blk { cursor: pointer; list-style: revert; margin-top: 22px; color: var(--fg) }
-.exp { display: block; width: 100%; text-align: left; background: none; border: none; border-radius: 8px; padding: 6px 10px; cursor: pointer; line-height: 1.3 }
-.exp:hover { background: var(--gold-soft) }
-.exp.on { background: var(--gold-soft); box-shadow: inset 3px 0 0 var(--gold) }
-.exp small { display: block; color: var(--muted); font: 400 11px var(--f-mono); margin-top: 2px }
-.dotst { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--line) }
-.dotst.ok { background: var(--ok) } .dotst.near { background: var(--near) } .dotst.off { background: var(--off) }
-h2 { font: 700 20px/1.25 var(--f-display); margin: 0 0 6px }
-.what { color: var(--muted); max-width: 72ch; margin: 0 0 6px }
-.meta { font: 12px var(--f-mono); color: var(--muted); margin-bottom: 10px }
-.origin { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; margin-bottom: 16px; font-size: 13px; max-width: 90ch }
-.origin .k { font: 600 11px var(--f-body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 2px }
-.origin .core { color: var(--ok) }
-.handchip { border: 1px dashed var(--near); color: var(--ink); border-radius: 6px; padding: 1px 8px; background: none }
-.origin .none { color: var(--ok) }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px }
-.card h3 { font: 600 13px var(--f-body); margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px }
-.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px }
-.form label { display: block; font-size: 12px; color: var(--muted) }
-.form input, .form select { width: 100%; margin-top: 3px; padding: 6px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 7px; font-family: var(--f-mono); font-size: 13px }
-.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px }
-.chip { border: 1px solid var(--line); background: none; border-radius: 99px; padding: 4px 11px; cursor: pointer; font-size: 13px }
-.chip:hover { border-color: var(--gold) }
-.go { background: var(--gold); color: #fff; border: none; border-radius: 9px; padding: 8px 18px; font-weight: 600; cursor: pointer }
-:root[data-theme="dark"] .go { color: #14171d }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .go { color: #14171d } }
-.go:disabled { opacity: .45; cursor: not-allowed }
-.status { font: 13px var(--f-mono); color: var(--muted) }
-.status.err { color: var(--off) }
-.canvaswrap { position: relative }
-canvas#world { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 8px; background: var(--paper); cursor: crosshair; touch-action: none }
-.hint { font-size: 12px; color: var(--muted); margin-top: 6px }
-.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; align-items: center }
-.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px }
-.ramp { display: inline-block; width: 90px; height: 10px; border-radius: 3px; vertical-align: -1px; margin: 0 5px }
-table.nums { width: 100%; border-collapse: collapse; font-size: 14px }
-table.nums th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line) }
-table.nums td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top }
-table.nums td.v { font: 500 14px var(--f-mono); white-space: nowrap }
-table.nums td.e { font: 13px var(--f-mono); color: var(--muted); white-space: nowrap }
-table.nums td.pin { font: 13px var(--f-mono); color: var(--violet); white-space: nowrap }
-.st { font: 600 13px var(--f-mono); white-space: nowrap }
-.st.ok { color: var(--ok) } .st.near { color: var(--near) } .st.off { color: var(--off) }
-.notes { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px }
-.chart { margin-top: 6px }
-.chart svg { width: 100%; height: auto; display: block; overflow: visible }
-.chart .t { font: 600 13px var(--f-body); margin: 4px 0 }
-.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: 12px var(--f-mono); box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; z-index: 5; display: none }
-.run { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: none; border-radius: 8px; padding: 7px 9px; cursor: pointer; margin-bottom: 4px }
-.run:hover { border-color: var(--line) }
-.run.on { border-color: var(--gold); background: var(--gold-soft) }
-.run b { font-weight: 500; font-size: 13px }
-.run small { display: block; font: 11px var(--f-mono); color: var(--muted) }
-.pinbtn { font-size: 12px }
-.empty { color: var(--muted); font-size: 13px; padding: 10px 0 }
-.princ { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px }
-.princ b { color: var(--ink); font-weight: 500 }
-.jobs .run small { white-space: normal }
-@media (max-width: 1100px) { main { grid-template-columns: 230px minmax(0, 1fr) } aside.right { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--line) } }
-@media (max-width: 760px) {
-  header { padding: 12px 16px }
-  main { grid-template-columns: minmax(0, 1fr) } aside { border-right: none; border-bottom: 1px solid var(--line); padding: 12px 16px }
-  section.center { padding: 16px }
-  .row { grid-template-columns: minmax(0, 1fr) }
-  #cat { display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap } #cat .blk { display: none }
-  #cat .exp { white-space: nowrap; width: auto; border: 1px solid var(--line) } #cat .exp small { display: none }
-  table.nums td.e, table.nums th.e { display: none }
-}
+(function(){
+const CSS="* { box-sizing: border-box }\n:host{ margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--f-body) }\nbutton, input, select { font: inherit; color: inherit }\nheader { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap }\nheader h1 { font: 700 18px/1.2 var(--f-display); margin: 0; letter-spacing: .01em }\nheader h1 span { color: var(--gold) }\n.badge { font: 500 12px var(--f-mono); padding: 3px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted) }\n.badge.live { color: var(--ok); border-color: var(--ok) }\nheader .sp { flex: 1 }\n.ghost { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; color: var(--muted) }\n.ghost:hover { color: var(--ink); border-color: var(--muted) }\nmain { display: grid; grid-template-columns: 270px minmax(0, 1fr) 280px; gap: 0; min-height: calc(100vh - 60px) }\naside { padding: 16px; border-right: 1px solid var(--line); overflow: auto }\naside.right { border-right: none; border-left: 1px solid var(--line) }\nsection.center { padding: 18px 22px 40px; overflow: auto; min-width: 0 }\n.blk { font: 500 11px var(--f-display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 0 6px }\n.blk:first-child { margin-top: 0 }\ndetails.rest > summary.blk { cursor: pointer; list-style: revert; margin-top: 22px; color: var(--fg) }\n.exp { display: block; width: 100%; text-align: left; background: none; border: none; border-radius: 8px; padding: 6px 10px; cursor: pointer; line-height: 1.3 }\n.exp:hover { background: var(--gold-soft) }\n.exp.on { background: var(--gold-soft); box-shadow: inset 3px 0 0 var(--gold) }\n.exp small { display: block; color: var(--muted); font: 400 11px var(--f-mono); margin-top: 2px }\n.dotst { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--line) }\n.dotst.ok { background: var(--ok) } .dotst.near { background: var(--near) } .dotst.off { background: var(--off) }\nh2 { font: 700 20px/1.25 var(--f-display); margin: 0 0 6px }\n.what { color: var(--muted); max-width: 72ch; margin: 0 0 6px }\n.meta { font: 12px var(--f-mono); color: var(--muted); margin-bottom: 10px }\n.origin { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; margin-bottom: 16px; font-size: 13px; max-width: 90ch }\n.origin .k { font: 600 11px var(--f-body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 2px }\n.origin .core { color: var(--ok) }\n.handchip { border: 1px dashed var(--near); color: var(--ink); border-radius: 6px; padding: 1px 8px; background: none }\n.origin .none { color: var(--ok) }\n.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px }\n.card h3 { font: 600 13px var(--f-body); margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em }\n.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px }\n.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px }\n.form label { display: block; font-size: 12px; color: var(--muted) }\n.form input, .form select { width: 100%; margin-top: 3px; padding: 6px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 7px; font-family: var(--f-mono); font-size: 13px }\n.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px }\n.chip { border: 1px solid var(--line); background: none; border-radius: 99px; padding: 4px 11px; cursor: pointer; font-size: 13px }\n.chip:hover { border-color: var(--gold) }\n.go { background: var(--gold); color: #fff; border: none; border-radius: 9px; padding: 8px 18px; font-weight: 600; cursor: pointer }\n\n\n.go:disabled { opacity: .45; cursor: not-allowed }\n.status { font: 13px var(--f-mono); color: var(--muted) }\n.status.err { color: var(--off) }\n.canvaswrap { position: relative }\ncanvas#world { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 8px; background: var(--paper); cursor: crosshair; touch-action: none }\n.hint { font-size: 12px; color: var(--muted); margin-top: 6px }\n.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; align-items: center }\n.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px }\n.ramp { display: inline-block; width: 90px; height: 10px; border-radius: 3px; vertical-align: -1px; margin: 0 5px }\ntable.nums { width: 100%; border-collapse: collapse; font-size: 14px }\ntable.nums th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line) }\ntable.nums td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top }\ntable.nums td.v { font: 500 14px var(--f-mono); white-space: nowrap }\ntable.nums td.e { font: 13px var(--f-mono); color: var(--muted); white-space: nowrap }\ntable.nums td.pin { font: 13px var(--f-mono); color: var(--violet); white-space: nowrap }\n.st { font: 600 13px var(--f-mono); white-space: nowrap }\n.st.ok { color: var(--ok) } .st.near { color: var(--near) } .st.off { color: var(--off) }\n.notes { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px }\n.chart { margin-top: 6px }\n.chart svg { width: 100%; height: auto; display: block; overflow: visible }\n.chart .t { font: 600 13px var(--f-body); margin: 4px 0 }\n.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: 12px var(--f-mono); box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; z-index: 5; display: none }\n.run { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: none; border-radius: 8px; padding: 7px 9px; cursor: pointer; margin-bottom: 4px }\n.run:hover { border-color: var(--line) }\n.run.on { border-color: var(--gold); background: var(--gold-soft) }\n.run b { font-weight: 500; font-size: 13px }\n.run small { display: block; font: 11px var(--f-mono); color: var(--muted) }\n.pinbtn { font-size: 12px }\n.empty { color: var(--muted); font-size: 13px; padding: 10px 0 }\n.princ { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px }\n.princ b { color: var(--ink); font-weight: 500 }\n.jobs .run small { white-space: normal }\n@media (max-width: 1100px) { main { grid-template-columns: 230px minmax(0, 1fr) } aside.right { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--line) } }\n@media (max-width: 760px) {\n  header { padding: 12px 16px }\n  main { grid-template-columns: minmax(0, 1fr) } aside { border-right: none; border-bottom: 1px solid var(--line); padding: 12px 16px }\n  section.center { padding: 16px }\n  .row { grid-template-columns: minmax(0, 1fr) }\n  #cat { display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap } #cat .blk { display: none }\n  #cat .exp { white-space: nowrap; width: auto; border: 1px solid var(--line) } #cat .exp small { display: none }\n  table.nums td.e, table.nums th.e { display: none }\n}\n\n.instr h2 { margin: 0 0 4px } .instr .lay { margin: 18px 0 6px; font: 600 13px var(--f-mono); color: var(--violet) }\n.instr .it { border-top: 1px solid var(--line); padding: 8px 0 } .instr .it b { font: 600 14px var(--f-mono) } .instr .it .args { font: 13px var(--f-mono); color: var(--muted) }\n.instr .it .sec { font-size: 12px; color: var(--muted) } .instr .it p { margin: 4px 0; font-size: 13px; white-space: pre-wrap }\n.instr .it .use { font-size: 12px } .instr .chipx { display: inline-block; font: 12px var(--f-mono); padding: 1px 6px; margin: 2px 3px 0 0; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: none; color: inherit }\n.instr input { width: 100%; max-width: 360px; padding: 6px 8px; margin: 8px 0; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit }\n\n#v3box { width: 100%; height: 460px; border-radius: 8px; overflow: hidden; background: #0b0e13; position: relative }\n#v3box .v3err { color: #c9ced8; padding: 20px; font-size: 13px }\n.v3bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px }\n.v3bar select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit }\n.v3bar input[type=range] { width: 160px }";
+const HTML="<header>\n  <h1>Золотая <span>лаборатория</span></h1>\n  <span class=\"badge\" id=\"mode\">…</span>\n  <span class=\"sp\"></span>\n  <button class=\"ghost\" id=\"instrbtn\" title=\"Приборы (instruments/) и готовая физика (physics/): какие сценарии и опыты их используют\">⚙ приборы</button>\n  <button class=\"ghost\" id=\"theme\" title=\"Тема\">◐ тема</button>\n</header>\n<main>\n  <aside id=\"cat\"></aside>\n  <section class=\"center\" id=\"instr\" style=\"display:none\"></section>\n  <section class=\"center\" id=\"expview\">\n    <h2 id=\"title\">…</h2>\n    <p class=\"what\" id=\"what\"></p>\n    <div class=\"meta\" id=\"meta\"></div>\n    <div class=\"origin\" id=\"origin\"></div>\n    <div class=\"origin\" id=\"tools\"></div>\n    <div class=\"card\">\n      <h3>Параметры</h3>\n      <div class=\"form\" id=\"form\"></div>\n      <div class=\"actions\">\n        <span class=\"status\" title=\"Эталоны в таблице чисел сняты при параметрах документа; на коротких окнах «быстро» спектральные числа законно уходят в ≈/✗\">пресеты:</span><span id=\"presets\"></span>\n        <span style=\"flex:1\"></span>\n        <span class=\"status\" id=\"regionlbl\"></span>\n        <button class=\"go\" id=\"go\">Посчитать</button>\n      </div>\n      <div class=\"status\" id=\"jobstatus\" style=\"margin-top:8px\"></div>\n    </div>\n    <div class=\"row\">\n      <div class=\"card\">\n        <h3>Мир 1+1</h3>\n        <div class=\"canvaswrap\"><canvas id=\"world\" width=\"560\" height=\"560\" aria-label=\"События мира 1+1: время вверх, пространство вправо\"></canvas></div>\n        <div class=\"hint\" id=\"worldhint\">Время — вверх, пространство — вправо. Протяните мышью прямоугольник, чтобы выделить область (двойной щелчок — снять).</div>\n        <div class=\"legend\" id=\"ovlegend\"></div>\n      </div>\n      <div class=\"card\">\n        <h3>Числа</h3>\n        <div id=\"nums\"><div class=\"empty\">Ещё не считали. Нажмите «Посчитать» или выберите прогон справа.</div></div>\n        <ul class=\"notes\" id=\"notes\"></ul>\n      </div>\n    </div>\n    <div class=\"card\" id=\"v3card\" style=\"display:none\"><h3>3D</h3>\n      <div class=\"v3bar\"><select id=\"v3sel\"></select><button class=\"ghost\" id=\"v3play\">▶</button><input type=\"range\" id=\"v3frame\" min=\"0\" max=\"0\" value=\"0\"><span class=\"status\" id=\"v3lab\"></span>\n        <label class=\"status\">порог <input type=\"range\" id=\"v3thr\" min=\"2\" max=\"200\" value=\"45\"></label></div>\n      <div id=\"v3box\"></div><div class=\"hint\" id=\"v3note\"></div></div>\n    <div class=\"card\" id=\"chartscard\" style=\"display:none\"><h3>Графики</h3><div id=\"charts\"></div></div>\n  </section>\n  <aside class=\"right\">\n    <div class=\"blk\">Очередь</div>\n    <div class=\"jobs\" id=\"jobs\"><div class=\"empty\">пусто</div></div>\n    <div class=\"blk\">Прогоны этого опыта</div>\n    <div id=\"runs\"><div class=\"empty\">нет</div></div>\n    <div class=\"princ\">\n      <b>Как читать.</b> У каждого числа — эталон из документа и допуск. ✓ — в допуске, ≈ — до трёх допусков, ✗ — дальше. ✗ не прячем: это то, что ещё не сходится.<br><br>\n      <b>Принцип.</b> Ничего не выбрасываем и не подгоняем; приближения помечены в описании опыта.\n    </div>\n  </aside>\n</main>\n<div class=\"tip\" id=\"tip\"></div>";
+class LabPult extends HTMLElement{connectedCallback(){if(this._i)return;this._i=1;const root=this.attachShadow({mode:"open"});root.innerHTML="<style>"+CSS+"</style>"+HTML;
 
-.instr h2 { margin: 0 0 4px } .instr .lay { margin: 18px 0 6px; font: 600 13px var(--f-mono); color: var(--violet) }
-.instr .it { border-top: 1px solid var(--line); padding: 8px 0 } .instr .it b { font: 600 14px var(--f-mono) } .instr .it .args { font: 13px var(--f-mono); color: var(--muted) }
-.instr .it .sec { font-size: 12px; color: var(--muted) } .instr .it p { margin: 4px 0; font-size: 13px; white-space: pre-wrap }
-.instr .it .use { font-size: 12px } .instr .chipx { display: inline-block; font: 12px var(--f-mono); padding: 1px 6px; margin: 2px 3px 0 0; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: none; color: inherit }
-.instr input { width: 100%; max-width: 360px; padding: 6px 8px; margin: 8px 0; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit }
-
-#v3box { width: 100%; height: 460px; border-radius: 8px; overflow: hidden; background: #0b0e13; position: relative }
-#v3box .v3err { color: #c9ced8; padding: 20px; font-size: 13px }
-.v3bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px }
-.v3bar select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit }
-.v3bar input[type=range] { width: 160px }
-</style>
-</head>
-<body>
-<header>
-  <h1>Золотая <span>лаборатория</span></h1>
-  <span class="badge" id="mode">…</span>
-  <span class="sp"></span>
-  <button class="ghost" id="instrbtn" title="Приборы (instruments/) и готовая физика (physics/): какие сценарии и опыты их используют">⚙ приборы</button>
-  <button class="ghost" id="theme" title="Тема">◐ тема</button>
-</header>
-<main>
-  <aside id="cat"></aside>
-  <section class="center" id="instr" style="display:none"></section>
-  <section class="center" id="expview">
-    <h2 id="title">…</h2>
-    <p class="what" id="what"></p>
-    <div class="meta" id="meta"></div>
-    <div class="origin" id="origin"></div>
-    <div class="origin" id="tools"></div>
-    <div class="card">
-      <h3>Параметры</h3>
-      <div class="form" id="form"></div>
-      <div class="actions">
-        <span class="status" title="Эталоны в таблице чисел сняты при параметрах документа; на коротких окнах «быстро» спектральные числа законно уходят в ≈/✗">пресеты:</span><span id="presets"></span>
-        <span style="flex:1"></span>
-        <span class="status" id="regionlbl"></span>
-        <button class="go" id="go">Посчитать</button>
-      </div>
-      <div class="status" id="jobstatus" style="margin-top:8px"></div>
-    </div>
-    <div class="row">
-      <div class="card">
-        <h3>Мир 1+1</h3>
-        <div class="canvaswrap"><canvas id="world" width="560" height="560" aria-label="События мира 1+1: время вверх, пространство вправо"></canvas></div>
-        <div class="hint" id="worldhint">Время — вверх, пространство — вправо. Протяните мышью прямоугольник, чтобы выделить область (двойной щелчок — снять).</div>
-        <div class="legend" id="ovlegend"></div>
-      </div>
-      <div class="card">
-        <h3>Числа</h3>
-        <div id="nums"><div class="empty">Ещё не считали. Нажмите «Посчитать» или выберите прогон справа.</div></div>
-        <ul class="notes" id="notes"></ul>
-      </div>
-    </div>
-    <div class="card" id="v3card" style="display:none"><h3>3D</h3>
-      <div class="v3bar"><select id="v3sel"></select><button class="ghost" id="v3play">▶</button><input type="range" id="v3frame" min="0" max="0" value="0"><span class="status" id="v3lab"></span>
-        <label class="status">порог <input type="range" id="v3thr" min="2" max="200" value="45"></label></div>
-      <div id="v3box"></div><div class="hint" id="v3note"></div></div>
-    <div class="card" id="chartscard" style="display:none"><h3>Графики</h3><div id="charts"></div></div>
-  </section>
-  <aside class="right">
-    <div class="blk">Очередь</div>
-    <div class="jobs" id="jobs"><div class="empty">пусто</div></div>
-    <div class="blk">Прогоны этого опыта</div>
-    <div id="runs"><div class="empty">нет</div></div>
-    <div class="princ">
-      <b>Как читать.</b> У каждого числа — эталон из документа и допуск. ✓ — в допуске, ≈ — до трёх допусков, ✗ — дальше. ✗ не прячем: это то, что ещё не сходится.<br><br>
-      <b>Принцип.</b> Ничего не выбрасываем и не подгоняем; приближения помечены в описании опыта.
-    </div>
-  </aside>
-</main>
-<div class="tip" id="tip"></div>
-<script>/*BOOT*/</script>
-<script>
 "use strict";
-const MODE = window.GOLDLAB_MODE || 'static', DATA = window.GOLDLAB_DATA || null;
-const $ = id => document.getElementById(id);
+const MODE = 'live', DATA = null;
+const $ = id => root.getElementById(id);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const S = { cat: [], exp: null, params: {}, region: null, run: null, pinned: null, runs: [], world: null, jobs: [], drag: null };
@@ -246,7 +63,7 @@ function renderCatalog() {
 async function selectExp(id, keepRun) {
   S.exp = S.cat.find(e => e.id === id); S.params = {}; S.exp.params.forEach(p => S.params[p.name] = p.default);
   if (!S.exp.region) S.region = null;
-  try { history.replaceState(null, '', '#' + id); } catch (e) {}
+  
   $('jobstatus').textContent = ''; $('jobstatus').className = 'status';
   renderCatalog(); renderExp(); renderRuns();
   if (!keepRun) {
@@ -453,62 +270,10 @@ try { const t = localStorage.getItem('goldlab-theme'); if (t) document.documentE
 
 
 
-// ---------- 3D: объёмы из прогона (three.js; облако точек, кадры, маркеры) ----------
-const V3 = { three: null, loading: null, scene: null, cam: null, rend: null, ctl: null, pts: null, solid: null, marks: [], vol: null, frame: 0, timer: null, data: [] };
-function loadScript(src) { return new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
-async function three() {
-  if (window.THREE && window.THREE.OrbitControls) return window.THREE;
-  if (!V3.loading) V3.loading = loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js')
-    .then(() => loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'));
-  await V3.loading; return window.THREE;
-}
-function b64u8(s) { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
-function v3color(t) { // 0..1 → тёмно-фиолетовый → золотой → белый
-  const c = [[0.25, 0.15, 0.55], [0.55, 0.35, 0.85], [0.95, 0.70, 0.25], [1, 1, 0.92]]; const x = Math.min(0.999, Math.max(0, t)) * 3, i = Math.floor(x), f = x - i;
-  return c[i].map((v, k) => v + (c[i + 1][k] - v) * f);
-}
-async function renderV3() {
-  const r = S.run, vols = (r && r.volumes) || []; $('v3card').style.display = vols.length ? '' : 'none'; if (!vols.length) { stopV3(); return; }
-  $('v3sel').innerHTML = vols.map((v, i) => `<option value="${i}">${esc(v.title)}</option>`).join(''); V3.data = vols;
-  let T; try { T = await three(); } catch (e) { $('v3box').innerHTML = '<div class="v3err">Не удалось загрузить three.js (нужен интернет) — 3D недоступен.</div>'; return; }
-  if (!V3.rend) {
-    const box = $('v3box'); V3.rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); V3.rend.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    box.innerHTML = ''; box.appendChild(V3.rend.domElement); V3.scene = new T.Scene(); V3.cam = new T.PerspectiveCamera(40, 1, 0.1, 5000);
-    V3.ctl = new T.OrbitControls(V3.cam, V3.rend.domElement); V3.ctl.enableDamping = true;
-    const loop = () => { requestAnimationFrame(loop); if (V3.ctl) V3.ctl.update(); const w = box.clientWidth, h = box.clientHeight;
-      if (V3.rend.domElement.width !== Math.round(w * V3.rend.getPixelRatio())) { V3.rend.setSize(w, h, false); V3.cam.aspect = w / h; V3.cam.updateProjectionMatrix(); }
-      V3.rend.render(V3.scene, V3.cam); }; loop();
-    $('v3sel').onchange = () => showVol(+$('v3sel').value); $('v3frame').oninput = () => drawFrame(+$('v3frame').value); $('v3thr').oninput = () => drawFrame(V3.frame);
-    $('v3play').onclick = () => { if (V3.timer) stopV3(); else { $('v3play').textContent = '❚❚'; V3.timer = setInterval(() => { const n = V3.vol.frames.length; drawFrame((V3.frame + 1) % n); $('v3frame').value = V3.frame; }, 450); } };
-  }
-  showVol(0);
-}
-function stopV3() { if (V3.timer) clearInterval(V3.timer); V3.timer = null; const b = $('v3play'); if (b) b.textContent = '▶'; }
-function showVol(i) {
-  const T = window.THREE, v = V3.data[i]; V3.vol = v; stopV3(); V3.marks.forEach(m => V3.scene.remove(m)); V3.marks = [];
-  if (V3.solid) { V3.scene.remove(V3.solid); V3.solid = null; }
-  const [nx, ny, nz] = v.shape, c = [nx / 2, ny / 2, nz / 2], R = Math.max(nx, ny, nz);
-  const flat = nz <= 2; V3.flat = flat; if (flat) { V3.cam.up.set(0, 1, 0); V3.cam.position.set(0, 0, R * 1.25); } else V3.cam.position.set(R * 0.75, R * 0.55, R * 0.95); V3.ctl.target.set(0, 0, 0); V3.cam.lookAt(0, 0, 0);   // плоская картина — сверху
-  (v.markers || []).forEach(m => { const g = new T.Mesh(new T.SphereGeometry(m.r || 0.6, 16, 12), new T.MeshBasicMaterial({ color: m.c || '#ffffff' })); g.position.set(m.p[0] - c[0] + 0.5, m.p[1] - c[1] + 0.5, m.p[2] - c[2] + 0.5); V3.scene.add(g); V3.marks.push(g); });
-  if (v.solid) { const a = b64u8(v.solid), pos = []; for (let x = 0; x < nx; x++) for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) if (a[(x * ny + y) * nz + z] > 127) pos.push(x - c[0] + 0.5, y - c[1] + 0.5, z - c[2] + 0.5);
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); V3.solid = new T.Points(g, new T.PointsMaterial({ size: 0.9, color: 0x5a6270, transparent: true, opacity: 0.35 })); V3.scene.add(V3.solid); }
-  const ax = new T.AxesHelper(R * 0.25); ax.position.set(-c[0], -c[1], -c[2]); V3.scene.add(ax); V3.marks.push(ax);
-  $('v3thr').value = v.thr != null ? v.thr : 45;
-  $('v3frame').max = v.frames.length - 1; $('v3frame').value = 0; $('v3frame').style.display = v.frames.length > 1 ? '' : 'none'; $('v3play').style.display = v.frames.length > 1 ? '' : 'none';
-  const lg = (v.markers || []).filter(m => m.label).map(m => `<span style="color:${esc(m.c || '#fff')}">●</span> ${esc(m.label)}`).join('<br>');
-  $('v3note').innerHTML = esc(v.note || '') + ` Воксель — ${(+v.step).toFixed(2)} ā; оси: x — красная, y — зелёная, z — синяя. Мышь — повернуть, колесо — приблизить.` + (lg ? '<br>' + lg : '');
-  drawFrame(0);
-}
-function drawFrame(k) {
-  const T = window.THREE, v = V3.vol; if (!v) return; V3.frame = k; const [nx, ny, nz] = v.shape, c = [nx / 2, ny / 2, nz / 2], a = b64u8(v.frames[k]), thr = +$('v3thr').value;
-  const pos = [], col = [];
-  for (let x = 0; x < nx; x++) for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) { const q = a[(x * ny + y) * nz + z]; if (q < thr) continue;
-    pos.push(x - c[0] + 0.5, y - c[1] + 0.5, z - c[2] + 0.5); const t = q / 255, cc = v3color(t); col.push(cc[0], cc[1], cc[2]); }
-  if (V3.pts) { V3.scene.remove(V3.pts); V3.pts.geometry.dispose(); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  V3.pts = new T.Points(g, new T.PointsMaterial({ size: V3.flat ? 1.0 : 0.75, vertexColors: true, transparent: true, opacity: V3.flat ? 0.95 : 0.6, depthWrite: false }));   // точки — узлы решётки (дискретное — дискретно)
-  V3.scene.add(V3.pts); $('v3lab').textContent = (v.labels && v.labels[k]) || '';
-}
+// ---------- 3D: общий рендер объёмов Vol3 (ui/vol3.js, уборка J — прежний V3/renderV3) ----------
+const V3=new Vol3(root,{box:'v3box',sel:'v3sel',frame:'v3frame',thr:'v3thr',play:'v3play',lab:'v3lab',note:'v3note'});
+function renderV3(){const r=S.run,vols=(r&&r.volumes)||[];$('v3card').style.display=vols.length?'':'none';if(!vols.length){V3.stop();return;}V3.set(vols);}
+function stopV3(){V3.stop();}
 
 // ---------- приборы ----------
 S.instr = null; S.instrOn = false;
@@ -534,7 +299,7 @@ async function showInstr(focus) {
         ${i.scripts.length ? ' <span class="sec">прогоны: ' + i.scripts.map(esc).join(', ') + '</span>' : ''} <span class="sec">· строка ${i.line}</span></div></div>`).join('') : ''; }).join('');
     $('instrlist').querySelectorAll('.expchip').forEach(b => b.onclick = () => { hideInstr(); if (S.cat.find(e => e.id === b.dataset.e)) selectExp(b.dataset.e); }); };
   draw(''); $('instrq').oninput = e => draw(e.target.value); $('instrback').onclick = hideInstr;
-  if (focus) { const t = document.getElementById('in-' + focus); if (t) { t.scrollIntoView({ block: 'center' }); t.style.outline = '2px solid var(--violet)'; } }
+  if (focus) { const t = root.getElementById('in-' + focus); if (t) { t.scrollIntoView({ block: 'center' }); t.style.outline = '2px solid var(--violet)'; } }
 }
 function hideInstr() { S.instrOn = false; $('instr').style.display = 'none'; $('expview').style.display = ''; }
 $('instrbtn').onclick = () => S.instrOn ? hideInstr() : showInstr();
@@ -545,9 +310,10 @@ $('instrbtn').onclick = () => S.instrOn ? hideInstr() : showInstr();
   if (MODE === 'live') $('mode').classList.add('live');
   if (MODE !== 'live' && !DATA) { $('title').textContent = 'Нет данных'; $('what').textContent = 'Откройте пульт через сервер: python -m goldlab → /pult.'; return; }
   S.cat = await api.catalog(); S.runs = await api.runs(); try { await loadInstr(); } catch (e) {}
-  const want = decodeURIComponent(location.hash.slice(1)); await selectExp(S.cat.find(e => e.id === want) ? want : S.cat[0].id);
+  const want = ''; await selectExp(S.cat.find(e => e.id === want) ? want : S.cat[0].id);
   renderJobs(); if (MODE === 'live') poll();
 })();
-</script>
-</body>
-</html>
+
+}}
+customElements.define("lab-pult",LabPult);
+})();

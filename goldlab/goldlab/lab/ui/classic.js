@@ -1,186 +1,18 @@
-<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Лаборатория золотого мира</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<style>
-:root{
-  --bg:#F3F4F8; --panel:#FFFFFF; --fg:#151A2C; --muted:#5A6079; --line:#D9DCE6; --soft:#ECEEF5;
-  --gold:#A3700A; --violet:#6548C4; --past:#2F7D6B; --future:#B8432F;
-  --display:"Unbounded","Golos Text",system-ui,sans-serif; --body:"Golos Text",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0E1120; --panel:#161A2C; --fg:#E7E9F2; --muted:#9AA0BA; --line:#2A3048; --soft:#1D2238;
-  --gold:#E3B34B; --violet:#A88EFF; --past:#5CC2A8; --future:#F07A5E; color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0E1120; --panel:#161A2C; --fg:#E7E9F2; --muted:#9AA0BA; --line:#2A3048; --soft:#1D2238;
-  --gold:#E3B34B; --violet:#A88EFF; --past:#5CC2A8; --future:#F07A5E; color-scheme:dark}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--fg)}
-body{font:15px/1.5 var(--body);padding:20px max(16px,env(safe-area-inset-left)) 48px max(16px,env(safe-area-inset-right))}
-.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-header h1{font:700 clamp(21px,3vw,28px)/1.2 var(--display);margin:0}
-header h1 b{color:var(--gold);font-weight:700}
-header p{margin:6px 0 0;color:var(--muted);max-width:78ch}
-nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
-nav button{font:500 14px var(--body);background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:9px 12px;cursor:pointer}
-nav button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--gold)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
-.grid2{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:start}
-@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.step{display:flex;gap:10px;align-items:baseline}
-.step i{font:700 13px var(--display);font-style:normal;color:var(--bg);background:var(--gold);border-radius:99px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.step h2{font:600 16px var(--display);margin:0}
-.hint{font-size:13px;color:var(--muted);margin:0}
-.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.opt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--bg);text-align:left;font:inherit;color:inherit}
-.opt:hover{border-color:var(--gold)} .opt[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
-.opt b{display:block;font-weight:600} .opt span{font-size:12px;color:var(--muted)}
-.items{display:flex;flex-direction:column;gap:6px}
-.item{display:grid;grid-template-columns:1fr auto;gap:4px 8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
-.item .nm{font-weight:600} .item .xyz{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
-.item input{width:58px;font:13px var(--mono);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 5px}
-.x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;line-height:1}
-.x:hover{color:var(--future)}
-.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
-.chk input{accent-color:var(--violet);margin-top:4px} .chk small{display:block;color:var(--muted);font-size:12px}
-button.b{font:500 14px var(--body);background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
-button.b:hover{border-color:var(--gold)} button.b.go{background:var(--gold);border-color:var(--gold);color:var(--bg);font-weight:600}
-button.b:disabled{opacity:.5;cursor:not-allowed}
-details{border-top:1px solid var(--line);padding-top:8px} summary{cursor:pointer;color:var(--muted);font-size:13px}
-.plan{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px}
-.status{font:13px var(--mono);color:var(--muted)} progress{width:100%;accent-color:var(--gold)}
-.viewer{display:flex;flex-direction:column;gap:10px;min-width:0}
-@media (min-width:901px){#v-build,#v-scenes{position:sticky;top:12px}}
-.viewer.blank .ctrls,.viewer.blank svg,.viewer.blank .card{display:none}
-.cv{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:1/1;width:100%;max-height:72vh}
-.cv canvas{width:100%;height:100%;display:block}
-.cv .lg span{background:color-mix(in srgb,var(--panel) 85%,transparent);padding:0 3px;border-radius:3px;width:fit-content}
-.cv .lg{position:absolute;left:10px;top:8px;font:12px var(--mono);color:var(--muted);display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:90%}
-.cv .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:24px}
-.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .ctrls input[type=range]{flex:1 1 200px;accent-color:var(--gold)}
-select{font:14px var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;max-width:100%}
-svg.chart{width:100%;height:auto;display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px}
-svg .ax{stroke:var(--line)} svg .tk{fill:var(--muted);font:11px var(--mono)} svg .ln{fill:none;stroke:var(--gold);stroke-width:2} svg .cur{stroke:var(--violet);stroke-width:1.5;stroke-dasharray:4 3}
-dl.ro{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:0;font-size:13px} dl.ro dt{color:var(--muted)} dl.ro dd{margin:0;overflow-wrap:anywhere;font-family:var(--mono)}
-.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
-.list button{width:100%;text-align:left}
-table{border-collapse:collapse;width:100%;font-size:14px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-.pill{font:12px var(--mono);border:1px solid var(--line);border-radius:99px;padding:1px 8px;white-space:nowrap}
-.pill.ok{color:var(--past);border-color:var(--past)} .pill.half{color:var(--gold);border-color:var(--gold)} .pill.in{color:var(--violet);border-color:var(--violet)}
-.tw{overflow-x:auto}
-.bits{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;font-size:12px}
-.bits div{border:1px solid var(--line);border-radius:8px;padding:5px 7px;background:var(--bg)} .bits code{font-family:var(--mono);color:var(--violet)}
-#v3{position:relative;background:#0B0E1A;border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:4/3;width:100%;max-height:72vh}
-#v3 canvas{width:100%!important;height:100%!important;display:block}
-#v3 .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA0BA;text-align:center;padding:24px}
-.grp{font:600 12px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:10px 0 2px}
-iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-[hidden]{display:none!important}
-</style>
-</head>
-<body>
-<div class="wrap">
-<header>
-  <h1>Лаборатория золотого мира <b>τ</b></h1>
-  <p>Мир — тень золотого кристалла: событие есть, если его тень в окне; «раньше» — если разность в световом конусе. Частицы — биты события. Здесь можно положить частицы в кусок мира, выбрать приборы и посчитать.</p>
-</header>
-<nav role="tablist">
-  <button role="tab" data-tab="build" aria-selected="true">Конструктор</button>
-  <button role="tab" data-tab="world" aria-selected="false">Мир</button>
-  <button role="tab" data-tab="scenes" aria-selected="false">Сцены</button>
-  <button role="tab" data-tab="reg" aria-selected="false">Опыты</button>
-  <button role="tab" data-tab="nums" aria-selected="false">Числа мира</button>
-</nav>
+(function(){
+const CSS="*{box-sizing:border-box}\n:host{margin:0;background:var(--bg);color:var(--fg)}\n:host{font:15px/1.5 var(--body);padding:20px max(16px,env(safe-area-inset-left)) 48px max(16px,env(safe-area-inset-right))}\n.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:16px}\n\nheader h1 b{color:var(--gold);font-weight:700}\n\nnav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}\nnav button{font:500 14px var(--body);background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:9px 12px;cursor:pointer}\nnav button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--gold)}\nbutton:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--violet);outline-offset:2px}\n.grid2{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:start}\n@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}\n.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}\n.step{display:flex;gap:10px;align-items:baseline}\n.step i{font:700 13px var(--display);font-style:normal;color:var(--bg);background:var(--gold);border-radius:99px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex:none}\n.step h2{font:600 16px var(--display);margin:0}\n.hint{font-size:13px;color:var(--muted);margin:0}\n.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}\n.opt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--bg);text-align:left;font:inherit;color:inherit}\n.opt:hover{border-color:var(--gold)} .opt[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}\n.opt b{display:block;font-weight:600} .opt span{font-size:12px;color:var(--muted)}\n.items{display:flex;flex-direction:column;gap:6px}\n.item{display:grid;grid-template-columns:1fr auto;gap:4px 8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}\n.item .nm{font-weight:600} .item .xyz{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}\n.item input{width:58px;font:13px var(--mono);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 5px}\n.x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;line-height:1}\n.x:hover{color:var(--future)}\n.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}\n.chk input{accent-color:var(--violet);margin-top:4px} .chk small{display:block;color:var(--muted);font-size:12px}\nbutton.b{font:500 14px var(--body);background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}\nbutton.b:hover{border-color:var(--gold)} button.b.go{background:var(--gold);border-color:var(--gold);color:var(--bg);font-weight:600}\nbutton.b:disabled{opacity:.5;cursor:not-allowed}\ndetails{border-top:1px solid var(--line);padding-top:8px} summary{cursor:pointer;color:var(--muted);font-size:13px}\n.plan{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px}\n.status{font:13px var(--mono);color:var(--muted)} progress{width:100%;accent-color:var(--gold)}\n.viewer{display:flex;flex-direction:column;gap:10px;min-width:0}\n@media (min-width:901px){#v-build,#v-scenes{position:sticky;top:12px}}\n.viewer.blank .ctrls,.viewer.blank svg,.viewer.blank .card{display:none}\n.cv{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:1/1;width:100%;max-height:72vh}\n.cv canvas{width:100%;height:100%;display:block}\n.cv .lg span{background:color-mix(in srgb,var(--panel) 85%,transparent);padding:0 3px;border-radius:3px;width:fit-content}\n.cv .lg{position:absolute;left:10px;top:8px;font:12px var(--mono);color:var(--muted);display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:90%}\n.cv .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:24px}\n.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .ctrls input[type=range]{flex:1 1 200px;accent-color:var(--gold)}\nselect{font:14px var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;max-width:100%}\nsvg.chart{width:100%;height:auto;display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px}\nsvg .ax{stroke:var(--line)} svg .tk{fill:var(--muted);font:11px var(--mono)} svg .ln{fill:none;stroke:var(--gold);stroke-width:2} svg .cur{stroke:var(--violet);stroke-width:1.5;stroke-dasharray:4 3}\ndl.ro{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:0;font-size:13px} dl.ro dt{color:var(--muted)} dl.ro dd{margin:0;overflow-wrap:anywhere;font-family:var(--mono)}\n.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}\n.list button{width:100%;text-align:left}\ntable{border-collapse:collapse;width:100%;font-size:14px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}\nth{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}\n.pill{font:12px var(--mono);border:1px solid var(--line);border-radius:99px;padding:1px 8px;white-space:nowrap}\n.pill.ok{color:var(--past);border-color:var(--past)} .pill.half{color:var(--gold);border-color:var(--gold)} .pill.in{color:var(--violet);border-color:var(--violet)}\n.tw{overflow-x:auto}\n.bits{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;font-size:12px}\n.bits div{border:1px solid var(--line);border-radius:8px;padding:5px 7px;background:var(--bg)} .bits code{font-family:var(--mono);color:var(--violet)}\n#v3{position:relative;background:#0B0E1A;border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:4/3;width:100%;max-height:72vh}\n#v3 canvas{width:100%!important;height:100%!important;display:block}\n#v3 .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA0BA;text-align:center;padding:24px}\n.grp{font:600 12px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:10px 0 2px}\n\n[hidden]{display:none!important}";
+const HTML="<div class=\"wrap\">\n\n<nav role=\"tablist\">\n  <button role=\"tab\" data-tab=\"build\" aria-selected=\"true\">Конструктор</button>\n  <button role=\"tab\" data-tab=\"world\" aria-selected=\"false\">Мир</button>\n  <button role=\"tab\" data-tab=\"scenes\" aria-selected=\"false\">Сцены</button>\n  \n  <button role=\"tab\" data-tab=\"nums\" aria-selected=\"false\">Числа мира</button>\n</nav>\n\n<!-- КОНСТРУКТОР -->\n<section id=\"tab-build\" class=\"grid2\">\n  <div style=\"display:flex;flex-direction:column;gap:12px\">\n    <div class=\"card\">\n      <div class=\"step\"><i>1</i><h2>Мир</h2></div>\n      <div class=\"opts\" id=\"worlds\"></div>\n      <div id=\"gridbox\"><p class=\"hint\">Кусок среза кристалла, на котором считаются электроны. Больше — просторнее (волна дольше не упирается в края) и медленнее; атом в любом куске одного размера (a₀ = 4 шага).</p>\n      <div class=\"ctrls\"><input type=\"range\" id=\"grid\" min=\"0\" max=\"0\" value=\"1\" aria-label=\"Размер куска мира\" style=\"flex:1 1 200px;accent-color:var(--gold)\"><b id=\"gridv\" style=\"font:600 15px var(--mono);min-width:5ch\"></b></div>\n      <div class=\"hint\" id=\"gridh\"></div></div>\n      <p class=\"hint\" id=\"worldh\" hidden></p>\n      <details><summary>Правила мира — что фиксировано</summary><div id=\"rules\" class=\"hint\" style=\"margin-top:6px\"></div></details>\n    </div>\n    <div class=\"card\">\n      <div class=\"step\"><i>2</i><h2>Что положить</h2></div>\n      <p class=\"hint\" id=\"puth\">Каждая частица — из битов события (заряд считается из битов). Атомы собраны по правилам мира один раз. Положение — в радиусах атома a₀, скорость — в атомных единицах.</p>\n      <div class=\"opts\" id=\"catalog\"></div>\n      <div class=\"items\" id=\"items\"></div>\n      <div id=\"conds\" style=\"display:flex;flex-direction:column;gap:6px\"></div>\n      <details><summary>16 частиц поколения из битов</summary><div class=\"bits\" id=\"gen\" style=\"margin-top:8px\"></div></details>\n    </div>\n    <div class=\"card\">\n      <div class=\"step\"><i>3</i><h2>Приборы</h2></div>\n      <p class=\"hint\">Что читать из мира во время счёта. Подходящие отмечены сами.</p>\n      <div id=\"instr\" style=\"display:flex;flex-direction:column;gap:6px\"></div>\n    </div>\n    <div class=\"card\">\n      <div class=\"step\"><i>4</i><h2>Посчитать</h2></div>\n      <div class=\"opts\" id=\"durs\"></div>\n      <div class=\"plan\" id=\"plan\" aria-live=\"polite\"></div>\n      <div class=\"ctrls\"><button class=\"b go\" id=\"go\">Посчитать</button><button class=\"b\" id=\"stop\" hidden>Остановить</button></div>\n      <progress id=\"prog\" max=\"1\" value=\"0\" hidden></progress>\n      <div class=\"status\" id=\"status\"></div>\n    </div>\n  </div>\n  <div class=\"viewer\" id=\"v-build\"></div>\n</section>\n\n<!-- МИР -->\n<section id=\"tab-world\" class=\"grid2\" hidden>\n  <div class=\"card\">\n    <h2 style=\"font:600 16px var(--display);margin:0\">Мир 1+1: события и тень</h2>\n    <p class=\"hint\">Каждая точка — событие кристалла: время вверх, пространство вправо. Нажмите на событие — подсветятся его прошлое и будущее (световой конус). «Тень» — те же события в скрытых координатах: все лежат в круге окна.</p>\n    <div class=\"ctrls\"><label class=\"hint\">сдвиг окна (фазон)</label><input type=\"number\" id=\"w-seed\" value=\"0\" style=\"width:80px;font:14px var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 6px\"><button class=\"b\" id=\"w-rnd\">Другой</button></div>\n    <div class=\"ctrls\"><label class=\"chk\"><input type=\"checkbox\" id=\"w-shadow\"> показать тень</label></div>\n    <dl class=\"ro\" id=\"w-ro\"></dl>\n  </div>\n  <div class=\"viewer\"><div class=\"cv\"><canvas id=\"w-cv\"></canvas><div class=\"lg\" id=\"w-lg\"></div></div></div>\n</section>\n\n<!-- СЦЕНЫ -->\n<section id=\"tab-scenes\" class=\"grid2\" hidden>\n  <div class=\"card\"><h2 style=\"font:600 16px var(--display);margin:0\">Готовые сцены</h2><p class=\"hint\">Записанные расчёты по правилам мира (срез и, где записан, объём 3D) и 3D-показы опытов реестра. Сюда же попадает то, что посчитано в конструкторе.</p><ul class=\"list\" id=\"sc-list\"></ul></div>\n  <div style=\"min-width:0\"><div class=\"viewer\" id=\"v-scenes\"></div>\n    <div class=\"viewer\" id=\"v-3d\" hidden><h2 style=\"font:600 16px var(--display);margin:0\" id=\"v3t\"></h2><p class=\"hint\" id=\"v3w\" style=\"margin:0\"></p>\n      <div id=\"v3\"><div class=\"empty\">Загрузка 3D…</div></div>\n      <div class=\"ctrls\"><select id=\"v3sel\" aria-label=\"Что показать\"></select><button class=\"b\" id=\"v3play\">▶ Проиграть</button><input type=\"range\" id=\"v3f\" min=\"0\" max=\"0\" value=\"0\" aria-label=\"Кадр\"><span class=\"status\" id=\"v3lab\"></span></div>\n      <div class=\"ctrls\"><label class=\"hint\">порог яркости</label><input type=\"range\" id=\"v3thr\" min=\"2\" max=\"200\" value=\"45\" aria-label=\"Порог\"></div>\n      <p class=\"hint\" id=\"v3note\"></p></div></div>\n</section>\n\n\n\n<!-- ЧИСЛА МИРА -->\n<section id=\"tab-nums\" hidden>\n  <div class=\"card\"><h2 style=\"font:600 16px var(--display);margin:0\">Что выведено из кристалла</h2><div class=\"tw\"><table id=\"nums\"></table></div></div>\n  <div class=\"card\" style=\"margin-top:16px\"><h2 style=\"font:600 16px var(--display);margin:0\">Что ещё задано руками</h2><div class=\"tw\"><table id=\"hand\"></table></div></div>\n</section>\n</div>";
+class LabClassic extends HTMLElement{connectedCallback(){if(this._i)return;this._i=1;const root=this.attachShadow({mode:"open"});root.innerHTML="<style>"+CSS+"</style>"+HTML;
 
-<!-- КОНСТРУКТОР -->
-<section id="tab-build" class="grid2">
-  <div style="display:flex;flex-direction:column;gap:12px">
-    <div class="card">
-      <div class="step"><i>1</i><h2>Мир</h2></div>
-      <div class="opts" id="worlds"></div>
-      <div id="gridbox"><p class="hint">Кусок среза кристалла, на котором считаются электроны. Больше — просторнее (волна дольше не упирается в края) и медленнее; атом в любом куске одного размера (a₀ = 4 шага).</p>
-      <div class="ctrls"><input type="range" id="grid" min="0" max="0" value="1" aria-label="Размер куска мира" style="flex:1 1 200px;accent-color:var(--gold)"><b id="gridv" style="font:600 15px var(--mono);min-width:5ch"></b></div>
-      <div class="hint" id="gridh"></div></div>
-      <p class="hint" id="worldh" hidden></p>
-      <details><summary>Правила мира — что фиксировано</summary><div id="rules" class="hint" style="margin-top:6px"></div></details>
-    </div>
-    <div class="card">
-      <div class="step"><i>2</i><h2>Что положить</h2></div>
-      <p class="hint" id="puth">Каждая частица — из битов события (заряд считается из битов). Атомы собраны по правилам мира один раз. Положение — в радиусах атома a₀, скорость — в атомных единицах.</p>
-      <div class="opts" id="catalog"></div>
-      <div class="items" id="items"></div>
-      <div id="conds" style="display:flex;flex-direction:column;gap:6px"></div>
-      <details><summary>16 частиц поколения из битов</summary><div class="bits" id="gen" style="margin-top:8px"></div></details>
-    </div>
-    <div class="card">
-      <div class="step"><i>3</i><h2>Приборы</h2></div>
-      <p class="hint">Что читать из мира во время счёта. Подходящие отмечены сами.</p>
-      <div id="instr" style="display:flex;flex-direction:column;gap:6px"></div>
-    </div>
-    <div class="card">
-      <div class="step"><i>4</i><h2>Посчитать</h2></div>
-      <div class="opts" id="durs"></div>
-      <div class="plan" id="plan" aria-live="polite"></div>
-      <div class="ctrls"><button class="b go" id="go">Посчитать</button><button class="b" id="stop" hidden>Остановить</button></div>
-      <progress id="prog" max="1" value="0" hidden></progress>
-      <div class="status" id="status"></div>
-    </div>
-  </div>
-  <div class="viewer" id="v-build"></div>
-</section>
-
-<!-- МИР -->
-<section id="tab-world" class="grid2" hidden>
-  <div class="card">
-    <h2 style="font:600 16px var(--display);margin:0">Мир 1+1: события и тень</h2>
-    <p class="hint">Каждая точка — событие кристалла: время вверх, пространство вправо. Нажмите на событие — подсветятся его прошлое и будущее (световой конус). «Тень» — те же события в скрытых координатах: все лежат в круге окна.</p>
-    <div class="ctrls"><label class="hint">сдвиг окна (фазон)</label><input type="number" id="w-seed" value="0" style="width:80px;font:14px var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 6px"><button class="b" id="w-rnd">Другой</button></div>
-    <div class="ctrls"><label class="chk"><input type="checkbox" id="w-shadow"> показать тень</label></div>
-    <dl class="ro" id="w-ro"></dl>
-  </div>
-  <div class="viewer"><div class="cv"><canvas id="w-cv"></canvas><div class="lg" id="w-lg"></div></div></div>
-</section>
-
-<!-- СЦЕНЫ -->
-<section id="tab-scenes" class="grid2" hidden>
-  <div class="card"><h2 style="font:600 16px var(--display);margin:0">Готовые сцены</h2><p class="hint">Записанные расчёты по правилам мира (срез и, где записан, объём 3D) и 3D-показы опытов реестра. Сюда же попадает то, что посчитано в конструкторе.</p><ul class="list" id="sc-list"></ul></div>
-  <div style="min-width:0"><div class="viewer" id="v-scenes"></div>
-    <div class="viewer" id="v-3d" hidden><h2 style="font:600 16px var(--display);margin:0" id="v3t"></h2><p class="hint" id="v3w" style="margin:0"></p>
-      <div id="v3"><div class="empty">Загрузка 3D…</div></div>
-      <div class="ctrls"><select id="v3sel" aria-label="Что показать"></select><button class="b" id="v3play">▶ Проиграть</button><input type="range" id="v3f" min="0" max="0" value="0" aria-label="Кадр"><span class="status" id="v3lab"></span></div>
-      <div class="ctrls"><label class="hint">порог яркости</label><input type="range" id="v3thr" min="2" max="200" value="45" aria-label="Порог"></div>
-      <p class="hint" id="v3note"></p></div></div>
-</section>
-
-<!-- ОПЫТЫ -->
-<section id="tab-reg" hidden>
-  <p class="hint" style="margin-bottom:8px">Реестр опытов: каждое число проекта с эталоном из журнала и допуском. Выберите опыт → «Посчитать».</p>
-  <iframe id="pult" title="Опыты реестра" loading="lazy"></iframe>
-</section>
-
-<!-- ЧИСЛА МИРА -->
-<section id="tab-nums" hidden>
-  <div class="card"><h2 style="font:600 16px var(--display);margin:0">Что выведено из кристалла</h2><div class="tw"><table id="nums"></table></div></div>
-  <div class="card" style="margin-top:16px"><h2 style="font:600 16px var(--display);margin:0">Что ещё задано руками</h2><div class="tw"><table id="hand"></table></div></div>
-</section>
-</div>
-
-<script>
-const $=id=>document.getElementById(id), css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const $=id=>root.getElementById(id), css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
 let META=null, SCENES=[], MADE=[];
 const ST={N:48,world:'кристалл 1+1',items:[],conds:{},instr:null,touched:false,dur:'короткое',job:null};
 const ORD=()=>true;
 
 // ---------- вкладки ----------
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
-  document.querySelectorAll('section[id^=tab-]').forEach(s=>s.hidden=s.id!=='tab-'+b.dataset.tab);
-  if(b.dataset.tab==='reg'&&!$('pult').src)$('pult').src='/pult'; if(b.dataset.tab==='world')World.load(); if(b.dataset.tab==='scenes')drawList();});
+root.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{root.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  root.querySelectorAll('section[id^=tab-]').forEach(s=>s.hidden=s.id!=='tab-'+b.dataset.tab);
+  if(b.dataset.tab==='world')World.load(); if(b.dataset.tab==='scenes')drawList();});
 
 // ---------- просмотр сцены (общий для конструктора и сцен) ----------
 function Viewer(host){
@@ -275,40 +107,15 @@ function drawList(){const all=MADE.map(s=>({s,tag:'посчитано сейча
   $('sc-list').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>Show3D.run(SHOWS[+b.dataset.k]));}
 api('/api/scenes').then(a=>{SCENES=a||[];}).catch(()=>{});api('/api/shows').then(a=>{SHOWS=a||[];}).catch(()=>{});
 
-// ---------- 3D (three.js): показы опытов и объёмы сцен ----------
-const Show3D={T:null,ld:null,data:[],vol:null,k:0,timer:null,pts:null,marks:[],
-  load(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e);});},
-  async three(){if(window.THREE&&THREE.OrbitControls)return THREE;if(!this.ld)this.ld=this.load('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js').then(()=>this.load('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'));await this.ld;return THREE;},
-  hide(){this.stop();$('v-3d').hidden=true;$('v-scenes').hidden=false;},
-  open(title,what){$('v-scenes').hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';document.querySelector('nav button[data-tab=scenes]').click();},
-  async run(o){this.open(o.title,o.what);const r=await api('/api/run/'+o.run);this.set(r.volumes||[]);},
+// ---------- 3D: общий рендер объёмов Vol3 (ui/vol3.js, уборка J — прежний Show3D) ----------
+const Show3D={v:new Vol3(root,{box:'v3',sel:'v3sel',frame:'v3f',thr:'v3thr',play:'v3play',lab:'v3lab',note:'v3note'}),
+  hide(){this.v.stop();$('v-3d').hidden=true;$('v-scenes').hidden=false;},
+  open(title,what){$('v-scenes').hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';root.querySelector('nav button[data-tab=scenes]').click();},
+  async run(o){this.open(o.title,o.what);const r=await api('/api/run/'+o.run);this.v.set(r.volumes||[]);},
   scene(s){this.open(s.name+' — объём',s.note||'');const [nt,n]=[s.vshape[0],s.vshape[1]],u8=s._v8||(s._v8=Uint8Array.from(atob(s.vol),c=>c.charCodeAt(0))),st=s.N/n;
-    this.set([{title:'плотность электронов (каждый '+(st>1?'второй':'')+' узел)',shape:[n,n,n],frames:Array.from({length:nt},(_,k)=>u8.subarray(k*n*n*n,(k+1)*n*n*n)),thr:20,step:st,
+    this.v.set([{title:'плотность электронов (каждый '+(st>1?'второй':'')+' узел)',shape:[n,n,n],frames:Array.from({length:nt},(_,k)=>u8.subarray(k*n*n*n,(k+1)*n*n*n)),thr:20,step:st,
       labels:s.t.map(t=>'t = '+(s.a0?(t/(s.a0*s.a0)).toFixed(1)+' ат. ед.':t.toFixed(0))),markersAt:k=>(s.nuclei[k]||[]).map(R=>({p:[R[0]/st+n/2-.5,R[1]/st+n/2-.5,R[2]/st+n/2-.5],r:.8,c:'#A88EFF'})),note:'Точки — узлы, где электрон есть; ядра — фиолетовые.'}]);},
-  async set(vols){let T;try{T=await this.three();}catch(e){$('v3').innerHTML='<div class="empty">Не удалось загрузить three.js (нужен интернет) — 3D недоступен.</div>';return;}
-    if(!this.rend){const box=$('v3');box.innerHTML='';this.rend=new T.WebGLRenderer({antialias:true});this.rend.setPixelRatio(Math.min(2,devicePixelRatio||1));box.appendChild(this.rend.domElement);
-      this.sc=new T.Scene();this.cam=new T.PerspectiveCamera(40,1,.1,5000);this.ctl=new T.OrbitControls(this.cam,this.rend.domElement);this.ctl.enableDamping=true;
-      const loop=()=>{requestAnimationFrame(loop);if($('v-3d').hidden)return;this.ctl.update();const w=box.clientWidth,h=box.clientHeight;if(this.rend.domElement.width!==Math.round(w*this.rend.getPixelRatio())){this.rend.setSize(w,h,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();}this.rend.render(this.sc,this.cam);};loop();
-      $('v3sel').onchange=()=>this.show(+$('v3sel').value);$('v3f').oninput=()=>this.frame(+$('v3f').value);$('v3thr').oninput=()=>this.frame(this.k);
-      $('v3play').onclick=()=>{if(this.timer)return this.stop();$('v3play').textContent='❚❚ Пауза';this.timer=setInterval(()=>{const n=this.vol.frames.length;this.frame((this.k+1)%n);$('v3f').value=this.k;},300);};}
-    this.data=vols;$('v3sel').innerHTML=vols.map((v,i)=>`<option value="${i}">${v.title}</option>`).join('');$('v3sel').hidden=vols.length<2;if(vols.length)this.show(0);},
-  stop(){clearInterval(this.timer);this.timer=null;$('v3play').textContent='▶ Проиграть';},
-  show(i){const T=THREE,v=this.data[i];this.vol=v;this.stop();this.marks.forEach(m=>this.sc.remove(m));this.marks=[];const [nx,ny,nz]=v.shape,R=Math.max(nx,ny,nz);this.c=[nx/2,ny/2,nz/2];
-    this.flat=nz<=2;if(this.flat)this.cam.position.set(0,0,R*1.25);else this.cam.position.set(R*.75,R*.55,R*.95);this.cam.up.set(0,1,0);this.ctl.target.set(0,0,0);this.cam.lookAt(0,0,0);
-    if(v.solid){const a=typeof v.solid==='string'?Uint8Array.from(atob(v.solid),c=>c.charCodeAt(0)):v.solid,pos=[];for(let x=0;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++)if(a[(x*ny+y)*nz+z]>127)pos.push(x-this.c[0]+.5,y-this.c[1]+.5,z-this.c[2]+.5);
-      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));const m=new T.Points(g,new T.PointsMaterial({size:.9,color:0x5a6270,transparent:true,opacity:.35}));this.sc.add(m);this.marks.push(m);}
-    const ax=new T.AxesHelper(R*.25);ax.position.set(-this.c[0],-this.c[1],-this.c[2]);this.sc.add(ax);this.marks.push(ax);
-    $('v3thr').value=v.thr!=null?v.thr:45;$('v3f').max=v.frames.length-1;$('v3f').value=0;$('v3f').hidden=$('v3play').hidden=v.frames.length<2;
-    const lg=(v.markers||[]).filter(m=>m.label).map(m=>`<span style="color:${m.c||'#fff'}">●</span> ${m.label}`).join(' · ');
-    $('v3note').innerHTML=(v.note||'')+(v.step?` Воксель — ${(+v.step).toFixed(2)} ā.`:'')+' Оси: x — красная, y — зелёная, z — синяя. Мышь — повернуть, колесо — приблизить.'+(lg?'<br>'+lg:'');this.frame(0);},
-  frame(k){const T=THREE,v=this.vol;if(!v)return;this.k=k;const [nx,ny,nz]=v.shape,c=this.c,f=v.frames[k],a=typeof f==='string'?Uint8Array.from(atob(f),q=>q.charCodeAt(0)):f,thr=+$('v3thr').value,pos=[],col=[];
-    const C=[[.25,.15,.55],[.55,.35,.85],[.95,.70,.25],[1,1,.92]];
-    for(let x=0;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++){const q=a[(x*ny+y)*nz+z];if(q<thr)continue;pos.push(x-c[0]+.5,y-c[1]+.5,z-c[2]+.5);const t=Math.min(2.999,q/255*3),i=Math.floor(t),fr=t-i;for(let j=0;j<3;j++)col.push(C[i][j]+(C[i+1][j]-C[i][j])*fr);}
-    if(this.pts){this.sc.remove(this.pts);this.pts.geometry.dispose();}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
-    this.pts=new T.Points(g,new T.PointsMaterial({size:this.flat?1:.75,vertexColors:true,transparent:true,opacity:this.flat?.95:.6,depthWrite:false}));this.sc.add(this.pts);
-    (this.mk||[]).forEach(m=>this.sc.remove(m));this.mk=[];const ms=v.markersAt?v.markersAt(k):(v.markers||[]);
-    for(const m of ms){const s=new T.Mesh(new T.SphereGeometry(m.r||.6,16,12),new T.MeshBasicMaterial({color:m.c||'#ffffff'}));s.position.set(m.p[0]-c[0]+.5,m.p[1]-c[1]+.5,m.p[2]-c[2]+.5);this.sc.add(s);this.mk.push(s);}
-    $('v3lab').textContent=(v.labels&&v.labels[k])||(v.frames.length>1?`кадр ${k+1} из ${v.frames.length}`:'');}};
+  set(vols){this.v.set(vols);},stop(){this.v.stop();}};
 
 // ---------- мир 1+1 ----------
 const World={D:null,sel:-1,async load(){const s=+$('w-seed').value||0;if(this.D&&this.D.seed===s){this.draw();return;}this.D=await api(`/api/crystal?L=11&rho=1&seed=${s}`);this.sel=-1;this.draw();},
@@ -330,6 +137,7 @@ $('w-shadow').onchange=()=>World.draw();$('w-seed').onchange=()=>World.load();$(
 function pill(s){const c=s.startsWith('✓')?'ok':s.startsWith('◐')?'half':'in',rest=s.replace(/^[✓◐]\s*/,'');const w=c==='ok'?'выведено':c==='half'?'частично':'';return `<span class="pill ${c}">${w}${w&&rest?' · ':''}${rest}</span>`;}
 initBuild().then(()=>{$('nums').innerHTML='<tr><th>что</th><th>значение</th><th>статус</th><th>где</th></tr>'+META.numbers.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${pill(r[3])}</td><td class="hint">${r[2]}</td></tr>`).join('');
   $('hand').innerHTML='<tr><th>что</th><th>почему пока руками</th></tr>'+META.hand.map(r=>`<tr><td>${r[0]}</td><td class="hint">${r[1]}</td></tr>`).join('');});
-</script>
-</body>
-</html>
+
+}}
+customElements.define("lab-classic",LabClassic);
+})();

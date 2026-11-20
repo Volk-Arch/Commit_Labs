@@ -10,6 +10,12 @@
   --bg:#f3f1ec; --panel:#ffffff; --ink:#1d1b16; --ink2:#5b574d; --ink3:#8b8679; --line:#e2ddd2; --gold:#a8730d; --gold2:#d9a441;
   --chip:#f6f2e8; --accent:#2c5fa8; --good:#2e7d4f; --bad:#b03a2e; --canvas:#fbfaf7; --grid:#e6e1d6;
   --pt-deep:#a8730d; --pt-edge:#7a95c4; --pt-point:#c64a4a;
+  /* alias-переменные для нативных вкладок (пульт/классик в shadow DOM наследуют тему студии) */
+  --fg:var(--ink); --muted:var(--ink2); --violet:var(--accent); --past:var(--good); --future:var(--bad); --soft:var(--chip);
+  --paper:var(--bg); --cyan:var(--accent); --wall:var(--bad); --ok:var(--good); --near:var(--gold); --off:var(--bad);
+  --gold-soft:color-mix(in srgb,var(--gold) 14%,transparent); --dot:color-mix(in srgb,var(--ink) 30%,transparent);
+  --display:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; --body:var(--display); --mono:ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --f-display:var(--display); --f-body:var(--body); --f-mono:var(--mono);
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#141310; --panel:#1d1b17; --ink:#ece8de; --ink2:#b5ae9f; --ink3:#857f72; --line:#322e27; --gold:#e0ac4a; --gold2:#f0c56e;
@@ -32,6 +38,7 @@ nav button.on{color:var(--ink);border-bottom-color:var(--gold);font-weight:600}
 main{padding:16px 24px 24px}
 .tab{display:none}.tab.on{display:grid;grid-template-columns:330px 1fr;gap:16px}
 .tab.full.on{display:block}
+lab-pult,lab-classic{display:block;width:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .card h3{margin:0 0 8px;font-size:14px}
 .side{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 150px);overflow:auto}
@@ -68,7 +75,6 @@ table.t{border-collapse:collapse;width:100%;font-size:12px}
 table.t td,table.t th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 table.t th{color:var(--ink3);font-weight:500}
 .pbar{height:6px;background:var(--gold2);border-radius:3px}
-iframe{width:100%;height:calc(100vh - 140px);border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
 .st{font-weight:600}
 .err{color:var(--bad);font-size:12px}
@@ -220,11 +226,14 @@ svg text{fill:var(--ink2);font-size:11px}
     <div class="bar"><span class="hint">кадр</span><input type="range" id="e-f" min="0" max="0" value="0"></div></div>
 </section>
 
-<section class="tab full" id="t-exp"><iframe data-src="/pult" title="Опыты"></iframe></section>
-<section class="tab full" id="t-classic"><iframe data-src="/classic" title="Конструктор и сцены"></iframe></section>
+<section class="tab full" id="t-exp"><lab-pult></lab-pult></section>
+<section class="tab full" id="t-classic"><lab-classic></lab-classic></section>
 <section class="tab full" id="t-nums"><div class="card"><h3>Числа мира — что выведено из кристалла</h3><div id="n-tab"></div><h3 style="margin-top:16px">Что задано руками</h3><div id="n-hand"></div></div></section>
 </main>
 
+<script src="/ui/vol3.js"></script>
+<script src="/ui/classic.js"></script>
+<script src="/ui/pult.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -234,21 +243,10 @@ async function api(p, body){ const r = await fetch(p, body ? {method:'POST', hea
 $('#theme').onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try{localStorage.setItem('gl-theme', r.dataset.theme)}catch(e){} views.forEach(v => v.draw()); };
 try{ const t = localStorage.getItem('gl-theme'); if (t) document.documentElement.dataset.theme = t; }catch(e){}
 
-/* ---------- вкладки: одна оболочка, без вложенной старой главной ---------- */
-function unifyFrame(fr){
-  const clean = () => { try{
-    const d = fr.contentDocument; if (!d) return;
-    const st = d.createElement('style'); st.dataset.unified = '1';
-    st.textContent = 'body{padding:0!important}.wrap{max-width:none!important}header,nav{display:none!important}';
-    d.head.appendChild(st);
-  }catch(e){} };
-  fr.addEventListener('load', clean); clean();
-}
-document.querySelectorAll('.tab.full iframe').forEach(unifyFrame);
+/* ---------- вкладки: одна оболочка, нативные custom-elements (пульт/классик), без iframe ---------- */
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.t));
-  const fr = document.querySelector('#t-' + b.dataset.t + ' iframe'); if (fr && !fr.src) fr.src = fr.dataset.src;
   views.forEach(v => v.resize());
   try{ localStorage.setItem('gl-tab', b.dataset.t); history.replaceState(null, '', '#' + b.dataset.t); }catch(e){}
 });

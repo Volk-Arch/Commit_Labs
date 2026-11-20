@@ -1,4 +1,4 @@
-"""ЛАБОРАТОРИЯ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — студия (lab/ui/studio.html: мир 3D, песочница, коллайдер, атом на срезе, расширение, опыты, конструктор и сцены, числа мира), /pult — пульт опытов (lab/ui/index.html), /classic — прежний конструктор (lab/ui/lab.html).
+"""ЛАБОРАТОРИЯ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — студия (lab/ui/studio.html: единая страница — мир 3D, песочница, коллайдер, атом на срезе, расширение, опыты, конструктор и сцены, числа мира). Пульт и классик — нативные вкладки студии (custom-elements lab-pult/lab-classic из ui/pult.js, ui/classic.js); /pult, /classic — редиректы на /#exp, /#classic.
 Конструктор: GET /api/lab, POST /api/lab/describe, POST /api/lab/run; GET /api/scenes, /api/shows, /api/crystal.
 API: GET /api/catalog, GET /api/instruments, GET /api/world?kind=&rho=&L=, POST /api/run {exp, params, region}, GET /api/jobs, GET /api/job/<id>, POST /api/cancel/<id>,
 GET /api/runs, GET /api/run/<id>. Опыты считаются в фоновой очереди (по одному), результат сохраняется в runs/."""
@@ -9,7 +9,7 @@ from goldlab import experiments as E
 from goldlab.lab import store
 from goldlab.world import regions as Wd
 
-UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ui', 'index.html')
+UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ui', 'studio.html')
 JOBS = {}; Q = queue.Queue(); LOCK = threading.Lock()
 
 def worker():
@@ -88,12 +88,16 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
-            if u.path in ('/pult', '/pult.html'):                         # пульт опытов (параметры, графики) — открывается и внутри лаборатории
-                with open(UI, 'rb') as f: return self.send(f.read().replace(b'/*BOOT*/', b'window.GOLDLAB_MODE="live";'), ctype='text/html')
-            if u.path in ('/', '/index.html', '/studio'):                  # студия: мир 3D, песочница, коллайдер, опыты, конструктор (lab/ui/studio.html)
-                with open(os.path.join(os.path.dirname(UI), 'studio.html'), 'rb') as f: return self.send(f.read(), ctype='text/html')
-            if u.path in ('/lab', '/classic'):                             # прежний конструктор: сцены, уровни, числа мира
-                with open(os.path.join(os.path.dirname(UI), 'lab.html'), 'rb') as f: return self.send(f.read(), ctype='text/html')
+            if u.path.startswith('/ui/'):                                  # статика нативных вкладок (classic.js / pult.js / vol3.js)
+                fn = os.path.join(os.path.dirname(UI), os.path.basename(u.path))
+                if not os.path.isfile(fn): return self.send({'error': 'нет файла'}, 404)
+                with open(fn, 'rb') as f: return self.send(f.read(), ctype='text/javascript; charset=utf-8')
+            if u.path in ('/pult', '/pult.html'):                          # пульт — нативная вкладка студии
+                self.send_response(302); self.send_header('Location', '/#exp'); self.end_headers(); return
+            if u.path in ('/', '/index.html', '/studio'):                  # студия: единая страница (мир 3D, песочница, коллайдер, атом, расширение, опыты, конструктор и сцены, числа мира)
+                with open(UI, 'rb') as f: return self.send(f.read(), ctype='text/html')
+            if u.path in ('/lab', '/classic'):                             # классик — нативная вкладка студии
+                self.send_response(302); self.send_header('Location', '/#classic'); self.end_headers(); return
             if u.path.startswith('/api/play/'):
                 from goldlab.lab import play as PL
                 w = u.path.split('/')[-1]
