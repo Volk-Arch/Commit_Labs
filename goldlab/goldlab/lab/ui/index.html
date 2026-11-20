@@ -543,7 +543,7 @@ $('instrbtn').onclick = () => S.instrOn ? hideInstr() : showInstr();
 (async function boot() {
   $('mode').textContent = MODE === 'live' ? 'пульт · сервер на связи' : 'просмотрщик · готовые прогоны';
   if (MODE === 'live') $('mode').classList.add('live');
-  if (MODE !== 'live' && !DATA) { $('title').textContent = 'Нет данных'; $('what').textContent = 'Откройте через python -m goldlab.server или соберите просмотрщик: python -m goldlab.server --export viewer.html'; return; }
+  if (MODE !== 'live' && !DATA) { $('title').textContent = 'Нет данных'; $('what').textContent = 'Откройте пульт через сервер: python -m goldlab → /pult.'; return; }
   S.cat = await api.catalog(); S.runs = await api.runs(); try { await loadInstr(); } catch (e) {}
   const want = decodeURIComponent(location.hash.slice(1)); await selectExp(S.cat.find(e => e.id === want) ? want : S.cat[0].id);
   renderJobs(); if (MODE === 'live') poll();

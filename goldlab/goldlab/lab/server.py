@@ -1,8 +1,7 @@
-"""ЛАБОРАТОРИЯ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — лаборатория (lab/ui/lab.html: конструктор, мир, сцены, опыты, числа мира), /pult — пульт опытов (lab/ui/index.html).
+"""ЛАБОРАТОРИЯ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — студия (lab/ui/studio.html: мир 3D, песочница, коллайдер, атом на срезе, расширение, опыты, конструктор и сцены, числа мира), /pult — пульт опытов (lab/ui/index.html), /classic — прежний конструктор (lab/ui/lab.html).
 Конструктор: GET /api/lab, POST /api/lab/describe, POST /api/lab/run; GET /api/scenes, /api/shows, /api/crystal.
 API: GET /api/catalog, GET /api/instruments, GET /api/world?kind=&rho=&L=, POST /api/run {exp, params, region}, GET /api/jobs, GET /api/job/<id>, POST /api/cancel/<id>,
-GET /api/runs, GET /api/run/<id>. Опыты считаются в фоновой очереди (по одному), результат сохраняется в runs/.
-Просмотрщик без сервера: python -m goldlab --export viewer.html [--runs all|selftest|id1,id2] — страница с вшитыми прогонами."""
+GET /api/runs, GET /api/run/<id>. Опыты считаются в фоновой очереди (по одному), результат сохраняется в runs/."""
 import json, os, sys, threading, queue, time, traceback
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -190,25 +189,6 @@ def instruments():
                             'doc': ast.get_docstring(f) or '', 'line': f.lineno, 'scripts': scs, 'exps': sorted({e for sc in scs for e in s2e.get(sc, ())})})
     return {'items': out, 'versions': store.versions()}
 
-def export(out, which='all'):
-    runs = store.list_runs()
-    if which == 'selftest': runs = [r for r in runs if r['id'].endswith('selftest')]
-    elif which != 'all': ids = set(which.split(',')); runs = [r for r in runs if r['id'] in ids]
-    seen, full = set(), []
-    for r in runs:                                                     # по одному последнему прогону каждого опыта
-        if r['exp'] in seen: continue
-        seen.add(r['exp']); full.append(store.load(r['id']))
-    data = {'catalog': E.catalog(), 'runs': full, 'world': world_json('gold11', 4.0, 12.0), 'instruments': instruments()}
-    with open(UI, encoding='utf-8') as f: html = f.read()
-    boot = 'window.GOLDLAB_MODE="static";window.GOLDLAB_DATA=' + json.dumps(data, ensure_ascii=False).replace('</', '<\\/') + ';'
-    html = html.replace('/*BOOT*/', boot)
-    if out.endswith('.artifact.html'):                                 # для публикации: обёртку документа даёт хостинг
-        import re
-        for pat in (r'<!doctype html>\s*', r'<html[^>]*>\s*', r'</?head>\s*', r'<body>\s*', r'</body>\s*', r'</html>\s*', r'<meta charset[^>]*>\s*', r'<meta name="viewport"[^>]*>\s*'):
-            html = re.sub(pat, '', html, flags=re.I)
-    with open(out, 'w', encoding='utf-8') as f: f.write(html)
-    print(f'просмотрщик: {out} — опытов {len(full)}')
-
 def check():
     """самопроверка установки: версии, зависимости, реестр, готовые предметы, короткий расчёт."""
     ok = True
@@ -227,9 +207,6 @@ def check():
 
 def main():
     if '--check' in sys.argv: sys.exit(0 if check() else 1)
-    if '--export' in sys.argv:
-        out = sys.argv[sys.argv.index('--export') + 1]; which = sys.argv[sys.argv.index('--runs') + 1] if '--runs' in sys.argv else 'all'
-        return export(out, which)
     port = int(sys.argv[sys.argv.index('--port') + 1]) if '--port' in sys.argv else 8765
     host = '0.0.0.0' if '--lan' in sys.argv else '127.0.0.1'                 # по умолчанию — только этот компьютер; --lan — открыть в локальной сети
     threading.Thread(target=worker, daemon=True).start()
