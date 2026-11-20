@@ -52,9 +52,10 @@ def compare(lm, u, d, e):
     pred = np.concatenate([u[::-1], d[::-1], e[::-1]]); expm = Yx(lm) * v / np.sqrt(2); r = pred / expm; l = np.log(r)
     return r, np.exp(l.mean()), np.exp(l.std()), np.exp(np.abs(l).max())
 def neutrinos(u, lread=LREAD, lam=1.0):
-    """качели: m₃, m₂, m₁ (эВ), Δm²₃₁, Δm²₂₁; lam — множитель лептонного сектора у M_R."""
+    """качели: m₃, m₂, m₁ (эВ), Δm²₃₁, Δm²₂₁; lam — множитель лептонного сектора у M_R.
+    0.752 — бег оператора Вайнберга κ(M_Z)/κ(M_R) (одна петля СМ, λ из m_h = 125.25), §324; стандартный RG-множитель, не подгонка."""
     MR = 2 * MG * tau ** -20 * lam; Mk = MR * tau ** (-20 * np.arange(3)); lMR = np.log10(MR)
-    mD = u * (Yx(lMR)[[2, 1, 0]] / Yx(lread)[[2, 1, 0]]); m = mD ** 2 / Mk * 1e9 * 0.752; m3, m2, m1 = m
+    mD = u * (Yx(lMR)[[2, 1, 0]] / Yx(lread)[[2, 1, 0]]); m = mD ** 2 / Mk * 1e9 * 0.752; m3, m2, m1 = m   # 0.752 = бег Вайнберга §324
     return m3, m2, m1, m3 ** 2 - m1 ** 2, m2 ** 2 - m1 ** 2
 def spectrum(lread=LREAD, lepton_orbit=True):
     """двенадцать масс канона (ГэВ при масштабе чтения 10^lread; нейтрино — эВ) и сверка с опытом. lepton_orbit — зерно своей орбиты у лептонного сектора (× λ_L у e, μ, τ и M_R)."""
