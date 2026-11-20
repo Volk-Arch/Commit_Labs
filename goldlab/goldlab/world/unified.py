@@ -12,7 +12,10 @@
 (темп N=1+Φ, H=√N·H₀·√N §467; поле U из счёта law.count_field31/static31) — не mean-field из ⟨x⟩ (§626/§628: среднее поле теряет квантовую корреляцию).
 
 Самосогласованность: стационарные решения (атом/барион/звезда) — неподвижные точки F (итерация геометрия↔вещество до сходимости);
-динамика — эволюция ψ с перестройкой геометрии из текущей плотности. Начальные данные — сорт/место/импульс частиц (как T_μν в ОТО), не костыль.
+динамика — эволюция ψ с перестройкой геометрии из текущей плотности.
+ПРИНЦИП: мир задаётся МИНИМАЛЬНЫМИ начальными данными — сорт/место/импульс частиц (как T_μν в ОТО) + ρ; массы сортов ВЫВОДЯТСЯ кристаллом
+(matter_source: instruments.masses.spectrum → crystal_mass → body_M), связи — бегом sm_running (от опыта при M_Z), геометрия — из счёта.
+НЕ подбирать цифры константами (m/α/M/Rs): подобранное — калибровка прибора (как atom31s с названными m/α), не предсказание мира. Предсказание — из сортов.
 Время счёта не ограничено (world_on_cut — минуты на мир, кэш work/order). Архитектура полная: stationary и step — один и тот же solve_slice/propagate.
 """
 import numpy as np
@@ -80,6 +83,25 @@ def geometry_from_matter(source, omega=0.25, h=12.0, R=9.0, T=3.0, rho=1.0, seed
     S['XA'] = S['XA'][:, :4]; S['xc'] = S['xc'][:4]
     S['tabr'] = tab['r']; S['tabf'] = tab['f']; S['tabh'] = tab['h']; S['M'] = float(tab.get('M', 0.0)); S['omega'] = om
     return S
+
+
+def matter_source(particles, r_out=20.0, nbins=200):
+    """источник вещества из частиц ПО СОРТУ — начальные данные (сорт, место, импульс), НЕ подобранные M/Rs.
+    Масса каждого сорта выведена кристаллом (instruments.masses.spectrum → world.particle.crystal_mass, ГэВ) → единицы мира G·m=ℓ_P·m/M_P (instruments.bent.body_M).
+    Радиальная плотность массы — из вкладов частиц по их местам. Возвращает {'rho_r','r'} для geometry_from_matter.
+    Принцип: мир задаётся минимальными начальными данными (сорта/места/импульсы + ρ), массы/связи/геометрия ВЫВОДЯТСЯ, не подбираются константами."""
+    from goldlab.instruments import masses as Mm
+    from goldlab.instruments.bent import body_M
+    Mm.use_in_world()
+    r_grid = np.linspace(0.0, r_out, nbins + 1); r_mid = 0.5 * (r_grid[1:] + r_grid[:-1])
+    shell_vol = 4 * np.pi / 3 * (r_grid[1:] ** 3 - r_grid[:-1] ** 3)
+    mass_in_bin = np.zeros(nbins)
+    for p in particles:
+        M = body_M(1, p.sort)                                                    # выведенная масса сорта в единицах мира (не подобрана)
+        rp = float(np.linalg.norm(np.asarray(p.x, float)))
+        bi = int(np.clip(np.digitize(rp, r_grid) - 1, 0, nbins - 1))
+        mass_in_bin[bi] += M
+    return {'rho_r': mass_in_bin / np.maximum(shell_vol, 1e-12), 'r': r_mid}
 
 
 # ---------- единый оператор F ----------
