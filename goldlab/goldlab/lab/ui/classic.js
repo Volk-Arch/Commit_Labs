@@ -111,7 +111,7 @@ api('/api/scenes').then(a=>{SCENES=a||[];}).catch(()=>{});api('/api/shows').then
 const Show3D={v:new Vol3(root,{box:'v3',sel:'v3sel',frame:'v3f',thr:'v3thr',play:'v3play',lab:'v3lab',note:'v3note'}),
   hide(){this.v.stop();$('v-3d').hidden=true;$('v-scenes').hidden=false;},
   open(title,what){$('v-scenes').hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';root.querySelector('nav button[data-tab=scenes]').click();},
-  async run(o){this.open(o.title,o.what);const r=await api('/api/run/'+o.run);this.v.set(r.volumes||[]);},
+  async run(o){this.open(o.title,(o.honesty?'⚑ '+o.honesty+'. ':'')+o.what);const r=await api('/api/run/'+o.run);this.v.set(r.volumes||[]);},
   scene(s){this.open(s.name+' — объём',s.note||'');const [nt,n]=[s.vshape[0],s.vshape[1]],u8=s._v8||(s._v8=Uint8Array.from(atob(s.vol),c=>c.charCodeAt(0))),st=s.N/n;
     this.v.set([{title:'плотность электронов (каждый '+(st>1?'второй':'')+' узел)',shape:[n,n,n],frames:Array.from({length:nt},(_,k)=>u8.subarray(k*n*n*n,(k+1)*n*n*n)),thr:20,step:st,
       labels:s.t.map(t=>'t = '+(s.a0?(t/(s.a0*s.a0)).toFixed(1)+' ат. ед.':t.toFixed(0))),markersAt:k=>(s.nuclei[k]||[]).map(R=>({p:[R[0]/st+n/2-.5,R[1]/st+n/2-.5,R[2]/st+n/2-.5],r:.8,c:'#A88EFF'})),note:'Точки — узлы, где электрон есть; ядра — фиолетовые.'}]);},
