@@ -1,7 +1,8 @@
 """УРАВНЕНИЕ ЩЕЛИ НА СРЕЗЕ 1+1 — одетый вакуум лёгких кварков, отклик (RPA, TDHF), кинетика по порядку (бывшие функции сценария gap_chain; ими пользуются gap_chain, slice_order, chiral0, cov_slice).
 Лёгкие кварки, шаг 2: уравнение щели (одетый вакуум) на СРЕЗЕ — слое событий золотого кристалла (три расстояния в отношении τ)."""
 import os, math, time, numpy as np
-TAU = (1 + 5 ** 0.5) / 2; SG = float(os.environ.get("SG", "-1")); OMIN = float(os.environ.get('OMIN', '0.25'))
+from goldlab.world.core import TAU
+SG = float(os.environ.get("SG", "-1")); OMIN = float(os.environ.get('OMIN', '0.25'))
 def chain(kind, n, a):
     if kind == 'UNI': return np.arange(n) * a
     # фибоначчиева цепочка = слой золотого кристалла: точки x = j + (тень в окне) — сечение и проекция (то же правило, что core.crystal в 1D)

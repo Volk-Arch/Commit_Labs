@@ -1,9 +1,8 @@
 """ЧИСЛА МИРА для лаборатории: что выведено из кристалла (NUMBERS) и что ещё задано руками (HAND). Сам мир — goldlab.world (ядро, нити, оператор)."""
 import math
 import numpy as np
-from goldlab.world.core import crystal, numbers, precedes, r_for_density, ST, SI
+from goldlab.world.core import crystal, numbers, precedes, r_for_density, ST, SI, TAU
 
-TAU = (1 + 5 ** 0.5) / 2
 ETA0 = math.acosh(TAU)                    # золотой буст: точная симметрия мира (§120)
 RHO_STAR = 0.24                           # плотность: по sin²θ_W и нейтрино (§113); также самозмерена массами — δm/m = −1.829·δR/R ⇒ ρ* = 0.24 ± 0.0022 (0.93 %, 00-СБОРКА §3.1), не свободный вход
 
