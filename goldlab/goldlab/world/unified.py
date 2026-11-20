@@ -67,7 +67,10 @@ def geometry_from_matter(source, omega=0.25, h=12.0, R=9.0, T=3.0, rho=1.0, seed
     таблица среза (slice_from_density / law.slice_shape) → bent.world_on_cut (события+порядок, ромб собственного 4-объёма §536) → slice.slice_build (моды/Dord).
     Возвращает срез (dict, как store.build_bent31, но без записи файла) — готов для Lab31(W=срез)."""
     if 'rho_r' in source:
-        tab = slice_from_density(source['rho_r'], source['r'], omega)
+        r_src = np.asarray(source['r'], float); rho_src = np.asarray(source['rho_r'], float)
+        r_fine = np.linspace(0.0, r_out or h + 8, n)                              # мелкая сетка на весь срез (как slice_shape) — иначе край таблицы Optic короток
+        rho_fine = np.interp(r_fine, r_src, rho_src, left=rho_src[0], right=0.0)
+        tab = slice_from_density(rho_fine, r_fine, omega)
     else:
         tab = law.slice_shape(source['M'], source['Rs'], omega, r_out=r_out or h + 8, n=n); tab['omega'] = float(omega)
     om = float(tab['omega'])                                                     # фактическая калибровка вложения (адаптивная у плотности)
