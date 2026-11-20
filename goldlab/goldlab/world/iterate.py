@@ -6,11 +6,11 @@
 Тонкий мир — самодуальный куб |y|, |y′| ≤ r по каждой оси и шар тени |y′|² < r² (r — радиус окна 10D при плотности ρ)."""
 import math
 import numpy as np
-from goldlab.world.core import TAU, numbers
+from goldlab.world.core import TAU, numbers, r_for_density
 
 def r_window(rho, d=10):
-    """радиус шара окна тени, дающий ρ событий на единицу d-объёма (объём шара / √5^d)."""
-    V = math.pi ** (d / 2) / math.gamma(d / 2 + 1); return (rho * 5 ** (d / 2) / V) ** (1 / d)
+    """радиус шара окна тени, дающий ρ событий на единицу d-объёма — единая формула core.r_for_density (по умолчанию полный мир d=10)."""
+    return r_for_density(rho, d)
 
 def thin_labels(rho=0.24, k=6):
     """тонкие метки: (мир Yw, тень Yp) — все y ∈ Z[τ]^k с |y_a| ≤ r, |y′_a| ≤ r и |y′|² < r²."""

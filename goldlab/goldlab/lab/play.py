@@ -14,7 +14,7 @@
 import math
 import numpy as np
 from scipy.spatial import cKDTree
-from goldlab.world.core import crystal, TAU
+from goldlab.world.core import crystal, TAU, r_for_density
 from goldlab.world.particle import SORTS, FAMILY, from_bits, crystal_mass
 from goldlab.instruments.masses import use_in_world as _masses, dark_mass
 _masses()
@@ -53,17 +53,14 @@ def catalog():
     return [dict(v) for v in CAT.values()]
 
 # ---------- мир потоком: 3D-вид ----------
-def r_dim(rho, d):
-    V = math.pi ** (d / 2) / math.gamma(d / 2 + 1); return (rho * 5 ** (d / 2) / V) ** (1 / d)
-
 def world_view(mode='2+1', H=8.0, rho=1.0, cap=60000, shift=None, chain=True):
     """3D-вид мира. '2+1' — ромб |t| + |x| < H, ось t вверх; цвет — тень события (|тень|/r: 0 — центр окна, глубоко, 1 — край, «точка» §235).
     '3+1' — пространство в один момент (тонкий слой времени). Плюс самая длинная цепочка ромба (свободное падение)."""
     if mode == '2+1':
-        r = r_dim(rho, 3); X, S = crystal([(-H, H)] * 3, r, shift=shift, shadow=True); k = np.abs(X[:, 0]) + np.hypot(X[:, 1], X[:, 2]) < H
+        r = r_for_density(rho, 3); X, S = crystal([(-H, H)] * 3, r, shift=shift, shadow=True); k = np.abs(X[:, 0]) + np.hypot(X[:, 1], X[:, 2]) < H
         X, S = X[k], S[k]
     else:
-        r = r_dim(rho, 4); X, S = crystal([(0.0, 0.35)] + [(-H, H)] * 3, r, shift=shift, shadow=True); k = np.linalg.norm(X[:, 1:], axis=1) < H; X, S = X[k], S[k]
+        r = r_for_density(rho, 4); X, S = crystal([(0.0, 0.35)] + [(-H, H)] * 3, r, shift=shift, shadow=True); k = np.linalg.norm(X[:, 1:], axis=1) < H; X, S = X[k], S[k]
     sh = np.linalg.norm(S, axis=1) / r; n = len(X)
     if n > cap:
         idx = np.random.default_rng(0).choice(n, cap, replace=False); X, sh = X[idx], sh[idx]
@@ -85,7 +82,7 @@ def _longest_dp(X, maxn=12000):
 
 def light_cone(pt, H=8.0, rho=1.0):
     """события ромба 2+1 в будущем и прошлом выбранной точки (порядок — конус)."""
-    r = r_dim(rho, 3); X = crystal([(-H, H)] * 3, r); X = X[np.abs(X[:, 0]) + np.hypot(X[:, 1], X[:, 2]) < H]
+    r = r_for_density(rho, 3); X = crystal([(-H, H)] * 3, r); X = X[np.abs(X[:, 0]) + np.hypot(X[:, 1], X[:, 2]) < H]
     d = X - np.asarray(pt, float); tl = d[:, 0] ** 2 > (d[:, 1:] ** 2).sum(1)
     return dict(future=np.round(X[tl & (d[:, 0] > 0)], 3).tolist(), past=np.round(X[tl & (d[:, 0] < 0)], 3).tolist())
 
@@ -140,7 +137,7 @@ def _forces(B, alpha, sigma, kappa, lam, Bz):
 
 def _snap(b, t, rho, rng_shift):
     """шаг цепочки: событие мира в будущем конусе прошлого события, ближайшее к ходу частицы; нет — остановка."""
-    r = r_dim(rho, 4); x = b.x; h = 0.9
+    r = r_for_density(rho, 4); x = b.x; h = 0.9
     b.steps += 1
     try: X = crystal([(b.ev[0] + 1e-9, t + 0.6)] + [(x[k] - h, x[k] + h) for k in range(3)], r, shift=rng_shift)
     except ZeroDivisionError: X = np.empty((0, 4))
@@ -265,7 +262,7 @@ def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24, sol
     from goldlab.world import regions as Wd
     frames, stats = [], []
     if mode == 'window':
-        r0 = r_dim(1.0, 3); box = [(-R, R)] * 3
+        r0 = r_for_density(1.0, 3); box = [(-R, R)] * 3
         for k in range(steps):
             eta = float(k); r = r0 * (1 + rate * eta); P, S = Wd.world_expanding(box, lambda e, rr=r: rr)
             frames.append(dict(pts=np.round(P, 4).tolist(), shadow=np.round(np.linalg.norm(S, axis=1) / r, 4).tolist()))

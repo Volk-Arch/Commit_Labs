@@ -56,7 +56,8 @@ def layers(X, tol=1e-9):
 
 # ---------- выведено: окно ↔ плотность (сколько событий на единицу объёма даёт шар радиуса r) ----------
 def r_for_density(rho, dim):
-    """1+1: ρ = πr²/5; 3+1: ρ = (π²/2)r⁴/25 (объём шара тени / √5^dim)."""
-    if dim == 2: return math.sqrt(5 * rho / math.pi)
-    if dim == 4: return (25 * rho / (math.pi ** 2 / 2)) ** 0.25
-    raise ValueError(dim)
+    """Радиус шара тени, дающий ρ событий на единицу dim-объёма: ρ = V_dim·r^dim/√5^dim, V_dim = π^(dim/2)/Γ(dim/2+1).
+    Любая размерность: 1+1 (dim=2), 2+1 (3), 3+1 (4), полный мир (10). √5^dim — кообъём решётки Z[τ]^dim.
+    Единая формула для всех миров; iterate.r_window и прежние r_dim/r_for_density31 делегируют сюда."""
+    V = math.pi ** (dim / 2) / math.gamma(dim / 2 + 1)
+    return (rho * 5 ** (dim / 2) / V) ** (1 / dim)
