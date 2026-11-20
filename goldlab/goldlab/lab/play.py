@@ -150,10 +150,10 @@ class Sim:
     """Движок вещества на кристалле с СОСТОЯНИЕМ (для интерактивной пошаговой эволюции Вселенной).
     Та же физика, что simulate (силы-счёт, вершины аннигиляция/пары/распады, цепочки кристалла); simulate — пакетная обёртка.
     step() — один кадр (sub подшагов); add(items) — добавить частицы в текущий момент; состояние (B, t, events) живёт между шагами."""
-    def __init__(self, items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True):
+    def __init__(self, items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, growth=0.0):
         self.rng = np.random.default_rng(seed); self.B = []; self.pid = 0
         self.alpha = alpha; self.sigma = sigma; self.kappa = kappa; self.lam = lam; self.Bz = Bz; self.rho = rho
-        self.decays = decays; self.box = box; self.on_crystal = on_crystal; self.vertices = vertices
+        self.decays = decays; self.box = box; self.on_crystal = on_crystal; self.vertices = vertices; self.growth = growth   # рост окна с веществом: box(t)=box·(1+growth·t)
         self.dtf = T / frames; self.sub = 12; self.dt = self.dtf / self.sub; self.t = 0.0; self.events = []; self.shift = None
         self.me = CAT['e']['mass']; self.t_mu = life
         for it in items: self._add(it)
@@ -172,7 +172,7 @@ class Sim:
                      trail=b.trail, stops=b.stops, steps=b.steps) for b in self.B]
     def step(self):
         rng = self.rng; B = self.B; dt = self.dt; alpha = self.alpha; sigma = self.sigma; kappa = self.kappa; lam = self.lam; Bz = self.Bz
-        me = self.me; t_mu = self.t_mu; box = self.box; vertices = self.vertices; decays = self.decays; rho = self.rho
+        me = self.me; t_mu = self.t_mu; box = self.box * (1 + self.growth * self.t); vertices = self.vertices; decays = self.decays; rho = self.rho   # окно растёт с веществом
         for _ in range(self.sub):
             live = [b for b in B if b.alive]; F, U = _forces(live, alpha, sigma, kappa, lam, Bz)
             for b, Fi in zip(live, F):
@@ -222,9 +222,9 @@ class Sim:
             for b in B:
                 if b.alive: b.trail.append([round(self.t, 3), *np.round(b.x, 3).tolist()])
 
-def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, progress=None):
+def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, progress=None, growth=0.0):
     """items: [{sort, x:[3], v:[3], anti, colour}] → кадры (места частиц), цепочки на кристалле, события вершин. Пакетная обёртка Sim."""
-    sim = Sim(items, T=T, frames=frames, alpha=alpha, sigma=sigma, kappa=kappa, lam=lam, Bz=Bz, rho=rho, decays=decays, life=life, box=box, seed=seed, on_crystal=on_crystal, vertices=vertices)
+    sim = Sim(items, T=T, frames=frames, alpha=alpha, sigma=sigma, kappa=kappa, lam=lam, Bz=Bz, rho=rho, decays=decays, life=life, box=box, seed=seed, on_crystal=on_crystal, vertices=vertices, growth=growth)
     frames_out = []; times = []
     for f in range(frames + 1):
         times.append(float(sim.t)); frames_out.append(sim.snapshot())

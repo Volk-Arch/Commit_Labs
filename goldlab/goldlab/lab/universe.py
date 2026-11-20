@@ -44,7 +44,10 @@ class World:
         self.cfg['items'] = self.cfg['items'] + list(items)
         if self.sim is not None: self.sim.add(items)
         return self
-    def set(self, **kw): self.cfg.update(kw); return self                     # условия/эволюция (T, связи, точность…)
+    def set(self, **kw):                                                       # условия/эволюция (T, связи, точность, рост…)
+        self.cfg.update(kw)
+        if self.sim is not None and 'growth' in kw: self.sim.growth = float(kw['growth'])   # рост окна — живьём в состоянии
+        return self
 
     def collide(self, a='e', b='e', anti_b=True, E=5000.0):
         """столкнуть: два пучка навстречу (как Коллайдер) — добавляются к веществу мира (в живое состояние, если идёт)."""
@@ -57,7 +60,7 @@ class World:
     def _start_sim(self):
         c = self.cfg; items = c['items'] or PL.dust(n=int(c['n']), R=c['R'], sort=c['sort'])
         self.sim = PL.Sim(items, T=c['T'], frames=int(c['frames']), alpha=c['alpha'], sigma=c['sigma'], kappa=c['kappa'],
-                          lam=c['lam'], Bz=c['Bz'], rho=c['rho'], decays=c['decays'], box=c['box'], on_crystal=c['on_crystal'], vertices=c['vertices'])
+                          lam=c['lam'], Bz=c['Bz'], rho=c['rho'], decays=c['decays'], box=c['box'], on_crystal=c['on_crystal'], vertices=c['vertices'], growth=c['growth'])
         self._frames = [self.sim.snapshot()]; self._times = [0.0]
     def step(self):
         """эволюция на один кадр (dt); между шагами можно добавлять/сталкивать. Только частицы (пыль/кварки/своё)."""
@@ -87,10 +90,10 @@ class World:
         items = c['items'] or PL.dust(n=int(c['n']), R=c['R'], sort=c['sort'])
         r = PL.simulate(items, T=c['T'], frames=int(c['frames']), alpha=c['alpha'], sigma=c['sigma'], kappa=c['kappa'],
                         lam=c['lam'], Bz=c['Bz'], decays=c['decays'], vertices=c['vertices'], box=c['box'],
-                        on_crystal=c['on_crystal'], rho=c['rho'], progress=progress)
+                        on_crystal=c['on_crystal'], rho=c['rho'], progress=progress, growth=c['growth'])
         notes = ['Единый мир · вещество на кристалле потоком (один движок Песочницы/Коллайдера): ход — цепочки событий, закон — счёт, вершины — аннигиляция/рождение пар/распады.',
-                 'Операции: заселить (начальные данные) · добавить · столкнуть · эволюция. Рост окна вместе с веществом и квантовые атомы+столкновения — следующий шаг композиции.']
-        if c['growth'] > 0: notes.append('Рост окна с веществом пока не композируется (окно фиксировано в потоке) — честно ☐, следующий шаг.')
+                 'Операции: заселить (начальные данные) · добавить · столкнуть · эволюция · рост окна. Квантовые атомы+столкновения вместе — следующий шаг композиции.']
+        if c['growth'] > 0: notes.append('Рост окна с веществом: мир расширяется box(t)=box·(1+growth·t), частицы эволюционируют в расширяющемся окне.')
         r['notes'] = notes
         return r
 

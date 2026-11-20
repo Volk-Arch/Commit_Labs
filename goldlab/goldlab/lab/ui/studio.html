@@ -324,7 +324,7 @@ $('#u-go').onclick = async () => {
 $('#u-grow').onclick = async () => { const g = +$('#u-growth').value; if (g <= 0){ $('#u-info').textContent = 'задай темп роста окна (слайдер «рост окна»)'; return; }
   await uEnsure(); await api('/api/play/universe', {op:'set', world:UW, growth:g});
   if ($('#u-seed').value === 'пусто'){ URES = await api('/api/play/universe', {op:'run', world:UW}); UVIEW = 'world'; UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; uDraw(); $('#u-info').textContent = 'окно растёт r(η) — листай кадры'; }
-  else $('#u-info').textContent = 'рост окна с веществом пока не композируется (☐ следующий шаг)'; };
+  else $('#u-info').textContent = 'рост окна с веществом задан (box·(1+growth·t)) — жми «шаг»/«эволюция»: мир расширяется, частицы эволюционируют'; };
 $('#u-add').onclick = async () => { if (!UITEMS.length){ $('#u-info').textContent = 'положи частицы в редакторе («своё», щёлкни по сцене), затем «добавить»'; return; }
   await uEnsure(); const n = UITEMS.length; await api('/api/play/universe', {op:'add', world:UW, items:UITEMS}); UITEMS = []; ULAST = []; uItemsList();
   $('#u-info').textContent = 'добавлено частиц: ' + n + ' — жми «шаг»/«эволюция»'; uDraw(); };
