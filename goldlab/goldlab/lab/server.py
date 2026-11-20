@@ -140,6 +140,21 @@ class H(BaseHTTPRequestHandler):
                     return self.send(PL.simulate(body.get('items', []), **o))
                 if w == 'collide':
                     return self.send(PL.collide(body.get('a', 'e'), body.get('b', 'e'), bool(body.get('anti_b', True)), float(body.get('E', 5000)), int(body.get('n', 60)), float(body.get('Bz', 0.6)), int(body.get('seed', 0))))
+                if w == 'universe':                                              # единый мир: сессия = конфигурация, операции над одним кристаллом
+                    from goldlab.lab import universe as UN
+                    op = body.get('op', 'new')
+                    if op == 'new':
+                        kw = {k: body[k] for k in ('n', 'R', 'sort', 'T', 'frames', 'growth', 'fidelity', 'alpha', 'sigma', 'kappa') if k in body}
+                        wid = UN.new_world(body.get('seed', 'пыль'), **kw); return self.send(dict(world=wid, cfg=UN.get_world(wid).cfg))
+                    wd = UN.get_world(body.get('world'))
+                    if wd is None: return self.send({'error': 'нет такой сессии мира — создай заново'}, 400)
+                    if op == 'populate': wd.populate(body.get('seed', wd.cfg['seed']), body.get('items')); return self.send(dict(cfg=wd.cfg))
+                    if op == 'grow': wd.grow(body.get('rate', 0)); return self.send(dict(cfg=wd.cfg))
+                    if op == 'add': wd.add(body.get('items', [])); return self.send(dict(cfg=wd.cfg))
+                    if op == 'collide': wd.collide(body.get('a', 'e'), body.get('b', 'e'), bool(body.get('anti_b', True)), float(body.get('E', 5000))); return self.send(dict(cfg=wd.cfg))
+                    if op == 'set': wd.set(**{k: body[k] for k in ('T', 'frames', 'fidelity', 'alpha', 'sigma', 'kappa', 'growth') if k in body}); return self.send(dict(cfg=wd.cfg))
+                    if op == 'run': return self.send(wd.run())
+                    return self.send({'error': 'нет такой операции'}, 400)
             except Exception as ex:
                 return self.send({'error': f'{type(ex).__name__}: {ex}', 'trace': traceback.format_exc()[-800:]}, 400)
         if u.path == '/api/lab/describe':

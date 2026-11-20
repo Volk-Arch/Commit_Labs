@@ -93,6 +93,7 @@ svg text{fill:var(--ink2);font-size:11px}
 </header>
 <nav id="nav">
   <button data-t="world" class="on">Мир 3D</button>
+  <button data-t="uni">Вселенная</button>
   <button data-t="sand">Песочница</button>
   <button data-t="coll">Коллайдер</button>
   <button data-t="atom">Атом на срезе</button>
@@ -207,6 +208,28 @@ svg text{fill:var(--ink2);font-size:11px}
 </section>
 
 <!-- РАСШИРЕНИЕ -->
+<section class="tab" id="t-uni">
+  <div class="side">
+    <div class="card">
+      <h3>Единый мир — один кристалл, операции</h3>
+      <div class="row">заселить <select id="u-seed"><option value="пыль">пыль</option><option value="пусто">пусто (окно)</option><option value="атомы">атомы (квантово)</option><option value="кварки">кварки</option><option value="своё">своё</option></select></div>
+      <div class="row" id="u-n-row">частиц <select id="u-n"><option>60</option><option selected>120</option><option>240</option></select> сорт <select id="u-sort"><option value="n">n</option><option value="D">D</option></select></div>
+      <label class="sl" id="u-R-row">радиус R <span class="val" id="u-Rv">6</span><input type="range" id="u-R" min="3" max="10" step="0.5" value="6"></label>
+      <div class="row"><button class="b" id="u-populate">заселить</button><button class="b" id="u-collide">столкнуть e⁻e⁺</button><button class="b" id="u-addg">добавить γ</button></div>
+      <label class="sl">рост окна <span class="val" id="u-growthv">0</span><input type="range" id="u-growth" min="0" max="0.2" step="0.01" value="0"></label>
+      <label class="sl">время T <span class="val" id="u-Tv">40</span><input type="range" id="u-T" min="10" max="150" step="5" value="40"></label>
+      <div class="row">точность <select id="u-fidelity"><option value="темп">темп (быстро)</option><option value="полная">полная геометрия (кэш)</option></select></div>
+      <label class="sl">заряды α <span class="val" id="u-av">1</span><input type="range" id="u-a" min="0" max="2" step="0.1" value="1"></label>
+      <label class="sl">тяготение κ <span class="val" id="u-kv">0</span><input type="range" id="u-k" min="0" max="2" step="0.05" value="0"></label>
+      <div class="row"><button class="b go" id="u-go">запустить</button><button class="b" id="u-play" title="проиграть / пауза" disabled>▶</button><span class="hint" id="u-info"></span></div>
+      <p class="hint">Один мир: заселяешь (начальные данные) → растишь окно → эволюционируешь → добавляешь/сталкиваешь → читаешь. Песочница/Коллайдер/Атом/Расширение — операции этого мира. engine31-сцены и dust пока отдельно (перенос после перестройки).</p>
+    </div>
+    <div class="card"><h3>Счёт по кадрам</h3><div id="u-stats" class="hint">—</div></div>
+  </div>
+  <div class="stage"><canvas id="cu"></canvas><div class="ov" id="u-ov"></div><div class="ov2" id="u-ov2"></div>
+    <div class="bar"><span class="hint">кадр</span><input type="range" id="u-f" min="0" max="0" value="0"></div></div>
+</section>
+
 <section class="tab" id="t-expand">
   <div class="side">
     <div class="card">
@@ -507,6 +530,60 @@ $('#e-go').onclick = async () => { if ($('#e-go').disabled) return; epause(); $(
 $('#e-f').oninput = () => { EF = +$('#e-f').value; epause(); drawExpand(); };
 function etick(){ if (!EPLAY || !EXP) return; drawExpand(); if (EF >= EXP.frames.length - 1){ epause(); return; } EF++; $('#e-f').value = EF; setTimeout(etick, 350); }
 $('#e-play').onclick = () => { if (!EXP) return; if (EPLAY){ epause(); return; } if (EF >= EXP.frames.length - 1){ EF = 0; $('#e-f').value = 0; } EPLAY = true; $('#e-play').textContent = '⏸'; etick(); };
+
+/* ---------- ВСЕЛЕННАЯ: единый мир (каркас объединения вкладок) ---------- */
+const VU = new View($('#cu')); VU.dist = 26; VU.pitch = 0.55;
+let UW = null, URES = null, UF = 0, UPLAY = false;
+slv('#u-R', '#u-Rv'); slv('#u-growth', '#u-growthv'); slv('#u-T', '#u-Tv'); slv('#u-a', '#u-av'); slv('#u-k', '#u-kv');
+function usync(){ const s = $('#u-seed').value; $('#u-n-row').hidden = s !== 'пыль'; $('#u-R-row').hidden = !(s === 'пыль' || s === 'пусто'); }
+$('#u-seed').onchange = usync; usync();
+function uParams(){ return {seed:$('#u-seed').value, n:+$('#u-n').value, R:+$('#u-R').value, sort:$('#u-sort').value, T:+$('#u-T').value, frames:60, growth:+$('#u-growth').value, fidelity:$('#u-fidelity').value, alpha:+$('#u-a').value, kappa:+$('#u-k').value * 1e-5}; }
+async function uEnsure(){ if (!UW){ const r = await api('/api/play/universe', Object.assign({op:'new'}, uParams())); UW = r.world; } }
+$('#u-populate').onclick = async () => { const r = await api('/api/play/universe', Object.assign({op:'new'}, uParams())); UW = r.world; URES = null; $('#u-info').textContent = 'мир заселён: ' + r.cfg.seed + (r.cfg.items ? ', частиц ' + r.cfg.items.length : ''); uDraw(); };
+$('#u-collide').onclick = async () => { await uEnsure(); await api('/api/play/universe', {op:'collide', world:UW, a:'e', b:'e', anti_b:true, E:3000}); $('#u-info').textContent = 'пучки e⁻e⁺ добавлены — запусти'; };
+$('#u-addg').onclick = async () => { await uEnsure(); await api('/api/play/universe', {op:'add', world:UW, items:[{sort:'γ', x:[0,5,0], v:[0,-0.6,0], E:3}]}); $('#u-info').textContent = 'γ добавлен — запусти'; };
+$('#u-go').onclick = async () => { if ($('#u-go').disabled) return; $('#u-go').disabled = true; $('#u-go').classList.add('busy'); $('#u-info').textContent = 'считаю мир…'; upause();
+  try{ await uEnsure(); await api('/api/play/universe', {op:'set', world:UW, T:+$('#u-T').value, frames:60, fidelity:$('#u-fidelity').value, alpha:+$('#u-a').value, kappa:+$('#u-k').value * 1e-5, growth:+$('#u-growth').value});
+    URES = await api('/api/play/universe', {op:'run', world:UW}); }
+  catch(e){ $('#u-info').textContent = e.message; $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); return; }
+  $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); $('#u-info').textContent = (URES.notes && URES.notes[0]) || 'готово';
+  UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; $('#u-play').disabled = false; UPLAY = true; $('#u-play').textContent = '⏸'; uDraw(); utick(); };
+function upause(){ UPLAY = false; $('#u-play').textContent = '▶'; }
+$('#u-play').onclick = () => { UPLAY = !UPLAY; $('#u-play').textContent = UPLAY ? '⏸' : '▶'; if (UPLAY){ if (URES && UF >= URES.frames.length - 1) UF = 0; utick(); } };
+$('#u-f').oninput = () => { UF = +$('#u-f').value; upause(); uDraw(); };
+function utick(){ if (!UPLAY || !URES) return; uDraw(); if (UF >= URES.frames.length - 1){ upause(); return; } UF++; $('#u-f').value = UF; setTimeout(utick, 120); }
+function uDraw(){
+  VU.points = []; VU.lines = []; VU.balls = []; VU.labels = []; VU.halos = []; VU.grid = null;
+  if (!URES){ $('#u-ov').textContent = 'Засели мир и нажми «запустить» — один кристалл, операции над ним.'; $('#u-ov2').textContent = ''; $('#u-stats').innerHTML = '—'; VU.draw(); return; }
+  const f = URES.frames[UF]; const s = (URES.stats && URES.stats[UF]) || {};
+  if (URES.kind === 'matter'){
+    for (const cl of (f.clouds || [])){ const color = MCOL[cl.kind] || '#6682a6'; const layers = [[], [], []];
+      cl.pts.forEach((p, i) => { const d = cl.dens[i]; layers[d > .45 ? 2 : d > .15 ? 1 : 0].push(p); });
+      VU.points.push({pts:layers[0], c:color, s:1.5, a:.25}, {pts:layers[1], c:color, s:2.5, a:.58}, {pts:layers[2], c:color, s:4, a:.92});
+      if (cl.pts.length){ const center = cl.pts.reduce((a, p) => a.map((v, i) => v + p[i] / cl.pts.length), [0,0,0]); VU.halos.push({p:center, c:color, r:4, a:.07}); VU.labels.push({p:center, t:cl.kind, c:color}); } }
+    VU.points.push({pts:(f.nuclei || []).map(n => n.p), c:css('--gold'), s:5.5, a:1});
+    $('#u-ov').textContent = `Единый мир · квантовое заселение · кадр ${UF}`;
+    $('#u-ov2').textContent = URES.solver === 'full' ? `геометрия: f₀ ${(s.f0||0).toFixed(4)} · событий ${s.nev||0} · перенос ${(s.transfer||0).toFixed(4)}` : `облаков ${(f.clouds||[]).length} · норма ${(s.norm||1).toFixed(6)}`;
+    VU.dist = 24;
+  } else if (f && f.pts){
+    const deep = [], edge = [], far = []; f.pts.forEach((p, i) => { const q = f.shadow ? f.shadow[i] : 0.5; if (q < .6) deep.push(p); else if (q > .877) far.push(p); else edge.push(p); });
+    VU.points.push({pts:far, c:css('--pt-point'), s:1.5, a:.45}, {pts:edge, c:css('--pt-edge'), s:2.2, a:.75}, {pts:deep, c:css('--gold'), s:2.8, a:.9});
+    VU.halos.push({p:[0,0,0], c:'#6682a6', r:s.r || 6, a:.13});
+    $('#u-ov').textContent = `Единый мир · рост окна · η ${(s.eta||0).toFixed(1)}`; $('#u-ov2').textContent = `a = ${(s.a||1).toFixed(3)} · N = ${s.N||0}`; VU.dist = Math.max(12, (s.r||6) * 4.2);
+  } else {
+    const t = UF * (URES.dt || 1); const by = Object.fromEntries((URES.bodies || []).map(b => [b.id, b]));
+    for (const b of (URES.bodies || [])){ const tr = (b.trail || []).filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VU.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:b.m === 0 ? 1.2 : 1.8, a:.8}); }
+    for (const [id, x, y, z] of (f || [])){ const b = by[id]; if (b) VU.balls.push({p:[x,y,z], c:pcolor(b.sort, b.colour), r:pradius(b.sort), anti:b.anti, label:(f.length > 16 ? '' : b.label)}); }
+    const ev = (URES.events || []).filter(e => e.t <= t);
+    $('#u-ov').textContent = `Единый мир · вещество на кристалле · t = ${t.toFixed(1)}`;
+    $('#u-ov2').textContent = ev.length ? ev[ev.length-1].text : `частиц ${(URES.bodies||[]).length} · вершин ${(URES.events||[]).length}`;
+    VU.dist = 30;
+  }
+  $('#u-stats').innerHTML = URES.frames.map((q, i) => `<div class="row" style="cursor:pointer;${i === UF ? 'color:var(--gold)' : ''}" data-uf="${i}">кадр ${i}</div>`).join('');
+  document.querySelectorAll('#u-stats [data-uf]').forEach(el => el.onclick = () => { UF = +el.dataset.uf; $('#u-f').value = UF; upause(); uDraw(); });
+  VU.draw();
+}
+uDraw();
 
 /* ---------- АТОМ ---------- */
 const VA = new View($('#ca')); VA.dist = 22; VA.pitch = 0.5; let AT = null, ALEV = 0;
