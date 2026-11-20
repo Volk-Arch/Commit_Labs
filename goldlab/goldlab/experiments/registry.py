@@ -1603,6 +1603,7 @@ def exp_frw31(p, region=None):
     import math
     from goldlab.world import bent
     from goldlab.world.slice import rel_rows
+    from goldlab.world.stream import tau_hat
     nw = int(p.get('worlds', 4)); nums = []; notes = []
     for kind, H in (('matter', 0.05), ('deSitter', 0.05)):
         cut = bent.CutFRW(kind, H); tb = np.linspace(-5, 5, 6); acc = np.zeros(5); ex = np.zeros(5); rows = []
@@ -1613,7 +1614,7 @@ def exp_frw31(p, region=None):
             for a_ in np.nonzero((r < 1.0) & (np.abs(X[:, 0] + 6) < 1.0))[0][:4]:
                 fa = rel_rows(X, np.array([a_]))[0]; B = np.nonzero((np.linalg.norm(X[:, 1:] - X[a_, 1:], axis=1) < 0.8) & (X[:, 0] > X[a_, 0] + 5) & (np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) < 8.5))[0]
                 if len(B) == 0: continue
-                N = (rel_rows(X, np.arange(n), B) & fa[:, None]).sum(0); tau = (24 * N / math.pi) ** 0.25
+                N = (rel_rows(X, np.arange(n), B) & fa[:, None]).sum(0); tau = tau_hat(N, 1.0, 4, a=0.0)
                 for j, b in enumerate(B):
                     tt = np.linspace(X[a_, 0], X[b, 0], 200); dx = np.linalg.norm(X[b, 1:] - X[a_, 1:]); dt = X[b, 0] - X[a_, 0]; v = math.sqrt(max(1 - (dx / dt) ** 2, 0))
                     rows.append((tau[j] / (np.trapezoid(cut.a(tt), tt) * v), tau[j] / (dt * v)))

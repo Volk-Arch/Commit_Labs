@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import numpy as np
 from goldlab.world.regions import points_in_box31, r_for_density31
 from goldlab.world.core import precedes
+from goldlab.world.stream import tau_hat
 from goldlab.instruments import emission as Em
 
 SIG, T, OM, CUT = 1.0, float(os.environ.get('T', 2.5)), float(os.environ.get('OM', 0.6)), 2.8
@@ -27,7 +28,7 @@ def world(rho0, w):
     jv = np.exp(-(X[:, 1:] ** 2).sum(1) / (2 * SIG * SIG) - X[:, 0] ** 2 / (2 * T * T) - 1j * OM * X[:, 0])
     S = np.nonzero((np.abs(X[:, 0]) < ts) & (np.linalg.norm(X[:, 1:], axis=1) < xs))[0]
     XS = X[S]; C = precedes(XS); ii, jj = np.nonzero(C); Nm = Em.between(XS, X)
-    tau_c = (24 * (Nm[ii, jj].astype(float) + 0.5) / (math.pi * rho)) ** 0.25
+    tau_c = tau_hat(Nm[ii, jj], rho, 4)
     js = jv[S]; im = np.imag(np.conj(js[jj]) * js[ii]); return tau_c, im, rho, len(ii)
 
 def one_leg(tau_c, im, rho, M):

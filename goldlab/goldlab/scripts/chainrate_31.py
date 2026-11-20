@@ -55,7 +55,7 @@ def scan(N=20000, seed=3):
         r = R0 * tau ** (j / 8); ks = []
         for s in range(3):
             sh = [0.0] + list(rng.uniform(-0.3, 0.3, 3)) if s else None
-            rho = len(crystal([(-3, 3)] * 4, r, shift=sh)) / 6 ** 4; h = 0.5 * (24 * N / (math.pi * rho)) ** 0.25
+            rho = len(crystal([(-3, 3)] * 4, r, shift=sh)) / 6 ** 4; h = 0.5 * WS.tau_hat(N, rho, 4, a=0.0)
             X = crystal([(-h, h)] * 4, r, shift=sh); X = X[np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) < h]; V = math.pi * (2 * h) ** 4 / 24
             ks.append(rate(X, V, check_layers=True))
         out.append((r / R0, ks)); print('r/R0 = %.4f: k4 = %s' % (r / R0, ' '.join('%.3f' % k for k in ks)), flush=True)

@@ -89,6 +89,7 @@ def pairs_fit(B, Mfit, R, lo=1.5, hi=4.0):
 
 def clock_at(X, rho, r0, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
     from goldlab.instruments.slice import rel_rows
+    from goldlab.world.stream import tau_hat
     t = X[:, 0]; xs = X[:, 1:4]; c = np.array([r0, 0, 0])
     A = np.nonzero((np.abs(t) < tol0) & (np.linalg.norm(xs - c, axis=1) < Rs))[0]
     Bc = np.nonzero(np.abs(t - Dt) < tolD)[0]
@@ -98,7 +99,7 @@ def clock_at(X, rho, r0, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
         if len(bb) < 3: continue
         fa = rel_rows(X, np.array([a]))[0]                                                                      # будущее a
         pb = rel_rows(X, np.arange(len(X)), bb)                                                                # [z, b]: z ≺ b
-        N = (pb & fa[:, None]).sum(0); tau = (24 * N / (math.pi * rho)) ** 0.25
+        N = (pb & fa[:, None]).sum(0); tau = tau_hat(N, rho, 4, a=0.0)
         j = int(np.argmax(tau)); out.append((np.linalg.norm(xs[a]), tau[j] / (t[bb[j]] - t[a]), *xs[a]))   # по времени Киллинга между a и лучшим b; дальше — место часов (для показа)
     return np.array(out)
 
