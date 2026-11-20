@@ -93,7 +93,6 @@ svg text{fill:var(--ink2);font-size:11px}
 </header>
 <nav id="nav">
   <button data-t="uni" class="on">Вселенная</button>
-  <button data-t="coll">Коллайдер</button>
   <button data-t="exp">Опыты</button>
   <button data-t="classic">Конструктор и сцены</button>
   <button data-t="nums">Числа мира</button>
@@ -104,23 +103,6 @@ svg text{fill:var(--ink2);font-size:11px}
 <!-- ПЕСОЧНИЦА -->
 
 <!-- КОЛЛАЙДЕР -->
-<section class="tab" id="t-coll">
-  <div class="side">
-    <div class="card">
-      <h3>Пучки</h3>
-      <div class="row">пучок A <select id="c-a"></select></div>
-      <div class="row">пучок B <select id="c-b"></select><label><input type="checkbox" id="c-anti" checked> античастица</label></div>
-      <label class="sl">энергия пучка, ГэВ <span class="val" id="c-Ev">5</span><input type="range" id="c-E" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
-      <label class="sl">поле детектора B <span class="val" id="c-Bv">0.6</span><input type="range" id="c-B" min="0" max="2" step="0.1" value="0.6"></label>
-      <div class="row">событий <select id="c-n"><option>60</option><option selected>200</option><option>1000</option></select><button class="b go" id="c-go">столкнуть</button></div>
-      <p class="hint">Каналы — из битов: вершина сохраняет биты, частица со своей античастицей — ноль битов, поэтому через свет рождается любая пара f f̄ выше порога. Вес — заряд² × число цветов (счёт вершины). Следы гнутся в поле: знак кривизны — знак заряда.</p>
-    </div>
-    <div class="card"><h3>Итог</h3><div id="c-sum" class="hint">столкни пучки</div></div>
-    <div class="card"><h3>R = адроны / μμ: счёт вершины против опыта</h3><div id="c-r"></div></div>
-  </div>
-  <div class="stage"><canvas id="cc"></canvas><div class="ov" id="c-ov"></div><div class="ov2" id="c-ov2"></div>
-    <div class="bar"><span class="hint">событие</span><span id="c-evs"></span><button class="b" id="c-play">▶</button><input type="range" id="c-f" min="0" max="0" value="0"></div></div>
-</section>
 
 <!-- АТОМ -->
 
@@ -169,6 +151,16 @@ svg text{fill:var(--ink2);font-size:11px}
       <div class="row"><button class="b" id="u-levels">уровни атома</button><button class="b" id="u-flight">пролёт (b=1.5)</button></div>
       <div class="row"><button class="b" id="u-crystal">кристалл 3+1</button><span class="hint">щёлкни по событию — световой конус</span></div>
       <div id="u-lev" class="hint">—</div>
+    </div>
+    <div class="card">
+      <h3>Столкнуть пучки — каналы из битов</h3>
+      <div class="row">пучок A <select id="u-ca"></select> пучок B <select id="u-cb"></select><label><input type="checkbox" id="u-canti" checked> анти</label></div>
+      <label class="sl">энергия пучка, ГэВ <span class="val" id="u-cEv">5</span><input type="range" id="u-cE" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
+      <label class="sl">поле детектора B <span class="val" id="u-cBv">0.6</span><input type="range" id="u-cB" min="0" max="2" step="0.1" value="0.6"></label>
+      <div class="row">событий <select id="u-cn"><option>60</option><option selected>200</option><option>1000</option></select><button class="b" id="u-cgo">столкнуть</button><button class="b" id="u-cplay" disabled>▶</button></div>
+      <div class="row"><span class="hint">событие</span><span id="u-cevs"></span><input type="range" id="u-cf" min="0" max="0" value="0" style="flex:1"></div>
+      <div id="u-csum" class="hint">сталкиваю пучки — каналы и R</div>
+      <div id="u-cr"></div>
     </div>
     <div class="card"><h3>Вершины</h3><div class="ev" id="u-ev"><span class="hint">аннигиляции, рождение пар и распады</span></div></div>
     <div class="card"><h3>Счёт по кадрам</h3><div id="u-stats" class="hint">—</div></div>
@@ -271,45 +263,6 @@ let CAT = {}, CATL = [];
 function slv(id, out, f){ const e = $(id); const o = $(out); if (!e || !o) return; const u = () => o.textContent = f ? f(+e.value) : e.value; e.addEventListener('input', u); u(); }
 function fmtm(m){ if (m === 0) return '0'; if (m < 1e-6) return (m*1e9).toPrecision(2) + ' мэВ'; if (m < 1e-3) return (m*1e6).toPrecision(2) + ' эВ'; if (m < 1) return (m*1e3).toPrecision(3) + ' кэВ'; if (m < 1000) return m.toPrecision(3) + ' МэВ'; return (m/1000).toPrecision(3) + ' ГэВ'; }
 
-/* ---------- КОЛЛАЙДЕР ---------- */
-const VC = new View($('#cc')); VC.dist = 42; VC.pitch = 0.3;
-let COL = null, CSHOW = 0, CF = 0, CPLAY = false;
-const cE = () => Math.pow(10, +$('#c-E').value);
-slv('#c-E', '#c-Ev', v => { const E = Math.pow(10, v); return E < 10 ? E.toFixed(2) : E < 1000 ? E.toFixed(0) : (E/1000).toFixed(2) + ' ТэВ'; }); slv('#c-B', '#c-Bv');
-function detector(){ const L = []; const ring = (z, R) => { const o = []; for (let k = 0; k <= 48; k++) o.push([R*Math.cos(k/48*6.283), R*Math.sin(k/48*6.283), z]); return o; };
-  for (const z of [-10, 10]) for (const R of [3, 7, 10]) L.push({pts:ring(z, R), c:css('--ink3'), w:1, a:.35});
-  for (let k = 0; k < 8; k++){ const a = k/8*6.283; L.push({pts:[[10*Math.cos(a), 10*Math.sin(a), -10], [10*Math.cos(a), 10*Math.sin(a), 10]], c:css('--ink3'), w:1, a:.25}); }
-  L.push({pts:[[0,0,-14],[0,0,14]], c:css('--ink3'), w:1, dash:[5,5], a:.6}); return L; }
-function drawColl(){ VC.lines = detector(); VC.balls = []; VC.labels = [{p:[0,0,14], t:'пучок'}];
-  if (COL && COL.shows[CSHOW]){ const S = COL.shows[CSHOW].sim; const t = CF * S.dt; const by = Object.fromEntries(S.bodies.map(b => [b.id, b]));
-    for (const b of S.bodies){ const tr = b.trail.filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VC.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:2, dash:b.sort.startsWith('ν') || b.sort === 'γ' ? [4,3] : null}); }
-    const fr = S.frames[CF] || []; for (const [id, x, y, z] of fr){ const b = by[id]; VC.balls.push({p:[x, y, z], c:pcolor(b.sort, b.colour), r:0.22, anti:b.anti, label:fr.length > 14 ? '' : b.label}); }
-    $('#c-ov').textContent = `событие ${CSHOW + 1}: ${COL.shows[CSHOW].channel} — ${COL.shows[CSHOW].how}`; }
-  VC.draw(); }
-function cevs(){ const el = $('#c-evs'); el.innerHTML = ''; (COL ? COL.shows : []).forEach((s, i) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = i + 1; b.style.padding = '2px 8px'; if (i === CSHOW) b.style.borderColor = css('--gold');
-  b.onclick = () => { CSHOW = i; CF = 0; cevs(); $('#c-f').max = COL.shows[i].sim.frames.length - 1; CPLAY = true; ctick(); }; el.appendChild(b); }); }
-function ctick(){ if (!CPLAY || !COL) return; const S = COL.shows[CSHOW].sim; CF = Math.min(CF + 1, S.frames.length - 1); $('#c-f').value = CF; drawColl(); if (CF >= S.frames.length - 1){ CPLAY = false; $('#c-play').textContent = '▶'; return; } setTimeout(() => requestAnimationFrame(ctick), 45); }
-$('#c-play').onclick = () => { CPLAY = !CPLAY; $('#c-play').textContent = CPLAY ? '⏸' : '▶'; if (CPLAY){ CF = 0; ctick(); } };
-$('#c-f').oninput = () => { CF = +$('#c-f').value; drawColl(); };
-$('#c-go').onclick = async () => { $('#c-go').classList.add('busy'); $('#c-sum').textContent = 'сталкиваю…';
-  try{ COL = await api('/api/play/collide', {a:$('#c-a').value, b:$('#c-b').value, anti_b:$('#c-anti').checked, E:cE()*1000, n:+$('#c-n').value, Bz:+$('#c-B').value}); }
-  catch(e){ $('#c-sum').textContent = e.message; $('#c-go').classList.remove('busy'); return; }
-  $('#c-go').classList.remove('busy'); CSHOW = 0; CF = 0; cevs(); if (COL.shows.length) $('#c-f').max = COL.shows[0].sim.frames.length - 1;
-  const tot = Object.values(COL.tally).reduce((a, b) => a + b, 0) || 1;
-  let h = `<p>√s = <b>${(COL.sqrt_s/1000).toPrecision(4)} ГэВ</b>${COL.R != null ? ` · R по счёту вершины = <b>${COL.R.toFixed(2)}</b>` : ''}</p><table class="t"><tr><th>канал</th><th>вероятность</th><th>из ${tot}</th></tr>`;
-  for (const c of COL.channels.slice().sort((a, b) => b.p - a.p)) h += `<tr><td>${c.final}<div class="hint">${c.how}</div></td><td style="width:90px"><div class="pbar" style="width:${Math.max(2, 90*c.p)}px"></div>${(100*c.p).toFixed(1)} %</td><td>${COL.tally[c.final] || 0}</td></tr>`;
-  $('#c-sum').innerHTML = h + '</table>' + COL.notes.map(n => `<p class="hint">${n}</p>`).join('');
-  CPLAY = true; $('#c-play').textContent = '⏸'; ctick(); };
-async function rscan(){ const R = await api('/api/play/rscan'); const W = 290, H = 150, x0 = 34, y0 = 12, xs = v => x0 + (Math.log10(v) - 0.2) / (1.6 - 0.2) * (W - x0 - 8), ys = v => H - 22 - (v - 1.5) / 2.8 * (H - 22 - y0);
-  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="${x0}" y1="${H-22}" x2="${W-6}" y2="${H-22}" stroke="currentColor" opacity=".3"/>`;
-  for (const v of [2, 3, 4]) s += `<text x="4" y="${ys(v)+4}">${v}</text><line x1="${x0}" x2="${W-6}" y1="${ys(v)}" y2="${ys(v)}" stroke="currentColor" opacity=".08"/>`;
-  for (const e of [2, 5, 10, 30]) s += `<text x="${xs(e)-6}" y="${H-6}">${e}</text>`;
-  let path = ''; R.forEach((r, i) => { path += (i ? 'L' : 'M') + xs(r.sqrt_s) + ' ' + ys(r.R_model); });
-  s += `<path d="${path}" fill="none" stroke="${css('--gold')}" stroke-width="2"/>`;
-  for (const r of R) s += `<line x1="${xs(r.sqrt_s)}" x2="${xs(r.sqrt_s)}" y1="${ys(r.R_data - r.dR)}" y2="${ys(r.R_data + r.dR)}" stroke="${css('--accent')}" stroke-width="2"/><circle cx="${xs(r.sqrt_s)}" cy="${ys(r.R_data)}" r="3" fill="${css('--accent')}"/>`;
-  s += `<text x="${W-150}" y="16" fill="${css('--gold')}">— счёт: 3·ΣQ²</text><text x="${W-150}" y="30" fill="${css('--accent')}">● опыт</text></svg>`;
-  $('#c-r').innerHTML = s + '<p class="hint">√s в ГэВ. Ступени 2 → 10/3 → 11/3 — открываются c и b. Опыт выше на 4–7 %: это поправка от испускания глюонов (≈ α_s/π), в счёт вершины она не входит.</p>'; }
-
 /* ---------- ВСЕЛЕННАЯ: единый мир (объединение вкладок: редактор частиц + закон + вершины + чтения) ---------- */
 const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a', 'протон uud (КВ)':'#8e5bd6', 'нейтрон udd (КВ)':'#a66a9b', 'самосогласованное облако':'#3a7bd5', 'срез (геометрия)':'#8a7a63'};
 const VU = new View($('#cu')); VU.dist = 26; VU.pitch = 0.55; VU.grid = {n:12, s:1, h:0};
@@ -365,8 +318,45 @@ $('#u-flight').onclick = async () => { $('#u-info').textContent = 'считаю 
   UVIEW = 'flight'; UFF = 0; $('#u-info').textContent = UFL.notes[0]; const step = () => { uDraw(); if (UFF < UFL.frames.length - 1){ UFF++; setTimeout(step, 350); } }; step(); };
 $('#u-crystal').onclick = async () => { $('#u-info').textContent = 'строю кристалл…'; try{ UCRY = await api('/api/play/world?mode=3%2B1&H=7&rho=2'); }catch(e){ $('#u-info').textContent = e.message; return; }
   UVIEW = 'crystal'; UCONE = null; $('#u-info').textContent = 'кристалл 3+1 — щёлкни по событию: световой конус'; uDraw(); };
+/* коллайдер во Вселенной: пучки → каналы из битов, R против опыта, событие в детекторе */
+let UCOL = null, UCSHOW = 0, UCF = 0, UCPLAY = false;
+const ucE = () => Math.pow(10, +$('#u-cE').value);
+slv('#u-cE', '#u-cEv', v => { const E = Math.pow(10, v); return E < 10 ? E.toFixed(2) : E < 1000 ? E.toFixed(0) : (E/1000).toFixed(2) + ' ТэВ'; }); slv('#u-cB', '#u-cBv');
+function detector(){ const L = []; const ring = (z, R) => { const o = []; for (let k = 0; k <= 48; k++) o.push([R*Math.cos(k/48*6.283), R*Math.sin(k/48*6.283), z]); return o; };
+  for (const z of [-10, 10]) for (const R of [3, 7, 10]) L.push({pts:ring(z, R), c:css('--ink3'), w:1, a:.35});
+  for (let k = 0; k < 8; k++){ const a = k/8*6.283; L.push({pts:[[10*Math.cos(a), 10*Math.sin(a), -10], [10*Math.cos(a), 10*Math.sin(a), 10]], c:css('--ink3'), w:1, a:.25}); }
+  L.push({pts:[[0,0,-14],[0,0,14]], c:css('--ink3'), w:1, dash:[5,5], a:.6}); return L; }
+function ucevs(){ const el = $('#u-cevs'); el.innerHTML = ''; (UCOL ? UCOL.shows : []).forEach((s, i) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = i + 1; b.style.padding = '2px 8px'; if (i === UCSHOW) b.style.borderColor = css('--gold');
+  b.onclick = () => { UCSHOW = i; UCF = 0; ucevs(); $('#u-cf').max = UCOL.shows[i].sim.frames.length - 1; UCPLAY = true; uctick(); }; el.appendChild(b); }); }
+function uctick(){ if (!UCPLAY || !UCOL || UVIEW !== 'coll') return; const S = UCOL.shows[UCSHOW].sim; UCF = Math.min(UCF + 1, S.frames.length - 1); $('#u-cf').value = UCF; uDraw(); if (UCF >= S.frames.length - 1){ UCPLAY = false; $('#u-cplay').textContent = '▶'; return; } setTimeout(() => requestAnimationFrame(uctick), 45); }
+$('#u-cplay').onclick = () => { UCPLAY = !UCPLAY; $('#u-cplay').textContent = UCPLAY ? '⏸' : '▶'; if (UCPLAY){ UCF = 0; UVIEW = 'coll'; uctick(); } };
+$('#u-cf').oninput = () => { UCF = +$('#u-cf').value; UVIEW = 'coll'; uDraw(); };
+$('#u-cgo').onclick = async () => { $('#u-cgo').classList.add('busy'); $('#u-csum').textContent = 'сталкиваю…';
+  try{ UCOL = await api('/api/play/collide', {a:$('#u-ca').value, b:$('#u-cb').value, anti_b:$('#u-canti').checked, E:ucE()*1000, n:+$('#u-cn').value, Bz:+$('#u-cB').value}); }
+  catch(e){ $('#u-csum').textContent = e.message; $('#u-cgo').classList.remove('busy'); return; }
+  $('#u-cgo').classList.remove('busy'); UCSHOW = 0; UCF = 0; UVIEW = 'coll'; ucevs(); if (UCOL.shows.length) $('#u-cf').max = UCOL.shows[0].sim.frames.length - 1;
+  const tot = Object.values(UCOL.tally).reduce((a, b) => a + b, 0) || 1;
+  let h = `<p>√s = <b>${(UCOL.sqrt_s/1000).toPrecision(4)} ГэВ</b>${UCOL.R != null ? ` · R по счёту вершины = <b>${UCOL.R.toFixed(2)}</b>` : ''}</p><table class="t"><tr><th>канал</th><th>вероятность</th><th>из ${tot}</th></tr>`;
+  for (const c of UCOL.channels.slice().sort((a, b) => b.p - a.p)) h += `<tr><td>${c.final}<div class="hint">${c.how}</div></td><td style="width:90px"><div class="pbar" style="width:${Math.max(2, 90*c.p)}px"></div>${(100*c.p).toFixed(1)} %</td><td>${UCOL.tally[c.final] || 0}</td></tr>`;
+  $('#u-csum').innerHTML = h + '</table>' + UCOL.notes.map(n => `<p class="hint">${n}</p>`).join('');
+  UCPLAY = true; $('#u-cplay').disabled = false; $('#u-cplay').textContent = '⏸'; uDraw(); uctick(); };
+async function urscan(){ const R = await api('/api/play/rscan'); const W = 290, H = 150, x0 = 34, y0 = 12, xs = v => x0 + (Math.log10(v) - 0.2) / (1.6 - 0.2) * (W - x0 - 8), ys = v => H - 22 - (v - 1.5) / 2.8 * (H - 22 - y0);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="${x0}" y1="${H-22}" x2="${W-6}" y2="${H-22}" stroke="currentColor" opacity=".3"/>`;
+  for (const v of [2, 3, 4]) s += `<text x="4" y="${ys(v)+4}">${v}</text><line x1="${x0}" x2="${W-6}" y1="${ys(v)}" y2="${ys(v)}" stroke="currentColor" opacity=".08"/>`;
+  for (const e of [2, 5, 10, 30]) s += `<text x="${xs(e)-6}" y="${H-6}">${e}</text>`;
+  let path = ''; R.forEach((r, i) => { path += (i ? 'L' : 'M') + xs(r.sqrt_s) + ' ' + ys(r.R_model); });
+  s += `<path d="${path}" fill="none" stroke="${css('--gold')}" stroke-width="2"/>`;
+  for (const r of R) s += `<line x1="${xs(r.sqrt_s)}" x2="${xs(r.sqrt_s)}" y1="${ys(r.R_data - r.dR)}" y2="${ys(r.R_data + r.dR)}" stroke="${css('--accent')}" stroke-width="2"/><circle cx="${xs(r.sqrt_s)}" cy="${ys(r.R_data)}" r="3" fill="${css('--accent')}"/>`;
+  s += `<text x="${W-150}" y="16" fill="${css('--gold')}">— счёт: 3·ΣQ²</text><text x="${W-150}" y="30" fill="${css('--accent')}">● опыт</text></svg>`;
+  $('#u-cr').innerHTML = s + '<p class="hint">√s в ГэВ. Ступени 2 → 10/3 → 11/3 — открываются c и b. Опыт выше на 4–7 %: поправка от испускания глюонов (≈ α_s/π), в счёт вершины не входит.</p>'; }
 function uDraw(){
   VU.points = []; VU.lines = []; VU.balls = []; VU.labels = []; VU.halos = [];
+  if (UVIEW === 'coll' && UCOL){ VU.lines = detector(); VU.labels = [{p:[0,0,14], t:'пучок'}]; VU.grid = null; VU.dist = 42; VU.pitch = 0.3;
+    if (UCOL.shows[UCSHOW]){ const S = UCOL.shows[UCSHOW].sim; const t = UCF * S.dt; const by = Object.fromEntries(S.bodies.map(b => [b.id, b]));
+      for (const b of S.bodies){ const tr = b.trail.filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VU.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:2, dash:b.sort.startsWith('ν') || b.sort === 'γ' ? [4,3] : null}); }
+      const fr = S.frames[UCF] || []; for (const [id, x, y, z] of fr){ const b = by[id]; VU.balls.push({p:[x,y,z], c:pcolor(b.sort, b.colour), r:0.22, anti:b.anti, label:fr.length > 14 ? '' : b.label}); }
+      $('#u-ov').textContent = `коллайдер · событие ${UCSHOW + 1}: ${UCOL.shows[UCSHOW].channel} — ${UCOL.shows[UCSHOW].how}`; $('#u-ov2').textContent = ''; }
+    VU.draw(); return; }
   if (UVIEW === 'atom' && UATOM){ const d = UATOM.dens[UALEV]; const lay = [[], [], [], []];
     UATOM.pts.forEach((p, i) => { const v = d[i]; if (v > 0.6) lay[3].push(p); else if (v > 0.3) lay[2].push(p); else if (v > 0.1) lay[1].push(p); else lay[0].push(p); });
     VU.points = [{pts:lay[0], c:css('--ink3'), s:1.4, a:.25}, {pts:lay[1], c:css('--pt-edge'), s:3, a:.7}, {pts:lay[2], c:css('--accent'), s:4, a:.85}, {pts:lay[3], c:css('--gold'), s:5.5, a:1}];
@@ -425,8 +415,8 @@ function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><
 (async () => {
   const C = await api('/api/play/catalog'); CATL = C.catalog; CAT = Object.fromEntries(CATL.map(c => [c.name, c]));
   $('#u-preset').innerHTML = C.presets.map(p => `<option>${p}</option>`).join(''); uPalette(); uItemsList(); nums(C.numbers);
-  const beams = CATL.filter(c => ['лептон', 'кварк'].includes(c.kind) || ['p'].includes(c.name)).map(c => `<option>${c.name}</option>`).join(''); $('#c-a').innerHTML = beams; $('#c-b').innerHTML = beams;
-  drawColl(); rscan();
+  const beams = CATL.filter(c => ['лептон', 'кварк'].includes(c.kind) || ['p'].includes(c.name)).map(c => `<option>${c.name}</option>`).join(''); $('#u-ca').innerHTML = beams; $('#u-cb').innerHTML = beams;
+  urscan();
   try{ const t = location.hash.slice(1) || localStorage.getItem('gl-tab'); if (t) document.querySelector(`#nav button[data-t="${t}"]`)?.click(); }catch(e){}
 })();
 </script>
