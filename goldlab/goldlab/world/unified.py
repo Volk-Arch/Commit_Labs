@@ -110,7 +110,7 @@ class UnifiedF:
     Стационарные решения — неподвижные точки (stationary); динамика — step с перестройкой геометрии. Один H, без смены правил."""
     def __init__(self, source, omega=0.25, h=12.0, R=9.0, T=3.0, rho=1.0, seed=0, wall=5.0, wallw=1.0):
         self.source = source; self.omega = omega; self.h = h; self.R = R; self.T = T; self.rho = rho; self.seed = seed
-        self.wall = wall; self.wallw = wallw; self.slice = None; self.lab = None
+        self.wall = wall; self.wallw = wallw; self.slice = None; self.lab = None; self.transfer_norm = 1.0
 
     def solve_slice(self, verbose=False):
         """перестроить геометрию среза из текущего вещества (self.source) и прибор вещества на ней."""
@@ -151,7 +151,9 @@ class UnifiedF:
 
     def step(self, psi, dt, m, U=None, rate=None):
         """динамический шаг F: эволюция ψ на текущем срезе (propagate), затем перестройка геометрии из новой плотности (solve_slice).
-        ψ — амплитуды на модах среза; после перестройки геометрии моды меняются — ψ переносится на новые моды (перекрытие). Возвращает (ψ_new, slice)."""
+        ψ — амплитуды на модах среза; после перестройки события среза ДРУГИЕ (иные места и число) — ψ переносится пространственной
+        интерполяцией: амплитуда со старых событий берётся в ближайшие новые события (cKDTree, адиабатически при умеренном изгибе)
+        и проецируется на новые моды; норма сохраняется. transfer_norm — ‖проекция‖ до перенормировки (качество переноса). Возвращает (ψ_new, slice)."""
         if self.lab is None: self.solve_slice()
         Vb = self.lab.Vb; k = self.lab.k
         E = np.sqrt(k ** 2 + m * m); Uw = self.lab.wall + (0 if U is None else U)
@@ -160,11 +162,18 @@ class UnifiedF:
         R = 1.05 * float(np.abs(np.linalg.eigvalsh(Hb)).max())
         psi_new = cheb(lambda v: Hb @ v, R, c_exp(R, dt), psi)
         dens = np.abs(Vb @ psi_new) ** 2; dens /= dens.sum()
-        # перестройка геометрии из новой плотности и перенос ψ на новые моды (перекрытием)
+        # перестройка геометрии из новой плотности и перенос ψ на новые моды (события среза меняются — интерполяция + проекция)
         nbins = 48; r_grid = np.linspace(1e-6, self.h + 8, nbins + 1); r_mid = 0.5 * (r_grid[1:] + r_grid[:-1])
         shell_vol = 4 * np.pi / 3 * (r_grid[1:] ** 3 - r_grid[:-1] ** 3)
         bi = np.clip(np.digitize(self.lab.rA, r_grid) - 1, 0, nbins - 1)
         rho_r = np.bincount(bi, weights=dens, minlength=nbins) * m / np.maximum(shell_vol, 1e-12)
-        Vold = Vb @ psi_new; self.source = {'rho_r': rho_r, 'r': r_mid}; self.solve_slice()
-        psi_on_new = self.lab.Vb.T @ Vold; psi_on_new /= np.linalg.norm(psi_on_new)   # перенос перекрытием (адиабатический)
+        Vold = Vb @ psi_new                                                            # амплитуда на СТАРЫХ событиях среза
+        xa_old = self.lab.W['XA'][:, 1:] - self.lab.W['xc'][1:]
+        self.source = {'rho_r': rho_r, 'r': r_mid}; self.solve_slice()
+        xa_new = self.lab.W['XA'][:, 1:] - self.lab.W['xc'][1:]
+        from scipy.spatial import cKDTree
+        idx = cKDTree(xa_old).query(xa_new)[1]                                         # ближайшее старое событие для каждого нового (адиабатический перенос)
+        raw = self.lab.Vb.T @ Vold[idx]                                                # проекция интерполированной ψ на НОВЫЕ моды
+        self.transfer_norm = float(np.linalg.norm(raw))                                # качество переноса: ‖проекция‖ до перенормировки
+        psi_on_new = raw / self.transfer_norm                                          # норма сохранена
         return psi_on_new, self.slice

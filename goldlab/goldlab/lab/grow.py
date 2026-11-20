@@ -148,3 +148,64 @@ def grow_world_crystal(T=12.0, samples=140, frames=12):
                 notes=['Кристалл F: ДИНАМИка + САМОСОГЛАСОВАННАЯ ГЕОМЕТРИя — темп N=1+Φ из текущей плотности |ψ|² (счёт массы), H=√N·H₀·√N+U (§467, операторно); вещество гнёт срез, срез ведёт вещество. Темп N∈[%.3f, %.3f].' % (Nrange[0], Nrange[1]),
                        'Эволюция ψ(t)=e^{−iHt}ψ₀ Чебышёвым на модах среза мир31 (суперпозиция 1s+2p осциллирует); барионы — малая КВ с выведенными массами кварков. Не архивный engine31.',
                        'Масштаб атомов — калибровка atom31s (темп видим); физический атом (выведенные m_e+α, гравитация ничтожна) — §633. Полная перестройка среза bent.world_on_cut из плотности (unified.step) — offline-сектор F.'])
+
+
+def grow_world_full(T=12.0, samples=160, frames=12, geom_steps=2, m=0.1, Rs0=3.0, cache=True, force=False, progress=None, verbose=False):
+    """Заселённый мир на кристалле: ПОЛНАЯ самосогласованная геометрия (единый оператор F, план IV A1; журнал §635).
+    В отличие от grow_world_crystal (темп N=1+Φ на ФИКСИРОВАННЫХ событиях среза), здесь СРЕЗ ПЕРЕСТРАИВАЕТСЯ из текущей
+    плотности вещества: unified.step → bent.world_on_cut (события/порядок/моды заново) → ψ переносится на новые моды
+    пространственной интерполяцией + проекцией (норма сохранена, качество переноса F.transfer_norm). Гравитация — в самой геометрии среза (моды на изогнутых
+    событиях), без отдельного темпа. Один центральный самосогласованный квантовый облако (суперпозиция двух нижних уровней —
+    дышит); его сферическая плотность rho_r(r) задаёт срез. Дорого: полная сборка среза ~минуты на мир (world_counts O(n²));
+    траектория считается один раз и кэшируется (work/engine/objects), живой режим воспроизводит кэш. Между перестройками —
+    дешёвая эволюция ψ Чебышёвым на текущем срезе (адиабатически). Масса облака m — начальные данные (количество вещества, как T_μν);
+    умеренный изгиб (m=0.1, 2M/Rs≈0.07) держит сборку среза tractable (~минуты, ~0.3 ГБ); сильный изгиб самосогласованной звезды
+    (m~1, сосредоточенной) задирает ромб порядка до ~26 ГБ — тяжелее, это план IV A4. Физический атом (выведенная m_e, гравитация ничтожна) — §633. Не архивный engine31."""
+    import os, json, time
+    from goldlab.world import store, unified as U
+    from goldlab.world.mir import cheb, c_exp
+    objdir = os.path.join(store.ROOT, 'engine', 'objects'); os.makedirs(objdir, exist_ok=True)
+    cp = os.path.join(objdir, 'geomfull31_m%g_G%d.json' % (m, geom_steps))
+    if cache and not force and os.path.exists(cp):
+        with open(cp, encoding='utf-8') as f: return json.load(f)
+    sub = -(-frames // (geom_steps + 1))                              # дешёвых кадров на одну геометрию (ceil)
+    F = U.UnifiedF(source={'M': m, 'Rs': Rs0}, h=12.0, R=9.0, T=3.0)
+    _t = time.time(); F.solve_slice(verbose=verbose)                  # начальная геометрия (шар-догадка); дальше — из плотности вещества
+    if verbose: print('F full: начальная геометрия %.0f с, событий %d, мод %d, f0=%.4f' % (time.time() - _t, len(F.lab.W['XA']), F.lab.Vb.shape[1], F.lab.W['tabf'][0]), flush=True)
+    lab = F.lab; Vb = lab.Vb; k = lab.k
+    H0 = Vb.T @ (lab.wall[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
+    e, EV = np.linalg.eigh(H0); c = (EV[:, 0] + EV[:, 1]) / np.sqrt(2.0)   # суперпозиция — нестационарна (дышит)
+    rng = np.random.default_rng(7)
+    fr = []; st = []; r0 = None; t = 0.0; dt = T / max(frames - 1, 1)
+    for g in range(geom_steps + 1):
+        lab = F.lab; Vb = lab.Vb; k = lab.k; xa = lab.W['XA'][:, 1:] - lab.W['xc'][1:]
+        H0 = Vb.T @ (lab.wall[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
+        R = 1.05 * float(np.abs(np.linalg.eigvalsh(H0)).max())
+        d0 = np.abs(Vb @ c) ** 2; d0 = d0 / d0.sum()
+        take = rng.choice(len(xa), min(samples, len(xa)), replace=False, p=d0)   # точки облака фиксированы на эту геометрию
+        ng = min(360, len(xa)); gtake = rng.choice(len(xa), ng, replace=False)   # события среза — виден изгиб при перестройке
+        for _ in range(sub):
+            if len(fr) >= frames: break
+            dens = np.abs(Vb @ c) ** 2; dens = dens / dens.sum()
+            d = dens[take]; d = d / max(float(d.max()), 1e-30)
+            cloud = dict(kind='самосогласованное облако', pts=np.round(xa[take], 3).tolist(), dens=np.round(d, 4).tolist())
+            gcloud = dict(kind='срез (геометрия)', pts=np.round(xa[gtake], 3).tolist(), dens=[0.12] * ng)
+            rms = float(np.sqrt((dens * (xa ** 2).sum(1)).sum())); r0 = rms if r0 is None else r0
+            fr.append(dict(clouds=[cloud, gcloud], nuclei=[], particles=[], links=[]))
+            st.append(dict(eta=float(t), r=rms, a=rms / r0, N=1, nuclei=0, electrons=1, quarks=0, molecules=0, baryons=0, norm=1.0,
+                           f0=float(lab.W['tabf'][0]), M=float(m), nev=int(len(xa)), nm=int(Vb.shape[1]), transfer=float(F.transfer_norm)))
+            if progress and progress(len(fr) / frames) is False: break
+            if len(fr) >= frames: break
+            c = cheb(lambda v: H0 @ v, R, c_exp(R, dt), c); t += dt   # дешёвая эволюция на текущем срезе (гравитация — в геометрии)
+        if g < geom_steps and len(fr) < frames:
+            _t = time.time(); c, _ = F.step(c, 0.0, m)                # ПОЛНАЯ перестройка среза из текущей плотности + перенос ψ (без лишней эволюции)
+            if verbose: print('F full: перестройка %d/%d %.0f с, перенос ‖ψ‖=%.4f, f0=%.4f, событий %d, мод %d' % (g + 1, geom_steps, time.time() - _t, F.transfer_norm, F.lab.W['tabf'][0], len(F.lab.W['XA']), F.lab.Vb.shape[1]), flush=True)
+    out = dict(kind='matter', solver='full', frames=fr, stats=st, bodies=[], T=T, dt=dt,
+               objects=[dict(kind='самосогласованное облако', electrons=1, nuclei=0)],
+               notes=['ПОЛНАЯ самосогласованная геометрия (F, план IV A1): срез перестраивается из текущей плотности вещества (bent.world_on_cut, unified.step), ψ переносится на новые моды интерполяцией + проекцией (норма сохранена). Гравитация — в геометрии среза, без отдельного темпа.',
+                      'Одно самосогласованное квантовое облако (суперпозиция уровней дышит); события среза показаны фоном — при перестройке геометрии они меняются. Темп N=1+Φ на фиксированных событиях — grow_world_crystal (solver=crystal).',
+                      'Дорого: сборка среза ~минуты на мир; траектория кэшируется (work/engine/objects), живой режим воспроизводит кэш. Между перестройками — адиабатическая эволюция ψ на текущем срезе.',
+                      'Масса облака m=0.1 — начальные данные (количество вещества); умеренный изгиб держит сборку tractable. Сильный изгиб самосогласованной звезды (m~1 сосредоточенной, ромб порядка ~26 ГБ) — план IV A4. Физический атом (выведенная m_e) — §633.'])
+    if cache:
+        with open(cp, 'w', encoding='utf-8') as f: json.dump(out, f, ensure_ascii=False)
+    return out

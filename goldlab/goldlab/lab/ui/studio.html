@@ -454,11 +454,16 @@ async function rscan(){ const R = await api('/api/play/rscan'); const W = 290, H
 /* ---------- РАСШИРЕНИЕ ---------- */
 const VE = new View($('#ce')); VE.dist = 24; VE.pitch = 0.55; let EXP = null, EF = 0, EPLAY = false;
 slv('#e-R', '#e-Rv'); slv('#e-rate', '#e-ratev');
-function esync(){ const mode = $('#e-mode').value, dust = mode === 'dust';
-  $('#e-solver-row').hidden = !dust; $('#e-sort-row').hidden = !dust; $('#e-n-row').hidden = !dust;
-  $('#e-R-row').hidden = mode === 'matter'; $('#e-rate-row').hidden = mode !== 'window'; }
+function esync(){ const mode = $('#e-mode').value, dust = mode === 'dust', matter = mode === 'matter';
+  const sv = $('#e-solver'), cur = sv.value;
+  const opts = dust ? [['slice','срез: 3 прохода'],['pairwise','прежний попарный контроль']]
+             : matter ? [['crystal','кристалл F: темп N=1+Φ'],['full','кристалл F: полная геометрия (кэш)'],['archive','архивный engine31']] : [];
+  sv.innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
+  if (opts.some(o => o[0] === cur)) sv.value = cur; else if (matter) sv.value = 'crystal';
+  $('#e-solver-row').hidden = !(dust || matter); $('#e-sort-row').hidden = !dust; $('#e-n-row').hidden = !dust;
+  $('#e-R-row').hidden = matter; $('#e-rate-row').hidden = mode !== 'window'; }
 $('#e-mode').onchange = esync; esync();
-const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a', 'протон uud (КВ)':'#8e5bd6', 'нейтрон udd (КВ)':'#a66a9b'};
+const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a', 'протон uud (КВ)':'#8e5bd6', 'нейтрон udd (КВ)':'#a66a9b', 'самосогласованное облако':'#3a7bd5', 'срез (геометрия)':'#8a7a63'};
 function drawMatter(f, s){
   for (const cl of f.clouds){
     const color = MCOL[cl.kind] || '#6682a6', layers = [[], [], []];
@@ -490,12 +495,12 @@ function drawExpand(){ if (!EXP) return; EF = Math.min(EF, EXP.frames.length - 1
   VE.dist = Math.max(EXP.kind === 'matter' ? 24 : 12, s.r * (EXP.kind === 'matter' ? 3.4 : 4.2)); VE.draw();
   const title = EXP.kind === 'matter' ? 'Заселённый мир' : EXP.kind === 'dust' ? 'Пыль' : 'Окно';
   $('#e-ov').textContent = `${title}: η = ${s.eta.toFixed(1)}, a = ${s.a.toFixed(3)}, N = ${s.N}`;
-  $('#e-ov2').textContent = EXP.kind === 'matter' ? `ядер ${s.nuclei} · электронов ${s.electrons} · кварков ${s.quarks} · барионов ${s.baryons} · норма ${s.norm.toFixed(8)}` : `r = ${s.r.toFixed(2)}${s.beta_max !== undefined ? ` · β = ${s.beta_max.toFixed(3)}` : ''}${EXP.residual !== null && EXP.residual !== undefined ? ` · остаток ${EXP.residual.toExponential(2)}` : ''}`;
-  $('#e-stats').innerHTML = EXP.stats.map((q, i) => `<div class="row" style="cursor:pointer;${i === EF ? 'color:var(--gold)' : ''}" data-frame="${i}">η ${q.eta.toFixed(1)} · a ${q.a.toFixed(3)}${q.friedmann !== undefined ? ` · к/Ф ${q.friedmann.toFixed(3)}` : ''}${q.norm !== undefined ? ` · норма ${q.norm.toFixed(6)}` : ''} · N ${q.N}</div>`).join('');
+  $('#e-ov2').textContent = EXP.kind === 'matter' ? (EXP.solver === 'full' ? `геометрия: f₀ ${s.f0.toFixed(4)} · событий ${s.nev} · мод ${s.nm} · перенос ‖ψ‖ ${s.transfer.toFixed(4)} · норма ${s.norm.toFixed(8)}` : `ядер ${s.nuclei} · электронов ${s.electrons} · кварков ${s.quarks} · барионов ${s.baryons} · норма ${s.norm.toFixed(8)}`) : `r = ${s.r.toFixed(2)}${s.beta_max !== undefined ? ` · β = ${s.beta_max.toFixed(3)}` : ''}${EXP.residual !== null && EXP.residual !== undefined ? ` · остаток ${EXP.residual.toExponential(2)}` : ''}`;
+  $('#e-stats').innerHTML = EXP.stats.map((q, i) => `<div class="row" style="cursor:pointer;${i === EF ? 'color:var(--gold)' : ''}" data-frame="${i}">η ${q.eta.toFixed(1)} · a ${q.a.toFixed(3)}${q.friedmann !== undefined ? ` · к/Ф ${q.friedmann.toFixed(3)}` : ''}${q.norm !== undefined ? ` · норма ${q.norm.toFixed(6)}` : ''}${q.f0 !== undefined ? ` · f₀ ${q.f0.toFixed(3)} · перенос ${q.transfer.toFixed(3)}` : ''} · N ${q.N}</div>`).join('');
   document.querySelectorAll('#e-stats [data-frame]').forEach(el => el.onclick = () => { EF = +el.dataset.frame; $('#e-f').value = EF; epause(); drawExpand(); });
 }
 function epause(){ EPLAY = false; $('#e-play').textContent = '▶'; }
-$('#e-go').onclick = async () => { if ($('#e-go').disabled) return; epause(); $('#e-go').disabled = true; $('#e-play').disabled = true; $('#e-go').classList.add('busy'); $('#e-info').textContent = $('#e-mode').value === 'matter' ? 'движок считает мир (до минуты)…' : 'выращиваю…';
+$('#e-go').onclick = async () => { if ($('#e-go').disabled) return; epause(); $('#e-go').disabled = true; $('#e-play').disabled = true; $('#e-go').classList.add('busy'); $('#e-info').textContent = $('#e-mode').value === 'matter' ? ($('#e-solver').value === 'full' ? 'полная геометрия: минуты при первом расчёте, затем кэш…' : 'движок считает мир (до минуты)…') : 'выращиваю…';
   try{ EXP = await api(`/api/play/expand?mode=${$('#e-mode').value}&sort=${$('#e-sort').value}&n=${$('#e-n').value}&R=${$('#e-R').value}&rate=${$('#e-rate').value}&steps=24&solver=${$('#e-solver').value}`); }
   catch(e){ $('#e-info').textContent = e.message; $('#e-go').disabled = false; $('#e-play').disabled = !EXP; $('#e-go').classList.remove('busy'); return; }
   $('#e-go').disabled = false; $('#e-play').disabled = false; $('#e-go').classList.remove('busy'); $('#e-info').textContent = EXP.notes[0]; EF = 0; $('#e-f').max = EXP.frames.length - 1; $('#e-f').value = 0; drawExpand(); };
