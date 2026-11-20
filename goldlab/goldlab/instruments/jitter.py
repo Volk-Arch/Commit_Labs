@@ -1,24 +1,19 @@
 """ДРОЖЬ СЧЁТА И Λ — один прибор для «незнания» наблюдателя (вместо прибора-сценария divergence_31 и копий в jitter_31, lineagecoin_31, paritybit_31, phasejitter_31, phasejitter10_31,
 speciesphase_31, lambdaunit_31; журнал track31-doc §445–457).
-  1. Мир вместе с тенью (crystal_sh: то же правило, что world.core.crystal, но с тенью каждого события относительно центра окна); «сошлось» — у события есть предок x/τ (converged).
+  1. Мир вместе с тенью (crystal_sh делегирует core.crystal(shadow=True); тень относительно центра окна Q = S − сдвиг); «сошлось» — у события есть предок x/τ (converged).
   2. Наблюдатель — событие у случайной точки мира (observer); его причинный ромб назад на время T при быстроте η (diamond) — события, которые он может знать.
   3. Дрожь числа событий в ромбе при незнании своей тени — сдвиг центра окна (count_jitter): ν = σ²/N.
   4. Связь «одна Λ на прошлый конус» с единицей из порядка: α = ½(ℓ_P/ā₄)²/√ν (alpha) и окно данных α = 0.02–0.04 ⇒ нужная дрожь (nu_window)."""
 import math
 import numpy as np
-from goldlab.world.core import numbers, crystal, r_for_density, TAU, ST, SI
+from goldlab.world.core import crystal, r_for_density, TAU
 
 def crystal_sh(box, r, shift=None):
-    """события в коробке box (мир X) и их тени Y относительно центра окна."""
-    (tl, th), *space = box; s = [0.0] * len(box) if shift is None else list(shift)
-    c, cp = numbers(tl / ST, th / ST, (s[0] - r) / SI, (s[0] + r) / SI); axes = [(c * ST, cp * SI - s[0])]
-    for k, (lo, hi) in enumerate(space, 1):
-        c, cp = numbers(lo, hi, s[k] - r, s[k] + r); axes.append((c, cp - s[k]))
-    P = np.zeros((1, len(box))); Q = np.zeros((1, len(box)))
-    for k, (c, y) in enumerate(axes):
-        n = len(P); P = np.repeat(P, len(c), 0); Q = np.repeat(Q, len(c), 0)
-        P[:, k] = np.tile(c, n); Q[:, k] = np.tile(y, n); keep = (Q ** 2).sum(1) <= r * r; P, Q = P[keep], Q[keep]
-    return P, Q
+    """события в коробке box (мир X) и их тени Q относительно центра окна — единый построитель core.crystal(shadow=True);
+    Q = S − сдвиг (core возвращает абсолютную тень S). Прежняя локальная копия правила окна удалена как дубль core."""
+    s = np.zeros(len(box)) if shift is None else np.asarray(shift, float)
+    X, S = crystal(box, r, shift=shift, shadow=True)
+    return X, S - s
 def converged(Q, r, s):
     """есть предок x/τ: его тень −τ·x′_абс в окне ⟺ |−τ(Q + s) − s| ≤ r."""
     return ((-TAU * (Q + s) - s) ** 2).sum(1) <= r * r

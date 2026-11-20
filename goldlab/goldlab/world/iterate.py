@@ -18,12 +18,17 @@ def thin_labels(rho=0.24, k=6):
     I = np.indices((m,) * k).reshape(k, -1).T; ok = (cp[I] ** 2).sum(1) < r * r; I = I[ok]
     return c[I], cp[I], r
 
+def depth_backward(S2, r, kmax=8):
+    """глубина назад: сколько шагов ×τ тень переживает в окне (|тень|² < r²·τ^{−2k}). S2 — квадрат нормы тени. Единая ветка для depth/store.depth/mir.depth."""
+    a = np.zeros(len(S2), int)
+    for k in range(1, kmax + 1): a += S2 < r * r * TAU ** (-2 * k)
+    return a
+
 def depth(Yw, Yp, r, kmax=8):
     """глубина назад a (тень в шаре r/τᵃ) и вперёд b (мир в кубе r/τᵇ) — сколько шагов итератора метка переживает в каждую сторону."""
-    y2 = (Yp ** 2).sum(1); ym = np.abs(Yw).max(1)
-    a = np.zeros(len(Yw), int); b = np.zeros(len(Yw), int)
-    for k in range(1, kmax + 1):
-        a += y2 < r * r * TAU ** (-2 * k); b += ym <= r * TAU ** (-k) + 1e-9
+    a = depth_backward((Yp ** 2).sum(1), r, kmax); ym = np.abs(Yw).max(1)
+    b = np.zeros(len(Yw), int)
+    for k in range(1, kmax + 1): b += ym <= r * TAU ** (-k) + 1e-9
     return a, b
 
 def generations(Yw, Yp, r):

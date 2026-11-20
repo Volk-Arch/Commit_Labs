@@ -4,15 +4,9 @@
 r = 1 (10, дираковские) — F = 4; r = 3 (120) — 2 или 4; r = 5 (126, ν^cν^c) — 0, 2 или 4."""
 import itertools
 import numpy as np
+from goldlab.world.threads import gammas
 
-sx = np.array([[0, 1], [1, 0]], complex); sy = np.array([[0, -1j], [1j, 0]]); sz = np.diag([1, -1]).astype(complex); I2 = np.eye(2)
-
-def kron(*a):
-    r = np.eye(1)
-    for x in a: r = np.kron(r, x)
-    return r
-
-G = [m for j in range(5) for m in (kron(*[sz] * j, sx, *[I2] * (4 - j)), kron(*[sz] * j, sy, *[I2] * (4 - j)))]
+G = gammas(10)   # Γ-матрицы тени SO(10): единый построитель world.threads (Жордан—Вигнер); прежняя локальная копия (sx/sy/sz/I2/kron) удалена как дубль
 G11 = np.eye(32, dtype=complex)
 for _g in G: G11 = G11 @ _g
 G11 *= 1j ** 5
