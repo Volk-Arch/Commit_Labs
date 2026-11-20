@@ -4,13 +4,12 @@
 массы при сильной иерархии — дополнения Шура (ортогонализация от тяжёлого).
 Первый счёт ~90 с (нули мира 5917 по 64 секторам поворотов на 90°), затем кэш work/thin_families.npz."""
 import os, numpy as np, scipy.linalg as la, scipy.sparse as sp
-from goldlab.world.core import TAU, numbers
-from goldlab.world.iterate import r_window
+from goldlab.world.core import TAU
+from goldlab.world.iterate import r_window, thin_enumerate
 from goldlab.world.threads import gammas
 WORK = os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')); os.makedirs(WORK, exist_ok=True)
 tau = TAU; lt = np.log(tau); R0 = r_window(0.24); R2 = R0 * R0
-cw, cp = numbers(-R0, R0, -R0, R0); _o = np.argsort(cw); cw, cp = cw[_o], cp[_o]
-I = np.indices((len(cw),) * 6).reshape(6, -1).T; I = I[(cp[I] ** 2).sum(1) < R2]; Yw = cw[I]; Yp = cp[I]; ypl = np.stack([(Yp[:, 2 * j:2 * j + 2] ** 2).sum(1) for j in range(3)], 1); y2 = ypl.sum(1); n = len(I); d = 8
+cw, cp, I = thin_enumerate(R0, R0, 6, sort=True); Yw = cw[I]; Yp = cp[I]; ypl = np.stack([(Yp[:, 2 * j:2 * j + 2] ** 2).sum(1) for j in range(3)], 1); y2 = ypl.sum(1); n = len(I); d = 8
 typ = [tuple(sorted(np.round(np.abs(v), 6))) for v in Yp]; types = sorted(set(typ), key=lambda t: (round(sum(x * x for x in t), 6), t)); tix = {t: i for i, t in enumerate(types)}
 lab = np.array([tix[t] for t in typ]); nt = len(types); Nt = np.bincount(lab, minlength=nt); t2 = np.array([sum(x * x for x in t) for t in types])
 rk = lambda k, R2x=R2: R2x * tau ** (-2 * k); Nk = np.array([Nt[t2 < rk(k)].sum() for k in range(4)])
@@ -23,13 +22,11 @@ def r_of_rho(rho): return r_window(rho)                                         
 def rho_of_r(r): return r ** 10 * (np.pi ** 5 / 120) / 5 ** 5
 def thin_set(rho, k=6):
     """метки окна тонких осей при плотности ρ: (r, алфавит c, его тень c′, индексы I, вес меток w = (r² − |y′|²)², нормированный)."""
-    r = r_of_rho(rho); c, cq = numbers(-r, r, -r, r); o = np.argsort(c); c, cq = c[o], cq[o]; m = len(c)
-    Ii = np.indices((m,) * k).reshape(k, -1).T; Q = (cq[Ii] ** 2).sum(1); ok = Q < r * r; Ii = Ii[ok]; w = (r * r - Q[ok]) ** 2
+    r = r_of_rho(rho); c, cq, Ii = thin_enumerate(r, r, k, sort=True); Q = (cq[Ii] ** 2).sum(1); w = (r * r - Q) ** 2
     return r, c, cq, Ii, w / w.sum()
 def thin_set_r(rb, k=6, rax=None):
     """тонкий мир события с толстой тенью x′: куб по осям |y|, |y′| ≤ rax (по умолчанию r при ρ* = 0.24) и шар тени радиуса rb = √(R² − |x′|²) (§101, §180)."""
-    rax = R0 if rax is None else rax; c, cq = numbers(-rax, rax, -rax, rax); o = np.argsort(c); c, cq = c[o], cq[o]; m = len(c)
-    Ii = np.indices((m,) * k).reshape(k, -1).T; Q = (cq[Ii] ** 2).sum(1); ok = Q < rb * rb; Ii = Ii[ok]; w = (rb * rb - Q[ok]) ** 2
+    rax = R0 if rax is None else rax; c, cq, Ii = thin_enumerate(rax, rb, k, sort=True); Q = (cq[Ii] ** 2).sum(1); w = (rb * rb - Q) ** 2
     return rb, c, cq, Ii, w / w.sum()
 
 def thin_H(ls):
