@@ -259,8 +259,8 @@ def exp_order10(p, region=None):
     from goldlab.world.core import crystal, TAU
     from goldlab.world.threads import order_op, gammas
     from goldlab.world import regions as Wd
-    R0 = 1.765425171963308; nums = []
-    X = crystal([(-1e-6, 1e-6)] + [(-1.0, 1.0)] * 3 + [(-R0, R0)] * 6, R0)
+    nums = []
+    X = Wd.world10(rho=0.24, thick=1.0).X                          # канонический полный мир 10D (regions.world10); прежний hardcoded R0 убран
     u, inv, cnt = np.unique(np.round(X[:, :4], 6), axis=0, return_inverse=True, return_counts=True)
     nums.append(num('e1', 'тонкий мир события в начале (меток)', float(cnt.max()), 5917, 0, fmt='{:.0f}'))
     for m, nm in ((13, 'e2'), (85, 'e3')):
