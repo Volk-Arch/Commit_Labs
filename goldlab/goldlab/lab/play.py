@@ -257,8 +257,8 @@ def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24, sol
     """Окно r(η), самосогласованная пыль, прежний попарный контроль или заселённый мир.
     a(t) всегда читается из текущих положений, а не подставляется из готовой формулы."""
     if mode == 'matter':
-        from goldlab.lab.grow import grow_world
-        return grow_world()
+        from goldlab.lab.grow import grow_world, grow_world_crystal
+        return grow_world() if solver == 'archive' else grow_world_crystal()   # по умолчанию кристалл F (§633); архивный engine31 — solver='archive'
     from goldlab.world import regions as Wd
     frames, stats = [], []
     if mode == 'window':

@@ -95,3 +95,34 @@ def grow_world(T=12.0, samples=100):
     return dict(kind='matter', frames=frames, stats=stats, bodies=sim['bodies'], T=T, dt=T / 12, objects=objects,
                 notes=['Архивный engine31/sandbox: H, He, Li и две H₂ на решётке 80³; электронные амплитуды меняются движком, не перебором картинок.',
                        'uud и udd — малые КВ с вычисленными облаками; ещё два мезона и барион — кварки с цветом play. Гравитационная самосогласованность не заявляется.'])
+
+
+def grow_world_crystal(T=12.0, samples=140, frames=12):
+    """Заселённый мир на КРИСТАЛЛЕ (единый оператор F): атомы — стационарные решения Lab31 на срезе мир31
+    (облака |ψ|² на событиях среза, неподвижные точки F), барионы — малая КВ с выведенными массами кварков.
+    Не архивный engine31. Стационарный сектор F: облака не меняются (неподвижные точки); динамика (unified.step) — отдельно.
+    Масштаб атомов — калибровка atom31s (атом помещается в срез R=9); физическое предсказание из выведенных m_e+α — §633."""
+    from goldlab.lab import play as PL
+    from goldlab.physics.baryons import proton, neutron
+    rng = np.random.default_rng(7)
+    specs = [('водород', 0.8, 1.0, [-12.0, -6.0, 0.0]), ('гелий⁺', 1.6, 1.0, [12.0, -6.0, 0.0]), ('водород', 0.8, 1.0, [0.0, 10.0, 0.0])]
+    clouds0 = []; nuclei0 = []; electrons = 0
+    for kind, al, m, pos in specs:
+        a = PL.atom(alpha=al, m=m, nlev=1)
+        pa = np.asarray(a['pts'], float); da = np.asarray(a['dens'][0], float)
+        take = rng.choice(len(pa), min(samples, len(pa)), replace=False, p=da / da.sum())
+        clouds0.append(dict(kind=kind, pts=np.round(pa[take] + np.asarray(pos), 3).tolist(), dens=np.round(da[take] / da[take].max(), 4).tolist()))
+        nuclei0.append(dict(group=len(nuclei0), Z=1, p=np.round(np.asarray(pos), 3).tolist())); electrons += 1
+    baryons = [('протон uud (КВ)', proton(K=5, cache=True), np.array([-20.0, 14.0, -8.0])),
+               ('нейтрон udd (КВ)', neutron(K=5, cache=True), np.array([20.0, 14.0, -8.0]))]
+    for label, b, center in baryons:
+        clouds0.append(dict(kind=label, pts=(np.asarray(b['cloud']['pts']) + center).tolist(), dens=b['cloud']['dens']))
+    fr = [dict(clouds=clouds0, nuclei=nuclei0, particles=[], links=[]) for _ in range(frames)]   # стационарные облака F
+    stats = [dict(eta=float(k), r=1.0, a=1.0, N=len(nuclei0) + len(baryons), nuclei=len(nuclei0), electrons=electrons,
+                  quarks=0, molecules=0, baryons=len(baryons), norm=1.0) for k in range(frames)]
+    objects = [dict(kind=k, electrons=1, nuclei=1) for k, _, _, _ in specs]
+    objects += [dict(kind=l, mass=b['mass'], rms_fm=b['rms_fm'], determinants=b['determinants']) for l, b, _ in baryons]
+    return dict(kind='matter', frames=fr, stats=stats, bodies=[], T=T, dt=T / frames, objects=objects,
+                notes=['Кристалл F: атомы — стационарные решения Lab31 на срезе мир31 (облака |ψ|² на событиях среза, неподвижные точки F), не архивный engine31.',
+                       'Масштаб атомов — калибровка atom31s (атом помещается в срез); физическое предсказание из выведенных m_e+α — §633. Барионы — малая КВ с выведенными массами кварков.',
+                       'Стационарный сектор F: облака не меняются (неподвижные точки); динамика (unified.step) и самосогласованная геометрия — отдельно.'])
