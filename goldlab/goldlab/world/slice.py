@@ -28,8 +28,8 @@ def world_counts(X, chunk=600):
     return P, F
 
 def mm_dim_from(P, n):
-    r = P.sum() / (n * (n - 1) / 2); f = lambda d: math.exp(math.lgamma(d + 1) + math.lgamma(d / 2) - math.lgamma(1.5 * d)) / 2 - r
-    return brentq(f, 1.2, 8.0)
+    from goldlab.world.order import mm_dim_from_fraction
+    return mm_dim_from_fraction(P.sum() / (n * (n - 1) / 2))
 
 def vol(d, tau): w = math.pi ** ((d - 1) / 2) / gamma((d + 1) / 2); return 2 * w * (tau / 2) ** d / d
 

@@ -70,15 +70,15 @@ def shows_json():
     return out
 
 def crystal_json(L, rho, seed):
-    """мир 1+1 для вкладки «Мир»: события в ромбе |t| + |x| ≤ L и их тени (сопряжение Галуа); seed — сдвиг окна (фазон)."""
+    """мир 1+1 для вкладки «Мир»: события в ромбе |t| + |x| ≤ L и их тени (сопряжение Галуа); seed — сдвиг окна (фазон).
+    Единый построитель core.crystal(shadow=True); прежняя локальная копия правила окна удалена (уборка I)."""
     import numpy as np
-    from goldlab.world.core import numbers, r_for_density, ST, SI
+    from goldlab.world.core import crystal, r_for_density
     r = r_for_density(rho, 2); s = np.zeros(2)
     if seed: rs = np.random.default_rng(seed); v = rs.normal(size=2); s = v / np.linalg.norm(v) * r * 0.9 * rs.random() ** 0.5
-    ct, cpt = numbers(-L / ST, L / ST, (s[0] - r) / SI, (s[0] + r) / SI); cx, cpx = numbers(-L, L, s[1] - r, s[1] + r)
-    I, J = np.nonzero((cpt[:, None] * SI - s[0]) ** 2 + (cpx[None, :] - s[1]) ** 2 <= r * r)
-    t, x, tp, xp = ct[I] * ST, cx[J], cpt[I] * SI, cpx[J]; m = np.abs(t) + np.abs(x) <= L
-    return {'t': t[m].round(4).tolist(), 'x': x[m].round(4).tolist(), 'tp': tp[m].round(4).tolist(), 'xp': xp[m].round(4).tolist(), 'r': r, 's': s.round(4).tolist(), 'L': L, 'rho': rho, 'seed': seed}
+    X, S = crystal([(-L, L), (-L, L)], r, shift=s, shadow=True)
+    m = np.abs(X[:, 0]) + np.abs(X[:, 1]) <= L; X, S = X[m], S[m]
+    return {'t': X[:, 0].round(4).tolist(), 'x': X[:, 1].round(4).tolist(), 'tp': S[:, 0].round(4).tolist(), 'xp': S[:, 1].round(4).tolist(), 'r': r, 's': s.round(4).tolist(), 'L': L, 'rho': rho, 'seed': seed}
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass

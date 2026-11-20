@@ -1,5 +1,6 @@
 """ПОРЯДОК И СВЯЗИ — только из ядра. i ≺ j, если j − i во внутреннем световом конусе; связь i ⋖ j — пара, между которой нет событий.
 Слои времени — world.core.layers."""
+import math
 import numpy as np
 from goldlab.world.core import precedes
 
@@ -23,12 +24,16 @@ def staircase11(X):
             if V[j] < minV - 1e-9: la.append(i); lb.append(j); minV = V[j]
     return np.array(la), np.array(lb)
 
+def mm_dim_from_fraction(r):
+    """размерность Майрхейма–Мейера из доли сравнимых пар r = C.sum()/(n(n−1)/2): решить Γ(d+1)Γ(d/2)/(2Γ(3d/2)) = r.
+    Единый читатель размерности; order.mm_dimension / propagator.mm_dim / slice.mm_dim_from делегируют сюда (прежние 3 копии формулы удалены, уборка H)."""
+    from scipy.optimize import brentq
+    f = lambda d: math.exp(math.lgamma(d + 1) + math.lgamma(d / 2) - math.lgamma(1.5 * d)) / 2 - r
+    try: return brentq(f, 1.2, 8.0)
+    except ValueError: return float('nan')
+
 def mm_dimension(X):
     """размерность Майрхейма–Мейера причинного интервала: f = R/(N(N−1)) (доля упорядоченных пар), f(d) = Γ(d+1)Γ(d/2)/(4Γ(3d/2));
-    в 2D f = 1/4, в 4D f = 1/20."""
-    from math import gamma
-    from scipy.optimize import brentq
+    в 2D f = 1/4, в 4D f = 1/20. Возвращает (d̂, f); d̂ — единый mm_dim_from_fraction(2f) (r = 2f — доля сравнимых пар)."""
     n = len(X); C = causal(X); f = C.sum() / (n * (n - 1))
-    g = lambda d: gamma(d + 1) * gamma(d / 2) / (4 * gamma(3 * d / 2)) - f
-    try: return brentq(g, 1.01, 8.0), f
-    except ValueError: return float('nan'), f
+    return mm_dim_from_fraction(2 * f), f

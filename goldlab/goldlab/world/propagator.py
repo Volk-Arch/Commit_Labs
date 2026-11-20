@@ -9,13 +9,13 @@
 import math
 import numpy as np
 from scipy.special import j0, j1, gamma
-from scipy.optimize import brentq
 from goldlab.world.order import causal
 
 def mm_dim(C):
-    """размерность по доле сравнимых пар в ромбе: r = Γ(d+1)Γ(d/2)/(2Γ(3d/2)); (d̂, r)."""
-    n = len(C); r = C.sum() / (n * (n - 1) / 2); f = lambda d: math.exp(math.lgamma(d + 1) + math.lgamma(d / 2) - math.lgamma(1.5 * d)) / 2 - r
-    return brentq(f, 1.2, 8.0), r
+    """размерность по доле сравнимых пар в ромбе: r = Γ(d+1)Γ(d/2)/(2Γ(3d/2)); (d̂, r). Единый читатель — order.mm_dim_from_fraction."""
+    from goldlab.world.order import mm_dim_from_fraction
+    n = len(C); r = C.sum() / (n * (n - 1) / 2)
+    return mm_dim_from_fraction(r), r
 def A_d(d): return 2 ** (d - 1) * math.pi ** (d / 2 - 1) * gamma(d / 2)
 def pairs(X, C, src, Tmax):
     """сравнимые пары источник → будущее до Tmax: (номер источника в src, номер события, Δt)."""

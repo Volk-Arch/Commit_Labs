@@ -9,11 +9,6 @@ from scipy.linalg import eigh_tridiagonal
 from scipy.special import spherical_jn, spherical_yn, eval_legendre, gamma
 from numpy.polynomial.legendre import leggauss
 
-
-W = int(os.environ.get('WORKERS', '2')); CF = 4 / 3
-
-I_C = 2.4427       # [решётка] (1/2π²)∫_зона d³q/q²: (−Δ)⁻¹ решётки в нуле, G(0) = I/ā
-
 from goldlab.world.slice import *            # срез — часть мира (world/slice.py)
 from goldlab.world.slice import _Wd
 
