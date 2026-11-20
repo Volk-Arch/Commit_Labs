@@ -154,6 +154,7 @@ class H(BaseHTTPRequestHandler):
                     if op == 'collide': wd.collide(body.get('a', 'e'), body.get('b', 'e'), bool(body.get('anti_b', True)), float(body.get('E', 5000))); return self.send(dict(cfg=wd.cfg))
                     if op == 'set': wd.set(**{k: body[k] for k in ('T', 'frames', 'fidelity', 'alpha', 'sigma', 'kappa', 'growth', 'Bz', 'rho', 'decays', 'vertices', 'on_crystal', 'lam', 'box') if k in body}); return self.send(dict(cfg=wd.cfg))
                     if op == 'run': return self.send(wd.run())
+                    if op == 'step': return self.send(wd.step())
                     return self.send({'error': 'нет такой операции'}, 400)
             except Exception as ex:
                 return self.send({'error': f'{type(ex).__name__}: {ex}', 'trace': traceback.format_exc()[-800:]}, 400)

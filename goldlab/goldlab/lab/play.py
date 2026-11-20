@@ -146,43 +146,51 @@ def _snap(b, t, rho, rng_shift):
     if not fut.any(): b.stops += 1; return
     Y = X[fut]; w = (Y[:, 0] - t) ** 2 + ((Y[:, 1:] - x) ** 2).sum(1); b.ev = Y[np.argmin(w)]
 
-def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, progress=None):
-    """items: [{sort, x:[3], v:[3], anti, colour}] → кадры (места частиц), цепочки на кристалле, события вершин."""
-    rng = np.random.default_rng(seed); B = []; pid = 0
-    for it in items:
-        if it['sort'] not in CAT: continue
-        b = Body(it['sort'], it.get('x', (0, 0, 0)), it.get('v', (0, 0, 0)), it.get('anti', False), it.get('colour'), pid); pid += 1
+class Sim:
+    """Движок вещества на кристалле с СОСТОЯНИЕМ (для интерактивной пошаговой эволюции Вселенной).
+    Та же физика, что simulate (силы-счёт, вершины аннигиляция/пары/распады, цепочки кристалла); simulate — пакетная обёртка.
+    step() — один кадр (sub подшагов); add(items) — добавить частицы в текущий момент; состояние (B, t, events) живёт между шагами."""
+    def __init__(self, items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True):
+        self.rng = np.random.default_rng(seed); self.B = []; self.pid = 0
+        self.alpha = alpha; self.sigma = sigma; self.kappa = kappa; self.lam = lam; self.Bz = Bz; self.rho = rho
+        self.decays = decays; self.box = box; self.on_crystal = on_crystal; self.vertices = vertices
+        self.dtf = T / frames; self.sub = 12; self.dt = self.dtf / self.sub; self.t = 0.0; self.events = []; self.shift = None
+        self.me = CAT['e']['mass']; self.t_mu = life
+        for it in items: self._add(it)
+    def _add(self, it):
+        if it['sort'] not in CAT: return
+        b = Body(it['sort'], it.get('x', (0, 0, 0)), it.get('v', (0, 0, 0)), it.get('anti', False), it.get('colour'), self.pid, self.t); self.pid += 1
         if b.m == 0: b.p = b.p * float(it.get('E', 1.0))
-        B.append(b)
-    dtf = T / frames; sub = 12; dt = dtf / sub; t = 0.0; events = []; frames_out = []; times = []; shift = None
-    me = CAT['e']['mass']; t_mu = life
-    def emit(sort, x, p, anti=False, colour=None):
-        nonlocal pid
-        b = Body(sort, x, (0, 0, 0), anti, colour, pid, t); b.p = np.array(p, float); pid += 1; B.append(b); return b
-    for f in range(frames + 1):
-        # кадр
-        times.append(float(t)); frames_out.append([[b.id, *np.round(b.x, 3).tolist()] for b in B if b.alive])
-        if f == frames: break
-        for _ in range(sub):
+        self.B.append(b)
+    def add(self, items):
+        for it in items: self._add(it)
+    def emit(self, sort, x, p, anti=False, colour=None):
+        b = Body(sort, x, (0, 0, 0), anti, colour, self.pid, self.t); b.p = np.array(p, float); self.pid += 1; self.B.append(b); return b
+    def snapshot(self): return [[b.id, *np.round(b.x, 3).tolist()] for b in self.B if b.alive]
+    def bodies_out(self):
+        return [dict(id=b.id, sort=b.sort, label=b.label(), anti=b.anti, colour=b.colour, m=b.m, q=b.q, born=round(b.born, 3), died=None if b.died is None else round(b.died, 3),
+                     trail=b.trail, stops=b.stops, steps=b.steps) for b in self.B]
+    def step(self):
+        rng = self.rng; B = self.B; dt = self.dt; alpha = self.alpha; sigma = self.sigma; kappa = self.kappa; lam = self.lam; Bz = self.Bz
+        me = self.me; t_mu = self.t_mu; box = self.box; vertices = self.vertices; decays = self.decays; rho = self.rho
+        for _ in range(self.sub):
             live = [b for b in B if b.alive]; F, U = _forces(live, alpha, sigma, kappa, lam, Bz)
             for b, Fi in zip(live, F):
                 if b.m > 0: b.p = b.p + Fi * dt
                 b.x = b.x + b.vel() * dt
-            t += dt
-            # вершины: аннигиляция частица + своя античастица
+            self.t += dt; t = self.t
             live = [b for b in B if b.alive] if vertices else []
             for i, a in enumerate(live):
                 if not a.alive or a.sort in ('γ', 'g'): continue
                 for c in live[i + 1:]:
                     if not c.alive or c.sort != a.sort or c.anti == a.anti or a.sort in ('Z', 'H', 'π0'): continue
-                    if t - a.born < 0.6 or t - c.born < 0.6: continue                              # только что рождённые из одной вершины — разлетаются
+                    if t - a.born < 0.6 or t - c.born < 0.6: continue
                     if np.linalg.norm(a.x - c.x) < 0.35:
                         P = a.p + c.p; E = a.energy() + c.energy(); a.alive = c.alive = False; a.died = c.died = t
                         u = rng.normal(size=3); u /= np.linalg.norm(u); M = math.sqrt(max(E * E - P @ P, 1e-12))
-                        for sgn in (1, -1): emit('γ', (a.x + c.x) / 2, _boost(sgn * u * M / 2, M / 2, P / E))     # два света: в системе центра — навстречу, по M/2
-                        events.append(dict(t=round(t, 3), x=np.round((a.x + c.x) / 2, 3).tolist(), kind='аннигиляция', text=f'{a.label()} + {c.label()} → γ γ (биты в сумме — ноль)'))
+                        for sgn in (1, -1): self.emit('γ', (a.x + c.x) / 2, _boost(sgn * u * M / 2, M / 2, P / E))
+                        self.events.append(dict(t=round(t, 3), x=np.round((a.x + c.x) / 2, 3).tolist(), kind='аннигиляция', text=f'{a.label()} + {c.label()} → γ γ (биты в сумме — ноль)'))
                         break
-            # свет у заряда рождает пару
             for g_ in [b for b in B if b.alive and b.sort == 'γ' and vertices]:
                 Eg = np.linalg.norm(g_.p)
                 if Eg < 2 * me * 1.05: continue
@@ -190,10 +198,9 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
                     if c.alive and c.q and c.m > 50 and np.linalg.norm(c.x - g_.x) < 0.6 and rng.random() < 0.15:
                         g_.alive = False; g_.died = t; u = g_.p / Eg; pe = math.sqrt(max((Eg / 2) ** 2 - me * me, 0))
                         perp = np.cross(u, rng.normal(size=3)); perp /= np.linalg.norm(perp)
-                        emit('e', g_.x, pe * (0.9 * u + 0.44 * perp)); emit('e', g_.x, pe * (0.9 * u - 0.44 * perp), anti=True)
-                        events.append(dict(t=round(t, 3), x=np.round(g_.x, 3).tolist(), kind='рождение пары', text=f'γ ({Eg:.2f} МэВ) у {c.label()} → e⁻ e⁺ (вершина, без моря)'))
+                        self.emit('e', g_.x, pe * (0.9 * u + 0.44 * perp)); self.emit('e', g_.x, pe * (0.9 * u - 0.44 * perp), anti=True)
+                        self.events.append(dict(t=round(t, 3), x=np.round(g_.x, 3).tolist(), kind='рождение пары', text=f'γ ({Eg:.2f} МэВ) у {c.label()} → e⁻ e⁺ (вершина, без моря)'))
                         break
-            # распады (поворот поколения через W; адроны — переворот кварка той же вершиной)
             if decays:
                 for b in [b for b in B if b.alive and b.sort in DECAY]:
                     tau_l = t_mu * (LIFE[b.sort] / LIFE['μ']) ** 0.25; g = b.energy() / max(b.m, 1e-9)
@@ -203,21 +210,28 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
                         b.alive = False; b.died = t; n_ = len(prods); dirs = rng.normal(size=(n_, 3)); dirs -= dirs.mean(0); dirs /= np.linalg.norm(dirs, axis=1)[:, None] + 1e-12
                         Ek = Q / n_; bet = b.p / b.energy()
                         for (q, flip), mq, u in zip(prods, ms, dirs):
-                            pm = math.sqrt(max((Ek + mq) ** 2 - mq * mq, 0)); emit(q, b.x, _boost(u * pm, Ek + mq, bet), anti=(b.anti != bool(flip)) if q not in ('γ', 'π0') else False)
-                        events.append(dict(t=round(t, 3), x=np.round(b.x, 3).tolist(), kind='распад', text=f'{b.label()} → ' + ' '.join(('анти-' if (b.anti != bool(f)) and q not in ('γ',) else '') + q for q, f in prods)))
+                            pm = math.sqrt(max((Ek + mq) ** 2 - mq * mq, 0)); self.emit(q, b.x, _boost(u * pm, Ek + mq, bet), anti=(b.anti != bool(flip)) if q not in ('γ', 'π0') else False)
+                        self.events.append(dict(t=round(t, 3), x=np.round(b.x, 3).tolist(), kind='распад', text=f'{b.label()} → ' + ' '.join(('анти-' if (b.anti != bool(f)) and q not in ('γ',) else '') + q for q, f in prods)))
             for b in B:
                 if b.alive and np.abs(b.x).max() > box * 1.6: b.alive = False; b.died = t
-        if on_crystal:
+        if self.on_crystal:
             for b in B:
-                if b.alive and b.m > 0: _snap(b, t, rho, shift)
-                if b.alive: b.trail.append([round(float(b.ev[0]) if b.m > 0 and on_crystal else t, 3), *np.round(b.ev[1:] if (b.m > 0 and on_crystal) else b.x, 3).tolist()])
+                if b.alive and b.m > 0: _snap(b, self.t, rho, self.shift)
+                if b.alive: b.trail.append([round(float(b.ev[0]) if b.m > 0 else self.t, 3), *np.round(b.ev[1:] if b.m > 0 else b.x, 3).tolist()])
         else:
             for b in B:
-                if b.alive: b.trail.append([round(t, 3), *np.round(b.x, 3).tolist()])
+                if b.alive: b.trail.append([round(self.t, 3), *np.round(b.x, 3).tolist()])
+
+def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, progress=None):
+    """items: [{sort, x:[3], v:[3], anti, colour}] → кадры (места частиц), цепочки на кристалле, события вершин. Пакетная обёртка Sim."""
+    sim = Sim(items, T=T, frames=frames, alpha=alpha, sigma=sigma, kappa=kappa, lam=lam, Bz=Bz, rho=rho, decays=decays, life=life, box=box, seed=seed, on_crystal=on_crystal, vertices=vertices)
+    frames_out = []; times = []
+    for f in range(frames + 1):
+        times.append(float(sim.t)); frames_out.append(sim.snapshot())
+        if f == frames: break
+        sim.step()
         if progress and progress((f + 1) / frames) is False: break
-    bodies = [dict(id=b.id, sort=b.sort, label=b.label(), anti=b.anti, colour=b.colour, m=b.m, q=b.q, born=round(b.born, 3), died=None if b.died is None else round(b.died, 3),
-                   trail=b.trail, stops=b.stops, steps=b.steps) for b in B]
-    return dict(bodies=bodies, frames=frames_out, events=events, T=T, dt=dtf, times=times, box=box,
+    return dict(bodies=sim.bodies_out(), frames=frames_out, events=sim.events, T=T, dt=sim.dtf, times=times, box=box,
                 notes=['Частица — цепочка событий кристалла (потоком, без хранения мира); ход — сумма цепочек = классический путь (§584).',
                        'Закон — счёт: заряды −α q₁q₂(1 − e^{−Λr})/r, цвет — нить σ·казимир·r, тяготение — темп от масс; связи — условия опыта.'])
 

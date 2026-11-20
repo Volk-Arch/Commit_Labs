@@ -115,9 +115,10 @@ svg text{fill:var(--ink2);font-size:11px}
       <div class="row" id="u-n-row">частиц <select id="u-n"><option>60</option><option selected>120</option><option>240</option></select> сорт <select id="u-sort"><option value="n">n</option><option value="D">D</option></select></div>
       <label class="sl" id="u-R-row">радиус R <span class="val" id="u-Rv">6</span><input type="range" id="u-R" min="3" max="10" step="0.5" value="6"></label>
       <label class="sl">рост окна <span class="val" id="u-growthv">0</span><input type="range" id="u-growth" min="0" max="0.2" step="0.01" value="0"></label>
-      <div class="row">точность <select id="u-fidelity"><option value="темп">темп (быстро)</option><option value="полная">полная геометрия (кэш)</option></select><button class="b" id="u-collide">столкнуть e⁻e⁺</button></div>
-      <div class="row"><button class="b go" id="u-go">запустить</button><button class="b" id="u-play" title="проиграть / пауза" disabled>▶</button><span class="hint" id="u-info"></span></div>
-      <p class="hint">Заселяешь (начальные данные) → растишь окно → эволюционируешь → добавляешь/сталкиваешь → читаешь. «своё» — редактор частиц (щёлкни по сцене). Уровни атома/пролёт/кристалл — в «Прочитать».</p>
+      <div class="row">точность <select id="u-fidelity"><option value="темп">темп (быстро)</option><option value="полная">полная геометрия (кэш)</option></select></div>
+      <div class="row"><button class="b go" id="u-go">эволюция ▶</button><button class="b" id="u-step">шаг</button><button class="b" id="u-play" title="пауза" disabled>⏸</button><span class="hint" id="u-info"></span></div>
+      <div class="row"><button class="b" id="u-grow">расти окно</button><button class="b" id="u-add">добавить</button><button class="b" id="u-collide">столкнуть e⁻e⁺</button></div>
+      <p class="hint">Заселяешь → «шаг»/«эволюция» (между шагами можно «добавить»/«столкнуть») → «расти окно» → читаешь. «своё» — редактор частиц (щёлкни по сцене, затем «добавить»). Уровни атома/пролёт/кристалл — в «Прочитать».</p>
     </div>
     <div class="card" id="u-parts-card">
       <h3>Частицы — своё заселение</h3>
@@ -283,9 +284,11 @@ function uItemsList(){ const el = $('#u-list'); el.innerHTML = ''; UITEMS.forEac
   const x = document.createElement('button'); x.textContent = '×'; x.onclick = () => { UITEMS.splice(i, 1); uItemsList(); uDraw(); }; d.appendChild(x); el.appendChild(d); });
   $('#u-nparts').textContent = UITEMS.length ? `частиц: ${UITEMS.length}` : ''; }
 function uParams(){ return {seed:$('#u-seed').value, n:+$('#u-n').value, R:+$('#u-R').value, sort:$('#u-sort').value, T:+$('#u-T').value, frames:60, growth:+$('#u-growth').value, fidelity:$('#u-fidelity').value, alpha:+$('#u-a').value, sigma:+$('#u-s').value, kappa:+$('#u-k').value * 1e-5, Bz:+$('#u-b').value, rho:+$('#u-r').value, decays:$('#u-dec').checked, on_crystal:$('#u-cr').checked}; }
-async function uEnsure(){ if (!UW){ const r = await api('/api/play/universe', Object.assign({op:'new'}, uParams())); UW = r.world; } }
-$('#u-populate').onclick = async () => { const p = uParams(); if (p.seed === 'своё') p.items = UITEMS; const r = await api('/api/play/universe', Object.assign({op:'new'}, p)); UW = r.world; URES = null; UVIEW = 'world'; $('#u-info').textContent = 'мир заселён: ' + r.cfg.seed + (r.cfg.items ? ', частиц ' + r.cfg.items.length : ''); uDraw(); };
-$('#u-collide').onclick = async () => { await uEnsure(); await api('/api/play/universe', {op:'collide', world:UW, a:'e', b:'e', anti_b:true, E:3000}); $('#u-info').textContent = 'пучки e⁻e⁺ добавлены — запусти'; };
+async function uEnsure(){ if (!UW){ const p = uParams(); if (p.seed === 'своё') p.items = UITEMS; const r = await api('/api/play/universe', Object.assign({op:'new'}, p)); UW = r.world; } }
+$('#u-populate').onclick = async () => { const p = uParams(); if (p.seed === 'своё') p.items = UITEMS; const r = await api('/api/play/universe', Object.assign({op:'new'}, p)); UW = r.world; URES = null; UVIEW = 'world';
+  $('#u-info').textContent = 'мир заселён: ' + r.cfg.seed + (r.cfg.items ? ', частиц ' + r.cfg.items.length : '') + ' — жми «шаг»/«эволюция»';
+  if (p.seed === 'своё'){ UITEMS = []; ULAST = []; uItemsList(); } uDraw(); };
+$('#u-collide').onclick = async () => { await uEnsure(); await api('/api/play/universe', {op:'collide', world:UW, a:'e', b:'e', anti_b:true, E:3000}); $('#u-info').textContent = 'пучки e⁻e⁺ добавлены — жми «шаг»/«эволюция»'; };
 $('#u-load').onclick = async () => { UITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#u-preset').value)); ULAST = [UITEMS.length]; uItemsList(); uDraw(); };
 $('#u-clear').onclick = () => { UITEMS = []; ULAST = []; uItemsList(); uDraw(); };
 $('#u-undo').onclick = () => { const k = ULAST.pop() || 1; UITEMS.splice(-k, k); uItemsList(); uDraw(); };
@@ -297,16 +300,34 @@ VU.onclick = e => {
   const off = sh === 'line' ? [-2,-1,0,1,2].map(k => [k*st, 0, 0]) : sh === 'sq' ? [-1,0,1].flatMap(a => [-1,0,1].map(b => [a*st, b*st, 0])) : sh === 'cube' ? [-1,0,1].flatMap(a => [-1,0,1].flatMap(b => [-1,0,1].map(c => [a*st, b*st, c*st]))) : sh === 'ring' ? [...Array(8).keys()].map(k => [2*st*Math.cos(k*Math.PI/4), 2*st*Math.sin(k*Math.PI/4), 0]) : [[0,0,0]];
   off.forEach(o => { const c2 = JSON.parse(JSON.stringify(it)); c2.x = x.map((a, i) => +(a + o[i]).toFixed(3)); add.push(c2); });
   UITEMS.push(...add); ULAST.push(add.length); uItemsList(); uDraw(); };
-$('#u-go').onclick = async () => { if ($('#u-go').disabled) return; $('#u-go').disabled = true; $('#u-go').classList.add('busy'); $('#u-info').textContent = 'считаю мир…'; upause();
-  try{ const p = uParams(); if (p.seed === 'своё'){ const r = await api('/api/play/universe', Object.assign({op:'new'}, p, {items:UITEMS})); UW = r.world; } else await uEnsure();
-    await api('/api/play/universe', Object.assign({op:'set', world:UW}, p));
+function uIsParticles(){ return ['пыль', 'кварки', 'своё'].includes($('#u-seed').value); }
+function uEvList(){ $('#u-ev').innerHTML = (URES && URES.events && URES.events.length) ? URES.events.map(e => `<div><span class="st">t = ${e.t.toFixed(1)}</span> · ${e.kind}: ${e.text}</div>`).join('') : '<span class="hint">вершин не было</span>'; }
+async function uStepOnce(){ const r = await api('/api/play/universe', {op:'step', world:UW}); URES = r; UVIEW = 'world'; UF = URES.frames.length - 1; $('#u-f').max = UF; $('#u-f').value = UF; $('#u-play').disabled = false; uEvList(); uDraw(); }
+$('#u-step').onclick = async () => { if (!uIsParticles()){ $('#u-info').textContent = 'шаг — для вещества-частиц (пыль/кварки/своё)'; return; } await uEnsure();
+  try{ await uStepOnce(); $('#u-info').textContent = 't = ' + URES.times[URES.times.length - 1].toFixed(1) + ' · частиц ' + URES.bodies.filter(b => b.died == null).length; }catch(e){ $('#u-info').textContent = e.message; } };
+let UAUTO = false;
+function uAutoStop(){ UAUTO = false; $('#u-go').textContent = 'эволюция ▶'; $('#u-go').classList.remove('busy'); }
+async function uAutoLoop(){ if (!UAUTO) return; try{ await uStepOnce(); }catch(e){ $('#u-info').textContent = e.message; uAutoStop(); return; }
+  if (URES.times[URES.times.length - 1] >= URES.T - 1e-9){ uAutoStop(); $('#u-info').textContent = 'эволюция до t = T завершена'; return; } setTimeout(uAutoLoop, 100); }
+$('#u-go').onclick = async () => {
+  if (UAUTO){ uAutoStop(); return; }
+  if ($('#u-go').disabled) return; upause(); await uEnsure();
+  if (uIsParticles()){ UAUTO = true; $('#u-go').textContent = 'эволюция ⏸'; $('#u-go').classList.add('busy'); uAutoLoop(); return; }
+  $('#u-go').disabled = true; $('#u-go').classList.add('busy'); $('#u-info').textContent = 'считаю мир…';
+  try{ await api('/api/play/universe', Object.assign({op:'set', world:UW}, uParams()));
     URES = await api('/api/play/universe', {op:'run', world:UW}); UVIEW = 'world'; }
   catch(e){ $('#u-info').textContent = e.message; $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); return; }
   $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); $('#u-info').textContent = (URES.notes && URES.notes[0]) || 'готово';
-  $('#u-ev').innerHTML = (URES.events && URES.events.length) ? URES.events.map(e => `<div><span class="st">t = ${e.t.toFixed(1)}</span> · ${e.kind}: ${e.text}</div>`).join('') : '<span class="hint">вершин не было</span>';
-  UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; $('#u-play').disabled = false; UPLAY = true; $('#u-play').textContent = '⏸'; uDraw(); utick(); };
+  uEvList(); UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; $('#u-play').disabled = false; UPLAY = true; $('#u-play').textContent = '⏸'; uDraw(); utick(); };
+$('#u-grow').onclick = async () => { const g = +$('#u-growth').value; if (g <= 0){ $('#u-info').textContent = 'задай темп роста окна (слайдер «рост окна»)'; return; }
+  await uEnsure(); await api('/api/play/universe', {op:'set', world:UW, growth:g});
+  if ($('#u-seed').value === 'пусто'){ URES = await api('/api/play/universe', {op:'run', world:UW}); UVIEW = 'world'; UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; uDraw(); $('#u-info').textContent = 'окно растёт r(η) — листай кадры'; }
+  else $('#u-info').textContent = 'рост окна с веществом пока не композируется (☐ следующий шаг)'; };
+$('#u-add').onclick = async () => { if (!UITEMS.length){ $('#u-info').textContent = 'положи частицы в редакторе («своё», щёлкни по сцене), затем «добавить»'; return; }
+  await uEnsure(); const n = UITEMS.length; await api('/api/play/universe', {op:'add', world:UW, items:UITEMS}); UITEMS = []; ULAST = []; uItemsList();
+  $('#u-info').textContent = 'добавлено частиц: ' + n + ' — жми «шаг»/«эволюция»'; uDraw(); };
 function upause(){ UPLAY = false; $('#u-play').textContent = '▶'; }
-$('#u-play').onclick = () => { UPLAY = !UPLAY; $('#u-play').textContent = UPLAY ? '⏸' : '▶'; if (UPLAY){ if (URES && UF >= URES.frames.length - 1) UF = 0; utick(); } };
+$('#u-play').onclick = () => { if (UAUTO){ uAutoStop(); return; } UPLAY = !UPLAY; $('#u-play').textContent = UPLAY ? '⏸' : '▶'; if (UPLAY){ if (URES && UF >= URES.frames.length - 1) UF = 0; utick(); } };
 $('#u-f').oninput = () => { UF = +$('#u-f').value; upause(); uDraw(); };
 function utick(){ if (!UPLAY || !URES || UVIEW !== 'world') return; uDraw(); if (UF >= URES.frames.length - 1){ upause(); return; } UF++; $('#u-f').value = UF; setTimeout(utick, 120); }
 /* чтения: уровни атома / пролёт / кристалл — те же API, что прежние вкладки Атом/Мир */
