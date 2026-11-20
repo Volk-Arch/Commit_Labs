@@ -144,7 +144,7 @@ class H(BaseHTTPRequestHandler):
                     from goldlab.lab import universe as UN
                     op = body.get('op', 'new')
                     if op == 'new':
-                        kw = {k: body[k] for k in ('n', 'R', 'sort', 'T', 'frames', 'growth', 'fidelity', 'alpha', 'sigma', 'kappa') if k in body}
+                        kw = {k: body[k] for k in ('items', 'n', 'R', 'sort', 'T', 'frames', 'growth', 'fidelity', 'alpha', 'sigma', 'kappa', 'Bz', 'rho', 'decays', 'vertices', 'on_crystal', 'lam', 'box') if k in body}
                         wid = UN.new_world(body.get('seed', 'пыль'), **kw); return self.send(dict(world=wid, cfg=UN.get_world(wid).cfg))
                     wd = UN.get_world(body.get('world'))
                     if wd is None: return self.send({'error': 'нет такой сессии мира — создай заново'}, 400)
@@ -152,7 +152,7 @@ class H(BaseHTTPRequestHandler):
                     if op == 'grow': wd.grow(body.get('rate', 0)); return self.send(dict(cfg=wd.cfg))
                     if op == 'add': wd.add(body.get('items', [])); return self.send(dict(cfg=wd.cfg))
                     if op == 'collide': wd.collide(body.get('a', 'e'), body.get('b', 'e'), bool(body.get('anti_b', True)), float(body.get('E', 5000))); return self.send(dict(cfg=wd.cfg))
-                    if op == 'set': wd.set(**{k: body[k] for k in ('T', 'frames', 'fidelity', 'alpha', 'sigma', 'kappa', 'growth') if k in body}); return self.send(dict(cfg=wd.cfg))
+                    if op == 'set': wd.set(**{k: body[k] for k in ('T', 'frames', 'fidelity', 'alpha', 'sigma', 'kappa', 'growth', 'Bz', 'rho', 'decays', 'vertices', 'on_crystal', 'lam', 'box') if k in body}); return self.send(dict(cfg=wd.cfg))
                     if op == 'run': return self.send(wd.run())
                     return self.send({'error': 'нет такой операции'}, 400)
             except Exception as ex:

@@ -20,7 +20,8 @@ class World:
     def __init__(self, seed='пыль', **kw):
         self.cfg = dict(seed='пыль', items=[], n=120, R=6.0, sort='n', growth=0.0,
                         T=40.0, frames=60, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0,
-                        Bz=0.0, decays=True, vertices=True, fidelity='темп', box=30.0)
+                        Bz=0.0, decays=True, vertices=True, fidelity='темп', box=30.0,
+                        on_crystal=True, rho=4.0)
         self.cfg.update(kw)
         self.populate(seed)
 
@@ -28,7 +29,7 @@ class World:
     def populate(self, seed, items=None):
         """заселить: начальные данные мира (сорт/место/импульс). Пресеты — те же, что в Песочнице/Коллайдере."""
         self.cfg['seed'] = seed
-        if seed == 'своё': self.cfg['items'] = list(items or [])
+        if seed == 'своё': self.cfg['items'] = list(items if items is not None else self.cfg.get('items', []))
         elif seed == 'пыль': self.cfg['items'] = PL.dust(n=int(self.cfg['n']), R=self.cfg['R'], sort=self.cfg['sort'])
         elif seed == 'кварки': self.cfg['items'] = PL.preset('протон из трёх кварков')
         elif seed == 'атомы': self.cfg['items'] = PL.preset('атом водорода')   # квантовое заселение — читается grow (см. run)
@@ -59,7 +60,8 @@ class World:
         # вещество-частицы на кристалле потоком: ход = цепочки, закон = счёт, вершины (аннигиляция/пары/распады) — один движок Песочницы/Коллайдера
         items = c['items'] or PL.dust(n=int(c['n']), R=c['R'], sort=c['sort'])
         r = PL.simulate(items, T=c['T'], frames=int(c['frames']), alpha=c['alpha'], sigma=c['sigma'], kappa=c['kappa'],
-                        lam=c['lam'], Bz=c['Bz'], decays=c['decays'], vertices=c['vertices'], box=c['box'], progress=progress)
+                        lam=c['lam'], Bz=c['Bz'], decays=c['decays'], vertices=c['vertices'], box=c['box'],
+                        on_crystal=c['on_crystal'], rho=c['rho'], progress=progress)
         notes = ['Единый мир · вещество на кристалле потоком (один движок Песочницы/Коллайдера): ход — цепочки событий, закон — счёт, вершины — аннигиляция/рождение пар/распады.',
                  'Операции: заселить (начальные данные) · добавить · столкнуть · эволюция. Рост окна вместе с веществом и квантовые атомы+столкновения — следующий шаг композиции.']
         if c['growth'] > 0: notes.append('Рост окна с веществом пока не композируется (окно фиксировано в потоке) — честно ☐, следующий шаг.')
