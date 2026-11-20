@@ -38,7 +38,7 @@ nav button.on{color:var(--ink);border-bottom-color:var(--gold);font-weight:600}
 main{padding:16px 24px 24px}
 .tab{display:none}.tab.on{display:grid;grid-template-columns:330px 1fr;gap:16px}
 .tab.full.on{display:block}
-lab-pult,lab-classic{display:block;width:100%}
+lab-pult,lab-ctor,lab-scenes{display:block;width:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .card h3{margin:0 0 8px;font-size:14px}
 .side{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 150px);overflow:auto}
@@ -93,8 +93,8 @@ svg text{fill:var(--ink2);font-size:11px}
 </header>
 <nav id="nav">
   <button data-t="uni" class="on">Вселенная</button>
+  <button data-t="scenes">Сцены</button>
   <button data-t="exp">Опыты</button>
-  <button data-t="classic">Конструктор и сцены</button>
   <button data-t="nums">Числа мира</button>
 </nav>
 <main>
@@ -170,16 +170,17 @@ svg text{fill:var(--ink2);font-size:11px}
   </div>
   <div class="stage"><canvas id="cu" class="place"></canvas><div class="ov" id="u-ov"></div><div class="ov2" id="u-ov2"></div>
     <div class="bar"><span class="hint">кадр</span><input type="range" id="u-f" min="0" max="0" value="0"></div></div>
+  <div style="grid-column:1/-1"><details><summary style="cursor:pointer;font:600 15px var(--display);color:var(--gold);padding:8px 0">Конструктор — вырастить атом / молекулу / пары на кристалле (мир из порядка, Lab11/Lab31)</summary><lab-ctor></lab-ctor></details></div>
 </section>
 
 
 <section class="tab full" id="t-exp"><lab-pult></lab-pult></section>
-<section class="tab full" id="t-classic"><lab-classic></lab-classic></section>
+<section class="tab full" id="t-scenes"><lab-scenes></lab-scenes></section>
 <section class="tab full" id="t-nums"><div class="card"><h3>Числа мира — что выведено из кристалла</h3><div id="n-tab"></div><h3 style="margin-top:16px">Что задано руками</h3><div id="n-hand"></div></div></section>
 </main>
 
 <script src="/ui/vol3.js"></script>
-<script src="/ui/classic.js"></script>
+<script src="/ui/ctor-scenes.js"></script>
 <script src="/ui/pult.js"></script>
 <script>
 const $ = s => document.querySelector(s);

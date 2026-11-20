@@ -1,4 +1,4 @@
-"""ЛАБОРАТОРИЯ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — студия (lab/ui/studio.html: единая страница — мир 3D, песочница, коллайдер, атом на срезе, расширение, опыты, конструктор и сцены, числа мира). Пульт и классик — нативные вкладки студии (custom-elements lab-pult/lab-classic из ui/pult.js, ui/classic.js); /pult, /classic — редиректы на /#exp, /#classic.
+"""ЛАБОРАТОРИЯ. Сервер на стандартной библиотеке: python -m goldlab [--port 8765]; / — студия (lab/ui/studio.html: единая страница — Вселенная (мир+операции+Конструктор), Сцены, Опыты, Числа мира). Нативные вкладки студии — custom-elements lab-pult (ui/pult.js), lab-ctor/lab-scenes (ui/ctor-scenes.js, разборка прежнего lab-classic §642); /pult, /classic, /lab — редиректы на /#exp, /#scenes, /#uni.
 Конструктор: GET /api/lab, POST /api/lab/describe, POST /api/lab/run; GET /api/scenes, /api/shows, /api/crystal.
 API: GET /api/catalog, GET /api/instruments, GET /api/world?kind=&rho=&L=, POST /api/run {exp, params, region}, GET /api/jobs, GET /api/job/<id>, POST /api/cancel/<id>,
 GET /api/runs, GET /api/run/<id>. Опыты считаются в фоновой очереди (по одному), результат сохраняется в runs/."""
@@ -89,7 +89,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
-            if u.path.startswith('/ui/'):                                  # статика нативных вкладок (classic.js / pult.js / vol3.js)
+            if u.path.startswith('/ui/'):                                  # статика нативных вкладок (ctor-scenes.js / pult.js / vol3.js)
                 fn = os.path.join(os.path.dirname(UI), os.path.basename(u.path))
                 if not os.path.isfile(fn): return self.send({'error': 'нет файла'}, 404)
                 with open(fn, 'rb') as f: return self.send(f.read(), ctype='text/javascript; charset=utf-8')
@@ -97,8 +97,10 @@ class H(BaseHTTPRequestHandler):
                 self.send_response(302); self.send_header('Location', '/#exp'); self.end_headers(); return
             if u.path in ('/', '/index.html', '/studio'):                  # студия: единая страница (мир 3D, песочница, коллайдер, атом, расширение, опыты, конструктор и сцены, числа мира)
                 with open(UI, 'rb') as f: return self.send(f.read(), ctype='text/html')
-            if u.path in ('/lab', '/classic'):                             # классик — нативная вкладка студии
-                self.send_response(302); self.send_header('Location', '/#classic'); self.end_headers(); return
+            if u.path == '/classic':                                       # прежний классик (разобран §642) → Сцены
+                self.send_response(302); self.send_header('Location', '/#scenes'); self.end_headers(); return
+            if u.path == '/lab':                                           # прежний конструктор → Вселенная (Конструктор внутри)
+                self.send_response(302); self.send_header('Location', '/#uni'); self.end_headers(); return
             if u.path.startswith('/api/play/'):
                 from goldlab.lab import play as PL
                 w = u.path.split('/')[-1]
