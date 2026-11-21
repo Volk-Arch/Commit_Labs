@@ -141,7 +141,7 @@ def tdhf2(H0, D, sig, Pi, xs, T=40.0, dt=0.02, eps=1e-4, kick='ps', P=0.0):
 def run_order(xs, mg, sig=math.pi, rpa_ok=True, td=False, T=40.0, coord=None, kick='ps', P=0.0):
     """coord: 'ruler' — кварк по настоящим x точек среза; 'count' — по счёту событий вдоль среза (x_j = j·ā, ā — среднее расстояние; это координата
     из порядка, как время = счёт), взаимодействие — по настоящим x (VX=count — тоже по счёту)."""
-    coord = coord or os.environ.get('COORD', 'count'); hv = os.environ.get('H0V', 'slac'); hf = {'2': h0_order2, '1': h0_order, 'slac': h0_count, 'four': h0_fourier}[hv]
+    coord = coord or os.environ.get('COORD', 'count'); hv = os.environ.get('H0V', 'four'); hf = {'2': h0_order2, '1': h0_order, 'slac': h0_count, 'four': h0_fourier}[hv]   # дефолт — канон §65 four (при m=0 совпадает со slac, проверено)
     xc = xs[0] + np.arange(len(xs)) * (xs[-1] - xs[0]) / (len(xs) - 1); xk = xc if coord == 'count' else xs; xv = xc if os.environ.get('VX', 'ruler') == 'count' else xs
     m = math.sqrt(2) * mg; n = len(xs); H0 = hf(xk, m); D = vlin_dof(np.r_[xv, xv], xv)
     Pi0, _ = sign_h(hf(xk, m + 0.6)); Pi, H, e, res, k = gap_h(H0, D, sig, Pi0)
@@ -160,7 +160,7 @@ def h0_order2(xs, m):
     ev, U = np.linalg.eigh(S / sw); A = (U * np.sqrt(np.maximum(ev, 0))) @ U.T; Dm = 0.5 * (Hs @ A + A @ Hs)
     return np.block([[Dm, m * np.eye(n)], [m * np.eye(n), -Dm]])
 def h0_count(xs, m):
-    """Вариант В (канон): кварк меряет расстояние СЧЁТОМ событий вдоль среза: x_j = j·ā. На такой «счётной» цепочке точная производная —
+    """Вариант В (ручной вход §64; канон с 20 окт. — four §65, при m=0 совпадает с этим): кварк меряет расстояние СЧЁТОМ событий вдоль среза: x_j = j·ā. На такой «счётной» цепочке точная производная —
     синк-производная (у плоских волн D(k) = k во всей зоне: ни двойников, ни подмешивания зерна; киральность при m = 0 точная); масса — локальная mσ_x."""
     n = len(xs); a = (xs[-1] - xs[0]) / (n - 1); Dm = slac(n, a)
     return np.block([[-1j * Dm, m * np.eye(n)], [m * np.eye(n), 1j * Dm]])

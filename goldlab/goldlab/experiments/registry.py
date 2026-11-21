@@ -36,9 +36,11 @@ def P(name, label, default, lo=None, hi=None, step=None, choices=None):
     return {'name': name, 'label': label, 'default': default, 'min': lo, 'max': hi, 'step': step, 'choices': choices}
 
 # ---------- помощники опытов ----------
+_PHYS_ENV = ('MG', 'SG', 'OMIN', 'COORD', 'H0V', 'VX')   # неявные подмены физики из окружения (masses/gap11 читают их при импорте/вызове)
 def _run_script(path, env_extra, cwd=_WORK, args=()):
     import subprocess, sys as _s, os
-    env = dict(os.environ, **env_extra); env['PYTHONIOENCODING'] = 'utf-8'; env['PYTHONUTF8'] = '1'          # Windows: вывод сценариев — в UTF-8
+    env = {k: v for k, v in os.environ.items() if k not in _PHYS_ENV}; env.update(env_extra)   # эталон не наследует внешние подмены MG/SG/H0V — только явные условия опыта (A9, воспроизводимость)
+    env['PYTHONIOENCODING'] = 'utf-8'; env['PYTHONUTF8'] = '1'          # Windows: вывод сценариев — в UTF-8
     import threading
     p = subprocess.Popen([_s.executable, path, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', env=env, cwd=cwd)
     RUNNING[threading.get_ident()] = p                                  # пульт может отменить идущий опыт (server: /api/cancel)

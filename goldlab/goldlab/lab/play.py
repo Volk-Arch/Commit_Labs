@@ -136,15 +136,26 @@ def _forces(B, alpha, sigma, kappa, lam, Bz):
     return list(F), float(U)
 
 def _snap(b, t, rho, rng_shift):
-    """шаг цепочки: событие мира в будущем конусе прошлого события, ближайшее к ходу частицы; нет — остановка."""
-    r = r_for_density(rho, 4); x = b.x; h = 0.9
+    """шаг цепочки: событие мира в будущем конусе прошлого события, ближайшее к ходу частицы; нет — остановка.
+    Беспараметрический и порядковый (A9): коробка — выведенная щель h=√5/(2r), окно по времени — радиус покрытия √τ.
+    Tie-break буст-инвариантный: для m>0 — квадрат пространственного расстояния в системе покоя частицы
+    d⊥²=(w·u)²−(w·w) (скаляр Лоренца; u=γ(1,v) — 4-скорость, w=Y−[t,x]); для m=0 — интервал w·w от текущего хода.
+    Конусный фильтр (d от b.ev) и так инвариантен; прежний евклидов плюс (Y₀−t)²+|Y−x|² при бусте менялся."""
+    r = r_for_density(rho, 4); x = b.x; h = math.sqrt(5) / (2 * r); tw = math.sqrt(TAU)
     b.steps += 1
-    try: X = crystal([(b.ev[0] + 1e-9, t + 0.6)] + [(x[k] - h, x[k] + h) for k in range(3)], r, shift=rng_shift)
+    try: X = crystal([(b.ev[0] + 1e-9, t + tw)] + [(x[k] - h, x[k] + h) for k in range(3)], r, shift=rng_shift)
     except ZeroDivisionError: X = np.empty((0, 4))
     if len(X) == 0: b.stops += 1; return
     d = X - b.ev; fut = (d[:, 0] > 0) & (d[:, 0] ** 2 > (d[:, 1:] ** 2).sum(1))
     if not fut.any(): b.stops += 1; return
-    Y = X[fut]; w = (Y[:, 0] - t) ** 2 + ((Y[:, 1:] - x) ** 2).sum(1); b.ev = Y[np.argmin(w)]
+    Y = X[fut]; w = Y - np.array([t, *x])
+    if b.m > 0:
+        v = b.vel(); g = 1 / math.sqrt(1 - min(v @ v, 0.999999)); u0 = g; us = g * v
+        wu = w[:, 0] * u0 - (w[:, 1:] * us).sum(1); ww = w[:, 0] ** 2 - (w[:, 1:] ** 2).sum(1)
+        dist = wu ** 2 - ww
+    else:
+        dist = w[:, 0] ** 2 - (w[:, 1:] ** 2).sum(1)
+    b.ev = Y[np.argmin(dist)]
 
 class Sim:
     """Движок вещества на кристалле с СОСТОЯНИЕМ (для интерактивной пошаговой эволюции Вселенной).
