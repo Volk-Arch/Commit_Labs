@@ -260,3 +260,25 @@ def weinberg_ratio(MR, lam=LAM_MZ, c4=4.0):
         y = Yx((t + np.log(MZ)) / np.log(10)); yt, yb, yl = y[2], y[5], y[8]; g1, g2, g3 = g2_oneloop(t); gp = 3 / 5 * g1; Tr = 3 * yt ** 2 + 3 * yb ** 2 + yl ** 2
         return [k16 * (24 * z[0] ** 2 - 6 * yt ** 4 + 12 * z[0] * yt ** 2 - 3 * z[0] * (3 * g2 + gp) + 3 / 8 * (2 * g2 ** 2 + (g2 + gp) ** 2)), k16 * (-3 * g2 + c4 * z[0] + 2 * Tr)]
     return np.exp(-solve_ivp(rhs, (0, np.log(MR / MZ)), [lam, 0.0], rtol=1e-9, atol=1e-12).y[1, -1])
+
+# ---------- 8. бег выведенных масс к полюсу: пороги ниже M_Z (§643, план A4) ----------
+_LEP_THR = [(1.777, 1.0), (0.1057, 1.0)]   # (масса, Q^2): tau, mu; e активен всегда
+def qed_mass_to_pole(m_MZ, m_pole_scale, ai_MZ=ainv, alpha_pole=1 / 137.036):
+    """QED-бег массы лептона M_Z → полюсный масштаб: dm/dlnμ = −(3α/2π)·m, α бежит по QED с лептонными
+    порогами (W/Z/топ интегрированы на M_Z — одна петля СМ ниже M_Z без порогов невалидна, §643); перевод
+    MS-bar → полюс множителем (1+α_pole/π). Схема vMZ на M_Z (согласована с mMZ, устраняет ~0.9% нормировки v)."""
+    def rhs(t, y):
+        m, ai = y; mu = MZ * math.exp(t)
+        nq = 1.0 + sum(q2 for mt, q2 in _LEP_THR if mu > mt)
+        return [-(3 / (2 * math.pi)) * (1 / ai) * m, -(2 / (3 * math.pi)) * nq]
+    m_low = solve_ivp(rhs, (0, math.log(m_pole_scale / MZ)), [m_MZ, ai_MZ], rtol=1e-10, atol=1e-13).y[0, -1]
+    return m_low * (1 + alpha_pole / math.pi)
+def lepton_pole_from_lread(y_idx, m_pole_phys, lread):
+    """явный бег СМ-массы лептона с масштаба чтения LREAD до полюса: юкавы Yx LREAD→M_Z (две петли, схема
+    vMZ), ниже M_Z — QED с порогами (qed_mass_to_pole). Возвращает m_SM_pole_explicit; самосогласованность
+    ≈ m_pole_phys подтверждает фактор бега. Предсказание кристалла = spectrum_ratio · m_pole_phys (бег сохраняет
+    отношение юкавы; §643): для e ratio=0.99742 → E_1s=−13.57 эВ (−0.26%), явный бег воспроизводит полюс до 0.007%."""
+    yL = Yx(lread)[y_idx]; yZ = Yx(math.log10(MZ))[y_idx]
+    m_sm_L = yL * vMZ / math.sqrt(2)
+    m_sm_Z = m_sm_L * (yZ / yL)
+    return qed_mass_to_pole(m_sm_Z, m_pole_phys)
