@@ -115,6 +115,12 @@ class Lab31:
             Iv = np.nonzero(rel_rows(X, np.array([p0]))[0] & rel_rows(X, np.arange(n), np.array([c]))[:, 0])[0]; Iv = np.r_[p0, Iv]
             ch = Iv[longest_chain(X[Iv], rel_rows(X, Iv, Iv))]; self._chain = (ch[ch != c], len(Iv) - 1)
         return self._chain
+    def green(self):
+        """K⁻² — резольвента лапласиана порядка (моды/k из оператора Q): матрица Green конечного среза (шар Неймана), БЕЗ расстояния.
+        Единый корректный инструмент: поле ядра green()[:,ic], e–e отталкивание green(), гравитация Φ=green()@dens (вместо biased static31(Dord)).
+        Короткое расстояние регулирует полоса мод Kres. Поле = точное (1s/точное=0.994, §660–662)."""
+        nz = self.k > 0.05
+        return (self.Vb[:, nz] / self.k[nz] ** 2) @ self.Vb[:, nz].T
     def field(self, coupling, lamg=0.75, how='счёт'):
         """поле ядра на событиях среза. **'резольвента'** — K⁻² лапласиана порядка (моды/k из оператора Q): гладкое, равно точному полю
         конечного среза (шар Неймана), БЕЗ расстояния и без 1/r руками (poisson31/slice4 §7, 1s/точное=1.001) — корректный метод; короткое
@@ -122,8 +128,7 @@ class Lab31:
         'счёт' — запаздывающая сумма по цепочке ядра (count_field31, сходится к статике при длинной истории, мир молод — ±25%);
         'σ̂' — static31 на расстоянии из порядка (ПРИБЛИЖЕНИЕ: biased σ̂ ~2–3% + бесконечное пространство без конечных поправок; для точной работы — резольвента)."""
         if how == 'резольвента':
-            nz = self.k > 0.05; G = (self.Vb[:, nz] / self.k[nz] ** 2) @ self.Vb[:, nz].T
-            return -4 * np.pi * coupling * float(self.W['rho_s']) * G[:, self.ic]
+            return -4 * np.pi * coupling * float(self.W['rho_s']) * self.green()[:, self.ic]
         if how == 'счёт': ch, ni = self.nucleus(); return law.count_field31(self.W, ch, ni, coupling, lamg)
         return law.static31(self.sigma, coupling, lamg, self.g)
     def levels(self, m, U=None, rate=None, nlev=8):
@@ -137,8 +142,9 @@ class Lab31:
         """операторы пары в полосе мод: matvec на матрице амплитуд C (мода₁ × мода₂). Тяготение пары (kappa) — тот же темп, что у ядра, но источник — партнёр:
         частица 1 в событии a идёт с темпом N₁(a, b) = 1 + Φ(σ̂_ab; ½κm₂), частица 2 — N₂ = 1 + Φ(σ̂_ab; ½κm₁) (пара событий считается один раз — как в 1+1, law.pair_rates11);
         H = √N₁·h₁·√N₁ + √N₂·h₂·√N₂ на парах событий (масса — внутри h, поэтому темп замедляет и повороты)."""
-        sel = self.k <= Kmax; Vb = self.Vb[:, sel]; kk = self.k[sel]; M = Vb.shape[1]; D = self.W['Dord']
-        D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan))); U = law.static31(D, coupling, lamg, self.g)
+        sel = self.k <= Kmax; Vb = self.Vb[:, sel]; kk = self.k[sel]; M = Vb.shape[1]
+        G = self.green(); rs = float(self.W['rho_s']); U = -4 * np.pi * coupling * rs * G   # электрическое взаимодействие — резольвента K⁻² (без расстояния, §663)
+        D = self.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))   # расстояние — только для гравитации-темпа (конвенция body_count)
         h1 = Vb.T @ ((self.wall + (0 if U1 is None else U1))[:, None] * Vb) + np.diag(np.sqrt(kk ** 2 + m1 * m1) - (m1 if shift else 0))
         h2 = Vb.T @ ((self.wall + (0 if U2 is None else U2))[:, None] * Vb) + np.diag(np.sqrt(kk ** 2 + m2 * m2) - (m2 if shift else 0))
         E = lambda C: Vb @ C @ Vb.T; P = lambda S: Vb.T @ S @ Vb
@@ -146,7 +152,7 @@ class Lab31:
             def mv(C): return h1 @ C + C @ h2.T + P(U * E(C))
         else:
             if shift: h1 = h1 + m1 * np.eye(M); h2 = h2 + m2 * np.eye(M)          # темп действует на всю энергию (с массой); сдвиг — после
-            s1 = np.sqrt(1 + law.static31(D, 0.5 * kappa * m2, lamg, self.g)); s2 = np.sqrt(1 + law.static31(D, 0.5 * kappa * m1, lamg, self.g))
+            s1 = np.sqrt(np.maximum(1 + law.static31(D, 0.5 * kappa * m2, lamg, self.g), 0.01)); s2 = np.sqrt(np.maximum(1 + law.static31(D, 0.5 * kappa * m1, lamg, self.g), 0.01))   # гравитация-темп — static31 (конвенция body_count, отношения)
             def mv(C):
                 S = E(C); X1 = P(s1 * S); X2 = P(s2 * S); out = P(s1 * E(h1 @ X1)) + P(s2 * E(X2 @ h2.T)) + P(U * S)
                 return out - (m1 + m2) * C if shift else out

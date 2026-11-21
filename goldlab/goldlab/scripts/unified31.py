@@ -24,13 +24,14 @@ lab = Lab31()                                              # мир31: наст�
 Vb = lab.Vb; k = lab.k; nA, M = Vb.shape
 D = lab.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))
 sigma = lab.sigma; rA = lab.rA; ic = lab.ic; wall = lab.wall; g = lab.g
+G = lab.green(); rho_s = float(lab.W['rho_s'])                                 # K⁻² резольвента лапласиана порядка (без расстояния, §663)
 xa = lab.W['XA'][:, 1:] - lab.W['xc'][1:]
 print('F-пробник 3+1 (настоящий срез мир31): %d событий среза, %d мод в полосе K≤%g; m_e=%g α=%g Λ·зерно=%g M_ядра=%g'
       % (nA, M, Kmax, m_e, alpha, lamg, M_nuc), flush=True)
 
 # ---------- (A) поле/темп из счёта по плотности вещества → правильная гравитация ----------
 w_nuc = 0.6; rho = np.exp(-rA ** 2 / (2 * w_nuc ** 2)); rho /= rho.sum()        # локализованный источник: плотность вещества на событиях среза
-Phi_density = M_grav * (law.static31(D, 1.0, lamg, g) @ rho)                     # Φ(a) = M·Σ_b ρ(b)·static31(σ_ab) — темп из счёта вещества
+Phi_density = M_grav * (law.static31(D, 1.0, lamg, g) @ rho)                   # Φ гравитации из счёта вещества — static31 (конвенция body_count, отношения; гравитацию не трогаем)
 Rs = 1.0; Phi_proper = law.body_count(M_grav, Rs, rA)                            # правильная гравитация: Φ тела (снаружи −M/r, §541)
 print('(A) темп из счёта по плотности / правильная гравитация body_count (слабое поле M=%g, Rs=%g):' % (M_grav, Rs), flush=True)
 for lo, hi in [(1, 2), (2, 4), (4, 6), (6, 9)]:
@@ -61,7 +62,7 @@ print('    энергия связи E−(M+m) = %.4f (нижнее состоя
 print('    эволюция ψ(t)=e^{−iHt}ψ₀ (%d шагов): дрейф ⟨r⟩ ядра %.2e, электрона %.2e; норма [%.6f, %.6f]; дрейф энергии %.2e'
       % (steps, drift_nuc, drift_e, norms.min(), norms.max(), Es.max() - Es.min()), flush=True)
 # статичный atom31s 1s для сверки (электрон в поле ядра на расстоянии из порядка)
-Uref = law.static31(sigma, alpha, lamg, g)
+Uref = lab.field(alpha, how='резольвента')                                     # статичный атом: поле ядра — резольвента K⁻² (без расстояния)
 Hb = Vb.T @ ((Uref + wall)[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m_e ** 2))
 e1s = float(np.linalg.eigvalsh(Hb)[0] - m_e)
 print('    сверка: статичный atom31s 1s (электрон в поле ядра, σ̂ из порядка) E−m = %.4f; парный оператор %.4f (тяжёлое ядро → Бор–Оппенгеймер)' % (e1s, Ebind), flush=True)
@@ -71,7 +72,7 @@ print('    честно: это унитарная эволюция собств
 print('    самосогласованность автоматична, корреляция точна); связь −%.4f ≠ статичный точечный atom31s −%.4f: ядро в парном операторе делокализовано (COM-мода) + усечение полосы K≤%g' % (abs(Ebind), abs(e1s), Kmax), flush=True)
 
 # ---------- (C) настоящий самосогласованный цикл: поле из ТЕКУЩЕЙ плотности (Hartree), пересчёт H на каждом шаге ----------
-Ulaw = law.static31(D, alpha, lamg, g)                                         # закон поля из счёта на расстоянии из порядка (nA×nA)
+Ulaw = -4 * np.pi * alpha * rho_s * G                                          # поле из порядка — резольвента K⁻² (nA×nA, без расстояния)
 E_e = np.sqrt(k ** 2 + m_e ** 2); E_n = np.sqrt(k ** 2 + M_nuc ** 2)
 rho_n = np.exp(-rA ** 2 / (2 * 0.6 ** 2)); rho_n /= rho_n.sum()                # начальная плотность ядра
 rho_e = np.exp(-rA ** 2 / (2 * 1.5 ** 2)); rho_e /= rho_e.sum()                # начальная плотность электрона

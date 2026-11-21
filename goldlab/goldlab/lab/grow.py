@@ -112,13 +112,13 @@ def grow_world_crystal(T=12.0, samples=140, frames=12):
     from goldlab.physics.baryons import proton, neutron
     L = Lab31(); xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
     D = L.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))
-    K = law.static31(D, 1.0, 0.75, L.g)                              # ядро Φ: счёт массы на расстоянии из порядка
+    K = law.static31(D, 1.0, 0.75, L.g)                              # ядро Φ гравитации: static31 (конвенция body_count, отношения; гравитацию не трогаем)
     rng = np.random.default_rng(7)
     specs = [('водород', 0.8, 1.0, [-12.0, -6.0, 0.0]), ('гелий⁺', 1.6, 1.0, [12.0, -6.0, 0.0]), ('водород', 0.8, 1.0, [0.0, 10.0, 0.0])]
     ts = np.linspace(0.0, T, frames); dt = T / (frames - 1)
     atom_frames = []; nuclei0 = []; electrons = 0; Nrange = [1.0, 1.0]
     for kind, al, m, pos in specs:
-        U = L.field(al, how='σ̂'); E = np.sqrt(L.k ** 2 + m * m); Uw = (U + L.wall)[:, None] * L.Vb
+        U = L.field(al, how='резольвента'); E = np.sqrt(L.k ** 2 + m * m); Uw = (U + L.wall)[:, None] * L.Vb
         H0 = L.Vb.T @ Uw + np.diag(E); e, EVb = np.linalg.eigh(H0)
         c = (EVb[:, 0] + EVb[:, 1]) / np.sqrt(2.0)                   # суперпозиция 1s+2p — нестационарна
         d0 = np.abs(L.Vb @ c) ** 2

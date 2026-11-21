@@ -77,6 +77,25 @@ def eri_grid(Vo, alpha, lam, Lb=26.0, Ng=64):
                 for (k, l) in {b, b[::-1]}: eri[i, j, k, l] = v
     return eri
 
+def eri_band(Vo, alpha, Kres, Lb=26.0, Ng=64):
+    """(ij|kl) с кулоновским ядром в ПОЛОСЕ |p|≤Kres (2/π·Si(Kres·r)/r) — согласовано с резольвентой K⁻² среза (шар Неймана).
+    Единый e–e эталон для атома/молекул на срезе (§662–663, тот же что slice4); свёртка на удвоенной сетке (без периодических зеркал)."""
+    from scipy.special import sici
+    nb = Vo.shape[1]; dx = Lb / Ng; M = 2 * Ng
+    q = np.fft.ifftshift((np.arange(M) - M // 2) * dx); Rr = np.sqrt(q[:, None, None] ** 2 + q[None, :, None] ** 2 + q[None, None, :] ** 2)
+    K = np.where(Rr > 0, alpha * 2 / math.pi * sici(Kres * np.maximum(Rr, 1e-12))[0] / np.maximum(Rr, 1e-12), alpha * 2 * Kres / math.pi); Kf = np.fft.rfftn(K)
+    pairs = [(i, j) for i in range(nb) for j in range(i, nb)]; rho = {}; phi = {}
+    for i, j in pairs:
+        r_ = (Vo[:, i] * Vo[:, j]).reshape(Ng, Ng, Ng); rho[(i, j)] = r_
+        pad = np.zeros((M, M, M)); pad[:Ng, :Ng, :Ng] = r_; phi[(i, j)] = np.fft.irfftn(np.fft.rfftn(pad) * Kf, s=(M, M, M), axes=(0, 1, 2))[:Ng, :Ng, :Ng]
+    eri = np.zeros((nb, nb, nb, nb))
+    for a in pairs:
+        for b in pairs:
+            v = np.sum(rho[a] * phi[b])
+            for (i, j) in {a, a[::-1]}:
+                for (k, l) in {b, b[::-1]}: eri[i, j, k, l] = v
+    return eri
+
 # ---------- эталоны 1+1: пара без пар (Солпитер), Швингер на световом фронте, мезоны т’Хоофта (бывшие salpeter_ref, schwinger_lf, thooft_ref) ----------
 def salpeter_levels(F, ms, N=2048, Lb=120.0, k=3):
     """две (или одна) частицы √(p² + m²) с мгновенным линейным потенциалом F|x| — уровни."""
