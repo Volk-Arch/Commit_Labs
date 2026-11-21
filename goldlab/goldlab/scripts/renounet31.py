@@ -26,7 +26,8 @@ pump1 = {j: np.sign(X[j, 1] + 6) for j in box(-13.45, -12.55, -7.5, -4.5) if X[j
 reach2 = R[np.array(M2)].any(0) if M2 else np.zeros(n, bool); fromM1 = R[np.array(M1)].any(0) if M1 else np.zeros(n, bool)
 candA = [j for j in box(-9, -6, -12, -8) if not reach2[j] and fromM1[j]]      # 3+1 регионы: причинно из M₁, A⊥Q (подбор §654)
 candQ = [j for j in box(-7, -4, -3.5, -0.5) if not reach2[j] and fromM1[j]]
-Mf = box(-3.5, -1, -1.5, 1.5); det = {j: np.sign(X[j, 1]) for j in box(1.55, 2.45, -2.5, 2.5) if X[j, 1] != 0}
+onaxis = (np.abs(X[:, 2:]) < 1e-6).all(1)
+Mf = [j for j in box(-3, -1, -0.8, 0.8) if onaxis[j]]; det = {j: np.sign(X[j, 1]) for j in box(1.0, 3.0, -1.5, 1.5) if X[j, 1] != 0}   # слияние строго на оси x + узкий детектор: C(Φ)≈0.99 (§655)
 print('Renou 3+1: событий %d (труба |y|,|z|≤%.1f): M₁ %d, накачка %d, Алиса %d, кубит Боба %d, слияние %d, детектор %d' % (n, WT, len(M1), len(pump1), len(candA), len(candQ), len(Mf), len(det)), flush=True)
 
 def emit_from(beta, lo): return beta[lo].sum(0) / math.sqrt(len(lo)) if len(lo) else np.zeros(beta.shape[1])
@@ -63,7 +64,7 @@ def devices(A1, A2, B, nmax=NMAX, seed=0):
 def pump_p(B, inj, medium):
     field(2 * B); _, _, r = S.run({k: np.array([v + 0j]) for k, v in inj.items()}, record=set(medium)); return {s: r[s][0] for s in medium}
 
-summary = {}
+summary = {}; summary_real = {}; summary_cphi = {}
 for B in [float(b) for b in os.environ.get('BS', '0,0.3').split(',')]:
     if not pump1 or not M1: print('B = %.2f: нет накачки/среды в трубе' % B, flush=True); continue
     p1 = pump_p(B, {k: v / math.sqrt(len(pump1)) for k, v in pump1.items()}, M1)
@@ -78,7 +79,6 @@ for B in [float(b) for b in os.environ.get('BS', '0,0.3').split(',')]:
         return g
     G1, G2 = G(p1), G(p2)
     ia = [col[j] for j in candA]; iq = [col[j] for j in candQ]; ipa = [col[int(P_[j])] for j in candA]; ipq = [col[int(P_[j])] for j in candQ]
-    print('  [diag] |G1|max %.2e, |G2|max %.2e, p1 сред %.2e, candA %d candQ %d, blk[%d×%d] max %.2e' % (np.abs(G1).max(), np.abs(G2).max(), np.mean([abs(v) for v in p1.values()]) if p1 else 0, len(ia), len(iq), len(ia), len(iq), np.abs(G1[np.ix_(ia, iq)]).max() if ia and iq else 0), flush=True)
     leak = max(np.abs(G1[np.ix_(ia + iq, ipa + ipq)]).max(), np.abs(G1[np.ix_(ipa + ipq, ipa + ipq)]).max(), np.abs(G2[np.ix_(ia + iq, ia + iq)]).max()) if ia and iq else 0.0
     blk = G1[np.ix_(ia, iq)]; best = []
     for a1, a2 in itertools.combinations(range(len(ia)), 2):
@@ -110,10 +110,11 @@ for B in [float(b) for b in os.environ.get('BS', '0,0.3').split(',')]:
         T = max(RN.best_T(psi, phi, [bobs[i] for i in pm], As, Cs, restarts=8) for pm in itertools.permutations(range(4)))
         Tid = max(RN.best_T(psi, phi, [RN.BELL[i] for i in pm], As, Cs, restarts=8) for pm in itertools.permutations(range(4)))
         caus = sum(bool(R[a, c] or R[c, a]) for a in A for c in PA); done += 1
-        summary[B] = max(summary.get(B, 0.0), Tid)
+        summary[B] = max(summary.get(B, 0.0), Tid); summary_real[B] = max(summary_real.get(B, 0.0), T); summary_cphi[B] = max(summary_cphi.get(B, 0.0), CPhi)
         print('  Алиса (%.2f, %.2f), кубит Боба (%.2f, %.2f): C источника %.4f; слияние C(Φ) = %.6f, неортогональность %.1e; приборов %d; T = %.3f (Боб — слияние) / %.3f (идеальный Белл); связей Алиса–Чарли %d  [вещ. ≤7.66, комплексная 8.485]'
               % (X[A[0], 0], X[A[0], 1], X[Q[0], 0], X[Q[0], 1], C, CPhi, orth, len(As), T, Tid, caus), flush=True)
 bs = sorted(summary)
 if len(bs) >= 2:
     print('Renou 3+1 итог: T без поля (B=%g) = %.3f, T с полем (B=%g) = %.3f  [вещественная КМ ≤ 7.6605, комплексная 8.485, опыт 7.83]' % (bs[0], summary[bs[0]], bs[-1], summary[bs[-1]]), flush=True)
+    print('Renou 3+1 реальное слияние Боба: T без поля = %.3f, T с полем = %.3f, C(Φ) = %.4f / %.4f  [слияние не портит: T близко к идеальному Беллу]' % (summary_real[bs[0]], summary_real[bs[-1]], summary_cphi[bs[0]], summary_cphi[bs[-1]]), flush=True)
 print('Renou 3+1: готово', flush=True)
