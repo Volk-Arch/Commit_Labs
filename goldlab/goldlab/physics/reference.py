@@ -31,7 +31,7 @@ def one_on_string(g, m, n=3, N=2048, box=400.0):
 from goldlab.physics.sm_running import lg, T, err, Y, Yx, vMZ, mMZ   # опытная таблица юкав — в physics/sm_running (одно место)
 
 
-# ---------- эталоны на 3D-сетке Фурье (бывшие функции сценария slice3; ими пользуются slice3, slice4, count3d, spin31) ----------
+# ---------- эталоны на 3D-сетке Фурье (бывшие функции сценария slice3; ими пользуются slice4, count3d, spin31) ----------
 def salpeter_s(m, alpha, lam, L=80.0, N=4096, k=3):
     """эталон: √(p² + m²) − α(1 − e^{−Λr})/r, s-волны = нечётные решения на прямой (мост 3D s ↔ 1D)."""
     x = (np.arange(N) - N // 2 + 0.5) * (L / N); p = 2 * np.pi * np.fft.fftfreq(N, L / N); E = np.sqrt(p * p + m * m)
