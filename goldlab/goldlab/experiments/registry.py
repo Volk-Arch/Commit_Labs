@@ -691,6 +691,34 @@ def exp_scale_31(p, region=None):
     if m: nums.append(num('dn', 'n₀ − n_R при M_R = 10^13.57', float(m.group(1)), 79.72, 0.1, fmt='{:.2f}'))
     return {'numbers': nums, 'series': [], 'notes': []}
 
+@experiment(id='hydrogen_pred_31', block='Трек 3+1: перенос',
+    title='Физическое предсказание водорода из выведенных m_e+α (m_e-бег §643/§644): E_1s=−13.57 эВ (−0.26%); явный бег с порогами+vMZ воспроизводит полюс e до 0.007%',
+    what='Аналитический QED из выведенных величин (не калибровка m=1/α=0.8): m_e с кристалла на LREAD (spectrum ratio e=0.99742), бег вниз к полюсу тем же sm_running (юкавы Yx LREAD→M_Z схема vMZ, ниже M_Z QED с лептонными порогами), E_1s=−½α²m_e(полюс). Самосогласованность: явный бег СМ-массы LREAD→полюс ≈ физический полюс. Барионы — малая КВ из выведенных масс кварков (+24%, без глюонов/моря).',
+    params=[], presets={'как в документе': {}}, ref='§633/§643/§644; ПРЕДСКАЗАНИЕ-ВОДОРОД.md', cost='~3 с',
+    honesty='аналитический QED, не на срезе F (физический атом огромен в планковских единицах — масштабный предел); барион +24% — малая КВ')
+def exp_hydrogen_pred_31(p, region=None):
+    from goldlab.instruments import masses as M
+    from goldlab.physics import sm_running as R
+    from goldlab.physics.baryons import proton, neutron
+    M.use_in_world()
+    s = M.spectrum(); ratio_e = s['ratio']['e']
+    me_pole_phys = 0.000511; alpha = 1 / 137.036
+    me_pole_explicit = R.lepton_pole_from_lread(6, me_pole_phys, M.LREAD)
+    me_der = ratio_e * me_pole_phys
+    E1s = -0.5 * alpha ** 2 * me_der * 1e9; E1s_phys = -0.5 * alpha ** 2 * me_pole_phys * 1e9
+    pr = proton(K=5, cache=True)['mass']; ne = neutron(K=5, cache=True)['mass']
+    nums = [
+        num('ratio_e', 'выведенная юкава e на LREAD / СМ (точность кристалла)', ratio_e, 1.0, 0.01, fmt='{:.5f}'),
+        num('pole_e', 'явный бег СМ LREAD→полюс / физ. полюс e (самосогласованность порогов+v)', me_pole_explicit / me_pole_phys, 1.0, 0.001, fmt='{:.5f}'),
+        num('E1s', 'водород E_1s из выведенных m_e+α, эВ', E1s, E1s_phys, 0.01, rel=True, fmt='{:.4f}'),
+        num('proton', 'протон, малая КВ из выведенных масс кварков, ГэВ (+24%, без глюонов/моря)', pr, None, None, fmt='{:.4f}'),
+        num('neutron', 'нейтрон, малая КВ, ГэВ (+40%)', ne, None, None, fmt='{:.4f}'),
+    ]
+    return {'numbers': nums, 'series': [],
+            'notes': ['m_e-бег: −6.4% §633 были масштабным эффектом (m_e на LREAD с α=1/137 без бега вниз); бег вниз тем же sm_running даёт E_1s=−13.57 эВ (−0.26%) = ratio_e·(−13.6057).',
+                      'Пороги ниже M_Z (W/Z/топ интегрированы, QED с μ/τ) + нормировка vMZ=248.401: явный бег воспроизводит полюс e до 0.007% (lepton_pole_from_lread).',
+                      'Аналитический QED, не на срезе F: физический a₀~3·10²⁴ ℓ_P, срез R=9 не помещает (масштабный предел); машина F валидируется калибровкой atom31s. Барион +24% — полная КХД (A1/A6).']}
+
 @experiment(id='leptshift_31', block='Трек 3+1: перенос', title='Лептонный сдвиг ×1.24: зерно лестницы = наведённое зерно цветовой орбиты её поворота (низ 3 ↔ 3̄ — 6 цветных компонент, e и пара ν^c — 2 бесцветные; верх и дирак ν — по зеркалу на лестнице низа) — девять масс + m₃ одним множителем ×1.055, разброс ×1.014 (без правила ×1.14)',
     what='Наведённые зёрна §361 (adcolor_31): цветные 6.844·10¹⁷, бесцветные 8.445·10¹⁷ ГэВ; кварки — по цветному, заряженные лептоны и M_R — по бесцветному, дирак ν = верх — по цветному (зеркало); сравнение девяти масс и m₃ с опытом; контроли — одно зерно, чтения 3 и 4 §361, дирак ν по бесцветному.',
     params=[], presets={'как в документе': {}}, ref='track31-doc §382', cost='~2 с')
@@ -2208,7 +2236,7 @@ def _honesty(e):
     a = [w for p_, w in _APPROX if _re.search(p_, e['title'] + ' ' + h, _re.I)]
     return ('приближение: ' + '; '.join(dict.fromkeys(a))) if a else ('не размечено' if not h else 'не размечено (в списке «взято руками» флагов нет)')
 WORK = {
-    'Рабочие: правила масс (почему такие)': ['transfer_31', 'updown_31', 'swapcol_31', 'ckmphase_31', 'ewscale_31', 'bivector_31', 'higgs_31', 'jitter_31', 'divergence_31', 'equiv11_31', 'copyturn_31', 'mirror_31', 'vacladder_31', 'vacuum_31', 'dz_31', 'rimsign_31', 'scale_31'],
+    'Рабочие: правила масс (почему такие)': ['transfer_31', 'updown_31', 'swapcol_31', 'ckmphase_31', 'ewscale_31', 'bivector_31', 'higgs_31', 'jitter_31', 'divergence_31', 'equiv11_31', 'copyturn_31', 'mirror_31', 'vacladder_31', 'vacuum_31', 'dz_31', 'rimsign_31', 'scale_31', 'hydrogen_pred_31'],
     'Рабочие: сдвиг лептонов': ['leptshift_31', 'orbit_31', 'chanstops_31'],
     'Рабочие: нити и встреча цепочек': ['threads_order31', 'meetmass_31'],
     'Рабочие: тяготение и срез': ['gamma31', 'clock31', 'clockshow31', 'slicelaw31', 'star31', 'slicerule31', 'tt31'],
