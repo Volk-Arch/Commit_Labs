@@ -14,9 +14,9 @@ _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
 from goldlab.instruments.thin_families import tau, lt, Ftex
 from goldlab.instruments.masses import C, Fd, Fl
-from goldlab.physics.sm_running import Yx, err, weinberg_ratio as rnu, LAM_MZ as lam0, g2_oneloop as g2of
+from goldlab.physics.sm_running import Yx, err, weinberg_ratio as rnu, LAM_MZ as lam0, g2_oneloop as g2of, V_EW, MZ   # EW vev и MZ — единый источник (A9)
 k16 = 1 / (16 * np.pi ** 2)
-L = lambda x: np.log(x) / lt; v = 246.22; vv = v / np.sqrt(2); MZ = 91.1876; k3 = np.array([2, 1, 0]); MIR = tau ** 4 * (tau ** 20 * C[2] / C[0]) ** (k3 - 1.0) * C   # верх по зеркалу §349
+L = lambda x: np.log(x) / lt; v = V_EW; vv = v / np.sqrt(2); k3 = np.array([2, 1, 0]); MIR = tau ** 4 * (tau ** 20 * C[2] / C[0]) ** (k3 - 1.0) * C   # верх по зеркалу §349
 sg = np.sqrt(err[[5, 4, 3]] ** 2 + err[[8, 7, 6]] ** 2); w3 = 1 / sg ** 2
 def fgen(lm, a=Fd, b=Fl):
     """множитель лептонов по поколениям (третье, второе, первое): (лептон/F_лептон)/(низ/F_низ); общий — с весами ошибок; χ² общности"""

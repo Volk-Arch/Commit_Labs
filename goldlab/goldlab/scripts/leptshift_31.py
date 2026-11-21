@@ -11,13 +11,14 @@ import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
 from goldlab.instruments import masses as R
-G_ALL, G_COL, G_CL = 6.515e17, 6.844e17, 8.445e17                     # §361, adcolor_31: все моды, цветные, бесцветные (чтение 2)
+_MG0 = R.MG                                                          # каноническое зерно grain() — для восстановления после подмены (A9)
+G_ALL, G_COL, G_CL = 6.515e17, 6.844e17, 8.445e17                     # §361, adcolor_31: наведённые зёрна орбит (все моды/цветные/бесцветные, чтение 2) — названные входы опыта, не текущий вывод grain()
 names = 'u c t d s b e μ τ'.split(); M3 = 0.0501
 def sector(grain):
     R.MG = grain; u, d, e, _ = R.model(); lr = np.log10(grain) - 20 * np.log10(R.tau); r, _, _, _ = R.compare(lr, u, d, e); return r, u, lr
 def run(gq, gl, gR, gD=None):
     rq, uq, lq = sector(gq); rl, _, _ = sector(gl); gD = gD or gq
-    _, uD, lD = sector(gD); R.MG = gR; m3, m2, m1, D31, D21 = R.neutrinos(uD, lD); R.MG = 6.5e17
+    _, uD, lD = sector(gD); R.MG = gR; m3, m2, m1, D31, D21 = R.neutrinos(uD, lD); R.MG = _MG0   # восстановление канонического зерна (A9)
     r = np.concatenate([rq[:6], rl[6:], [m3 / M3]]); l = np.log(r); return r, np.exp(l.mean()), np.exp(l.std()), D21 / D31
 if __name__ == '__main__':
     print('цветовые орбиты поворотов: низ 3 ↔ 3̄ — 6 цветных компонент; e 111 ↔ 000 и пара ν^c — 2 бесцветные; верх и дирак ν — по зеркалу на лестнице низа')

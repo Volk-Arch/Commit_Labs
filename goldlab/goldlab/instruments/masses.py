@@ -16,7 +16,7 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 from goldlab.instruments.thin_families import tau, lt, R2, Nt, t2, Nk, rk, Li, cmat, Ftex
 from goldlab.instruments.spinor10 import F_of_form
-from goldlab.physics.sm_running import lg, T, err, Y, Yx, vMZ, mMZ
+from goldlab.physics.sm_running import lg, T, err, Y, Yx, vMZ, mMZ, V_EW
 
 # ---------- 2. места поворота ----------
 P1 = lambda a, r2: (lambda u: 2 * u - u * u)(np.clip(a / r2, 0, 1))                  # доля 4-шара радиуса² r2 с плоскостью в круге радиуса² a
@@ -27,7 +27,7 @@ Fd, Fl = Ftex(-.5), Ftex(1.5)                                                   
 
 # ---------- 3. единица и зерно (instruments.unit) ----------
 from goldlab.instruments.unit import unit, grain, LAMBDA_L
-MG = float(os.environ['MG']) if 'MG' in os.environ else grain(); lgMG = math.log10(MG); v = 246.22
+MG = float(os.environ['MG']) if 'MG' in os.environ else grain(); lgMG = math.log10(MG); v = V_EW   # EW vev — единый источник sm_running.V_EW (A9, не дубль)
 LREAD = lgMG - 20 * math.log10(tau)                                                 # П7′: ступень ниже зерна
 
 # ---------- 4. показатель поворота ----------
