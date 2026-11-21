@@ -42,7 +42,9 @@ def count_field31(W, chain, n_int, coupling, lamg=0.5, ramp=5.0):
     return -coupling * dtau * (rp[:, None] * np.where(Cs, lam * j1(lam * tau) / tau, 0.0)).sum(0)
 
 def static31(sigma, coupling, lamg, g):
-    """установившаяся часть того же счёта на расстоянии σ (из порядка): −coupling·(1 − e^{−Λσ})/σ."""
+    """установившаяся часть счёта на расстоянии σ (из порядка): −coupling·(1 − e^{−Λσ})/σ. ПРИБЛИЖЕНИЕ: σ̂ из порядка имеет радиальный
+    bias ~2–3% (§656–657), и формула бесконечно-пространственная (без конечных поправок среза). Корректное поле из порядка БЕЗ расстояния —
+    резольвента лапласиана K⁻² (Lab31.field 'резольвента', poisson31/slice4 §7: равно точному полю конечного среза, 1s/точное=1.001)."""
     lam = lamg / g; s = np.maximum(sigma, 1e-9); U = -coupling * (1 - np.exp(-lam * s)) / s
     return np.where(sigma < 1e-9, -coupling * lam, U)
 
