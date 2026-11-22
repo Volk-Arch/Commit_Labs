@@ -15,3 +15,7 @@ def coulomb(Ng, Lp=256):
 
 def kgrid(Ng):
     p = 2 * np.pi * np.fft.fftfreq(Ng, 1.0); return np.stack(np.meshgrid(p, p, p, indexing='ij'), -1)
+
+def h2_nuc_rep(Ng, k):
+    """[решётка] отталкивание ядер H₂ на расстоянии k узлов: G решётки в этой точке (окно не меньше 2k+2)."""
+    return coulomb(max(Ng, 2 * k + 2))[k, 0, 0]
