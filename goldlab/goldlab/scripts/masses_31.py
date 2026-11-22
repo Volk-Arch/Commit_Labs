@@ -2,7 +2,8 @@
 Печатает цепочку по звеньям: метки и поколения → места поворота C(k) → единица → алгебра формы связи и порядок → текстура ободов → показатель поворота → автомат канона и выборы → нейтрино → щели для симулятора."""
 import os, sys, math, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-from goldlab.world.core import crystal, precedes, r_for_density
+from goldlab.world.core import crystal, r_for_density
+from goldlab.world.order import causal
 from goldlab.world.iterate import thin_labels, depth, generations, TAU
 from goldlab.instruments import masses as M, thin_families as TF, spinor10 as S10
 lt = math.log(TAU)
@@ -11,9 +12,9 @@ print('1. меток %d; поколения (пережившие k шагов �
 C = M.C; print('2. места поворота C(k) = %.1f, %.3f, %.4f — ступени ×%.2f ×%.2f (τ^%.2f, τ^%.2f)' % (*C, C[0] / C[1], C[1] / C[2], math.log(C[0] / C[1]) / lt, math.log(C[1] / C[2]) / lt))
 u = M.unit(); print("3. единица — счёт поворотов, зерно — самая длинная цепочка кристалла 2/(√π·a_c) (§553, §563): ā₄/ℓ_P = %.3f; зерно %.3e ГэВ" % (u["a"], u["grain"]))
 print('4. форма связи (чистые спиноры событий): ' + '; '.join('r = %d — F = %s' % (q, S10.F_of_form(q)) for q in (1, 3, 5)))
-X = crystal([(0, 3)] + [(-2, 2)] * 3, r_for_density(1.0, 4)); Cr = precedes(X)
+X = crystal([(0, 3)] + [(-2, 2)] * 3, r_for_density(1.0, 4)); Cr = causal(X)
 for nm, Sv in (('всё ×τ', np.full(4, TAU)), ('плоскость (t, x¹) ×τ', np.array([TAU, TAU, 1, 1])), ('плоскость (x², x³) ×τ', np.array([1, 1, TAU, TAU])), ('ось x¹ ×τ', np.array([1, TAU, 1, 1]))):
-    print('   порядок: %-22s «раньше» изменилось у доли пар %.3f' % (nm, (precedes(X * Sv) != Cr).sum() / Cr.sum()))
+    print('   порядок: %-22s «раньше» изменилось у доли пар %.3f' % (nm, (causal(X * Sv) != Cr).sum() / Cr.sum()))
 G = TF.G; print('5. текстура: перекрытия семейств G: 5917–245 %.4f, 245–13 %.4f; вес обода мира 13 %.8f (48/49 = %.8f)' % (G[0, 1], G[1, 2], TF.RB[2, 2], 48 / 49))
 fd, fl = TF.Ftex(-.5), TF.Ftex(1.5)
 print('   %-28s F низ %s | F лептон %s | лептон/низ %s | (F_μ/F_e)/(F_s/F_d) = %.2f (опыт 10.61 ± 0.2)' % ('Шур, обода §420:', ' '.join('%.4f' % x for x in fd), ' '.join('%.4f' % x for x in fl), ' '.join('%.4f' % x for x in fl / fd), (fl[1] / fl[2]) / (fd[1] / fd[2])))

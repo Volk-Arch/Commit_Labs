@@ -6,14 +6,14 @@
 import os, sys, math, time
 import numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.world.slice import slice_build
+from goldlab.world.slice import slice_build, slice_cache
 from goldlab.instruments.slice import gC_ref
 from goldlab.physics.reference import grid_xyz, grid_levels, eri_band
 from goldlab.physics import fci as FC
 T0 = time.time()
 rho = float(os.environ.get('RHO', '1')); h = 12; R = 9; T = 3; m = 1.0; alpha = 0.5; Z = 3.0
 nb = int(os.environ.get('NB', '10')); nr = int(os.environ.get('NR', '3')); g = rho ** -0.25; Rw = R - 1.0; WW = 5.0
-cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work', 'levels_crystal31_rho%g.npz' % rho)
+cache = slice_cache(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work'), rho, h, R, T)
 os.makedirs(os.path.dirname(cache), exist_ok=True)
 S = slice_build(rho, h, R, T, cache=cache if os.path.exists(cache) else None)
 V = S['V']; kk = S['kk']; inb = kk <= S['Kres']; V = V[:, inb]; kk = kk[inb]

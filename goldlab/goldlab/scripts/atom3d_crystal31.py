@@ -7,11 +7,11 @@ import os, sys, math, time
 import numpy as np
 from scipy.interpolate import griddata
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.world.slice import slice_build
+from goldlab.world.slice import slice_build, slice_cache
 T0 = time.time()
 rho = float(os.environ.get('RHO', '1')); h = 12; R = 9; T = 3; alpha = float(os.environ.get('AL', '0.8')); lamg = float(os.environ.get('LAMG', '0.75')); m = float(os.environ.get('MM', '1.0'))   # α=0.8 канон (atom31s); 2p связывается при достаточном разрешении (ρ/полоса), НЕ подгонкой α
 Ng = int(os.environ.get('NG', '40')); g = rho ** -0.25; lam = lamg / g; Rw = R - 1.0; WW = 5.0
-cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work', 'levels_crystal31_rho%g.npz' % rho)
+cache = slice_cache(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work'), rho, h, R, T)
 os.makedirs(os.path.dirname(cache), exist_ok=True)
 S = slice_build(rho, h, R, T, cache=cache if os.path.exists(cache) else None)
 V = S['V']; kk = S['kk']; inb = kk <= S['Kres']; V = V[:, inb]; kk = kk[inb]

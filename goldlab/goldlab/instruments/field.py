@@ -3,12 +3,7 @@
 Координаты нужны только для ускорения поиска связей."""
 import math
 import numpy as np
-try:
-    import numba                                   # ускоряет поиск связей; без него — тот же счёт обычным циклом (медленнее)
-except ImportError:
-    class numba:
-        njit = staticmethod(lambda *a, **k: (lambda f: f)); prange = range
-from goldlab.world.order import causal
+from goldlab.world.order import causal, numba      # шим numba — единый, в order.py (§668); без numba тот же счёт обычным циклом
 
 class GridField:
     """поле на равномерной сетке (t, x) с билинейной интерполяцией (быстро, векторно)."""

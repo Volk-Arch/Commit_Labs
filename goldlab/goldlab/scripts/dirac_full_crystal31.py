@@ -7,12 +7,12 @@
 import os, sys, math, time
 import numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.world.slice import slice_build
+from goldlab.world.slice import slice_build, slice_cache
 from goldlab.physics.lattice_qm import dirac_pauli, dirac_pauli_B, dirac_ref, g_breit, g_dirac
 T0 = time.time()
 kap = float(os.environ.get('KAP', '0.5')); a0 = float(os.environ.get('A0', '2')); Ng = int(os.environ.get('NG', '28'))
 rho = float(os.environ.get('RHO', '1'))
-S = slice_build(rho, 12, 9, 3, cache=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work', 'levels_crystal31_rho%g.npz' % rho))
+S = slice_build(rho, 12, 9, 3, cache=slice_cache(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work'), rho, 12, 9, 3))
 abar = S['g']   # шаг счёта кристалла ā = ρ^{-1/4}
 m = 1 / (kap * a0); u = m * kap * kap
 print('полный Дирак на кристалле: шаг счёта ā=%.3f (ρ=%g), a₀/ā=%.2f, κ=%.2f, окно %d³' % (abar, rho, a0, kap, Ng), flush=True)
