@@ -55,8 +55,26 @@ w = np.where(tau > 0, -2 * m * j1(m * np.maximum(tau, 1e-12)) / np.maximum(tau, 
 gx, gw = np.polynomial.legendre.leggauss(6); gs = 0.5 * (gx + 1); gw = 0.5 * gw
 DX = X[jj] - X[src[ii]]; rr = np.linalg.norm(X[src[ii], 1:][:, None, :] + gs[None, :, None] * DX[:, None, 1:], axis=2)
 phase = tau * (Ur(rr) @ gw)
-phi = np.zeros(n, complex); np.add.at(phi, jj, w * np.exp(-1j * phase) * amp[ii])
-print('источник %d событий на t≈%.1f, пар %d; отклик построен   %.0f с' % (len(src), ts, len(ii), time.time() - T0), flush=True)
+INSERT = os.environ.get('INSERT', 'dyson')
+if INSERT == 'phase':
+    phi = np.zeros(n, complex); np.add.at(phi, jj, w * np.exp(-1j * phase) * amp[ii])
+    print('источник %d событий на t≈%.1f, пар %d; отклик ОДИНОЧНЫМ проходом (квенченно)   %.0f с' % (len(src), ts, len(ii), time.time() - T0), flush=True)
+else:
+    # НЕ-КВЕНЧЕННО: уравнение Дайсона G_U = G₀ − G₀·V·G_U (поле меняет само распространение, многократное рассеяние).
+    # На порядке: φ[j] = Σ_{i≺j} w(τ̂_ij)·src[i], src[i] = f[i] − (U[i]/ρ)·φ[i]; 1/ρ — мера ∫d⁴z → (1/ρ)Σ событий.
+    # w — ТОТ ЖЕ вес пропагатора, что сверен §495 (хвост); при U=0 сводится к одиночному проходу (сверка free).
+    Cf = C.astype(np.float32); Nall = Cf @ Cf; del Cf
+    tau_all = np.where(C, tau_hat(Nall, rho_e, 4, 0.5).astype(np.float32), np.float32(0)); del Nall
+    tt = np.maximum(tau_all, 1e-12)
+    w_all = np.where(C, (-2 * m * j1(m * tt) / tt).astype(np.float32), np.float32(0)); del tau_all, tt
+    f = np.zeros(n, complex); f[src] = amp
+    Uev = Ur(r)                       # мера 1/ρ уже в весе пары (G₀ = ρ·w): φ[j]=Σ w·(f+U·φ) — без лишнего 1/ρ
+    phi = np.zeros(n, complex); srcv = f.copy()
+    for j in range(n):
+        idx = np.nonzero(C[:j, j])[0]
+        if len(idx): phi[j] = np.sum(w_all[idx, j] * srcv[idx])
+        srcv[j] = f[j] + float(os.environ.get('SIGN', '1')) * Uev[j] * phi[j]
+    print('источник %d событий на t≈%.1f; ДАЙСОН G_U=G₀+G₀VG_U (не-квенченно), вес хвоста §495   %.0f с' % (len(src), ts, time.time() - T0), flush=True)
 rd = (t > ts + 1.5) & (t < ts + Tmax - 0.5) & (r < 2.5)
 om = np.linspace(m - 0.9, m + 0.9, 3601)
 # вес пропагатора вещественный (обе ветви частоты); физическая частица — положительная частота e^{−iEt},
