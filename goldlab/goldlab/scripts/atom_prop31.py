@@ -71,21 +71,25 @@ def run(B):
     return np.array([]), np.array([]), np.array([])
 
 def pick(om, ga, w, lo, hi):
+    """связанная мода — САМАЯ ДОЛГОЖИВУЩАЯ в окне (min |γ|), а не первая по амплитуде (§682: при слабой связи выбор по амплитуде ненадёжен)."""
     ok = (np.abs(om) > lo) & (np.abs(om) < hi) & (np.abs(ga) < 0.3)
-    return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else float('nan')
+    if not ok.any(): return float('nan'), float('nan')
+    idx = np.nonzero(ok)[0]; j = idx[np.argmin(np.abs(ga[idx]))]
+    return abs(om[j]), abs(ga[j])
 
 om0, ga0, w0 = run(np.zeros(n))
-w_free = pick(om0, ga0, w0, 0.7 * m, 2.0 * m)
+w_free, g_free = pick(om0, ga0, w0, 0.7 * m, 2.0 * m)
 print('   free: моды %s' % ' '.join('%+.3f/%+.2f/%.2g' % z for z in zip(om0[:5], ga0[:5], w0[:5])), flush=True)
-print('   ω_free = %.4f   %.0f с' % (w_free, time.time() - T0), flush=True)
+print('   ω_free = %.4f (γ=%.3f)   %.0f с' % (w_free, g_free, time.time() - T0), flush=True)
 B = -2 * m * U / rho_use
 om1, ga1, w1 = run(B)
-w_coup = pick(om1, ga1, w1, 0.6 * w_free, 0.999 * w_free)
+w_coup, g_coup = pick(om1, ga1, w1, 0.6 * w_free, 0.999 * w_free)
 print('   +поле: моды %s' % ' '.join('%+.3f/%+.2f/%.2g' % z for z in zip(om1[:5], ga1[:5], w1[:5])), flush=True)
-print('   ω_coupled = %.4f → **B = ω_free − ω_coupled = %.4f**   %.0f с' % (w_coup, w_free - w_coup, time.time() - T0), flush=True)
+print('   ω_coupled = %.4f (γ=%.3f) → **B = ω_free − ω_coupled = %.4f**   %.0f с' % (w_coup, g_coup, w_free - w_coup, time.time() - T0), flush=True)
 if mode == 'coulomb':
-    ss = (r > r_n + 1.0) & (r < RC - 0.5) & (t > 4)
+    ss = (r > 2) & (r < 3) & (t > 4)                      # единый диапазон §45: U·r у r∈[2,3]
     A_eff = float(-np.mean((U * r)[ss]))
-    print('   сверка: A_eff=−⟨U·r⟩=%.4f; Шрёдингер −μA²/2=%+.4f (μ=m=%.2f); B/A²=%.3f (ожидание m/2=%.3f)'
-          % (A_eff, -m * A_eff ** 2 / 2, m, (w_free - w_coup) / max(A_eff ** 2, 1e-12), m / 2), flush=True)
+    Bs = w_free - w_coup
+    print('   сверка: A_eff=−⟨U·r⟩[2,3]=%.4f; Шрёдингер −mA²/2=%+.4f; B/A²=%.4f (ожидание m/2=%.4f, отношение %.3f); γ_уровня=%.3f'
+          % (A_eff, -m * A_eff ** 2 / 2, Bs / max(A_eff ** 2, 1e-12), m / 2, (Bs / max(A_eff ** 2, 1e-12)) / (m / 2), g_coup), flush=True)
 print('атом на пропагаторе 3+1 (§45 механизм): готово', flush=True)
