@@ -89,6 +89,19 @@ def pair_collect(m1,m2,coupled=False,Tmax=4.0,vtx=None):
     wf=2*best.x[1]; res=np.sqrt(2*best.cost)
     print('      collect пары%s: ω=%.4f невязка=%.3f (цель %.3f)'%(' связана' if coupled else ' своб',wf,res,m1+m2),flush=True)
     return wf
+def pair_collect_full(m1,m2,Tmax=4.0,vtx=None,nw=500,eps=0.05):
+    """✗ ПОПЫТКА полного прибора (§719): одно-индексная резольвента P=Wf·(I−Kex·Wf)⁻¹ + collect + скан полюса ниже порога.
+    НЕ ловит полюс связи (пик на нижней границе, B=1.0): истинная лестница P×P (два координата), обмен связывает координаты ДВУХ
+    частиц; одно-индексное синхронное приближение недостаточно. Нужна полная P×P-лестница со структурой марша + stream-мир (точность лёгких масс = размер)."""
+    vtx=m1*m2 if vtx is None else vtx
+    G1=Gm(m1); G2=Gm(m2); Wf=G1*G2
+    Kex=np.zeros((n,n)); Kex[L]=LS*16*np.pi*vtx*al*0.5*c/rho**2
+    P=np.linalg.solve((np.eye(n)-Kex@Wf).T, Wf.T).T          # P = Wf·(I−Kex·Wf)⁻¹ (лестница)
+    ii,jj=np.nonzero(Cb); T=X[ii,0]-X[jj,0]; ok=(T>1e-9)&(T<Tmax); Tt=T[ok]; w=P[ii,jj][ok]
+    om=np.linspace(0.5*(m1+m2),0.999*(m1+m2),nw)             # ниже порога — полюс связи
+    D=(w*np.exp(-eps*Tt)) @ np.exp(1j*np.outer(Tt,om)); S=np.abs(D); ip=int(np.argmax(S)); wb=float(om[ip])
+    print('      полный collect: порог=%.3f полюс связи=%.4f B=%.4f (пик %d/%d, |D|=%.3g)'%(m1+m2,wb,(m1+m2)-wb,ip,nw,S[ip]),flush=True)
+    return wb,(m1+m2)-wb
 def pair_vec(m1,m2,it=5):
     """векторная вершина (§17, энергозависимая 2E₁·2E₂ вместо 2m₁·2m₂): самосогласованно E_pair=частота связанной пары.
     Без внешнего поля — обмен светом по связям (чистый Фоккер). E1=m1/(m1+m2)·E_pair, E2=m2/(m1+m2)·E_pair; при E_pair=2m → ω≈m предел."""
@@ -111,6 +124,10 @@ for spec in (sys.argv[1:] or ['1.0:1.0']):
         mu=m1*m2/(m1+m2); ws0=single(mu,False); ws1=single(mu,True,ref=ws0)
         wp0,wp1=pair_vec(m1,m2)
         print('VVEC α=%.2f m1=%.3f m2=%.3f: B_μ=%.4f пара своб=%.4f связана=%.4f B=%.4f B_пары/B_μ=%.3f (векторная вершина §17)   %.0f с'%(al,m1,m2,ws0-ws1,wp0,wp1,wp0-wp1,(wp0-wp1)/(ws0-ws1),time.time()-T0),flush=True)
+        continue
+    if __import__('os').environ.get('FULL','0')=='1':
+        wb,B=pair_collect_full(m1,m2)
+        print('FULL α=%.2f m1=%.3f m2=%.3f: полюс связи=%.4f B=%.4f (полный парный прибор §719)   %.0f с'%(al,m1,m2,wb,B,time.time()-T0),flush=True)
         continue
     if __import__('os').environ.get('DISP','0')=='1':
         w0=pair_collect(m1,m2,False); w1=pair_collect(m1,m2,True)
