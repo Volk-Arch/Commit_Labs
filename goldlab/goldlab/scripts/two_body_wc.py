@@ -62,15 +62,33 @@ def pair(m1,m2,coupled,kap=1j,blk=256,ref=None,vtx=None,raw=False):
     Y,dtb=chan(np.concatenate(vals),np.concatenate(dists),np.concatenate(tims))
     if raw: return Y,dtb
     return read(Y,dtb,ref or (m1+m2),'пара %.3f+%.3f%s'%(m1,m2,' +поле' if coupled else ''),*((0.6,0.999) if ref else (0.7,2.0)))
-def read_disp(Y,dtb,target,tag):
-    """✗ НЕУДАЧНЫЙ наивный перенос (§717): Лаплас-фит бинного пинкового сигнала пары не работает (ω~0.5 vs 2.0, невязка 0.5–1.0) —
-    модель дисперсии propagator31 для РАСТУЩЕЙ суммы весов пропагатора (collect), не для затухающего пинкового отклика.
-    Правильный перенос = collect-сумма весов ПАРЫ D_pair(z)=Σ G1·G2·cos(K·ΔR)·e^{−zΔt} (P×P) + фит полюса; оставлено как документация."""
-    from goldlab.instruments.dispersion import zgrid, fit_z
-    y=Y.sum(0); t=np.arange(len(y))*dtb; z=zgrid(Omax=4.0,sig=(0.3,0.6,1.0),nO=20)   # сумма по каналам = центр масс (частота покоя пары)
-    D=y @ np.exp(-np.outer(t,z)); p,res=fit_z(z,D,0.0,target,float(t[-1]),al_fix=2.0)   # модель счёта J_{3/2}, α=d/2=2
-    print('      %s дисперсия: ω=%.4f невязка=%.3f (цель %.3f)'%(tag,p[1],res,target),flush=True)
-    return p[1]
+def pair_collect(m1,m2,coupled=False,Tmax=4.0,vtx=None):
+    """Collect-сумма ВЕСОВ пропагатора пары (§718, принцип propagator31.collect верен): D(z)=Σ_{y≺x} w[x,y]·e^{−zΔt}, w=G1·G2 (покой K=0).
+    ◐ ЧАСТИЧНО: полюсный фит свободной пары ✗ — свободная пара при K=0 есть ПОРОГ/разрез от m1+m2, не изолированный полюс
+    (fit_tail ω=0, парная модель g² ω=4.88 vs 2.0). Читать надо полюс СВЯЗАННОЙ пары ниже порога ПОЛНОЙ обменной лестницей (не одно звено)."""
+    from goldlab.instruments.dispersion import zgrid
+    from scipy.optimize import least_squares
+    vtx=m1*m2 if vtx is None else vtx
+    G1=Gm(m1); G2=Gm(m2); ii,jj=np.nonzero(Cb); T=X[ii,0]-X[jj,0]; ok=(T>1e-9)&(T<Tmax)
+    w=G1[ii,jj]*G2[ii,jj]                                   # вес свободной пары покоя (произведение пропагаторов)
+    if coupled:
+        Lw=np.zeros((n,n)); lk=np.nonzero(L)
+        Lw[lk]=LS*16*np.pi*vtx*al*0.5*c/rho**2              # ядро обмена на связях [x2⋖x1]+[x1⋖x2]
+        Kw=(G1*Lw)@G2                                       # одно звено лестницы (приближение покоя)
+        w=w+(G1[ii,jj]*Kw[ii,jj]*G2[ii,jj])
+    z=zgrid(Omax=5.0,sig=(0.5,0.8,1.2),nO=26)
+    D=(w[ok,None]*np.exp(-np.outer(T[ok],z))).sum(0)
+    # парная модель: произведение двух хвостов покоя g(t)=(sin wt/w−t), полюс пары при 2w (равные массы); фит w
+    tf=np.linspace(1e-9,Tmax,1501); EZ=np.exp(-np.outer(z,tf)); nrm=max(np.linalg.norm(D),1e-30)
+    def res(p):
+        A,w=p; g=np.sin(w*tf)/w-tf; mz=np.trapezoid(EZ*(A*g*g),tf,axis=1); r=(mz-D)/nrm; return np.r_[r.real,r.imag]
+    best=None; mt=(m1+m2)/2
+    for wg in np.linspace(0.6*mt,1.5*mt,7):
+        s_=least_squares(res,[1.0,wg],bounds=([-np.inf,0.05],[np.inf,10]))
+        if best is None or s_.cost<best.cost: best=s_
+    wf=2*best.x[1]; res=np.sqrt(2*best.cost)
+    print('      collect пары%s: ω=%.4f невязка=%.3f (цель %.3f)'%(' связана' if coupled else ' своб',wf,res,m1+m2),flush=True)
+    return wf
 def pair_vec(m1,m2,it=5):
     """векторная вершина (§17, энергозависимая 2E₁·2E₂ вместо 2m₁·2m₂): самосогласованно E_pair=частота связанной пары.
     Без внешнего поля — обмен светом по связям (чистый Фоккер). E1=m1/(m1+m2)·E_pair, E2=m2/(m1+m2)·E_pair; при E_pair=2m → ω≈m предел."""
@@ -95,9 +113,8 @@ for spec in (sys.argv[1:] or ['1.0:1.0']):
         print('VVEC α=%.2f m1=%.3f m2=%.3f: B_μ=%.4f пара своб=%.4f связана=%.4f B=%.4f B_пары/B_μ=%.3f (векторная вершина §17)   %.0f с'%(al,m1,m2,ws0-ws1,wp0,wp1,wp0-wp1,(wp0-wp1)/(ws0-ws1),time.time()-T0),flush=True)
         continue
     if __import__('os').environ.get('DISP','0')=='1':
-        Y0,dtb=pair(m1,m2,False,raw=True); Y1,_=pair(m1,m2,True,raw=True)
-        w0=read_disp(Y0,dtb,m1+m2,'пара своб'); w1=read_disp(Y1,dtb,m1+m2,'пара связана')
-        print('DISP α=%.2f m1=%.3f m2=%.3f: своб=%.4f связана=%.4f B=%.4f (прибор дисперсии §716)   %.0f с'%(al,m1,m2,w0,w1,w0-w1,time.time()-T0),flush=True)
+        w0=pair_collect(m1,m2,False); w1=pair_collect(m1,m2,True)
+        print('DISP α=%.2f m1=%.3f m2=%.3f: своб=%.4f связана=%.4f B=%.4f (collect-прибор пары §718)   %.0f с'%(al,m1,m2,w0,w1,w0-w1,time.time()-T0),flush=True)
         continue
     mu=m1*m2/(m1+m2)
     ws0=single(mu,False); ws1=single(mu,True,ref=ws0); wp0=pair(m1,m2,False); wp1=pair(m1,m2,True,ref=wp0)
