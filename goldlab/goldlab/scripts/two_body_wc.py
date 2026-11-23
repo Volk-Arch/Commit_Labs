@@ -43,7 +43,8 @@ def single(m,coupled,ref=None):
     src=np.where(t<0.45,np.exp(-al*m*r),0).astype(complex); phi=np.zeros(n,complex)
     for x in range(n): phi[x]=G[x,:x]@src[:x]; src[x]+=B[x]*phi[x]
     Y,dtb=chan(phi,r,t); return read(Y,dtb,ref or m,'одна μ=%.3f%s'%(m,' +поле' if coupled else ''),*((0.6,0.999) if ref else (0.7,2.0)))
-def pair(m1,m2,coupled,kap=1j,blk=256,ref=None):
+def pair(m1,m2,coupled,kap=1j,blk=256,ref=None,vtx=None):
+    vtx=m1*m2 if vtx is None else vtx                                  # vtx=E1·E2 — векторная вершина (§17); default m1·m2 (ω≈m)
     G1=Gm(m1); G2T=Gm(m2).T.copy(); Vm=np.zeros((n,n),complex)          # Vm[y1,:] = S(y1,·)G2ᵀ
     vals=[]; dists=[]; tims=[]
     for b0 in range(0,n,blk):
@@ -56,12 +57,28 @@ def pair(m1,m2,coupled,kap=1j,blk=256,ref=None):
             if t[x1]<0.45: S+=np.exp(-al*m1*r[x1])*np.where(t[band]<0.45,np.exp(-al*m2*r[band]),0)
             lk_=np.nonzero(L[x1,:]|L[:,x1])[0]
             Vm[x1,:]=S@G2T[band,:]
-            if coupled: Vm[x1,:]+=(LS*16*np.pi*m1*m2*al*0.5*c/rho**2*psi[lk_])@G2T[lk_,:]
+            if coupled: Vm[x1,:]+=(LS*16*np.pi*vtx*al*0.5*c/rho**2*psi[lk_])@G2T[lk_,:]
             vals.append(psi[band]); dists.append(r12); tims.append(0.5*(t[x1]+t[band]))
     Y,dtb=chan(np.concatenate(vals),np.concatenate(dists),np.concatenate(tims)); return read(Y,dtb,ref or (m1+m2),'пара %.3f+%.3f%s'%(m1,m2,' +поле' if coupled else ''),*((0.6,0.999) if ref else (0.7,2.0)))
+def pair_vec(m1,m2,it=5):
+    """векторная вершина (§17, энергозависимая 2E₁·2E₂ вместо 2m₁·2m₂): самосогласованно E_pair=частота связанной пары.
+    Без внешнего поля — обмен светом по связям (чистый Фоккер). E1=m1/(m1+m2)·E_pair, E2=m2/(m1+m2)·E_pair; при E_pair=2m → ω≈m предел."""
+    Ep=m1+m2; wp0=pair(m1,m2,False); wp1=wp0
+    for _ in range(it):
+        E1=m1/(m1+m2)*Ep; E2=m2/(m1+m2)*Ep
+        wp1=pair(m1,m2,True,ref=wp0,vtx=E1*E2)
+        if not np.isfinite(wp1): break
+        if abs(wp1-Ep)<1e-4: Ep=wp1; break
+        Ep=wp1
+    return wp0,wp1
 out={}
 for spec in (sys.argv[1:] or ['1.0:1.0']):
     m1,m2=(float(q) for q in spec.split(':'))
+    if __import__('os').environ.get('VVEC','0')=='1':
+        mu=m1*m2/(m1+m2); ws0=single(mu,False); ws1=single(mu,True,ref=ws0)
+        wp0,wp1=pair_vec(m1,m2)
+        print('VVEC α=%.2f m1=%.3f m2=%.3f: B_μ=%.4f пара своб=%.4f связана=%.4f B=%.4f B_пары/B_μ=%.3f (векторная вершина §17)   %.0f с'%(al,m1,m2,ws0-ws1,wp0,wp1,wp0-wp1,(wp0-wp1)/(ws0-ws1),time.time()-T0),flush=True)
+        continue
     mu=m1*m2/(m1+m2)
     ws0=single(mu,False); ws1=single(mu,True,ref=ws0); wp0=pair(m1,m2,False); wp1=pair(m1,m2,True,ref=wp0)
     out[spec]=(mu,ws0-ws1,wp0-wp1)
