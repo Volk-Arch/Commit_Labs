@@ -73,7 +73,11 @@ def pair_vec(m1,m2,it=5):
     return wp0,wp1
 out={}
 for spec in (sys.argv[1:] or ['1.0:1.0']):
-    m1,m2=(float(q) for q in spec.split(':'))
+    if __import__('os').environ.get('DERIVED','0')=='1':
+        kappa=float(__import__('os').environ.get('KAPPA','0.25')); k1,k2=(int(q) for q in spec.split(':'))
+        tg=(1+5**0.5)/2; m1=math.sqrt(kappa*rho*tg**(-2*k1)); m2=math.sqrt(kappa*rho*tg**(-2*k2))   # лестница остановок §50 m_k=√(κρ_k)
+    else:
+        m1,m2=(float(q) for q in spec.split(':'))
     if __import__('os').environ.get('VVEC','0')=='1':
         mu=m1*m2/(m1+m2); ws0=single(mu,False); ws1=single(mu,True,ref=ws0)
         wp0,wp1=pair_vec(m1,m2)
