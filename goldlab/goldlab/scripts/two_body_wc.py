@@ -13,7 +13,7 @@ sys.path.insert(0,_ROOT)
 from goldlab.world import regions as Wd
 from goldlab.instruments import hinv as Hv
 from scipy.special import j1
-LS=float(__import__('os').environ.get('LS','1.0')); rho=1.0; al=float(__import__('os').environ.get('ALPHA','0.8')); a=0.5; H=12.0; R=5.0; Dl=0.4; T0=time.time(); c=math.sqrt(rho)/(2*math.pi*math.sqrt(6))
+LS=float(__import__('os').environ.get('LS','1.0')); rho=float(__import__('os').environ.get('RHO','1.0')); al=float(__import__('os').environ.get('ALPHA','0.8')); a=0.5; H=float(__import__('os').environ.get('HH','12.0')); R=float(__import__('os').environ.get('RR','5.0')); Dl=0.4; T0=time.time(); c=math.sqrt(rho)/(2*math.pi*math.sqrt(6))
 X=Wd.gold31(rho,'cylinder',H=H,Rc=R,Rs=50.0).X; X=np.ascontiguousarray(X[np.argsort(X[:,0],kind='stable')]); n=len(X); t=X[:,0]-X[:,0].min()
 Cb=np.zeros((n,n),bool)
 for i0 in range(0,n,2000):
@@ -22,6 +22,8 @@ Cf=Cb.astype(np.float32); L=Cb&((Cf@Cf)==0); del Cf
 TAU=np.zeros((n,n),np.float32)
 for i0 in range(0,n,2000):
     d=X[i0:i0+2000,None,:]-X[None,:,:]; TAU[i0:i0+2000]=np.sqrt(np.maximum(d[...,0]**2-(d[...,1:]**2).sum(-1),0))
+if __import__('os').environ.get('TAU_COUNT','0')=='1':
+    Ncnt=(Cb.astype(np.float32)@Cb.astype(np.float32)); TAU=(24*(Ncnt+0.5)/(math.pi*rho))**0.25; TAU[~Cb]=0; del Ncnt
 r=np.linalg.norm(X[:,1:],axis=1)
 def Gm(m):
     G=np.where(Cb,-m*j1(m*TAU)/(4*np.pi*np.maximum(TAU,1e-12)),0.0); G[L]+=c; return G       # G[x,y], y ≺ x
