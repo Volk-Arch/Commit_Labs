@@ -506,3 +506,25 @@ def run_phase(W, U, T, f=None, pauli=0.0, dU=None):
     Bm = np.ascontiguousarray((pauli * 1j * dUv[:, None, None] * at.sr) / W.rev[:, None, None], dtype=np.complex128)
     f = np.ascontiguousarray((W.f_order if f is None else f) * (W.rev.min() / W.rev)[:, None], dtype=np.complex128)
     return _sweep_phase(W.X, W.ptr, W.lk, W.lw, W.ug, W.wg, W.du, f, Bm, np.ascontiguousarray(U, np.float64), np.ascontiguousarray(T, np.float64))[:, 0]
+
+# ---------------- гибрид algebra §7 / §709–710: свободный полёт каноном + поле фазой ТОЛЬКО на связях, без E ----------------
+@numba.njit
+def _sweep_hybrid(X, ptr, lk, lw, ug, wg, du, f, Bm, U, T):
+    """внутренность = канон-Бессель из счёта БЕЗ фазы (свободный полёт, вершина устойчива §703); поле = фаза e^{−iŪΔT} только на связях (короткие шаги)."""
+    n = X.shape[0]; phi = np.zeros((n, 2), np.complex128); src = f.copy()
+    for x in range(n):
+        a0r, a0i, a1r, a1i = _acc(X, x, src, ug, wg, du); a0 = complex(a0r, a0i); a1 = complex(a1r, a1i)
+        for e in range(ptr[x], ptr[x + 1]):
+            y = lk[e]; z = lw[e] * np.exp(-0.5j * (U[x] + U[y]) * (T[x] - T[y])); a0 += z * src[y, 0]; a1 += z * src[y, 1]
+        phi[x, 0] = a0; phi[x, 1] = a1
+        src[x, 0] += Bm[x, 0, 0] * a0 + Bm[x, 0, 1] * a1; src[x, 1] += Bm[x, 1, 0] * a0 + Bm[x, 1, 1] * a1
+    return phi
+
+def run_hybrid(W, U, T, f=None, pauli=0.0, dU=None):
+    """✗ ОПРОВЕРГНУТЫЙ вариант (§711): гибрид algebra §7 «фаза ТОЛЬКО на связях + свободная внутренность» НЕ связывает атом
+    (мода выше M) — фаза на длинных шагах внутренности нужна для связи (несёт ∫U dt полёта). Оставлен как документация отрицательного результата.
+    Чистый механизм = run_phase (фаза на ВСЕХ шагах, без E): связывает + Уорд ≈1 (§711). Масса в весе Бесселя wg; Bm — только Паули."""
+    at = W.at; dUv = at.dU if dU is None else dU
+    Bm = np.ascontiguousarray((pauli * 1j * dUv[:, None, None] * at.sr) / W.rev[:, None, None], dtype=np.complex128)
+    f = np.ascontiguousarray((W.f_order if f is None else f) * (W.rev.min() / W.rev)[:, None], dtype=np.complex128)
+    return _sweep_hybrid(W.X, W.ptr, W.lk, W.lw, W.ug, W.wg, W.du, f, Bm, np.ascontiguousarray(U, np.float64), np.ascontiguousarray(T, np.float64))[:, 0]
