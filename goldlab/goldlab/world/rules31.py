@@ -528,3 +528,100 @@ def run_hybrid(W, U, T, f=None, pauli=0.0, dU=None):
     Bm = np.ascontiguousarray((pauli * 1j * dUv[:, None, None] * at.sr) / W.rev[:, None, None], dtype=np.complex128)
     f = np.ascontiguousarray((W.f_order if f is None else f) * (W.rev.min() / W.rev)[:, None], dtype=np.complex128)
     return _sweep_hybrid(W.X, W.ptr, W.lk, W.lw, W.ug, W.wg, W.du, f, Bm, np.ascontiguousarray(U, np.float64), np.ascontiguousarray(T, np.float64))[:, 0]
+
+
+# ---------------- ЕДИНЫЙ ОБМЕННЫЙ ДВИЖОК (§727, унификация G4/A7): плотный порядок + пропагатор + марш 1..N частиц ----------------
+from scipy.special import j1
+class ExchangeWorld:
+    """КАНОНИЧЕСКИЙ обменный движок (перенос марша из two_body_wc.py, §727 — чтобы не было других реализаций).
+    Плотный причинный порядок Cb, интервал TAU (счёт TAU_COUNT/координата), связи L, пропагатор Gm (хвост+конус),
+    поле ядра (field_links ∝1/√ρ / count ρ-ковариантный §724), марш single (1 частица) / pair (2) / helium (2e+ядро).
+    Обмен светом по связям K=λ·½c·([x2⋖x1]+[x1⋖x2])/ρ², λ=16π·m1·m2·α (Вик–Каткоски). Все опыты обмена вызывают ЭТОТ движок."""
+    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD='links', LAMG=0.75):
+        from goldlab.instruments.field import nucleus, field_links
+        X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X)
+        self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
+        self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
+        n = self.n; Cb = np.zeros((n, n), bool)
+        for i0 in range(0, n, 2000):
+            d = X[i0:i0+2000, None, :] - X[None, :, :]; Cb[i0:i0+2000] = ((d[..., 0] > 0) & (d[..., 0]**2 - (d[..., 1:]**2).sum(-1) > 1e-12))
+        self.Cb = Cb; Cf = Cb.astype(np.float32); self.L = Cb & ((Cf @ Cf) == 0); del Cf
+        TAU = np.zeros((n, n), np.float32)
+        for i0 in range(0, n, 2000):
+            d = X[i0:i0+2000, None, :] - X[None, :, :]; TAU[i0:i0+2000] = np.sqrt(np.maximum(d[..., 0]**2 - (d[..., 1:]**2).sum(-1), 0))
+        if TAU_COUNT:
+            Ncnt = (Cb.astype(np.float32) @ Cb.astype(np.float32)); TAU = (24 * (Ncnt + 0.5) / (math.pi * rho))**0.25; TAU[~Cb] = 0; del Ncnt
+        self.TAU = TAU
+        o = np.argsort(X[:, 0]); Xs = np.ascontiguousarray(X[o]); g, _ = nucleus(Xs, 1.0)
+        if FIELD == 'count':
+            gN, _ = nucleus(X, 1.0); nuc = np.nonzero(self.r < 1.0)[0]; lam = LAMG * rho**0.25
+            tail = np.where(Cb, lam * j1(lam * TAU) / np.maximum(TAU, 1e-12), 0.0)
+            self.UL = -al * (tail[:, nuc] * gN[nuc][None, :]).sum(1) / rho
+        else:
+            ULs = field_links(Xs, rho, g, al); self.UL = np.empty_like(ULs); self.UL[o] = ULs
+    def Gm(self, m):
+        G = np.where(self.Cb, -m * j1(m * self.TAU) / (4 * np.pi * np.maximum(self.TAU, 1e-12)), 0.0); G[self.L] += self.c; return G
+    def chan(self, vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
+        sh = np.linspace(0, Rmax, nsh + 1); nb = int(tim.max() / dtb) + 1; kb = np.minimum((tim / dtb).astype(int), nb - 1); b = np.digitize(dist, sh) - 1; ok = (b >= 0) & (b < nsh)
+        Y = np.zeros((nsh, nb), complex); C_ = np.zeros((nsh, nb)); np.add.at(Y, (b[ok], kb[ok]), vals[ok]); np.add.at(C_, (b[ok], kb[ok]), 1)
+        return Y / np.maximum(C_, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None], dtb
+    def read(self, Y, dtb, target, tag, lo=0.7, hi=2.0, verbose=True):
+        from goldlab.instruments import hinv as Hv
+        k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); ok = (np.abs(om) > lo * target) & (np.abs(om) < hi * target) & (np.abs(ga) < 0.3)
+        if verbose: print('      %s моды: ' % tag + ' '.join('%+.3f/%+.2f/%.2g' % (o, g, a_) for o, g, a_ in zip(om, ga, w)), flush=True)
+        return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else np.nan
+    def single(self, m, coupled, ref=None):
+        n = self.n; t = self.t; r = self.r; al = self.al; rho = self.rho
+        G = self.Gm(m); V = self.UL; B = -2 * m * V / rho if coupled else np.zeros(n)
+        src = np.where(t < 0.45, np.exp(-al * m * r), 0).astype(complex); phi = np.zeros(n, complex)
+        for x in range(n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
+        Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
+    def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False):
+        n = self.n; t = self.t; r = self.r; X = self.X; L = self.L; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        vtx = m1 * m2 if vtx is None else vtx
+        G1 = self.Gm(m1); G2T = self.Gm(m2).T.copy(); Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
+        for b0 in range(0, n, blk):
+            b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else np.zeros((b1 - b0, n), complex)
+            for x1 in range(b0, b1):
+                psi = Pblk[x1 - b0] + (G1[x1, b0:x1] @ Vm[b0:x1, :] if x1 > b0 else 0)
+                band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), complex)
+                if t[x1] < 0.45: S += np.exp(-al * m1 * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * m2 * r[band]), 0)
+                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]; Vm[x1, :] = S @ G2T[band, :]
+                if coupled: Vm[x1, :] += (LS * 16 * np.pi * vtx * al * 0.5 * c / rho**2 * psi[lk_]) @ G2T[lk_, :]
+                vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+        Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
+        if raw: return Y, dtb
+        return self.read(Y, dtb, ref or (m1 + m2), 'пара %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
+    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False):
+        """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN=(I−G·diag(BN))⁻¹·G), e–e обмен на связях (−).
+        Основная мода = наименьшая |ω| ниже порога 2me (§724). ee=False → 2 независимых H-подобных."""
+        import scipy.linalg as sl
+        import time
+        from goldlab.instruments import hinv as Hv
+        n = self.n; t = self.t; r = self.r; X = self.X; L = self.L; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        G = self.Gm(me); BN = -2 * me * Z * self.UL / rho
+        _ts = time.time(); GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True); _tsolve = time.time() - _ts
+        G1 = GN; G2T = GN.T.copy(); Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
+        coeff_ee = -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2; _tm = time.time()
+        for b0 in range(0, n, blk):
+            b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else np.zeros((b1 - b0, n), complex)
+            for x1 in range(b0, b1):
+                psi = Pblk[x1 - b0] + (G1[x1, b0:x1] @ Vm[b0:x1, :] if x1 > b0 else 0)
+                band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), complex)
+                if t[x1] < 0.45: S += np.exp(-al * me * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0)
+                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]; Vm[x1, :] = S @ G2T[band, :]
+                if ee: Vm[x1, :] += (coeff_ee * psi[lk_]) @ G2T[lk_, :]
+                vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+        _tmarch = time.time() - _tm
+        if htime: print('      [тайминг] solve e–N=%.2f с, марш P×P=%.2f с (N=%d)' % (_tsolve, _tmarch, n), flush=True)
+        Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
+        k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); target = 2 * me
+        ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
+        tag = 'гелий 2e+ядро%s' % (' +e–e' if ee else ' без e–e')
+        if ok.any():
+            idx = np.nonzero(ok)[0]; j = idx[np.argmin(np.abs(om[idx]))]
+            print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
+            return abs(om[j])
+        print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan

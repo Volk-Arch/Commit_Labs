@@ -13,67 +13,17 @@ sys.path.insert(0,_ROOT)
 from goldlab.world import regions as Wd
 from goldlab.instruments import hinv as Hv
 from scipy.special import j1
-LS=float(__import__('os').environ.get('LS','1.0')); rho=float(__import__('os').environ.get('RHO','1.0')); al=float(__import__('os').environ.get('ALPHA','0.8')); a=0.5; H=float(__import__('os').environ.get('HH','12.0')); R=float(__import__('os').environ.get('RR','5.0')); Dl=0.4; T0=time.time(); c=math.sqrt(rho)/(2*math.pi*math.sqrt(6))
-X=Wd.gold31(rho,'cylinder',H=H,Rc=R,Rs=50.0).X; X=np.ascontiguousarray(X[np.argsort(X[:,0],kind='stable')]); n=len(X); t=X[:,0]-X[:,0].min()
-Cb=np.zeros((n,n),bool)
-for i0 in range(0,n,2000):
-    d=X[i0:i0+2000,None,:]-X[None,:,:]; Cb[i0:i0+2000]=((d[...,0]>0)&(d[...,0]**2-(d[...,1:]**2).sum(-1)>1e-12))
-Cf=Cb.astype(np.float32); L=Cb&((Cf@Cf)==0); del Cf
-TAU=np.zeros((n,n),np.float32)
-for i0 in range(0,n,2000):
-    d=X[i0:i0+2000,None,:]-X[None,:,:]; TAU[i0:i0+2000]=np.sqrt(np.maximum(d[...,0]**2-(d[...,1:]**2).sum(-1),0))
-if __import__('os').environ.get('TAU_COUNT','0')=='1':
-    Ncnt=(Cb.astype(np.float32)@Cb.astype(np.float32)); TAU=(24*(Ncnt+0.5)/(math.pi*rho))**0.25; TAU[~Cb]=0; del Ncnt
-r=np.linalg.norm(X[:,1:],axis=1)
-def Gm(m):
-    G=np.where(Cb,-m*j1(m*TAU)/(4*np.pi*np.maximum(TAU,1e-12)),0.0); G[L]+=c; return G       # G[x,y], y ≺ x
-from goldlab.instruments.field import nucleus, field_links      # поле ядра — счёт событий ядра по связям (instruments.field)
-def nucleus_count_field(lamg=0.75):
-    """ЧИСТОЕ счётное поле ядра (§690, ρ-КОВАРИАНТНО проверено §724: U·r −0.713 ρ=1 / −0.711 ρ=2): сумма пропагаторного хвоста
-    по ВСЕЙ трубке ядра r<1 с зарядом g(y) (число событий трубки растёт с ρ → компенсация), τ̂ ИЗ СЧЁТА (TAU_COUNT=1):
-    U(x)=−α/ρ·Σ_{y≺x} g(y)·ΛJ₁(Λτ̂)/τ̂, Λ=lamg·ρ^{1/4}. НЕ field_links ∝1/√ρ (§689). Цепная версия (longest_chain) НЕ ковариантна —
-    цепь цилиндра ~15 временных слоёв не уплотняется с ρ; трубковая сумма ковариантна. Нормировка −α/ρ (4π сокращается с пропагатором)."""
-    gN,_=nucleus(X,1.0); nuc=np.nonzero(r<1.0)[0]; lam=lamg*rho**0.25
-    tail=np.where(Cb,lam*j1(lam*TAU)/np.maximum(TAU,1e-12),0.0)              # TAU — счётный интервал (TAU_COUNT=1)
-    return -al*(tail[:,nuc]*gN[nuc][None,:]).sum(1)/rho
-o=np.argsort(X[:,0]); Xs=np.ascontiguousarray(X[o]); g,_=nucleus(Xs,1.0)
-if __import__('os').environ.get('FIELD','links')=='count':
-    UL=nucleus_count_field(float(__import__('os').environ.get('LAMG','0.75'))); _ft='счёт (count_field31)'
-else:
-    ULs=field_links(Xs,rho,g,al); UL=np.empty_like(ULs); UL[o]=ULs; _ft='связи (field_links ∝1/√ρ)'
+LS=float(__import__('os').environ.get('LS','1.0')); rho=float(__import__('os').environ.get('RHO','1.0')); al=float(__import__('os').environ.get('ALPHA','0.8')); a=0.5; H=float(__import__('os').environ.get('HH','12.0')); R=float(__import__('os').environ.get('RR','5.0')); Dl=0.4; T0=time.time()
+from goldlab.world import rules31 as R31
+_X=Wd.gold31(rho,'cylinder',H=H,Rc=R,Rs=50.0).X
+EW=R31.ExchangeWorld(_X,rho,al,LS=LS,Dl=Dl,TAU_COUNT=__import__('os').environ.get('TAU_COUNT','0')=='1',FIELD=__import__('os').environ.get('FIELD','links'),LAMG=float(__import__('os').environ.get('LAMG','0.75')))   # ЕДИНЫЙ движок (§727)
+n=EW.n; t=EW.t; r=EW.r; X=EW.X; Cb=EW.Cb; L=EW.L; TAU=EW.TAU; c=EW.c; UL=EW.UL; Gm=EW.Gm   # для диагностик ниже
+_ft='счёт (count_field31)' if __import__('os').environ.get('FIELD','links')=='count' else 'связи (field_links ∝1/√ρ)'
 print('N=%d; поле ядра [%s] у r∈[2,3]: U·r = %.3f (α = %.2f)   %.0f с'%(n,_ft,np.mean((UL*r)[(r>2)&(r<3)&(t>4)]),al,time.time()-T0),flush=True)
-def read(Y,dtb,target,tag,lo=0.7,hi=2.0):
-    k0=int(1.5/dtb); om,ga,w=Hv.pencil(Y[:,k0:-1],dtb,10); ok=(np.abs(om)>lo*target)&(np.abs(om)<hi*target)&(np.abs(ga)<0.3)
-    print('      %s моды: '%tag+' '.join('%+.3f/%+.2f/%.2g'%(o,g,a_) for o,g,a_ in zip(om,ga,w)),flush=True)
-    return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else np.nan
-def chan(vals,dist,tim,nsh=5,Rmax=5.0,dtb=float(__import__("os").environ.get("DTB","0.5"))):
-    sh=np.linspace(0,Rmax,nsh+1); nb=int(tim.max()/dtb)+1; kb=np.minimum((tim/dtb).astype(int),nb-1); b=np.digitize(dist,sh)-1; ok=(b>=0)&(b<nsh)
-    Y=np.zeros((nsh,nb),complex); C_=np.zeros((nsh,nb)); np.add.at(Y,(b[ok],kb[ok]),vals[ok]); np.add.at(C_,(b[ok],kb[ok]),1)
-    return Y/np.maximum(C_,1)*(4/3*np.pi*(sh[1:]**3-sh[:-1]**3))[:,None], dtb
-def single(m,coupled,ref=None):
-    G=Gm(m); V=UL; B=-2*m*V/rho if coupled else np.zeros(n)
-    src=np.where(t<0.45,np.exp(-al*m*r),0).astype(complex); phi=np.zeros(n,complex)
-    for x in range(n): phi[x]=G[x,:x]@src[:x]; src[x]+=B[x]*phi[x]
-    Y,dtb=chan(phi,r,t); return read(Y,dtb,ref or m,'одна μ=%.3f%s'%(m,' +поле' if coupled else ''),*((0.6,0.999) if ref else (0.7,2.0)))
-def pair(m1,m2,coupled,kap=1j,blk=256,ref=None,vtx=None,raw=False):
-    vtx=m1*m2 if vtx is None else vtx                                  # vtx=E1·E2 — векторная вершина (§17); default m1·m2 (ω≈m)
-    G1=Gm(m1); G2T=Gm(m2).T.copy(); Vm=np.zeros((n,n),complex)          # Vm[y1,:] = S(y1,·)G2ᵀ
-    vals=[]; dists=[]; tims=[]
-    for b0 in range(0,n,blk):
-        b1=min(n,b0+blk); Pblk=G1[b0:b1,:b0]@Vm[:b0,:] if b0>0 else np.zeros((b1-b0,n),complex)
-        for x1 in range(b0,b1):
-            psi=Pblk[x1-b0]+(G1[x1,b0:x1]@Vm[b0:x1,:] if x1>b0 else 0)
-            band=np.nonzero(np.abs(t-t[x1])<Dl/2)[0]
-            r12=np.linalg.norm(X[band,1:]-X[x1,1:],axis=1)
-            S=np.zeros(len(band),complex)
-            if t[x1]<0.45: S+=np.exp(-al*m1*r[x1])*np.where(t[band]<0.45,np.exp(-al*m2*r[band]),0)
-            lk_=np.nonzero(L[x1,:]|L[:,x1])[0]
-            Vm[x1,:]=S@G2T[band,:]
-            if coupled: Vm[x1,:]+=(LS*16*np.pi*vtx*al*0.5*c/rho**2*psi[lk_])@G2T[lk_,:]
-            vals.append(psi[band]); dists.append(r12); tims.append(0.5*(t[x1]+t[band]))
-    Y,dtb=chan(np.concatenate(vals),np.concatenate(dists),np.concatenate(tims))
-    if raw: return Y,dtb
-    return read(Y,dtb,ref or (m1+m2),'пара %.3f+%.3f%s'%(m1,m2,' +поле' if coupled else ''),*((0.6,0.999) if ref else (0.7,2.0)))
+def read(Y,dtb,target,tag,lo=0.7,hi=2.0): return EW.read(Y,dtb,target,tag,lo,hi)
+def chan(vals,dist,tim,nsh=5,Rmax=5.0,dtb=float(__import__("os").environ.get("DTB","0.5"))): return EW.chan(vals,dist,tim,nsh,Rmax,dtb)
+def single(m,coupled,ref=None): return EW.single(m,coupled,ref)
+def pair(m1,m2,coupled,kap=1j,blk=256,ref=None,vtx=None,raw=False): return EW.pair(m1,m2,coupled,kap,blk,ref,vtx,raw)
 def pair_collect(m1,m2,coupled=False,Tmax=4.0,vtx=None):
     """Collect-сумма ВЕСОВ пропагатора пары (§718, принцип propagator31.collect верен): D(z)=Σ_{y≺x} w[x,y]·e^{−zΔt}, w=G1·G2 (покой K=0).
     ◐ ЧАСТИЧНО: полюсный фит свободной пары ✗ — свободная пара при K=0 есть ПОРОГ/разрез от m1+m2, не изолированный полюс
@@ -150,40 +100,8 @@ def pair_vec(m1,m2,it=5):
         Ep=wp1
     return wp0,wp1
 def helium(me,Z=2.0,ee=True,blk=256,ref=None):
-    """Гелий ВЫРАЩЕННЫЙ из порядка (§723): 2 электрона + ядро Z, обмен светом. e–N связь — фаза на шагах электрона от поля ядра ИЗ СЧЁТА
-    (тот же механизм что single/канон G1 «фаза на всех шагах», B_N=−2me·Z·U/ρ; поле U=nucleus+field_links — счёт событий ядра по связям);
-    лестница e–N пересуммирована в одетый пропагатор G^N=(I−G_e·diag(B_N))⁻¹·G_e. e–e обмен (отталкивание, одноимённые) — ядро на связях со знаком −
-    (λ_ee=16π·me²·α, то же ядро что pair). Полная лестница 2 электронов ψ=G^N·S·G^Nᵀ+G^N·K_ee·ψ·G^Nᵀ (марш P×P).
-    ee=False → 2 независимых водородоподобных (сверка одевания с single). Чтение |ω| обе ветви, B_He=2me−ω_He."""
-    import scipy.linalg as sl
-    G=Gm(me); BN=-2*me*Z*UL/rho                                                        # e–N фаза от поля ядра (счёт), Z=2 гелий
-    _ts=time.time(); GN=sl.solve_triangular(np.eye(n)-G*BN[None,:],G,lower=True); _tsolve=time.time()-_ts   # лестница e–N (trsm)
-    G1=GN; G2T=GN.T.copy(); Vm=np.zeros((n,n),complex); vals=[]; dists=[]; tims=[]
-    coeff_ee=-LS*16*np.pi*me*me*al*0.5*c/rho**2                                        # e–e отталкивание (−)
-    _tm=time.time()
-    for b0 in range(0,n,blk):
-        b1=min(n,b0+blk); Pblk=G1[b0:b1,:b0]@Vm[:b0,:] if b0>0 else np.zeros((b1-b0,n),complex)
-        for x1 in range(b0,b1):
-            psi=Pblk[x1-b0]+(G1[x1,b0:x1]@Vm[b0:x1,:] if x1>b0 else 0)
-            band=np.nonzero(np.abs(t-t[x1])<Dl/2)[0]
-            r12=np.linalg.norm(X[band,1:]-X[x1,1:],axis=1)
-            S=np.zeros(len(band),complex)
-            if t[x1]<0.45: S+=np.exp(-al*me*r[x1])*np.where(t[band]<0.45,np.exp(-al*me*r[band]),0)
-            lk_=np.nonzero(L[x1,:]|L[:,x1])[0]
-            Vm[x1,:]=S@G2T[band,:]
-            if ee: Vm[x1,:]+=(coeff_ee*psi[lk_])@G2T[lk_,:]
-            vals.append(psi[band]); dists.append(r12); tims.append(0.5*(t[x1]+t[band]))
-    _tmarch=time.time()-_tm
-    if __import__('os').environ.get('HTIME','0')=='1': print('      [тайминг] solve e–N=%.2f с, марш P×P=%.2f с (N=%d)'%(_tsolve,_tmarch,n),flush=True)
-    Y,dtb=chan(np.concatenate(vals),np.concatenate(dists),np.concatenate(tims))
-    k0=int(1.5/dtb); om,ga,w=Hv.pencil(Y[:,k0:-1],dtb,10); target=2*me
-    ok=(np.abs(om)>0.5*target)&(np.abs(om)<0.999*target)&(np.abs(ga)<0.5)               # связанные ниже порога 2me, |γ|<0.5
-    tag='гелий 2e+ядро%s'%(' +e–e' if ee else ' без e–e')
-    if ok.any():
-        idx=np.nonzero(ok)[0]; j=idx[np.argmin(np.abs(om[idx]))]                        # ОСНОВНАЯ = наименьшая |ω| ниже порога
-        print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)'%(tag,om[j],ga[j],' '.join('%+.3f/%+.2f'%(o,g_) for o,g_ in zip(om,ga))),flush=True)
-        return abs(om[j])
-    print('      %s: связанных мод ниже порога нет'%tag,flush=True); return np.nan
+    """Гелий выращенный — вызов ЕДИНОГО движка rules31.ExchangeWorld.helium (§727). e–N фаза из счёта + e–e обмен (−)."""
+    return EW.helium(me,Z,ee,blk,ref,htime=__import__('os').environ.get('HTIME','0')=='1')
 out={}
 for spec in (sys.argv[1:] or ['1.0:1.0']):
     if __import__('os').environ.get('DERIVED','0')=='1':
