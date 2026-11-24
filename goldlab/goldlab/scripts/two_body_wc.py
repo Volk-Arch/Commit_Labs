@@ -17,7 +17,7 @@ LS=float(__import__('os').environ.get('LS','1.0')); rho=float(__import__('os').e
 from goldlab.world import rules31 as R31
 _X=Wd.gold31(rho,'cylinder',H=H,Rc=R,Rs=50.0).X
 EW=R31.ExchangeWorld(_X,rho,al,LS=LS,Dl=Dl,TAU_COUNT=__import__('os').environ.get('TAU_COUNT','0')=='1',FIELD=__import__('os').environ.get('FIELD','links'),LAMG=float(__import__('os').environ.get('LAMG','0.75')))   # ЕДИНЫЙ движок (§727)
-n=EW.n; t=EW.t; r=EW.r; X=EW.X; Cb=EW.Cb; L=EW.L; TAU=EW.TAU; c=EW.c; UL=EW.UL; Gm=EW.Gm   # для диагностик ниже
+n=EW.n; t=EW.t; r=EW.r; X=EW.X; c=EW.c; UL=EW.UL; Gm=EW.Gm   # диагностики ниже берут порядок временно (§734: EW.Cb/L/TAU не хранятся)
 _ft='счёт (count_field31)' if __import__('os').environ.get('FIELD','links')=='count' else 'связи (field_links ∝1/√ρ)'
 print('N=%d; поле ядра [%s] у r∈[2,3]: U·r = %.3f (α = %.2f)   %.0f с'%(n,_ft,np.mean((UL*r)[(r>2)&(r<3)&(t>4)]),al,time.time()-T0),flush=True)
 def read(Y,dtb,target,tag,lo=0.7,hi=2.0): return EW.read(Y,dtb,target,tag,lo,hi)
@@ -31,7 +31,7 @@ def pair_collect(m1,m2,coupled=False,Tmax=4.0,vtx=None):
     from goldlab.instruments.dispersion import zgrid
     from scipy.optimize import least_squares
     vtx=m1*m2 if vtx is None else vtx
-    G1=Gm(m1); G2=Gm(m2); ii,jj=np.nonzero(Cb); T=X[ii,0]-X[jj,0]; ok=(T>1e-9)&(T<Tmax)
+    Cb, L, TAU = EW._dense_order(); G1=EW._Gm_from(m1,Cb,L,TAU); G2=EW._Gm_from(m2,Cb,L,TAU); ii,jj=np.nonzero(Cb); T=X[ii,0]-X[jj,0]; ok=(T>1e-9)&(T<Tmax)
     w=G1[ii,jj]*G2[ii,jj]                                   # вес свободной пары покоя (произведение пропагаторов)
     if coupled:
         Lw=np.zeros((n,n)); lk=np.nonzero(L)
@@ -56,7 +56,7 @@ def pair_collect_full(m1,m2,Tmax=4.0,vtx=None,nw=500,eps=0.05):
     НЕ ловит полюс связи (пик на нижней границе, B=1.0): истинная лестница P×P (два координата), обмен связывает координаты ДВУХ
     частиц; одно-индексное синхронное приближение недостаточно. Нужна полная P×P-лестница со структурой марша + stream-мир (точность лёгких масс = размер)."""
     vtx=m1*m2 if vtx is None else vtx
-    G1=Gm(m1); G2=Gm(m2); Wf=G1*G2
+    Cb, L, TAU = EW._dense_order(); G1=EW._Gm_from(m1,Cb,L,TAU); G2=EW._Gm_from(m2,Cb,L,TAU); Wf=G1*G2
     Kex=np.zeros((n,n)); Kex[L]=LS*16*np.pi*vtx*al*0.5*c/rho**2
     P=np.linalg.solve((np.eye(n)-Kex@Wf).T, Wf.T).T          # P = Wf·(I−Kex·Wf)⁻¹ (лестница)
     ii,jj=np.nonzero(Cb); T=X[ii,0]-X[jj,0]; ok=(T>1e-9)&(T<Tmax); Tt=T[ok]; w=P[ii,jj][ok]
@@ -69,7 +69,7 @@ def pair_disp(m1,m2,coupled,K,u=(1,0,0),Tmax=4.0,vtx=None,blk=256):
     проекция отклика на cos(K·R), скан спектральной функции |D(ε−iω)| НИЖЕ порога континуума √(K²+(m1+m2)²) — пик = полюс связи.
     fit_tail (одиночный полюс) для пары ✗ (§721: континуум+полюс, не одиночный полюс); скан пика читает изолированный полюс связи."""
     vtx=m1*m2 if vtx is None else vtx; u=np.array(u,float); u=u/np.linalg.norm(u)
-    G1=Gm(m1); G2T=Gm(m2).T.copy(); Vm=np.zeros((n,n),complex); vals=[]; tims=[]
+    Cb, L, TAU = EW._dense_order(); G1=EW._Gm_from(m1,Cb,L,TAU); G2T=EW._Gm_from(m2,Cb,L,TAU).T.copy(); Vm=np.zeros((n,n),complex); vals=[]; tims=[]
     for b0 in range(0,n,blk):
         b1=min(n,b0+blk); Pblk=G1[b0:b1,:b0]@Vm[:b0,:] if b0>0 else np.zeros((b1-b0,n),complex)
         for x1 in range(b0,b1):

@@ -1,7 +1,7 @@
-"""MATRIX-FREE одна частица (§733, вопрос пользователя «нужны ли амплитуды или достаточно порядка»).
-Пропагатор G_m[x,y]=−m·j1(mτ̂)/(4πτ̂) — функция интервала, применяется к вектору по требованию с координат + разреженных связей.
-N²-матрицы Cb/TAU/L/G НЕ хранятся → память O(N) вместо O(N²). Сверка с плотным каноном ExchangeWorld.single (оба поля: count/links).
-Запуск: RR=5 HH=12 MM=0.5 FIELD=count python mf_single31.py. Печатает B_μ matrix-free против плотного + память."""
+"""MATRIX-FREE одна частица (§733/734, вопрос «нужны ли амплитуды или достаточно порядка»).
+Единый движок ExchangeWorld: постоянное хранилище — порядок O(N) (координаты+связи), single — matrix-free марш
+(пропагатор по требованию, N²-матриц нет). Сверка с плотным эталоном (временная G через Gm, BLAS-марш G[x,:x]@src).
+Запуск: RR=5 HH=12 MM=0.5 FIELD=count python mf_single31.py. Печатает B_μ matrix-free против плотного эталона."""
 import os as _os, sys as _sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]
@@ -15,20 +15,22 @@ m = float(_os.environ.get('MM', '0.5')); FIELD = _os.environ.get('FIELD', 'count
 X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
 n0 = len(X)
 
-def run(mf):
-    tracemalloc.start(); t0 = time.time()
-    EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD=FIELD, matrix_free=mf)
-    w0 = EW.single(m, False)                 # свободная мода -> реф
-    w1 = EW.single(m, True, ref=w0)          # связь в поле ядра
-    _, peak = tracemalloc.get_traced_memory(); tracemalloc.stop()
-    return w0, w1, peak, time.time() - t0, EW
+tracemalloc.start()
+EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD=FIELD)   # ЕДИНЫЙ движок, порядок O(N)
+_, peak_eng = tracemalloc.get_traced_memory(); tracemalloc.stop()
 
-w0d, w1d, pd, td, EWd = run(False)
-w0m, w1m, pm, tm, EWm = run(True)
+def dense_single(mm, coupled, ref=None):
+    """плотный эталон: временная G (Gm), марш G[x,:x]@src — как прежний плотный single."""
+    G = EW.Gm(mm); B = -2 * mm * EW.UL / rho if coupled else np.zeros(EW.n)
+    src = np.where(EW.t < 0.45, np.exp(-al * mm * EW.r), 0).astype(complex); phi = np.zeros(EW.n, complex)
+    for x in range(EW.n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
+    Y, dtb = EW.chan(phi, EW.r, EW.t); return EW.read(Y, dtb, ref or mm, 'плотный эталон', *((0.6, 0.999) if ref else (0.7, 2.0)))
+
+t0 = time.time(); w0m = EW.single(m, False); w1m = EW.single(m, True, ref=w0m); tm = time.time() - t0   # matrix-free O(N)
+t0 = time.time(); w0d = dense_single(m, False); w1d = dense_single(m, True, w0d); td = time.time() - t0   # плотный эталон
 Bd = w0d - w1d; Bm = w0m - w1m
-dU = float(np.max(np.abs(EWm.UL - EWd.UL)))
 print('N=%d R=%.1f H=%.1f m=%.3f поле=%s' % (n0, R, H, m, FIELD), flush=True)
-print('  поле U: max|MF−dense|=%.2e' % dU, flush=True)
-print('dense  своб=%.4f связь=%.4f B=%.4f  память=%.1f MB  %.1f с' % (w0d, w1d, Bd, pd / 1e6, td), flush=True)
-print('MF     своб=%.4f связь=%.4f B=%.4f  память=%.1f MB  %.1f с' % (w0m, w1m, Bm, pm / 1e6, tm), flush=True)
-print('MF B=%.4f (ω=%.4f); dense B=%.4f; diff=%.2e; память dense/mf=%.0f×' % (Bm, w1m, Bd, abs(Bm - Bd), pd / max(pm, 1)), flush=True)
+print('движок порядок O(N): память=%.1f MB' % (peak_eng / 1e6), flush=True)
+print('dense  своб=%.4f связь=%.4f B=%.4f  %.1f с' % (w0d, w1d, Bd, td), flush=True)
+print('MF     своб=%.4f связь=%.4f B=%.4f  %.1f с' % (w0m, w1m, Bm, tm), flush=True)
+print('MF B=%.4f (ω=%.4f); dense B=%.4f; diff=%.2e' % (Bm, w1m, Bd, abs(Bm - Bd)), flush=True)

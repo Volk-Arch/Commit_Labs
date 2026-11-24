@@ -537,52 +537,52 @@ class ExchangeWorld:
     Плотный причинный порядок Cb, интервал TAU (счёт TAU_COUNT/координата), связи L, пропагатор Gm (хвост+конус),
     поле ядра (field_links ∝1/√ρ / count ρ-ковариантный §724), марш single (1 частица) / pair (2) / helium (2e+ядро).
     Обмен светом по связям K=λ·½c·([x2⋖x1]+[x1⋖x2])/ρ², λ=16π·m1·m2·α (Вик–Каткоски). Все опыты обмена вызывают ЭТОТ движок."""
-    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD='links', LAMG=0.75, matrix_free=False):
+    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD='links', LAMG=0.75):
         from goldlab.instruments.field import nucleus, field_links, count_field
-        from goldlab.world import bent
-        self.matrix_free = matrix_free
-        if matrix_free:
-            # O(N)-БЭКЕНД (§733): порядок = координаты + разреженные связи, пропагатор — функция интервала по требованию.
-            # N²-матрицы Cb/TAU/L/G НЕ хранятся. Только single (одна частица); pair/helium/lithium требуют плотного бэкенда.
-            if TAU_COUNT: raise NotImplementedError('matrix_free: TAU_COUNT требует счёт N² (Cb@Cb); используйте координатный интервал')
-            if getattr(X, 'bits', None) is not None: raise NotImplementedError('matrix_free: изогнутый path-order пока не поддержан (плоский мир)')
-            X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X); self._path_order = False
-            self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl; self.FIELD = FIELD; self.LAMG = LAMG
-            self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
-            self.ptr, self.lk = links(X, rho)   # разреженный CSR связей y⋖x (O(N))
-            g, _ = nucleus(X, 1.0)
-            self.UL = self._count_field_mf(g, LAMG) if FIELD == 'count' else field_links(X, rho, g, al, links_csr=(self.ptr, self.lk))
-            self.Cb = self.TAU = self.L = None
-            return
+        # ЕДИНЫЙ БЭКЕНД (§734): постоянное хранилище — ПОРЯДОК O(N) (координаты + разреженные связи; изогнутый — упакованные bits n²/8).
+        # N²-матрицы Cb/TAU/L/G постоянно НЕ хранятся — по требованию (_dense_order/Gm). single — matrix-free O(N);
+        # pair/helium/lithium — точный марш, временная G для BLAS (освобождается). Флага matrix_free нет (§733 развилка убрана).
+        self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl; self.TAU_COUNT = TAU_COUNT; self.FIELD = FIELD; self.LAMG = LAMG
+        self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
         _bits = getattr(X, 'bits', None)
         if _bits is not None and getattr(X, 'ok', lambda: False)():
-            # ИЗОГНУТЫЙ срез: path-order (§527, bent.Ordered) — события уже по времени, НЕ пересортировывать (порядок привязан к массиву).
-            X4 = np.ascontiguousarray(np.asarray(X)[:, :4]); self.X = X4; self.n = len(X4); self._path_order = True
-            self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
-            self.t = X4[:, 0] - X4[:, 0].min(); self.r = np.linalg.norm(X4[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
-            n = self.n; Cb = bent.rel_bits(_bits, n, np.arange(n), np.arange(n)).T   # rel_bits[a,b]=a≺b → транспон: Cb[x,y]=y≺x (нижне-треугольна, как марш)
+            # ИЗОГНУТЫЙ path-order (§527): порядок = упакованные bits, события по времени НЕ пересортировывать (порядок привязан к массиву).
+            X4 = np.ascontiguousarray(np.asarray(X)[:, :4]); self.X = X4; self.n = len(X4); self._path_order = True; self._bits = _bits
+            self.t = X4[:, 0] - X4[:, 0].min(); self.r = np.linalg.norm(X4[:, 1:], axis=1); self.ptr = self.lk = None
         else:
-            X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X); self._path_order = False
-            self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
-            self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
-            n = self.n; Cb = np.zeros((n, n), bool)
+            X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X); self._path_order = False; self._bits = None
+            self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1)
+            self.ptr, self.lk = links(X, rho)   # разреженный CSR связей y⋖x, O(N)
+        g, _ = nucleus(self.X, 1.0)
+        if self._path_order or (FIELD == 'count' and TAU_COUNT):
+            Cb, L, TAU = self._dense_order(); self.UL = count_field(self.X, Cb, TAU, rho, al, LAMG); del Cb, L, TAU   # поле из порядка (временные матрицы)
+        elif FIELD == 'count':
+            self.UL = self._count_field_mf(g, LAMG)   # O(N) счётное поле по трубке ядра, интервал из координат
+        else:
+            self.UL = field_links(self.X, rho, g, al, links_csr=(self.ptr, self.lk))
+    def _dense_order(self):
+        """Cb/L/TAU ПО ТРЕБОВАНИЮ (временные N², не хранятся): плоский — конус из координат, изогнутый — rel_bits(bits).T.
+        TAU координатный √(dt²−dx²) / счётный (TAU_COUNT: (24(Ncnt+0.5)/(πρ))^¼). Возвращает (Cb, L, TAU)."""
+        from goldlab.world import bent
+        n = self.n; X = self.X; rho = self.rho
+        if self._path_order:
+            Cb = bent.rel_bits(self._bits, n, np.arange(n), np.arange(n)).T   # rel_bits[a,b]=a≺b → транспон Cb[x,y]=y≺x (нижне, как марш)
+        else:
+            Cb = np.zeros((n, n), bool)
             for i0 in range(0, n, 2000):
                 d = X[i0:i0+2000, None, :] - X[None, :, :]; Cb[i0:i0+2000] = ((d[..., 0] > 0) & (d[..., 0]**2 - (d[..., 1:]**2).sum(-1) > 1e-12))
-        self.Cb = Cb; Cf = Cb.astype(np.float32); self.L = Cb & ((Cf @ Cf) == 0); del Cf
+        Cf = Cb.astype(np.float32); L = Cb & ((Cf @ Cf) == 0); del Cf
         TAU = np.zeros((n, n), np.float32)
         for i0 in range(0, n, 2000):
-            d = self.X[i0:i0+2000, None, :] - self.X[None, :, :]; TAU[i0:i0+2000] = np.sqrt(np.maximum(d[..., 0]**2 - (d[..., 1:]**2).sum(-1), 0))
-        if TAU_COUNT:
+            d = X[i0:i0+2000, None, :] - X[None, :, :]; TAU[i0:i0+2000] = np.sqrt(np.maximum(d[..., 0]**2 - (d[..., 1:]**2).sum(-1), 0))
+        if self.TAU_COUNT:
             Ncnt = (Cb.astype(np.float32) @ Cb.astype(np.float32)); TAU = (24 * (Ncnt + 0.5) / (math.pi * rho))**0.25; TAU[~Cb] = 0; del Ncnt
-        self.TAU = TAU
-        X = self.X; o = np.argsort(X[:, 0]); Xs = np.ascontiguousarray(X[o]); g, _ = nucleus(Xs, 1.0)
-        if FIELD == 'count' or self._path_order:
-            self.UL = count_field(X, self.Cb, self.TAU, rho, al, LAMG)   # ЕДИНОЕ чистое поле (§728); path-order → count (field_links прямые связи не годятся)
-        else:
-            ULs = field_links(Xs, rho, g, al); self.UL = np.empty_like(ULs); self.UL[o] = ULs
+        return Cb, L, TAU
+    def _Gm_from(self, m, Cb, L, TAU):
+        G = np.where(Cb, -m * j1(m * TAU) / (4 * np.pi * np.maximum(TAU, 1e-12)), 0.0); G[L] += self.c; return G
     def Gm(self, m):
-        if self.matrix_free: raise NotImplementedError('matrix_free: Gm плотный недоступен (пропагатор по требованию в _single_mf); pair/helium/lithium требуют плотного бэкенда')
-        G = np.where(self.Cb, -m * j1(m * self.TAU) / (4 * np.pi * np.maximum(self.TAU, 1e-12)), 0.0); G[self.L] += self.c; return G
+        """Пропагатор ПО ТРЕБОВАНИЮ (временная N²-матрица, не хранится): хвост Бесселя + конус c на связях."""
+        Cb, L, TAU = self._dense_order(); return self._Gm_from(m, Cb, L, TAU)
     def _count_field_mf(self, g, lamg, r_n=1.0):
         """Каноническое счётное поле count_field (§724/728) БЕЗ N²-матриц: сумма по трубке ядра r<r_n (мало событий),
         интервал τ̂ из координат по требованию. U(x)=−α/ρ·Σ_{y≺x} g(y)·ΛJ₁(Λτ̂)/τ̂, Λ=lamg·ρ^¼. O(N·N_ядра), память O(N)."""
@@ -607,7 +607,7 @@ class ExchangeWorld:
             phi[x] = (w * src[:x][ok]).sum() + c * src[lk[ptr[x]:ptr[x + 1]]].sum()
             src[x] += B[x] * phi[x]
         if raw: return phi
-        Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s (mf)' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
+        Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def chan(self, vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
         from goldlab.instruments import hinv as Hv
         return Hv.bin_shells(vals, dist, tim, nsh, Rmax, dtb)   # ЕДИНЫЙ бинning читателя (§728)
@@ -619,8 +619,8 @@ class ExchangeWorld:
     def single(self, m, coupled, ref=None, U=None, raw=False):
         """1 частица массы m в поле V (self.UL ядра или внешнее U). B=−2mV/ρ — фаза на шагах (механизм G1).
         raw=True → амплитуда phi на событиях (для плотности |phi|², самосогласованность F §729). U override — для unified F.
-        matrix_free-бэкенд → O(N)-марш _single_mf (пропагатор по требованию, без N²-матриц, §733)."""
-        if self.matrix_free: return self._single_mf(m, coupled, ref, U, raw)
+        Плоский координатный мир → matrix-free O(N)-марш _single_mf (пропагатор по требованию, §733/734); изогнутый path-order / счётный TAU → временная G."""
+        if not self._path_order and not self.TAU_COUNT: return self._single_mf(m, coupled, ref, U, raw)
         n = self.n; t = self.t; r = self.r; al = self.al; rho = self.rho
         G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
         src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45   # изогнутый diamond: источник в центре (t≈h), не в нижнем tip (§731)
@@ -629,9 +629,10 @@ class ExchangeWorld:
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False):
-        n = self.n; t = self.t; r = self.r; X = self.X; L = self.L; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         vtx = m1 * m2 if vtx is None else vtx
-        G1 = self.Gm(m1); G2T = self.Gm(m2).T.copy(); Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
+        Cb, L, TAU = self._dense_order(); G1 = self._Gm_from(m1, Cb, L, TAU); G2T = self._Gm_from(m2, Cb, L, TAU).T.copy(); del Cb, TAU   # временные G/L для BLAS-марша (§734)
+        Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
         for b0 in range(0, n, blk):
             b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else np.zeros((b1 - b0, n), complex)
             for x1 in range(b0, b1):
@@ -651,8 +652,9 @@ class ExchangeWorld:
         import scipy.linalg as sl
         import time
         from goldlab.instruments import hinv as Hv
-        n = self.n; t = self.t; r = self.r; X = self.X; L = self.L; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
-        G = self.Gm(me); BN = -2 * me * Z * self.UL / rho
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        Cb, L, TAU = self._dense_order(); G = self._Gm_from(me, Cb, L, TAU); del Cb, TAU   # временные G/L для BLAS (§734)
+        BN = -2 * me * Z * self.UL / rho
         _ts = time.time(); GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True); _tsolve = time.time() - _ts
         G1 = GN; G2T = GN.T.copy(); Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
         coeff_ee = -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2; _tm = time.time()
@@ -684,8 +686,9 @@ class ExchangeWorld:
         import scipy.linalg as sl
         import time
         from goldlab.instruments import hinv as Hv
-        n = self.n; t = self.t; r = self.r; X = self.X; L = self.L; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
-        G = self.Gm(me); BN = -2 * me * Z * self.UL / rho
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        Cb, L, TAU = self._dense_order(); G = self._Gm_from(me, Cb, L, TAU); del Cb, TAU   # временные G/L для BLAS (§734)
+        BN = -2 * me * Z * self.UL / rho
         GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True)
         G1 = GN; G2 = GN; G3 = GN
         Vm = np.zeros((n, n, n), complex); coeff_ee = -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2
