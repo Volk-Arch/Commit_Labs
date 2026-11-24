@@ -137,6 +137,31 @@ def pair_vec(m1,m2,it=5):
         if abs(wp1-Ep)<1e-4: Ep=wp1; break
         Ep=wp1
     return wp0,wp1
+def helium(me,Z=2.0,ee=True,blk=256,ref=None):
+    """Гелий ВЫРАЩЕННЫЙ из порядка (§723): 2 электрона + ядро Z, обмен светом. e–N связь — фаза на шагах электрона от поля ядра ИЗ СЧЁТА
+    (тот же механизм что single/канон G1 «фаза на всех шагах», B_N=−2me·Z·U/ρ; поле U=nucleus+field_links — счёт событий ядра по связям);
+    лестница e–N пересуммирована в одетый пропагатор G^N=(I−G_e·diag(B_N))⁻¹·G_e. e–e обмен (отталкивание, одноимённые) — ядро на связях со знаком −
+    (λ_ee=16π·me²·α, то же ядро что pair). Полная лестница 2 электронов ψ=G^N·S·G^Nᵀ+G^N·K_ee·ψ·G^Nᵀ (марш P×P).
+    ee=False → 2 независимых водородоподобных (сверка одевания с single). Чтение |ω| обе ветви, B_He=2me−ω_He."""
+    import scipy.linalg as sl
+    G=Gm(me); BN=-2*me*Z*UL/rho                                                        # e–N фаза от поля ядра (счёт), Z=2 гелий
+    GN=sl.solve_triangular(np.eye(n)-G*BN[None,:],G,lower=True)                        # лестница e–N: одетый пропагатор (G причинно-нижнетреугольна → trsm, как single)
+    G1=GN; G2T=GN.T.copy(); Vm=np.zeros((n,n),complex); vals=[]; dists=[]; tims=[]
+    coeff_ee=-LS*16*np.pi*me*me*al*0.5*c/rho**2                                        # e–e отталкивание (−)
+    for b0 in range(0,n,blk):
+        b1=min(n,b0+blk); Pblk=G1[b0:b1,:b0]@Vm[:b0,:] if b0>0 else np.zeros((b1-b0,n),complex)
+        for x1 in range(b0,b1):
+            psi=Pblk[x1-b0]+(G1[x1,b0:x1]@Vm[b0:x1,:] if x1>b0 else 0)
+            band=np.nonzero(np.abs(t-t[x1])<Dl/2)[0]
+            r12=np.linalg.norm(X[band,1:]-X[x1,1:],axis=1)
+            S=np.zeros(len(band),complex)
+            if t[x1]<0.45: S+=np.exp(-al*me*r[x1])*np.where(t[band]<0.45,np.exp(-al*me*r[band]),0)
+            lk_=np.nonzero(L[x1,:]|L[:,x1])[0]
+            Vm[x1,:]=S@G2T[band,:]
+            if ee: Vm[x1,:]+=(coeff_ee*psi[lk_])@G2T[lk_,:]
+            vals.append(psi[band]); dists.append(r12); tims.append(0.5*(t[x1]+t[band]))
+    Y,dtb=chan(np.concatenate(vals),np.concatenate(dists),np.concatenate(tims))
+    return read(Y,dtb,ref or (2*me),'гелий 2e+ядро%s'%( ' +e–e' if ee else ' без e–e'),*((0.6,0.999) if ref else (0.7,2.0)))
 out={}
 for spec in (sys.argv[1:] or ['1.0:1.0']):
     if __import__('os').environ.get('DERIVED','0')=='1':
@@ -144,6 +169,14 @@ for spec in (sys.argv[1:] or ['1.0:1.0']):
         tg=(1+5**0.5)/2; m1=math.sqrt(kappa*rho*tg**(-2*k1)); m2=math.sqrt(kappa*rho*tg**(-2*k2))   # лестница остановок §50 m_k=√(κρ_k)
     else:
         m1,m2=(float(q) for q in spec.split(':'))
+    if __import__('os').environ.get('HELIUM','0')=='1':
+        me,Z=m1,m2
+        wH=single(me,True)                                   # водородоподобный тем же прибором (сверка масштаба связи, Z=1)
+        w0=helium(me,Z,False)                                # 2 независимых H-подобных при Z (e–e выкл), чтение окно 2me
+        w1=helium(me,Z,True)                                 # с e–e отталкиванием (ω выше без e–e — окно 2me, не ref)
+        BH=me-wH; B0=2*me-w0; B1=2*me-w1
+        print('HELIUM α=%.2f me=%.3f Z=%.3f: H-подобный(Z=1) B_H=%.4f; гелий без e–e B=%.4f; с e–e B_He=%.4f (e–e сдвиг=%.4f, B_He/B_безee=%.3f)   %.0f с'%(al,me,Z,BH,B0,B1,B0-B1,B1/B0 if B0 else 0,time.time()-T0),flush=True)
+        continue
     if __import__('os').environ.get('VVEC','0')=='1':
         mu=m1*m2/(m1+m2); ws0=single(mu,False); ws1=single(mu,True,ref=ws0)
         wp0,wp1=pair_vec(m1,m2)
