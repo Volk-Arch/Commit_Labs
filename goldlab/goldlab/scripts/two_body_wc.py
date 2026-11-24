@@ -157,9 +157,10 @@ def helium(me,Z=2.0,ee=True,blk=256,ref=None):
     ee=False → 2 независимых водородоподобных (сверка одевания с single). Чтение |ω| обе ветви, B_He=2me−ω_He."""
     import scipy.linalg as sl
     G=Gm(me); BN=-2*me*Z*UL/rho                                                        # e–N фаза от поля ядра (счёт), Z=2 гелий
-    GN=sl.solve_triangular(np.eye(n)-G*BN[None,:],G,lower=True)                        # лестница e–N: одетый пропагатор (G причинно-нижнетреугольна → trsm, как single)
+    _ts=time.time(); GN=sl.solve_triangular(np.eye(n)-G*BN[None,:],G,lower=True); _tsolve=time.time()-_ts   # лестница e–N (trsm)
     G1=GN; G2T=GN.T.copy(); Vm=np.zeros((n,n),complex); vals=[]; dists=[]; tims=[]
     coeff_ee=-LS*16*np.pi*me*me*al*0.5*c/rho**2                                        # e–e отталкивание (−)
+    _tm=time.time()
     for b0 in range(0,n,blk):
         b1=min(n,b0+blk); Pblk=G1[b0:b1,:b0]@Vm[:b0,:] if b0>0 else np.zeros((b1-b0,n),complex)
         for x1 in range(b0,b1):
@@ -172,6 +173,8 @@ def helium(me,Z=2.0,ee=True,blk=256,ref=None):
             Vm[x1,:]=S@G2T[band,:]
             if ee: Vm[x1,:]+=(coeff_ee*psi[lk_])@G2T[lk_,:]
             vals.append(psi[band]); dists.append(r12); tims.append(0.5*(t[x1]+t[band]))
+    _tmarch=time.time()-_tm
+    if __import__('os').environ.get('HTIME','0')=='1': print('      [тайминг] solve e–N=%.2f с, марш P×P=%.2f с (N=%d)'%(_tsolve,_tmarch,n),flush=True)
     Y,dtb=chan(np.concatenate(vals),np.concatenate(dists),np.concatenate(tims))
     k0=int(1.5/dtb); om,ga,w=Hv.pencil(Y[:,k0:-1],dtb,10); target=2*me
     ok=(np.abs(om)>0.5*target)&(np.abs(om)<0.999*target)&(np.abs(ga)<0.5)               # связанные ниже порога 2me, |γ|<0.5
