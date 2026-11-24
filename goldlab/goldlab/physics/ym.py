@@ -19,8 +19,18 @@ def ym_staples(U, mu):
     return A
 
 def _kp_sample(a, rng):
-    """Кеннеди — Пендлтон: x₀ с плотностью √(1 − x₀²) e^{a x₀} (векторно, отбор по маске)."""
+    """Кеннеди — Пендлтон: x₀ с плотностью √(1 − x₀²) e^{a x₀} (векторно, отбор по маске).
+    При a→0 плотность → √(1 − x₀²) (равномерно на сфере): KP-отбор при малом a не принимает никогда (d ~ 1/a) —
+    для a < 1e-8 точный отбор полукруга (разница с истинным распределением O(a) < 1e-8). Нужно на графе кристалла,
+    где скобка — сумма многих ромбов и может сокращаться до нуля (§746)."""
     x0 = np.empty_like(a); todo = np.ones(a.shape, bool)
+    small = a < 1e-8
+    if small.any():
+        idx = np.flatnonzero(small)
+        while len(idx):
+            x = rng.uniform(-1, 1, len(idx)); acc = rng.random(len(idx)) < np.sqrt(np.maximum(1 - x * x, 0))
+            x0[idx[acc]] = x[acc]; idx = idx[~acc]
+        todo[small] = False
     while todo.any():
         n = todo.sum(); r1, r2, r3, r4 = rng.random((4, n)); aa = a[todo]
         d = -(np.log(r1) + np.cos(2 * np.pi * r2) ** 2 * np.log(r3)) / aa
@@ -37,8 +47,10 @@ def _cm_link(Uu, A, beta, rng):
     for (i, j) in ((0, 1), (0, 2), (1, 2)):
         Wm = Uu @ A; w11, w12, w21, w22 = Wm[:, i, i], Wm[:, i, j], Wm[:, j, i], Wm[:, j, j]
         a0 = 0.5 * (w11 + w22).real; a3 = 0.5 * (w11 - w22).imag; a2 = 0.5 * (w12 - w21).real; a1 = 0.5 * (w12 + w21).imag
-        k = np.sqrt(a0 ** 2 + a1 ** 2 + a2 ** 2 + a3 ** 2); k = np.maximum(k, 1e-12)
+        k = np.sqrt(a0 ** 2 + a1 ** 2 + a2 ** 2 + a3 ** 2)
+        tiny = k < 1e-12; k = np.maximum(k, 1e-12)
         V = np.stack([a0, a1, a2, a3], -1) / k[:, None]                                     # V = v0 + i v·σ
+        V[tiny] = [1.0, 0.0, 0.0, 0.0]                                                      # скоба 0: распределение равномерно, V — единичный (иначе R=0 и связь вырождается)
         x0 = _kp_sample(2 * beta / 3 * k, rng); x0, xv = _su2_random(x0, rng)
         X = np.concatenate([x0[:, None], xv], -1)                                          # X = R V ⇒ R = X V†
         x0_, x1, x2, x3 = X.T; v0, v1, v2, v3 = V.T                                        # кватернионное умножение X ∘ V†  (V† = v0 − i v·σ)
