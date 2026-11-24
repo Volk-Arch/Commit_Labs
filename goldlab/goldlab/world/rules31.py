@@ -539,22 +539,31 @@ class ExchangeWorld:
     Обмен светом по связям K=λ·½c·([x2⋖x1]+[x1⋖x2])/ρ², λ=16π·m1·m2·α (Вик–Каткоски). Все опыты обмена вызывают ЭТОТ движок."""
     def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD='links', LAMG=0.75):
         from goldlab.instruments.field import nucleus, field_links, count_field
-        X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X)
-        self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
-        self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
-        n = self.n; Cb = np.zeros((n, n), bool)
-        for i0 in range(0, n, 2000):
-            d = X[i0:i0+2000, None, :] - X[None, :, :]; Cb[i0:i0+2000] = ((d[..., 0] > 0) & (d[..., 0]**2 - (d[..., 1:]**2).sum(-1) > 1e-12))
+        from goldlab.world import bent
+        _bits = getattr(X, 'bits', None)
+        if _bits is not None and getattr(X, 'ok', lambda: False)():
+            # ИЗОГНУТЫЙ срез: path-order (§527, bent.Ordered) — события уже по времени, НЕ пересортировывать (порядок привязан к массиву).
+            X4 = np.ascontiguousarray(np.asarray(X)[:, :4]); self.X = X4; self.n = len(X4); self._path_order = True
+            self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
+            self.t = X4[:, 0] - X4[:, 0].min(); self.r = np.linalg.norm(X4[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
+            n = self.n; Cb = bent.rel_bits(_bits, n, np.arange(n), np.arange(n))   # причинность = путь по срезу (Optic), не прямой конус
+        else:
+            X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X); self._path_order = False
+            self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
+            self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
+            n = self.n; Cb = np.zeros((n, n), bool)
+            for i0 in range(0, n, 2000):
+                d = X[i0:i0+2000, None, :] - X[None, :, :]; Cb[i0:i0+2000] = ((d[..., 0] > 0) & (d[..., 0]**2 - (d[..., 1:]**2).sum(-1) > 1e-12))
         self.Cb = Cb; Cf = Cb.astype(np.float32); self.L = Cb & ((Cf @ Cf) == 0); del Cf
         TAU = np.zeros((n, n), np.float32)
         for i0 in range(0, n, 2000):
-            d = X[i0:i0+2000, None, :] - X[None, :, :]; TAU[i0:i0+2000] = np.sqrt(np.maximum(d[..., 0]**2 - (d[..., 1:]**2).sum(-1), 0))
+            d = self.X[i0:i0+2000, None, :] - self.X[None, :, :]; TAU[i0:i0+2000] = np.sqrt(np.maximum(d[..., 0]**2 - (d[..., 1:]**2).sum(-1), 0))
         if TAU_COUNT:
             Ncnt = (Cb.astype(np.float32) @ Cb.astype(np.float32)); TAU = (24 * (Ncnt + 0.5) / (math.pi * rho))**0.25; TAU[~Cb] = 0; del Ncnt
         self.TAU = TAU
-        o = np.argsort(X[:, 0]); Xs = np.ascontiguousarray(X[o]); g, _ = nucleus(Xs, 1.0)
-        if FIELD == 'count':
-            self.UL = count_field(X, self.Cb, self.TAU, rho, al, LAMG)   # ЕДИНОЕ чистое поле (§728)
+        X = self.X; o = np.argsort(X[:, 0]); Xs = np.ascontiguousarray(X[o]); g, _ = nucleus(Xs, 1.0)
+        if FIELD == 'count' or self._path_order:
+            self.UL = count_field(X, self.Cb, self.TAU, rho, al, LAMG)   # ЕДИНОЕ чистое поле (§728); path-order → count (field_links прямые связи не годятся)
         else:
             ULs = field_links(Xs, rho, g, al); self.UL = np.empty_like(ULs); self.UL[o] = ULs
     def Gm(self, m):

@@ -7,7 +7,7 @@ def pencil(Y, dt, K, L=None):
     Y = np.atleast_2d(Y); C, N = Y.shape; L = L or N // 2
     H0 = np.vstack([np.array([y[i:i + L] for i in range(N - L)]) for y in Y])       # строки — сдвиги, по всем каналам
     H1 = np.vstack([np.array([y[i + 1:i + 1 + L] for i in range(N - L)]) for y in Y])
-    U, s, Vh = np.linalg.svd(H0, full_matrices=False); K = min(K, len(s))
+    U, s, Vh = np.linalg.svd(H0, full_matrices=False); K = min(K, int((s > 1e-12 * max(s[0], 1e-30)).sum()))   # фильтр нулевых синг. значений (пустые каналы)
     Uk, sk, Vk = U[:, :K], s[:K], Vh[:K].conj().T
     A = np.diag(1 / sk) @ Uk.conj().T @ H1 @ Vk; z = np.linalg.eigvals(A)
     om = np.angle(z) / dt; ga = -np.log(np.abs(z)) / dt

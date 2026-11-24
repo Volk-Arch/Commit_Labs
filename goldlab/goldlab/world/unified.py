@@ -198,6 +198,28 @@ class CleanF:
     def phi(self, m, U=None, coupled=True):
         """амплитуда связанного состояния на событиях (для плотности |phi|² самосогласованности)."""
         return self.ew.single(m, coupled, U=U, raw=True)
+    def solve_bent(self, source, omega=0.25, seed=0, verbose=False):
+        """геометрия из вещества на ИЗОГНУТОМ порядке (§730, bent path-order §527): source {'M','Rs'}/{rho_r,r} →
+        slice_from_density/slice_shape → bent.world_on_cut (Ordered, порядок=путь по срезу Optic) → ExchangeWorld (Cb из rel_bits).
+        Вещество на том же изогнутом порядке, TAU_COUNT (счётный интервал). Без модов среза — чистый движок."""
+        from goldlab.world import bent, law, rules31 as R31
+        if 'rho_r' in source:
+            tab = slice_from_density(np.asarray(source['rho_r'], float), np.asarray(source['r'], float), omega)
+        else:
+            om = float(omega)
+            for _ in range(16):
+                try:
+                    tab = law.slice_shape(source['M'], source['Rs'], om, r_out=self.H + 8); break
+                except ValueError:
+                    om *= 2.0                                                          # вложение невозможно при этом ω — увеличиваем (f,h те же)
+            else:
+                raise ValueError('вложение среза невозможно даже при большом ω')
+            tab['omega'] = om
+        om = float(tab['omega']); c = np.zeros(4)
+        X = bent.world_on_cut(tab, om, c, bent.diamond_size(tab, c, self.H), self.rho, seed=seed, diamond=True, verbose=verbose)
+        self.ew = R31.ExchangeWorld(X, self.rho, self.al, TAU_COUNT=True)   # path-order (§527), счётный интервал
+        self.bent_tab = tab
+        return self.ew
     def stationary(self, m, iters=6, mix=0.5, nbins=48, verbose=False):
         """самосогласованная неподвижная точка на чистом движке: плотность |phi|² → гравитационный потенциал счёта (phi_count)
         → марш single → плотность… (аналог UnifiedF.stationary, но вещество на ExchangeWorld, не на модах среза).
