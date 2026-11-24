@@ -28,8 +28,20 @@ r=np.linalg.norm(X[:,1:],axis=1)
 def Gm(m):
     G=np.where(Cb,-m*j1(m*TAU)/(4*np.pi*np.maximum(TAU,1e-12)),0.0); G[L]+=c; return G       # G[x,y], y ≺ x
 from goldlab.instruments.field import nucleus, field_links      # поле ядра — счёт событий ядра по связям (instruments.field)
-o=np.argsort(X[:,0]); Xs=np.ascontiguousarray(X[o]); g,_=nucleus(Xs,1.0); ULs=field_links(Xs,rho,g,al); UL=np.empty_like(ULs); UL[o]=ULs
-print('N=%d; поле ядра по связям у r∈[2,3]: U·r = %.3f (α = %.2f)   %.0f с'%(n,np.mean((UL*r)[(r>2)&(r<3)&(t>4)]),al,time.time()-T0),flush=True)
+def nucleus_count_field(lamg=0.75):
+    """ЧИСТОЕ счётное поле ядра (§690, ρ-КОВАРИАНТНО проверено §724: U·r −0.713 ρ=1 / −0.711 ρ=2): сумма пропагаторного хвоста
+    по ВСЕЙ трубке ядра r<1 с зарядом g(y) (число событий трубки растёт с ρ → компенсация), τ̂ ИЗ СЧЁТА (TAU_COUNT=1):
+    U(x)=−α/ρ·Σ_{y≺x} g(y)·ΛJ₁(Λτ̂)/τ̂, Λ=lamg·ρ^{1/4}. НЕ field_links ∝1/√ρ (§689). Цепная версия (longest_chain) НЕ ковариантна —
+    цепь цилиндра ~15 временных слоёв не уплотняется с ρ; трубковая сумма ковариантна. Нормировка −α/ρ (4π сокращается с пропагатором)."""
+    gN,_=nucleus(X,1.0); nuc=np.nonzero(r<1.0)[0]; lam=lamg*rho**0.25
+    tail=np.where(Cb,lam*j1(lam*TAU)/np.maximum(TAU,1e-12),0.0)              # TAU — счётный интервал (TAU_COUNT=1)
+    return -al*(tail[:,nuc]*gN[nuc][None,:]).sum(1)/rho
+o=np.argsort(X[:,0]); Xs=np.ascontiguousarray(X[o]); g,_=nucleus(Xs,1.0)
+if __import__('os').environ.get('FIELD','links')=='count':
+    UL=nucleus_count_field(float(__import__('os').environ.get('LAMG','0.75'))); _ft='счёт (count_field31)'
+else:
+    ULs=field_links(Xs,rho,g,al); UL=np.empty_like(ULs); UL[o]=ULs; _ft='связи (field_links ∝1/√ρ)'
+print('N=%d; поле ядра [%s] у r∈[2,3]: U·r = %.3f (α = %.2f)   %.0f с'%(n,_ft,np.mean((UL*r)[(r>2)&(r<3)&(t>4)]),al,time.time()-T0),flush=True)
 def read(Y,dtb,target,tag,lo=0.7,hi=2.0):
     k0=int(1.5/dtb); om,ga,w=Hv.pencil(Y[:,k0:-1],dtb,10); ok=(np.abs(om)>lo*target)&(np.abs(om)<hi*target)&(np.abs(ga)<0.3)
     print('      %s моды: '%tag+' '.join('%+.3f/%+.2f/%.2g'%(o,g,a_) for o,g,a_ in zip(om,ga,w)),flush=True)
@@ -161,7 +173,14 @@ def helium(me,Z=2.0,ee=True,blk=256,ref=None):
             if ee: Vm[x1,:]+=(coeff_ee*psi[lk_])@G2T[lk_,:]
             vals.append(psi[band]); dists.append(r12); tims.append(0.5*(t[x1]+t[band]))
     Y,dtb=chan(np.concatenate(vals),np.concatenate(dists),np.concatenate(tims))
-    return read(Y,dtb,ref or (2*me),'гелий 2e+ядро%s'%( ' +e–e' if ee else ' без e–e'),*((0.6,0.999) if ref else (0.7,2.0)))
+    k0=int(1.5/dtb); om,ga,w=Hv.pencil(Y[:,k0:-1],dtb,10); target=2*me
+    ok=(np.abs(om)>0.5*target)&(np.abs(om)<0.999*target)&(np.abs(ga)<0.5)               # связанные ниже порога 2me, |γ|<0.5
+    tag='гелий 2e+ядро%s'%(' +e–e' if ee else ' без e–e')
+    if ok.any():
+        idx=np.nonzero(ok)[0]; j=idx[np.argmin(np.abs(om[idx]))]                        # ОСНОВНАЯ = наименьшая |ω| ниже порога
+        print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)'%(tag,om[j],ga[j],' '.join('%+.3f/%+.2f'%(o,g_) for o,g_ in zip(om,ga))),flush=True)
+        return abs(om[j])
+    print('      %s: связанных мод ниже порога нет'%tag,flush=True); return np.nan
 out={}
 for spec in (sys.argv[1:] or ['1.0:1.0']):
     if __import__('os').environ.get('DERIVED','0')=='1':
@@ -171,11 +190,10 @@ for spec in (sys.argv[1:] or ['1.0:1.0']):
         m1,m2=(float(q) for q in spec.split(':'))
     if __import__('os').environ.get('HELIUM','0')=='1':
         me,Z=m1,m2
-        wH=single(me,True)                                   # водородоподобный тем же прибором (сверка масштаба связи, Z=1)
-        w0=helium(me,Z,False)                                # 2 независимых H-подобных при Z (e–e выкл), чтение окно 2me
-        w1=helium(me,Z,True)                                 # с e–e отталкиванием (ω выше без e–e — окно 2me, не ref)
-        BH=me-wH; B0=2*me-w0; B1=2*me-w1
-        print('HELIUM α=%.2f me=%.3f Z=%.3f: H-подобный(Z=1) B_H=%.4f; гелий без e–e B=%.4f; с e–e B_He=%.4f (e–e сдвиг=%.4f, B_He/B_безee=%.3f)   %.0f с'%(al,me,Z,BH,B0,B1,B0-B1,B1/B0 if B0 else 0,time.time()-T0),flush=True)
+        w0=helium(me,Z,False)                                # 2 электрона без e–e (основная мода ниже порога 2me)
+        w1=helium(me,Z,True)                                 # с e–e отталкиванием
+        B0=2*me-w0; B1=2*me-w1
+        print('HELIUM α=%.2f me=%.3f Z=%.3f: без e–e B=%.4f (ω=%.4f); с e–e B_He=%.4f (ω=%.4f); e–e сдвиг=%.4f (отталкивание уменьшает связь ✓ если >0)   %.0f с'%(al,me,Z,B0,w0,B1,w1,B0-B1,time.time()-T0),flush=True)
         continue
     if __import__('os').environ.get('VVEC','0')=='1':
         mu=m1*m2/(m1+m2); ws0=single(mu,False); ws1=single(mu,True,ref=ws0)

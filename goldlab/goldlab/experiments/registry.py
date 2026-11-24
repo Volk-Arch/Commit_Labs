@@ -252,7 +252,7 @@ def exp_fokkervec31(p, region=None):
 def exp_helium31(p, region=None):
     import re
     out = _run_script(_S('two_body_wc.py'), {'HELIUM': '1', 'ALPHA': '0.8', 'RR': '4', 'HH': '10'}, args=('1.0:2.0',)); nums = []
-    m = re.search(r'гелий без e–e B=([0-9.eE+-]+); с e–e B_He=([0-9.eE+-]+) \(e–e сдвиг=([0-9.eE+-]+)', out)
+    m = re.search(r'без e–e B=([0-9.eE+-]+) \(ω=[0-9.]+\); с e–e B_He=([0-9.eE+-]+) \(ω=[0-9.]+\); e–e сдвиг=([0-9.eE+-]+)', out)
     if m:
         B0, Bhe, shift = float(m.group(1)), float(m.group(2)), float(m.group(3))
         nums.append(num('B0', 'связь 2e без e–e (e–N фаза из счёта)', B0, 0.15, 0.06, fmt='{:.4f}'))
