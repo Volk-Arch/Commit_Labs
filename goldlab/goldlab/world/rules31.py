@@ -660,7 +660,6 @@ class ExchangeWorld:
         # matrix-free O(N): таблица Бесселя wg(τ²) (как World._acc), propagator по требованию — без N²-матрицы G (большой мир атома)
         umax = t.max()**2 + 1; du = umax / 200000; ug = np.arange(200001) * du; tau = np.sqrt(ug) + 1e-9
         wg = -m * j1(m * tau) / (4 * np.pi * tau)
-        f = np.zeros(n, complex); f[np.diff(ptr) == 0] = 1.0   # минимальные события (канон Ф2)
         Rmax = r.max() if R is None else R; Hh = t.max() if H is None else H   # прибор как shell_channels: R/H цилиндра (не r.max/t.max)
         shells = np.linspace(0, Rmax, nsh + 1); sh = np.digitize(r, shells) - 1
         ed = np.arange(1.5, Hh - 0.3 + 1e-9, 0.5); kb = np.digitize(t, ed) - 1
@@ -672,11 +671,10 @@ class ExchangeWorld:
                 v = (np.bincount(kb[ok], phi[ok].real, minlength=len(ed) - 1) + 1j * np.bincount(kb[ok], phi[ok].imag, minlength=len(ed) - 1)) / np.maximum(cnt, 1)
                 Y.append(v * sv[cc])
             return Hv.level(np.array(Y), 0.5, 0.05, m)[0]
-        def row(x, src):   # propagator-строка по требованию: внутренность (таблица) + связи c
-            dt = t[x] - t[:x]; dx2 = ((X[x, 1:] - X[:x, 1:])**2).sum(1); u = dt * dt - dx2
-            ok = (dt > 0) & (u > 1e-12); fi = u[ok] / du; ii = np.clip(fi.astype(int), 0, len(wg) - 2)
-            w = wg[ii] + (fi - ii) * (wg[ii + 1] - wg[ii])
-            return (w[:, None] * src[:x][ok]).sum(0) + c * src[lk[ptr[x]:ptr[x + 1]]].sum(0) if src.ndim == 2 else (w * src[:x][ok]).sum() + c * src[lk[ptr[x]:ptr[x + 1]]].sum()
+        # numba-марш _sweep (таблица Бесселя + связи + вставка, 2-компонентный) — как World._sweep, O(N·deg) быстро (§739)
+        lw = np.full(ptr[-1], c)   # вес связей (однородная плотность ρ)
+        f2 = np.zeros((n, 2), complex); f2[np.diff(ptr) == 0, 0] = 1.0   # минимальные события, спинор вверх
+        eye2 = np.eye(2)
         if pauli:
             rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
             sr = rh[:, 0, None, None] * Af.SX + rh[:, 1, None, None] * Af.SY + rh[:, 2, None, None] * Af.SZ
@@ -685,16 +683,13 @@ class ExchangeWorld:
             dUdr = np.interp(r, rc, np.gradient(Vb, rc))
             def omega(E):
                 b = -(2 * E * V - V * V) / rho
-                Bm = b[:, None, None] * np.eye(2)[None] + pauli * 1j * dUdr[:, None, None] * sr
-                src = np.zeros((n, 2), complex); src[np.diff(ptr) == 0, 0] = 1.0; phi = np.zeros((n, 2), complex)
-                for x in range(n): phi[x] = row(x, src); src[x] += Bm[x] @ phi[x]
-                return read(phi[:, 0])
+                Bm = np.ascontiguousarray(b[:, None, None] * eye2[None] + pauli * 1j * dUdr[:, None, None] * sr)
+                return read(_sweep(X, ptr, lk, lw, ug, wg, du, f2, Bm)[:, 0])
         else:
             def omega(E):
                 b = -(2 * E * V - V * V) / rho
-                src = f.copy(); phi = np.zeros(n, complex)
-                for x in range(n): phi[x] = row(x, src); src[x] += b[x] * phi[x]
-                return read(phi)
+                Bm = np.ascontiguousarray(b[:, None, None] * eye2[None])
+                return read(_sweep(X, ptr, lk, lw, ug, wg, du, f2, Bm)[:, 0])
         return _fixed_point(omega, E0 or 0.85 * m, tol=3e-4, it=6)
     def chan(self, vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
         from goldlab.instruments import hinv as Hv

@@ -346,17 +346,17 @@ def exp_packet31(p, region=None):
 @experiment(id='atomorder31', block='Поле, атом, водород', title='Атом из порядка КАНОН на едином движке (§738, порт atomorder31 с World.level_order на ExchangeWorld.level): самосогласованная вставка при E (ω(E)=E), спин Паули, поле из порядка по связям, прибор shell_channels — бит-в-бит с World (R=8 H=16 1s=0.26001)',
     what='ExchangeWorld.level (§738): канон dirac-doc §33–39 на едином движке — b=−(2EU−U²)/ρ (векторная связь), неподвижная точка ω(E)=E (_fixed_point), источник минимальные события, спин σ·∇U (Паули), поле field_links ядра, прибор шаровые слои shell_channels (R/H цилиндра) + гармоническая инверсия level_hinv. '
          'matrix-free O(N) с таблицей Бесселя (большой мир атома не требует N²-матрицы G). СВЕРКА с World.level_order бит-в-бит: R=8 H=16 m=1/τ² α=0.6 pauli=0 → 0.26001/0.26001 (отн 1.0000); марш phi diff 6e-14, поле/связи/время совпадают. Разность 8.9% до фикса была прибор чтения (r.max/t.max вместо R/H цилиндра). '
-         'Эталон — непрерывная теория тем же прибором (cont_level_hinv). Сходимость по ρ §34 (+8.3%→+4.4%→+0.4%). Прежний World.level_order (numba) быстрее (6 с против 84 с matrix-free numpy) — оптимизация numba далее.',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §738/§685/§36/§34; dirac-doc §33–39', cost='~90 с (R=8 H=16, matrix-free)')
+         'Эталон — непрерывная теория тем же прибором (cont_level_hinv). Сходимость по ρ §34 (+8.3%→+4.4%→+0.4%). **numba-оптимизация §739:** марш = numba _sweep (таблица Бесселя + связи + вставка, как World._sweep) — 17× быстрее matrix-free numpy (5 с против 84 с при N=34358); большой мир §36 R=11 H=20 N=114241 считается 43 с (1s=0.32474, отн непр 1.0546).',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §738/§739/§685/§36/§34; dirac-doc §33–39', cost='~45 с (R=11 H=20, numba)')
 def exp_atomorder31(p, region=None):
     import re
-    out = _run_script(_S('atomorder31.py'), {'RHO': '1', 'RR': '8', 'HH': '16', 'ALPHA': '0.6', 'PAULI': '0'}); nums = []
+    out = _run_script(_S('atomorder31.py'), {'RHO': '1', 'RR': '11', 'HH': '20', 'ALPHA': '0.6', 'PAULI': '0'}); nums = []
     m = re.search(r'ExchangeWorld\.level\): ([0-9.]+)', out); rt = re.search(r'отношение ([0-9.]+)', out)
-    if m: nums.append(num('E1', 'уровень 1s канона на едином движке (бит-в-бит World.level_order)', float(m.group(1)), 0.26, 0.02, fmt='{:.5f}'))
-    if rt: nums.append(num('ratio', '1s/непрерывный эталон тем же прибором (конечный мир)', float(rt.group(1)), 1.0, 0.2, fmt='{:.4f}'))
+    if m: nums.append(num('E1', 'уровень 1s канона на едином движке (мир §36 R=11 H=20, numba _sweep бит-в-бит World)', float(m.group(1)), 0.325, 0.02, fmt='{:.5f}'))
+    if rt: nums.append(num('ratio', '1s/непрерывный эталон тем же прибором (конечный мир +5.5%)', float(rt.group(1)), 1.055, 0.1, fmt='{:.4f}'))
     return {'numbers': nums, 'series': [], 'notes': [
         'Канон атома из порядка (§33–39) перенесён на единый движок ExchangeWorld.level (§738): самосогласованный E, спин Паули, поле из порядка, прибор shell_channels. Бит-в-бит с World.level_order (марш phi diff 6e-14; 1s R=8 H=16 = 0.26001). Порт cleanatom31 (фаза, Уорд 0.994/0.992≈1) также на ExchangeWorld.single (§738).',
-        '◐ Остаток: matrix-free level медленнее numba World (84 с против 6 с при N=34358) — оптимизация numba для больших миров (R=11 H=20 §36 N=114241); спин pauli=1 и сходимость по ρ (§34) на едином движке — сверить. Класс World пока остаётся (run_phase/level_order/run_gps/clock/radar/gps/observed_world используют другие опыты).']}
+        '◐ Остаток: спин pauli=1 0.5% (градиент Паули: World аналитический smooth dU, ExchangeWorld бинный field_links — согласовать); сходимость по ρ (§34) на едином движке — сверить; порт kinrho31/gauge31/наблюдатели. numba-оптимизация ✓ §739 (большой мир §36 43 с). Класс World пока остаётся (run_phase/level_order/run_gps/clock/radar/gps/observed_world используют другие опыты).']}
 
 @experiment(id='bd6_31', block='Трек 3+1: перенос', title='Ш2е: у кристалла точная дискретная группа Лоренца — буст с ch η = τ (η₀ = 1.061) переводит мир в себя событие в событие; связи вдоль оси сидят на η₀ и 2η₀',
     what='Мир 18⁴ (сдвиг 0): образы событий при бусте η₀ вдоль x и z, 2η₀ и η = 0.5; связи с направлением вдоль x по быстроте.',
