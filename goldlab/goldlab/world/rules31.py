@@ -560,56 +560,6 @@ class ExchangeWorld:
             self.UL = self._count_field_mf(g, LAMG)   # O(N) счётное поле по трубке ядра, интервал из координат
         else:
             self.UL = field_links(self.X, rho, g, al, links_csr=(self.ptr, self.lk))
-        self._g_nuc = g; self._lay = None   # A7 (§756): статичный источник ядра и кэш слоёв времени для живого поля
-    def _time_layers(self):
-        """Слои времени (точные значения t). События одного слоя несравнимы (dt=0), связей внутри слоя нет —
-        поэтому нормировка заряда вещества в конце слоя ПРИЧИННА: к моменту, когда слой нужен полю более поздних
-        событий, он уже досчитан. Для живого поля single_live (§756, A7)."""
-        if self._lay is None:
-            t = self.t; n = self.n; lay = np.zeros(n, int); nl = 0
-            for i in range(1, n):
-                if t[i] - t[i - 1] > 1e-9: nl += 1
-                lay[i] = nl
-            nl += 1; ls = np.zeros(nl + 1, int)
-            for x in range(n): ls[lay[x] + 1] = x + 1
-            self._lay = (lay, ls, nl)
-        return self._lay
-    def single_live(self, m, q=-1.0, nuc=True, raw=False, ref=None):
-        """A7 (§756): поле из ЖИВОГО источника вещества внутри ОДНОГО прохода по порядку — без внешнего цикла.
-        V(x) = −α·4πc/ρ·Σ_{y⋖x} s[y] (правило 5, тот же шаг, что свет), s — заряд вещества, УЖЕ пройденный.
-        Заряд слоя: s = q·ρ̄·Δt_слоя·|φ|²/Σ_слоя|φ|² (сохранение заряда, нормировка в конце слоя — причинна).
-        q — знак заряда облака относительно ядра (−1 = самоэнергия-отталкивание, +1 = притяжение);
-        nuc=True — статичное ядро добавляется к живому облаку. Регрессия: q=0, nuc=True → бит-в-бит single (V=UL).
-        ◐ источник — плотность |φ|² (полуклассический ток □A=j); операторное замыкание двух тел — pair (§628).
-        Только плоский координатный мир (matrix-free O(N)); изогнутый/счётный — далее."""
-        if self._path_order or self.TAU_COUNT:
-            raise NotImplementedError('живое поле на изогнутом/счётном порядке — далее (§756); пока плоский координатный')
-        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c
-        ptr = self.ptr; lk = self.lk
-        lay, ls, nl = self._time_layers()
-        rho_bar = n / (math.pi * 4 / 3 * r.max() ** 3) / np.ptp(t)
-        K = -al * 4 * math.pi * c / rho
-        g = self._g_nuc if nuc else np.zeros(n)
-        src = np.where(t < 0.45, np.exp(-al * m * r), 0).astype(complex)
-        phi = np.zeros(n, complex); s = np.zeros(n); V = np.zeros(n)
-        for x in range(n):
-            lk_x = lk[ptr[x]:ptr[x + 1]]
-            V[x] = K * s[lk_x].sum()                       # поле из уже пройденного источника
-            dt = t[x] - t[:x]; dx2 = ((X[x, 1:] - X[:x, 1:]) ** 2).sum(1); u = dt * dt - dx2
-            ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
-            w = -m * j1(m * tau) / (4 * np.pi * np.maximum(tau, 1e-12))
-            a = (w * np.exp(-0.5j * (V[x] + V[:x][ok]) * dt[ok]) * src[:x][ok]).sum()
-            a += c * (np.exp(-0.5j * (V[x] + V[lk_x]) * (t[x] - t[lk_x])) * src[lk_x]).sum()
-            phi[x] = a
-            if x == ls[lay[x] + 1] - 1:                    # конец слоя: заряд слоя нормирован и записан
-                L = lay[x]; lo, hi = ls[L], ls[L + 1]
-                d = np.abs(phi[lo:hi]) ** 2; tot = d.sum()
-                dtL = (t[hi] - t[lo]) if hi < n else (t[-1] - t[lo])
-                if tot > 1e-30: s[lo:hi] = q * rho_bar * dtL * d / tot
-                s[lo:hi] += g[lo:hi]
-        if raw: return phi
-        Y, dtb = self.chan(phi, r, t)
-        return self.read(Y, dtb, ref or m, 'одна μ=%.3f живое поле q=%+.1f' % (m, q), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def _dense_order(self):
         """Cb/L/TAU ПО ТРЕБОВАНИЮ (временные N², не хранятся): плоский — конус из координат, изогнутый — rel_bits(bits).T.
         TAU координатный √(dt²−dx²) / счётный (TAU_COUNT: (24(Ncnt+0.5)/(πρ))^¼). Возвращает (Cb, L, TAU)."""
