@@ -535,14 +535,17 @@ from scipy.special import j1
 class ExchangeWorld:
     """КАНОНИЧЕСКИЙ обменный движок (перенос марша из two_body_wc.py, §727 — чтобы не было других реализаций).
     Плотный причинный порядок Cb, интервал TAU (счёт TAU_COUNT/координата), связи L, пропагатор Gm (хвост+конус),
-    поле ядра (field_links ∝1/√ρ / count ρ-ковариантный §724), марш single (1 частица) / pair (2) / helium (2e+ядро).
-    Обмен светом по связям K=λ·½c·([x2⋖x1]+[x1⋖x2])/ρ², λ=16π·m1·m2·α (Вик–Каткоски). Все опыты обмена вызывают ЭТОТ движок."""
-    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD='links', LAMG=0.75):
-        from goldlab.instruments.field import nucleus, field_links, count_field
+    поле ядра — КАНОНИЧЕСКОЕ счётное count_field (ρ-ковариантно §724/728; костыль field_links ∝1/√ρ убран §760),
+    марш single (1 частица, спин pauli) / pair (2) / helium (2e+ядро) / lithium / single_color (цвет/КХД).
+    Обмен светом по связям K=λ·½c·([x2⋖x1]+[x1⋖x2])/ρ², λ=16π·m1·m2·α (Вик–Каткоски). Все опыты обмена вызывают ЭТОТ движок.
+    ФИЗИКА — МОДУЛЬ (§760): поле/спин/цвет — свойства движка, работают независимо от опыта; опыт — юзкейс (задаёт мир через
+    regions/core, импортирует приборы hinv). Флага FIELD нет — поле всегда счётное каноническое."""
+    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, LAMG=0.75):
+        from goldlab.instruments.field import nucleus, count_field
         # ЕДИНЫЙ БЭКЕНД (§734): постоянное хранилище — ПОРЯДОК O(N) (координаты + разреженные связи; изогнутый — упакованные bits n²/8).
         # N²-матрицы Cb/TAU/L/G постоянно НЕ хранятся — по требованию (_dense_order/Gm). single — matrix-free O(N);
         # pair/helium/lithium — точный марш, временная G для BLAS (освобождается). Флага matrix_free нет (§733 развилка убрана).
-        self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl; self.TAU_COUNT = TAU_COUNT; self.FIELD = FIELD; self.LAMG = LAMG
+        self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl; self.TAU_COUNT = TAU_COUNT; self.LAMG = LAMG
         self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
         _bits = getattr(X, 'bits', None)
         if _bits is not None and getattr(X, 'ok', lambda: False)():
@@ -554,12 +557,12 @@ class ExchangeWorld:
             self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1)
             self.ptr, self.lk = links(X, rho)   # разреженный CSR связей y⋖x, O(N)
         g, _ = nucleus(self.X, 1.0)
-        if self._path_order or (FIELD == 'count' and TAU_COUNT):
+        # ПОЛЕ — КАНОНИЧЕСКИЙ СЧЁТНОЙ МОДУЛЬ (§760): count_field ρ-ковариантен (§724/728), работает независимо от опыта.
+        # Флага FIELD нет — костыль field_links ∝1/√ρ (§689) убран. Запаздывание count снимается длинной историей мира (§759).
+        if self._path_order or TAU_COUNT:
             Cb, L, TAU = self._dense_order(); self.UL = count_field(self.X, Cb, TAU, rho, al, LAMG); del Cb, L, TAU   # поле из порядка (временные матрицы)
-        elif FIELD == 'count':
-            self.UL = self._count_field_mf(g, LAMG)   # O(N) счётное поле по трубке ядра, интервал из координат
         else:
-            self.UL = field_links(self.X, rho, g, al, links_csr=(self.ptr, self.lk))
+            self.UL = self._count_field_mf(g, LAMG)   # O(N) счётное поле по трубке ядра, интервал из координат
     def _dense_order(self):
         """Cb/L/TAU ПО ТРЕБОВАНИЮ (временные N², не хранятся): плоский — конус из координат, изогнутый — rel_bits(bits).T.
         TAU координатный √(dt²−dx²) / счётный (TAU_COUNT: (24(Ncnt+0.5)/(πρ))^¼). Возвращает (Cb, L, TAU)."""
@@ -652,7 +655,7 @@ class ExchangeWorld:
         """КАНОН атома из порядка (§33–39, порт atomorder31/World.level_order на единый движок, §738):
         самосогласованная вставка при энергии E: b=−(2EU−U²)/ρ (векторная связь), неподвижная точка ω(E)=E (_fixed_point).
         Источник — минимальные события (diff(ptr)==0); прибор — шаровые слои shell_channels + гармоническая инверсия level_hinv.
-        pauli≠0 → спин σ·∇U (2-компонентный спинор). Поле V=self.UL (field_links/count) или внешнее U."""
+        pauli≠0 → спин σ·∇U (2-компонентный спинор). Поле V=self.UL (каноническое счётное) или внешнее U."""
         from goldlab.instruments import hinv as Hv
         from goldlab.instruments.atom31f import _fixed_point
         n = self.n; t = self.t; r = self.r; X = self.X; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk

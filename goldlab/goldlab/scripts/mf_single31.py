@@ -11,12 +11,12 @@ from goldlab.world import rules31 as R31
 
 rho = float(_os.environ.get('RHO', '1.0')); al = float(_os.environ.get('ALPHA', '0.8'))
 H = float(_os.environ.get('HH', '12.0')); R = float(_os.environ.get('RR', '5.0'))
-m = float(_os.environ.get('MM', '0.5')); FIELD = _os.environ.get('FIELD', 'count')
+m = float(_os.environ.get('MM', '0.5'))
 X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
 n0 = len(X)
 
 tracemalloc.start()
-EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD=FIELD)   # ЕДИНЫЙ движок, порядок O(N)
+EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False)   # ЕДИНЫЙ движок, порядок O(N); поле — каноническое счётное (модуль, §760)
 _, peak_eng = tracemalloc.get_traced_memory(); tracemalloc.stop()
 
 def dense_single(mm, coupled, ref=None):
@@ -30,7 +30,7 @@ def dense_single(mm, coupled, ref=None):
 t0 = time.time(); w0m = EW.single(m, False); w1m = EW.single(m, True, ref=w0m); tm = time.time() - t0   # matrix-free O(N)
 t0 = time.time(); w0d = dense_single(m, False); w1d = dense_single(m, True, w0d); td = time.time() - t0   # плотный эталон
 Bd = w0d - w1d; Bm = w0m - w1m
-print('N=%d R=%.1f H=%.1f m=%.3f поле=%s' % (n0, R, H, m, FIELD), flush=True)
+print('N=%d R=%.1f H=%.1f m=%.3f поле=счётное (канон, модуль)' % (n0, R, H, m), flush=True)
 print('движок порядок O(N): память=%.1f MB' % (peak_eng / 1e6), flush=True)
 print('dense  своб=%.4f связь=%.4f B=%.4f  %.1f с' % (w0d, w1d, Bd, td), flush=True)
 print('MF     своб=%.4f связь=%.4f B=%.4f  %.1f с' % (w0m, w1m, Bm, tm), flush=True)

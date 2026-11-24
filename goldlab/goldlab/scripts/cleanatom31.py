@@ -16,7 +16,7 @@ M = float(_os.environ.get('MM', '0.618')); al = float(_os.environ.get('AL', '0.6
 H = float(_os.environ.get('HH', '20')); RR = float(_os.environ.get('RR', '7.5'))
 Af.AL = al; Af.A = 0.5
 X = Af.make_world(rho, H, RR)
-EW = R.ExchangeWorld(X, rho, al, FIELD='links')                  # единый движок, фазовый механизм
+EW = R.ExchangeWorld(X, rho, al)                  # единый движок, фазовый механизм; поле — каноническое счётное (модуль, §760)
 r = EW.r; t = EW.t; Us = -al / np.sqrt(r * r + 0.25)
 def lev(phi):
     if not np.all(np.isfinite(phi)): return np.nan
