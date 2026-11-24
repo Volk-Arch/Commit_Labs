@@ -102,6 +102,30 @@ def pair_collect_full(m1,m2,Tmax=4.0,vtx=None,nw=500,eps=0.05):
     D=(w*np.exp(-eps*Tt)) @ np.exp(1j*np.outer(Tt,om)); S=np.abs(D); ip=int(np.argmax(S)); wb=float(om[ip])
     print('      полный collect: порог=%.3f полюс связи=%.4f B=%.4f (пик %d/%d, |D|=%.3g)'%(m1+m2,wb,(m1+m2)-wb,ip,nw,S[ip]),flush=True)
     return wb,(m1+m2)-wb
+def pair_disp(m1,m2,coupled,K,u=(1,0,0),Tmax=4.0,vtx=None,blk=256):
+    """Дисперсия пары при K≥1 (§721, механизм propagator31 на пару): плоско-волновой источник e^{iK·y/2} (импульс K центра масс),
+    проекция отклика на cos(K·R), скан спектральной функции |D(ε−iω)| НИЖЕ порога континуума √(K²+(m1+m2)²) — пик = полюс связи.
+    fit_tail (одиночный полюс) для пары ✗ (§721: континуум+полюс, не одиночный полюс); скан пика читает изолированный полюс связи."""
+    vtx=m1*m2 if vtx is None else vtx; u=np.array(u,float); u=u/np.linalg.norm(u)
+    G1=Gm(m1); G2T=Gm(m2).T.copy(); Vm=np.zeros((n,n),complex); vals=[]; tims=[]
+    for b0 in range(0,n,blk):
+        b1=min(n,b0+blk); Pblk=G1[b0:b1,:b0]@Vm[:b0,:] if b0>0 else np.zeros((b1-b0,n),complex)
+        for x1 in range(b0,b1):
+            psi=Pblk[x1-b0]+(G1[x1,b0:x1]@Vm[b0:x1,:] if x1>b0 else 0)
+            band=np.nonzero(np.abs(t-t[x1])<Dl/2)[0]
+            S=np.zeros(len(band),complex)
+            if t[x1]<0.45: S+=np.exp(1j*K*(X[x1,1:]@u)/2)*np.where(t[band]<0.45,np.exp(1j*K*(X[band,1:]@u)/2),0)
+            lk_=np.nonzero(L[x1,:]|L[:,x1])[0]
+            Vm[x1,:]=S@G2T[band,:]
+            if coupled: Vm[x1,:]+=(LS*16*np.pi*vtx*al*0.5*c/rho**2*psi[lk_])@G2T[lk_,:]
+            Rx=(X[x1,1:][None,:]+X[band,1:])/2
+            vals.append(psi[band]*np.cos(K*(Rx@u))); tims.append(0.5*(t[x1]+t[band]))
+    vv=np.concatenate(vals); tt=np.concatenate(tims); dtb=0.5; nb=int(tt.max()/dtb)+1; kb=np.minimum((tt/dtb).astype(int),nb-1)
+    Y=np.zeros(nb,complex); np.add.at(Y,kb,vv); tY=np.arange(nb)*dtb; ok=(tY>1.0)&(tY<Tmax)
+    thr=math.sqrt(K*K+(m1+m2)**2); om=np.linspace(0.3*thr,0.999*thr,400); eps=0.05   # скан НИЖЕ порога континуума — полюс связи
+    D=(Y[ok]*np.exp(-eps*tY[ok])) @ np.exp(1j*np.outer(tY[ok],om)); S=np.abs(D); ip=int(np.argmax(S)); w=float(om[ip])
+    print('      дисперсия пары K=%.2f%s: ω=%.4f пик %d/400 |D|=%.3g (порог %.4f)'%(K,' связана' if coupled else ' своб',w,ip,S[ip],thr),flush=True)
+    return w
 def pair_vec(m1,m2,it=5):
     """векторная вершина (§17, энергозависимая 2E₁·2E₂ вместо 2m₁·2m₂): самосогласованно E_pair=частота связанной пары.
     Без внешнего поля — обмен светом по связям (чистый Фоккер). E1=m1/(m1+m2)·E_pair, E2=m2/(m1+m2)·E_pair; при E_pair=2m → ω≈m предел."""
@@ -124,6 +148,12 @@ for spec in (sys.argv[1:] or ['1.0:1.0']):
         mu=m1*m2/(m1+m2); ws0=single(mu,False); ws1=single(mu,True,ref=ws0)
         wp0,wp1=pair_vec(m1,m2)
         print('VVEC α=%.2f m1=%.3f m2=%.3f: B_μ=%.4f пара своб=%.4f связана=%.4f B=%.4f B_пары/B_μ=%.3f (векторная вершина §17)   %.0f с'%(al,m1,m2,ws0-ws1,wp0,wp1,wp0-wp1,(wp0-wp1)/(ws0-ws1),time.time()-T0),flush=True)
+        continue
+    if __import__('os').environ.get('DISP2','0')=='1':
+        ks=[float(v) for v in __import__('os').environ.get('KS','1.0,1.5,2.0').split(',')]
+        wf=np.array([pair_disp(m1,m2,False,K) for K in ks]); wc=np.array([pair_disp(m1,m2,True,K) for K in ks])
+        Mf=math.sqrt(max(np.mean(wf**2-np.array(ks)**2),1e-9)); Mc=math.sqrt(max(np.mean(wc**2-np.array(ks)**2),1e-9))
+        print('DISP2 α=%.2f m1=%.3f m2=%.3f: M_своб=%.4f (m1+m2=%.3f) M_связ=%.4f B=%.4f (дисперсия K≥1 §721)   %.0f с'%(al,m1,m2,Mf,m1+m2,Mc,(m1+m2)-Mc,time.time()-T0),flush=True)
         continue
     if __import__('os').environ.get('FULL','0')=='1':
         wb,B=pair_collect_full(m1,m2)
