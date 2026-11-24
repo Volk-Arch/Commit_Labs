@@ -567,11 +567,14 @@ class ExchangeWorld:
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); ok = (np.abs(om) > lo * target) & (np.abs(om) < hi * target) & (np.abs(ga) < 0.3)
         if verbose: print('      %s моды: ' % tag + ' '.join('%+.3f/%+.2f/%.2g' % (o, g, a_) for o, g, a_ in zip(om, ga, w)), flush=True)
         return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else np.nan
-    def single(self, m, coupled, ref=None):
+    def single(self, m, coupled, ref=None, U=None, raw=False):
+        """1 частица массы m в поле V (self.UL ядра или внешнее U). B=−2mV/ρ — фаза на шагах (механизм G1).
+        raw=True → амплитуда phi на событиях (для плотности |phi|², самосогласованность F §729). U override — для unified F."""
         n = self.n; t = self.t; r = self.r; al = self.al; rho = self.rho
-        G = self.Gm(m); V = self.UL; B = -2 * m * V / rho if coupled else np.zeros(n)
+        G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
         src = np.where(t < 0.45, np.exp(-al * m * r), 0).astype(complex); phi = np.zeros(n, complex)
         for x in range(n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
+        if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False):
         n = self.n; t = self.t; r = self.r; X = self.X; L = self.L; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
