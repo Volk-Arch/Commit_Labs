@@ -546,7 +546,7 @@ class ExchangeWorld:
             X4 = np.ascontiguousarray(np.asarray(X)[:, :4]); self.X = X4; self.n = len(X4); self._path_order = True
             self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
             self.t = X4[:, 0] - X4[:, 0].min(); self.r = np.linalg.norm(X4[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
-            n = self.n; Cb = bent.rel_bits(_bits, n, np.arange(n), np.arange(n))   # причинность = путь по срезу (Optic), не прямой конус
+            n = self.n; Cb = bent.rel_bits(_bits, n, np.arange(n), np.arange(n)).T   # rel_bits[a,b]=a≺b → транспон: Cb[x,y]=y≺x (нижне-треугольна, как марш)
         else:
             X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X); self._path_order = False
             self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
@@ -581,7 +581,8 @@ class ExchangeWorld:
         raw=True → амплитуда phi на событиях (для плотности |phi|², самосогласованность F §729). U override — для unified F."""
         n = self.n; t = self.t; r = self.r; al = self.al; rho = self.rho
         G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
-        src = np.where(t < 0.45, np.exp(-al * m * r), 0).astype(complex); phi = np.zeros(n, complex)
+        src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45   # изогнутый diamond: источник в центре (t≈h), не в нижнем tip (§731)
+        src = np.where(src_t, np.exp(-al * m * r), 0).astype(complex); phi = np.zeros(n, complex)
         for x in range(n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
