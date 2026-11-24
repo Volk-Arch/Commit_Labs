@@ -538,7 +538,7 @@ class ExchangeWorld:
     поле ядра (field_links ∝1/√ρ / count ρ-ковариантный §724), марш single (1 частица) / pair (2) / helium (2e+ядро).
     Обмен светом по связям K=λ·½c·([x2⋖x1]+[x1⋖x2])/ρ², λ=16π·m1·m2·α (Вик–Каткоски). Все опыты обмена вызывают ЭТОТ движок."""
     def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD='links', LAMG=0.75):
-        from goldlab.instruments.field import nucleus, field_links
+        from goldlab.instruments.field import nucleus, field_links, count_field
         X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X)
         self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl
         self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
@@ -554,17 +554,14 @@ class ExchangeWorld:
         self.TAU = TAU
         o = np.argsort(X[:, 0]); Xs = np.ascontiguousarray(X[o]); g, _ = nucleus(Xs, 1.0)
         if FIELD == 'count':
-            gN, _ = nucleus(X, 1.0); nuc = np.nonzero(self.r < 1.0)[0]; lam = LAMG * rho**0.25
-            tail = np.where(Cb, lam * j1(lam * TAU) / np.maximum(TAU, 1e-12), 0.0)
-            self.UL = -al * (tail[:, nuc] * gN[nuc][None, :]).sum(1) / rho
+            self.UL = count_field(X, self.Cb, self.TAU, rho, al, LAMG)   # ЕДИНОЕ чистое поле (§728)
         else:
             ULs = field_links(Xs, rho, g, al); self.UL = np.empty_like(ULs); self.UL[o] = ULs
     def Gm(self, m):
         G = np.where(self.Cb, -m * j1(m * self.TAU) / (4 * np.pi * np.maximum(self.TAU, 1e-12)), 0.0); G[self.L] += self.c; return G
     def chan(self, vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
-        sh = np.linspace(0, Rmax, nsh + 1); nb = int(tim.max() / dtb) + 1; kb = np.minimum((tim / dtb).astype(int), nb - 1); b = np.digitize(dist, sh) - 1; ok = (b >= 0) & (b < nsh)
-        Y = np.zeros((nsh, nb), complex); C_ = np.zeros((nsh, nb)); np.add.at(Y, (b[ok], kb[ok]), vals[ok]); np.add.at(C_, (b[ok], kb[ok]), 1)
-        return Y / np.maximum(C_, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None], dtb
+        from goldlab.instruments import hinv as Hv
+        return Hv.bin_shells(vals, dist, tim, nsh, Rmax, dtb)   # ЕДИНЫЙ бинning читателя (§728)
     def read(self, Y, dtb, target, tag, lo=0.7, hi=2.0, verbose=True):
         from goldlab.instruments import hinv as Hv
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); ok = (np.abs(om) > lo * target) & (np.abs(om) < hi * target) & (np.abs(ga) < 0.3)

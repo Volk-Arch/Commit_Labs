@@ -21,3 +21,11 @@ def level(Y, dt, lo, hi, K=8):
     om, ga, w = pencil(Y, dt, K); m = (om > lo) & (om < hi) & (np.abs(ga) < 0.1)
     if not m.any(): return np.nan, (om, ga, w)
     i = np.nonzero(m)[0][0]; return om[i], (om, ga, w)
+
+def bin_shells(vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
+    """ЕДИНЫЙ бинning сигнала в шаровые слои × время — адаптер к pencil (§728, один читатель).
+    vals/dist/tim по событиям (амплитуда, расстояние от источника, время); средний vals в слое×шаге × объём слоя.
+    Используется rules31.ExchangeWorld.chan; частоты затем pencil/level. Не плодить отдельные биннеры."""
+    sh = np.linspace(0, Rmax, nsh + 1); nb = int(tim.max() / dtb) + 1; kb = np.minimum((tim / dtb).astype(int), nb - 1); b = np.digitize(dist, sh) - 1; ok = (b >= 0) & (b < nsh)
+    Y = np.zeros((nsh, nb), complex); C_ = np.zeros((nsh, nb)); np.add.at(Y, (b[ok], kb[ok]), vals[ok]); np.add.at(C_, (b[ok], kb[ok]), 1)
+    return Y / np.maximum(C_, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None], dtb
