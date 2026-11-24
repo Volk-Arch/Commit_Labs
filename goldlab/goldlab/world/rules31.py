@@ -594,9 +594,11 @@ class ExchangeWorld:
             ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
             U[x] = -al / rho * (gn[ok] * lam * j1(lam * tau) / np.maximum(tau, 1e-12)).sum()
         return U
-    def _single_mf(self, m, coupled, ref=None, U=None, raw=False):
+    def _single_mf(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0):
         """Matrix-free марш одной частицы (§733): phi[x]=Σ_{y≺x} −m·j1(mτ̂)/(4πτ̂)·src[y] + c·Σ_{y⋖x} src[y]; src[x]+=B[x]·phi[x].
-        Пропагатор применяется к вектору по требованию с координат + связей, N²-матриц нет. Память O(N). Сверено с плотным single (B_μ diff 1e-4)."""
+        Пропагатор применяется к вектору по требованию с координат + связей, N²-матриц нет. Память O(N). Сверено с плотным single (B_μ diff 1e-4).
+        pauli≠0 → спинорный марш _single_spin (член Паули σ·∇U, канон World/atom31f §36, §735)."""
+        if pauli: return self._single_spin(m, coupled, ref, self.UL if U is None else U, raw, pauli)
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
         V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
         src = np.where(t < 0.45, np.exp(-al * m * r), 0).astype(complex); phi = np.zeros(n, complex)
@@ -608,6 +610,31 @@ class ExchangeWorld:
             src[x] += B[x] * phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
+    def _single_spin(self, m, coupled, ref, V, raw, pauli):
+        """СПИН НА ДВИЖКЕ (§735): существующий канонический член Паули σ·∇U (World/atom31f §36, НЕ новый пропагатор Дирака).
+        2-компонентный спинор: B[x]=−2mV/ρ·eye + pauli·i·U'(r)·(σ·r̂); пропагатор скалярный×eye в спинор-пространстве.
+        Спин-орбита сдвигает уровень (atom31f.measure spin>0, §34 сходимость 99.5% при ρ→∞). matrix-free O(N)."""
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
+        rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
+        sr = rh[:, 0, None, None] * Af.SX + rh[:, 1, None, None] * Af.SY + rh[:, 2, None, None] * Af.SZ   # σ·r̂
+        nb = 30; rb = np.linspace(0, r.max(), nb + 1); ib = np.clip(np.digitize(r, rb) - 1, 0, nb - 1)   # U'(r): гладкий радиальный профиль поля
+        rc = 0.5 * (rb[:-1] + rb[1:])
+        Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)])
+        gok = ~np.isnan(Vb); Vb = np.interp(rc, rc[gok], Vb[gok])   # пустые бины интерполируем (не 0 — иначе артефакт градиента)
+        dUdr = np.interp(r, rc, np.gradient(Vb, rc))
+        Bsc = -2 * m * V / rho if coupled else np.zeros(n)
+        Bm = Bsc[:, None, None] * np.eye(2)[None] + pauli * 1j * dUdr[:, None, None] * sr
+        kick = np.where(t < 0.45, np.exp(-al * m * r), 0)
+        src = np.zeros((n, 2), complex); src[t < 0.45, 0] = kick[t < 0.45]   # спинор вверх
+        phi = np.zeros((n, 2), complex)
+        for x in range(n):
+            dt = t[x] - t[:x]; dx2 = ((X[x, 1:] - X[:x, 1:]) ** 2).sum(1); u = dt * dt - dx2
+            ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
+            w = -m * j1(m * tau) / (4 * np.pi * np.maximum(tau, 1e-12))
+            phi[x] = (w[:, None] * src[:x][ok]).sum(0) + c * src[lk[ptr[x]:ptr[x + 1]]].sum(0)
+            src[x] += Bm[x] @ phi[x]
+        if raw: return phi
+        Y, dtb = self.chan(phi[:, 0], r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f спин' % m, *((0.6, 0.999) if ref else (0.7, 2.0)))
     def chan(self, vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
         from goldlab.instruments import hinv as Hv
         return Hv.bin_shells(vals, dist, tim, nsh, Rmax, dtb)   # ЕДИНЫЙ бинning читателя (§728)
@@ -616,11 +643,13 @@ class ExchangeWorld:
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); ok = (np.abs(om) > lo * target) & (np.abs(om) < hi * target) & (np.abs(ga) < 0.3)
         if verbose: print('      %s моды: ' % tag + ' '.join('%+.3f/%+.2f/%.2g' % (o, g, a_) for o, g, a_ in zip(om, ga, w)), flush=True)
         return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else np.nan
-    def single(self, m, coupled, ref=None, U=None, raw=False):
+    def single(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0):
         """1 частица массы m в поле V (self.UL ядра или внешнее U). B=−2mV/ρ — фаза на шагах (механизм G1).
         raw=True → амплитуда phi на событиях (для плотности |phi|², самосогласованность F §729). U override — для unified F.
+        pauli≠0 → спин-орбита σ·∇U (канон Паули §36, §735), 2-компонентный спинор.
         Плоский координатный мир → matrix-free O(N)-марш _single_mf (пропагатор по требованию, §733/734); изогнутый path-order / счётный TAU → временная G."""
-        if not self._path_order and not self.TAU_COUNT: return self._single_mf(m, coupled, ref, U, raw)
+        if not self._path_order and not self.TAU_COUNT: return self._single_mf(m, coupled, ref, U, raw, pauli)
+        if pauli: raise NotImplementedError('спин на изогнутом/счётном порядке — далее (§735); пока плоский координатный')
         n = self.n; t = self.t; r = self.r; al = self.al; rho = self.rho
         G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
         src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45   # изогнутый diamond: источник в центре (t≈h), не в нижнем tip (§731)
