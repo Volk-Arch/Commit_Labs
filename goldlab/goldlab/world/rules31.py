@@ -635,3 +635,43 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
+    def lithium(self, me, Z=3.0, ee=True, htime=False):
+        """ЛИТИЙ 4 тела (§732): 3 электрона + ядро Z, e–N фаза из счёта (одетый GN), e–e обмен попарно (−).
+        Марш P³ (амплитуда psi[x1,x2,x3], O(n⁴)) — малый мир; оптимальная иерархия/полоса — далее (§726).
+        ee=False → 3 независимых H-подобных. Основная мода ниже порога 3me."""
+        import scipy.linalg as sl
+        import time
+        from goldlab.instruments import hinv as Hv
+        n = self.n; t = self.t; r = self.r; X = self.X; L = self.L; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        G = self.Gm(me); BN = -2 * me * Z * self.UL / rho
+        GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True)
+        G1 = GN; G2 = GN; G3 = GN
+        Vm = np.zeros((n, n, n), complex); coeff_ee = -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2
+        nsh = 5; Rmax = 5.0; dtb = 0.5; nb = int(t.max() / dtb) + 1; sh = np.linspace(0, Rmax, nsh + 1)
+        Y = np.zeros((nsh, nb), complex); Cnt = np.zeros((nsh, nb)); _tm = time.time()
+        for x1 in range(n):
+            psi = (G1[x1, :] @ Vm.reshape(n, n * n)).reshape(n, n)               # электрон 1 распространяет Vm[:,x2,x3]
+            band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+            w2 = np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0) if t[x1] < 0.45 else np.zeros(len(band))
+            S = np.exp(-al * me * r[x1]) * np.outer(w2, w2) if t[x1] < 0.45 else np.zeros((len(band), len(band)))
+            Vm[x1, :, :] = G2[:, band] @ S @ G3[:, band].T                       # электроны 2,3 распространяют источник
+            if ee:
+                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]
+                for y1 in lk_:                                                   # e–e обмен 1–2 и 1–3 (на связях x1)
+                    Vm[x1, :, :] += coeff_ee * (G2[:, band] @ np.outer(psi[y1, band], w2) @ G3[:, band].T + G2[:, band] @ np.outer(w2, psi[y1, band]) @ G3[:, band].T)
+            bb = psi[np.ix_(band, band)]; rm = (r[x1] + r[band][:, None] + r[band][None, :]) / 3   # 2D каналы: средний радиус × время центра
+            tc = (t[x1] + t[band][:, None] + t[band][None, :]) / 3
+            bsh = np.digitize(rm, sh) - 1; kb = np.minimum((tc / dtb).astype(int), nb - 1); ok = (bsh >= 0) & (bsh < nsh)
+            np.add.at(Y, (bsh[ok], kb[ok]), bb[ok]); np.add.at(Cnt, (bsh[ok], kb[ok]), 1)
+        _tmarch = time.time() - _tm
+        if htime: print('      [тайминг] литий марш P³=%.2f с (N=%d)' % (_tmarch, n), flush=True)
+        Yv = Y / np.maximum(Cnt, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None]
+        k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Yv[:, k0:-1], dtb, 10); target = 3 * me
+        print('      литий все моды: %s' % ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga)), flush=True)
+        ok = (np.abs(om) > 0.2 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
+        tag = 'литий 3e+ядро%s' % (' +e–e' if ee else ' без e–e')
+        if ok.any():
+            idx = np.nonzero(ok)[0]; j = idx[np.argmin(np.abs(om[idx]))]
+            print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
+            return abs(om[j])
+        print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan

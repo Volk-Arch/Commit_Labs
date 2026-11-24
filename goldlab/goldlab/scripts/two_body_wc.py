@@ -116,6 +116,16 @@ for spec in (sys.argv[1:] or ['1.0:1.0']):
         B0=2*me-w0; B1=2*me-w1
         print('HELIUM α=%.2f me=%.3f Z=%.3f: без e–e B=%.4f (ω=%.4f); с e–e B_He=%.4f (ω=%.4f); e–e сдвиг=%.4f (отталкивание уменьшает связь ✓ если >0)   %.0f с'%(al,me,Z,B0,w0,B1,w1,B0-B1,time.time()-T0),flush=True)
         continue
+    if __import__('os').environ.get('LITHIUM','0')=='1':
+        me,Z=m1,m2
+        w0=EW.lithium(me,Z,False,htime=__import__('os').environ.get('HTIME','0')=='1')
+        B0=3*me-w0
+        if __import__('os').environ.get('LIEE','1')=='1':
+            w1=EW.lithium(me,Z,True,htime=__import__('os').environ.get('HTIME','0')=='1'); B1=3*me-w1
+            print('LITHIUM α=%.2f me=%.3f Z=%.3f: без e–e B=%.4f (ω=%.4f); с e–e B_Li=%.4f (ω=%.4f); e–e сдвиг=%.4f   %.0f с'%(al,me,Z,B0,w0,B1,w1,B0-B1,time.time()-T0),flush=True)
+        else:
+            print('LITHIUM α=%.2f me=%.3f Z=%.3f: без e–e B=%.4f (ω=%.4f)   %.0f с'%(al,me,Z,B0,w0,time.time()-T0),flush=True)
+        continue
     if __import__('os').environ.get('VVEC','0')=='1':
         mu=m1*m2/(m1+m2); ws0=single(mu,False); ws1=single(mu,True,ref=ws0)
         wp0,wp1=pair_vec(m1,m2)
