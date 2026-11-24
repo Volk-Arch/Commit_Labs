@@ -25,6 +25,10 @@ ai_thin = s['y2'] * conv / 4; ai_thick = s['x2'] * conv / 4
 beta_geom = 1.5 * ai_thin / math.pi
 print('ymgeom31 β из геометрии (ρ*=%g): ⟨x′²⟩=%.4f ⟨y′²⟩=%.4f отношение=%.4f (α_тонк/α_толст, §97); ā₄=%.4f кристалл.ед. = π√2 ℓ_P ⇒ α⁻¹_тонк=%.2f α⁻¹_толст=%.2f ⇒ β_SU(3)=%.2f (не HAND 5.7)   %.0f с' % (
     RHOS, s['x2'], s['y2'], s['ratio'], s['a4'], ai_thin, ai_thick, beta_geom, time.time() - T0), flush=True)
+from goldlab.physics import sm_running as SM
+a_step = SM.run(SM.A0, 0, math.log(SM.MP / SM.MZ), SM.bSM, SM.BSM)
+print('ymgeom31 сверка с бегом СМ (M_Z→M_P, опыт при M_Z): α₃⁻¹ на шаге=%.2f против геометрии тени %.2f (расхождение %.0f%% — §97 ◐, число зависит от ρ/формы окна); β=5.7 ↔ α⁻¹=%.2f — укрупнённый масштаб чтения, не шаг кристалла' % (
+    a_step[2], ai_thin, 100 * abs(a_step[2] - ai_thin) / a_step[2], 5.7 * math.pi / 1.5), flush=True)
 
 # ---------- 2. граф кристалла и причинные ромбы ----------
 rho = float(_os.environ.get('RHO', '1')); H = float(_os.environ.get('HH', '4')); RR = float(_os.environ.get('RR', '2'))
@@ -100,6 +104,11 @@ def plaquette(Uu):
     P = Uu[D[:, 0]] @ Uu[D[:, 1]] @ _dag(Uu[D[:, 2]]) @ _dag(Uu[D[:, 3]])
     return np.trace(P, axis1=-2, axis2=-1).real / 3
 
+# площадь ромба: R — пространственное разнесение средних событий u,v; T — размах по времени; площадь ≈ R·T
+xd = early[D[:, 0]]; ud = late[D[:, 0]]; yd = late[D[:, 1]]; vd = early[D[:, 2]]
+Rsp = np.linalg.norm(X[ud, 1:] - X[vd, 1:], axis=1); Tsp = t[yd] - t[xd]
+AREA = Rsp * Tsp
+
 # контроль скобок: Σ_e Re tr(U_e A_e) = 4 Σ_ромб Re tr U_□ (каждый ромб входит 4 раза) + калибровочная инвариантность
 rng0 = np.random.default_rng(3)
 Ur = ym_reunit(rng0.normal(size=(E, 3, 3)) + 1j * rng0.normal(size=(E, 3, 3)))
@@ -131,10 +140,13 @@ for beta in betas:
     err = float(np.std(P) / math.sqrt(nd))
     unit_err = float(np.abs(np.einsum('eij,ejk->eik', Uu, _dag(Uu)) - np.eye(3)).max())
     print('ymgeom31 β=%.2f (%d проходов): ⟨P⟩=%.4f±%.4f  унитарность %.1e   %.0f с' % (beta, NS, P.mean(), err, unit_err, time.time() - T0), flush=True)
-    edges = np.linspace(span.min(), span.max(), 5)
-    bins = np.digitize(span, edges[1:-1])
-    print('   по размаху ромба: ' + ' '.join('%.2f-%.2f: ⟨P⟩=%.4f (%d)' % (
-        edges[b], edges[b + 1], P[bins == b].mean(), (bins == b).sum()) for b in range(4) if (bins == b).any()), flush=True)
+    ae = np.quantile(AREA, [0, .25, .5, .75, 1.0]); ab = np.clip(np.digitize(AREA, ae[1:-1]), 0, 3)
+    rows = [(0.5 * (ae[b] + ae[b + 1]), float(P[ab == b].mean()), int((ab == b).sum())) for b in range(4) if (ab == b).any()]
+    print('   по площади ромба R·T: ' + ' '.join('S=%.2f: ⟨P⟩=%.4f (%d)' % r for r in rows), flush=True)
+    ok = [r for r in rows if r[1] > 0.02]
+    if len(ok) >= 3:
+        S = np.array([r[0] for r in ok]); Y = -np.log(np.array([r[1] for r in ok]))
+        print('   наклон −ln⟨P⟩ по площади σ_eff=%.4f (кристалл.ед.⁻²; >0 — тенденция закона площади)' % np.polyfit(S, Y, 1)[0], flush=True)
 if 0 in res and len(res) > 1:
     bg = betas[-1]
     print('ymgeom31 итог: β=0 ⟨P⟩=%.4f (случайные связи, цель 0); β=5.7 ⟨P⟩=%.4f; β ИЗ ГЕОМЕТРИИ=%.2f ⟨P⟩=%.4f — динамика YM на связях кристалла (плакет=причинный ромб) работает, β не назван руками; струна σ на графе кристалла (большие петли) — открыто A6/C3' % (
