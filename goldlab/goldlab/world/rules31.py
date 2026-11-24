@@ -600,14 +600,21 @@ class ExchangeWorld:
         pauli≠0 → спинорный марш _single_spin (член Паули σ·∇U, канон World/atom31f §36, §735)."""
         if pauli: return self._single_spin(m, coupled, ref, self.UL if U is None else U, raw, pauli)
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
-        V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
+        V = self.UL if U is None else U
         src = np.where(t < 0.45, np.exp(-al * m * r), 0).astype(complex); phi = np.zeros(n, complex)
         for x in range(n):
             dt = t[x] - t[:x]; dx2 = ((X[x, 1:] - X[:x, 1:])**2).sum(1); u = dt * dt - dx2
             ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
             w = -m * j1(m * tau) / (4 * np.pi * np.maximum(tau, 1e-12))
-            phi[x] = (w * src[:x][ok]).sum() + c * src[lk[ptr[x]:ptr[x + 1]]].sum()
-            src[x] += B[x] * phi[x]
+            lk_x = lk[ptr[x]:ptr[x + 1]]
+            if coupled:
+                # ФАЗОВЫЙ механизм (канон run_phase §711, векторная связь, Уорд≈1): поле = фаза e^{−iŪΔT} на шагах,
+                # НЕ скалярная вставка B=−2mV/ρ (та даёт Уорд≈0.7, §680). Ū=(V_x+V_y)/2, ΔT=t_x−t_y.
+                a = (w * np.exp(-0.5j * (V[x] + V[:x][ok]) * dt[ok]) * src[:x][ok]).sum()
+                a += c * (np.exp(-0.5j * (V[x] + V[lk_x]) * (t[x] - t[lk_x])) * src[lk_x]).sum()
+            else:
+                a = (w * src[:x][ok]).sum() + c * src[lk_x].sum()
+            phi[x] = a
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def _single_spin(self, m, coupled, ref, V, raw, pauli):
@@ -622,8 +629,7 @@ class ExchangeWorld:
         Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)])
         gok = ~np.isnan(Vb); Vb = np.interp(rc, rc[gok], Vb[gok])   # пустые бины интерполируем (не 0 — иначе артефакт градиента)
         dUdr = np.interp(r, rc, np.gradient(Vb, rc))
-        Bsc = -2 * m * V / rho if coupled else np.zeros(n)
-        Bm = Bsc[:, None, None] * np.eye(2)[None] + pauli * 1j * dUdr[:, None, None] * sr
+        Bm = pauli * 1j * dUdr[:, None, None] * sr   # только Паули-вставка; поле — в фазе (векторная связь, §737)
         kick = np.where(t < 0.45, np.exp(-al * m * r), 0)
         src = np.zeros((n, 2), complex); src[t < 0.45, 0] = kick[t < 0.45]   # спинор вверх
         phi = np.zeros((n, 2), complex)
@@ -631,7 +637,14 @@ class ExchangeWorld:
             dt = t[x] - t[:x]; dx2 = ((X[x, 1:] - X[:x, 1:]) ** 2).sum(1); u = dt * dt - dx2
             ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
             w = -m * j1(m * tau) / (4 * np.pi * np.maximum(tau, 1e-12))
-            phi[x] = (w[:, None] * src[:x][ok]).sum(0) + c * src[lk[ptr[x]:ptr[x + 1]]].sum(0)
+            lk_x = lk[ptr[x]:ptr[x + 1]]
+            if coupled:
+                ph = np.exp(-0.5j * (V[x] + V[:x][ok]) * dt[ok])
+                a = (w[:, None] * ph[:, None] * src[:x][ok]).sum(0)
+                a += c * (np.exp(-0.5j * (V[x] + V[lk_x]) * (t[x] - t[lk_x]))[:, None] * src[lk_x]).sum(0)
+            else:
+                a = (w[:, None] * src[:x][ok]).sum(0) + c * src[lk_x].sum(0)
+            phi[x] = a
             src[x] += Bm[x] @ phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi[:, 0], r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f спин' % m, *((0.6, 0.999) if ref else (0.7, 2.0)))

@@ -20,11 +20,12 @@ EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD=FIELD)
 _, peak_eng = tracemalloc.get_traced_memory(); tracemalloc.stop()
 
 def dense_single(mm, coupled, ref=None):
-    """плотный эталон: временная G (Gm), марш G[x,:x]@src — как прежний плотный single."""
-    G = EW.Gm(mm); B = -2 * mm * EW.UL / rho if coupled else np.zeros(EW.n)
-    src = np.where(EW.t < 0.45, np.exp(-al * mm * EW.r), 0).astype(complex); phi = np.zeros(EW.n, complex)
-    for x in range(EW.n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
-    Y, dtb = EW.chan(phi, EW.r, EW.t); return EW.read(Y, dtb, ref or mm, 'плотный эталон', *((0.6, 0.999) if ref else (0.7, 2.0)))
+    """плотный эталон: временная G (Gm) × фаза e^{−iŪΔT} (векторная связь §737), марш G[x,:x]@src — как фазовый single."""
+    G = EW.Gm(mm); V = EW.UL; t = EW.t
+    if coupled: G = G * np.exp(-0.5j * (V[:, None] + V[None, :]) * (t[:, None] - t[None, :]))
+    src = np.where(t < 0.45, np.exp(-al * mm * EW.r), 0).astype(complex); phi = np.zeros(EW.n, complex)
+    for x in range(EW.n): phi[x] = G[x, :x] @ src[:x]
+    Y, dtb = EW.chan(phi, EW.r, t); return EW.read(Y, dtb, ref or mm, 'плотный эталон', *((0.6, 0.999) if ref else (0.7, 2.0)))
 
 t0 = time.time(); w0m = EW.single(m, False); w1m = EW.single(m, True, ref=w0m); tm = time.time() - t0   # matrix-free O(N)
 t0 = time.time(); w0d = dense_single(m, False); w1d = dense_single(m, True, w0d); td = time.time() - t0   # плотный эталон
