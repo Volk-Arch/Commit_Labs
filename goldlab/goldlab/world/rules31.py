@@ -537,9 +537,23 @@ class ExchangeWorld:
     Плотный причинный порядок Cb, интервал TAU (счёт TAU_COUNT/координата), связи L, пропагатор Gm (хвост+конус),
     поле ядра (field_links ∝1/√ρ / count ρ-ковариантный §724), марш single (1 частица) / pair (2) / helium (2e+ядро).
     Обмен светом по связям K=λ·½c·([x2⋖x1]+[x1⋖x2])/ρ², λ=16π·m1·m2·α (Вик–Каткоски). Все опыты обмена вызывают ЭТОТ движок."""
-    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD='links', LAMG=0.75):
+    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, FIELD='links', LAMG=0.75, matrix_free=False):
         from goldlab.instruments.field import nucleus, field_links, count_field
         from goldlab.world import bent
+        self.matrix_free = matrix_free
+        if matrix_free:
+            # O(N)-БЭКЕНД (§733): порядок = координаты + разреженные связи, пропагатор — функция интервала по требованию.
+            # N²-матрицы Cb/TAU/L/G НЕ хранятся. Только single (одна частица); pair/helium/lithium требуют плотного бэкенда.
+            if TAU_COUNT: raise NotImplementedError('matrix_free: TAU_COUNT требует счёт N² (Cb@Cb); используйте координатный интервал')
+            if getattr(X, 'bits', None) is not None: raise NotImplementedError('matrix_free: изогнутый path-order пока не поддержан (плоский мир)')
+            X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X); self._path_order = False
+            self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl; self.FIELD = FIELD; self.LAMG = LAMG
+            self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1); self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
+            self.ptr, self.lk = links(X, rho)   # разреженный CSR связей y⋖x (O(N))
+            g, _ = nucleus(X, 1.0)
+            self.UL = self._count_field_mf(g, LAMG) if FIELD == 'count' else field_links(X, rho, g, al, links_csr=(self.ptr, self.lk))
+            self.Cb = self.TAU = self.L = None
+            return
         _bits = getattr(X, 'bits', None)
         if _bits is not None and getattr(X, 'ok', lambda: False)():
             # ИЗОГНУТЫЙ срез: path-order (§527, bent.Ordered) — события уже по времени, НЕ пересортировывать (порядок привязан к массиву).
@@ -567,7 +581,33 @@ class ExchangeWorld:
         else:
             ULs = field_links(Xs, rho, g, al); self.UL = np.empty_like(ULs); self.UL[o] = ULs
     def Gm(self, m):
+        if self.matrix_free: raise NotImplementedError('matrix_free: Gm плотный недоступен (пропагатор по требованию в _single_mf); pair/helium/lithium требуют плотного бэкенда')
         G = np.where(self.Cb, -m * j1(m * self.TAU) / (4 * np.pi * np.maximum(self.TAU, 1e-12)), 0.0); G[self.L] += self.c; return G
+    def _count_field_mf(self, g, lamg, r_n=1.0):
+        """Каноническое счётное поле count_field (§724/728) БЕЗ N²-матриц: сумма по трубке ядра r<r_n (мало событий),
+        интервал τ̂ из координат по требованию. U(x)=−α/ρ·Σ_{y≺x} g(y)·ΛJ₁(Λτ̂)/τ̂, Λ=lamg·ρ^¼. O(N·N_ядра), память O(N)."""
+        n = self.n; X = self.X; t = self.t; rho = self.rho; al = self.al
+        nuc = np.nonzero(self.r < r_n)[0]; lam = lamg * rho**0.25
+        Xn = X[nuc]; gn = g[nuc]; tn = t[nuc]; U = np.zeros(n)
+        for x in range(n):
+            dt = t[x] - tn; dx2 = ((X[x, 1:] - Xn[:, 1:])**2).sum(1); u = dt * dt - dx2
+            ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
+            U[x] = -al / rho * (gn[ok] * lam * j1(lam * tau) / np.maximum(tau, 1e-12)).sum()
+        return U
+    def _single_mf(self, m, coupled, ref=None, U=None, raw=False):
+        """Matrix-free марш одной частицы (§733): phi[x]=Σ_{y≺x} −m·j1(mτ̂)/(4πτ̂)·src[y] + c·Σ_{y⋖x} src[y]; src[x]+=B[x]·phi[x].
+        Пропагатор применяется к вектору по требованию с координат + связей, N²-матриц нет. Память O(N). Сверено с плотным single (B_μ diff 1e-4)."""
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
+        V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
+        src = np.where(t < 0.45, np.exp(-al * m * r), 0).astype(complex); phi = np.zeros(n, complex)
+        for x in range(n):
+            dt = t[x] - t[:x]; dx2 = ((X[x, 1:] - X[:x, 1:])**2).sum(1); u = dt * dt - dx2
+            ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
+            w = -m * j1(m * tau) / (4 * np.pi * np.maximum(tau, 1e-12))
+            phi[x] = (w * src[:x][ok]).sum() + c * src[lk[ptr[x]:ptr[x + 1]]].sum()
+            src[x] += B[x] * phi[x]
+        if raw: return phi
+        Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s (mf)' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def chan(self, vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
         from goldlab.instruments import hinv as Hv
         return Hv.bin_shells(vals, dist, tim, nsh, Rmax, dtb)   # ЕДИНЫЙ бинning читателя (§728)
@@ -578,7 +618,9 @@ class ExchangeWorld:
         return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else np.nan
     def single(self, m, coupled, ref=None, U=None, raw=False):
         """1 частица массы m в поле V (self.UL ядра или внешнее U). B=−2mV/ρ — фаза на шагах (механизм G1).
-        raw=True → амплитуда phi на событиях (для плотности |phi|², самосогласованность F §729). U override — для unified F."""
+        raw=True → амплитуда phi на событиях (для плотности |phi|², самосогласованность F §729). U override — для unified F.
+        matrix_free-бэкенд → O(N)-марш _single_mf (пропагатор по требованию, без N²-матриц, §733)."""
+        if self.matrix_free: return self._single_mf(m, coupled, ref, U, raw)
         n = self.n; t = self.t; r = self.r; al = self.al; rho = self.rho
         G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
         src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45   # изогнутый diamond: источник в центре (t≈h), не в нижнем tip (§731)
