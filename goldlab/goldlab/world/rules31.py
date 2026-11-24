@@ -713,11 +713,21 @@ class ExchangeWorld:
         for x in range(n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
-    def single_color(self, m, h6=None, kc=0.05, raw=False):
+    def ym_field(self, beta=None, nsweep=80, seed=7):
+        """ДИНАМИЧЕСКОЕ YM-поле на связях кристалла из САМОДЕЙСТВИЯ (§753, physics/ymcrystal): тепловая баня по причинным ромбам,
+        β из геометрии (§746) если не задан. Поле живёт по своим уравнениям (действие Вильсона), не фиксированный фон — для марша."""
+        from goldlab.physics import ymcrystal as YC
+        g = YC.crystal_graph(self.X, self.rho)
+        if beta is None: beta, _, _ = YC.beta_from_geometry()
+        Uu = YC.heatbath(g, beta, nsweep, seed)
+        return Uu, g, beta
+    def single_color(self, m, h6=None, kc=0.05, raw=False, Ulink=None, eidx=None):
         """ЦВЕТНОЙ МАРШ (§752, G4/C3) — механизм color31.build_W на движке: цветная фаза на связях = неабелев обобщение
         ЭМ-фазы e^{−iŪΔT}. Поле из закрутки нормалей кристалла (nonab, 6 тонких → so(6)≅su(4), цветной блок 4):
         A4=B†spin_rep(A6)B, перенос по связи U4=expm(−Σ Ā4·ΔX) (Ā4=(A4[I]+A4[J])/2 — как ЭМ Ū), Phi=c·U4 на связях,
         вставка Bz=−(m²−F4)/ρ, одетый propagator K=(I−Phi·Bz)⁻¹·Phi, частица = положительная часть iΔ.
+        Ulink (E×3×3 SU(3)) + eidx — ДИНАМИЧЕСКОЕ YM-поле из самодействия (§753, ym_field): перенос по связям берётся из него
+        (SU(3) цветной блок SU(4), лептон расцеплен), поле живёт по своим уравнениям, не фиксированный фон.
         Наблюдаемое — заряд Вонга q(t)=Im⟨ψ,F̂ψ⟩/|ψ|² (цвет прецессирует относительно поля). Не новый марш — перенос color31 в движок."""
         from goldlab.physics import nonab as NB
         from goldlab.instruments.so10 import gammas, spin_rep, chiral_P
@@ -737,8 +747,12 @@ class ExchangeWorld:
         Phi = np.zeros((Nc * n, Nc * n), complex)
         for x in range(n):
             for e in range(ptr[x], ptr[x + 1]):
-                y = lk[e]; dX = X[x] - X[y]; Abar = 0.5 * (A4[x] + A4[y])
-                U4 = expm(-sum(Abar[mu] * dX[mu] for mu in range(4)))
+                y = lk[e]
+                if Ulink is not None:
+                    U4 = np.eye(Nc, dtype=complex); U4[:3, :3] = Ulink[eidx[(int(y), int(x))]]   # динамическое YM-поле (SU(3) цветной блок)
+                else:
+                    dX = X[x] - X[y]; Abar = 0.5 * (A4[x] + A4[y])
+                    U4 = expm(-sum(Abar[mu] * dX[mu] for mu in range(4)))
                 Phi[Nc * x:Nc * x + Nc, Nc * y:Nc * y + Nc] = c * U4.T
         Bz = np.zeros((Nc * n, Nc * n), complex)
         for z in range(n): Bz[Nc * z:Nc * z + Nc, Nc * z:Nc * z + Nc] = (-(m * m * np.eye(Nc) - F4[z]) / rho).T
