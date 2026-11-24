@@ -713,6 +713,52 @@ class ExchangeWorld:
         for x in range(n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
+    def single_color(self, m, h6=None, kc=0.05, raw=False):
+        """ЦВЕТНОЙ МАРШ (§752, G4/C3) — механизм color31.build_W на движке: цветная фаза на связях = неабелев обобщение
+        ЭМ-фазы e^{−iŪΔT}. Поле из закрутки нормалей кристалла (nonab, 6 тонких → so(6)≅su(4), цветной блок 4):
+        A4=B†spin_rep(A6)B, перенос по связи U4=expm(−Σ Ā4·ΔX) (Ā4=(A4[I]+A4[J])/2 — как ЭМ Ū), Phi=c·U4 на связях,
+        вставка Bz=−(m²−F4)/ρ, одетый propagator K=(I−Phi·Bz)⁻¹·Phi, частица = положительная часть iΔ.
+        Наблюдаемое — заряд Вонга q(t)=Im⟨ψ,F̂ψ⟩/|ψ|² (цвет прецессирует относительно поля). Не новый марш — перенос color31 в движок."""
+        from goldlab.physics import nonab as NB
+        from goldlab.instruments.so10 import gammas, spin_rep, chiral_P
+        from scipy.linalg import expm
+        n = self.n; X = self.X; t = self.t; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
+        Gm, _ = gammas(6); Pp, Pm = chiral_P(Gm)
+        e0 = np.zeros(8, complex); e0[0] = 1
+        B = Pm if np.linalg.norm(Pm.conj().T @ e0) > 0.99 else Pp
+        fock = [int(np.argmax(np.abs(B[:, j]))) for j in range(4)]; lep = fock.index(0)
+        B = B[:, [j for j in range(4) if j != lep] + [lep]]; Nc = 4
+        h6 = NB.make_h6(k=kc, l=kc * 0.8, a=1.5) if h6 is None else h6
+        A4 = np.zeros((n, 4, Nc, Nc), complex); F4 = np.zeros((n, Nc, Nc), complex)
+        for z in range(n):
+            A6 = NB.conn_n(h6, X[z], 6)
+            for mu in range(4): A4[z, mu] = B.conj().T @ spin_rep(A6[mu], Gm) @ B
+            F4[z] = B.conj().T @ spin_rep(NB.curv_n(h6, X[z], 6, 0, 1), Gm) @ B
+        Phi = np.zeros((Nc * n, Nc * n), complex)
+        for x in range(n):
+            for e in range(ptr[x], ptr[x + 1]):
+                y = lk[e]; dX = X[x] - X[y]; Abar = 0.5 * (A4[x] + A4[y])
+                U4 = expm(-sum(Abar[mu] * dX[mu] for mu in range(4)))
+                Phi[Nc * x:Nc * x + Nc, Nc * y:Nc * y + Nc] = c * U4.T
+        Bz = np.zeros((Nc * n, Nc * n), complex)
+        for z in range(n): Bz[Nc * z:Nc * z + Nc, Nc * z:Nc * z + Nc] = (-(m * m * np.eye(Nc) - F4[z]) / rho).T
+        K = np.linalg.solve((np.eye(Nc * n) - Phi @ Bz).T, Phi.T).T
+        iD = 1j * (K - K.conj().T); lam, V = np.linalg.eigh(iD); pos = lam > 0
+        W = (V[:, pos] * lam[pos]) @ V[:, pos].conj().T
+        if raw: return W, F4
+        t0 = t.min() + 1.0; x0 = 0.0; col = np.array([1, 1j, 0, 0]) / np.sqrt(2)
+        A0 = A4[np.argmin(np.abs(t - t0))]
+        f = np.zeros(Nc * n, complex)
+        for z in np.nonzero(np.abs(t - t0) < 0.45)[0]:
+            f[Nc * z:Nc * z + Nc] = math.exp(-self.al * m * self.r[z]) * (expm(-sum(A0[mu] * (X[z, mu] - (t0 if mu == 0 else 0)) for mu in range(4))) @ col)
+        psi = (W.T @ f).reshape(n, Nc); out = []
+        for s in (1.5, 3.0, 4.5):
+            S = np.nonzero(np.abs(t - (t0 + s)) < 0.5)[0]
+            if not len(S): out.append((np.nan, np.nan)); continue
+            P = (np.abs(psi[S]) ** 2).sum(1); Fn = F4[S] / np.maximum(np.abs(F4[S]).max(axis=(1, 2)), 1e-12)[:, None, None]
+            q = np.einsum('za,zab,zb->z', psi[S].conj(), Fn, psi[S]).imag
+            out.append(((P * X[S, 1]).sum() / P.sum(), q.sum() / P.sum()))
+        return np.array(out)
     def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False):
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         vtx = m1 * m2 if vtx is None else vtx
