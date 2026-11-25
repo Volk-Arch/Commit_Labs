@@ -79,3 +79,17 @@ def sj_wightman(C, n, h, d, m, a=0.5, rows=None, tau=None, gpu=False):
     S = A.T @ A; w, V = np.linalg.eigh(S); del S; w = np.sqrt(np.maximum(w, 0)); Vr = V if rows is None else V[rows]
     Re = 0.5 * (Vr * w) @ Vr.T; Im = 0.5 * (A if rows is None else A[np.ix_(rows, rows)])
     return Re + 1j * Im
+
+# ---------- обе ветви времени (фейнмановский пропагатор на порядке): море = замкнутые петли ----------
+def both_tau(C, tau):
+    """интервал на ОБЕИХ ветвях: обратная (античастица) несёт тот же τ̂, что прямая (interval_tau заполняет только прямую)."""
+    return np.where(C, tau, tau.T)
+def feynman_count(C, n, h, d, m, a=0.5, tau=None):
+    """Двухветвевой (прямая+обратная) счётный пропагатор: J0(mτ̂) на каждой сравнимой паре в ОБЕ стороны.
+    Запаздывающий (только C) даёт нулевые замкнутые петли (моря нет, порядок ацикличен); обе ветви — ненулевые (море)."""
+    if tau is None: tau = interval_tau(C, n, h, d, a)
+    w = weight(both_tau(C, tau), m, 'count')
+    return np.where(C | C.T, w, 0.0)
+def closed_loop(K):
+    """замкнутая 2-петля (простейшее море): trace K². Запаздывающий =0 (ацикличен), двухветвевой >0."""
+    return float(np.trace(K @ K))
