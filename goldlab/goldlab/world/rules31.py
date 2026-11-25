@@ -550,6 +550,8 @@ class Run:
     al: float = 0.8           # связь
     TAU_COUNT: bool = False   # интервал из счёта (иначе координатный)
     LAMG: float = 0.75        # масштаб счётного поля
+    LS: float = 1.0           # сила обмена на связях
+    Dl: float = 0.4           # полоса одновременности пары
 
 def spin_of(sort):
     """Спин из сорта (§761): фермионы (все SORTS) — спин 1/2 (pauli=1), бозоны γ/D и пустой пробник — 0.
@@ -568,7 +570,7 @@ def launch(run):
     Опыт = юзкейс: задаёт параметры мира и частицы, импортирует приборы; физику не конфигурирует вручную."""
     from goldlab.world import regions
     X = regions.gold31(run.rho, run.shape, H=run.H, Rc=run.R, Rs=50.0).X
-    return ExchangeWorld(X, run.rho, run.al, TAU_COUNT=run.TAU_COUNT, LAMG=run.LAMG, field=run.field)
+    return ExchangeWorld(X, run.rho, run.al, LS=run.LS, Dl=run.Dl, TAU_COUNT=run.TAU_COUNT, LAMG=run.LAMG, field=run.field)
 
 class ExchangeWorld:
     """КАНОНИЧЕСКИЙ обменный движок (перенос марша из two_body_wc.py, §727 — чтобы не было других реализаций).

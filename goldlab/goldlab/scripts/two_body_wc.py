@@ -15,8 +15,8 @@ from goldlab.instruments import hinv as Hv
 from scipy.special import j1
 LS=float(__import__('os').environ.get('LS','1.0')); rho=float(__import__('os').environ.get('RHO','1.0')); al=float(__import__('os').environ.get('ALPHA','0.8')); a=0.5; H=float(__import__('os').environ.get('HH','12.0')); R=float(__import__('os').environ.get('RR','5.0')); Dl=0.4; T0=time.time()
 from goldlab.world import rules31 as R31
-_X=Wd.gold31(rho,'cylinder',H=H,Rc=R,Rs=50.0).X
-EW=R31.ExchangeWorld(_X,rho,al,LS=LS,Dl=Dl,TAU_COUNT=__import__('os').environ.get('TAU_COUNT','0')=='1',LAMG=float(__import__('os').environ.get('LAMG','0.75')),field=True)   # ЕДИНЫЙ движок (§727); поле-галочка включена (опыты с ядром), count-модуль (§761)
+run=R31.Run(rho=rho,al=al,H=H,R=R,LS=LS,Dl=Dl,TAU_COUNT=__import__('os').environ.get('TAU_COUNT','0')=='1',LAMG=float(__import__('os').environ.get('LAMG','0.75')),field=True)   # конфиг (§761): все параметры в одном месте, поле-галочка включена (опыты с ядром)
+EW=R31.launch(run)   # ЕДИНЫЙ движок из конфига (§727/§761), count-модуль
 n=EW.n; t=EW.t; r=EW.r; X=EW.X; c=EW.c; UL=EW.UL; Gm=EW.Gm   # диагностики ниже берут порядок временно (§734: EW.Cb/L/TAU не хранятся)
 _ft='счёт (count_field, канон-модуль)'
 print('N=%d; поле ядра [%s] у r∈[2,3]: U·r = %.3f (α = %.2f)   %.0f с'%(n,_ft,np.mean((UL*r)[(r>2)&(r<3)&(t>4)]),al,time.time()-T0),flush=True)

@@ -187,9 +187,9 @@ class CleanF:
     цикл stationary убран (§758): темп/геометрия читается со счёта операторно (grow_world_crystal), не внешний цикл.
     Один движок ExchangeWorld, один читатель hinv, одно поле count_field (§727–728)."""
     def __init__(self, rho=1.0, al=0.8, H=12.0, R=5.0, TAU_COUNT=False, LS=1.0):
-        from goldlab.world import regions as Wd, rules31 as R31
-        X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
-        self.ew = R31.ExchangeWorld(X, rho, al, LS=LS, TAU_COUNT=TAU_COUNT, field=True)   # поле-галочка включена (вещество в поле ядра), count-модуль (§761)
+        from goldlab.world import rules31 as R31
+        run = R31.Run(rho=rho, al=al, H=H, R=R, TAU_COUNT=TAU_COUNT, LS=LS, field=True)   # конфиг (§761): поле-галочка включена (вещество в поле ядра)
+        self.ew = R31.launch(run)   # единый движок из конфига, count-модуль (§761)
         self.rho = rho; self.al = al; self.H = H; self.R = R
     def levels(self, m, U=None, coupled=True, ref=None):
         """стационарное решение вещества массы m на чистом движке: связанная частота марша single (фаза G1). E−m=ω−m.

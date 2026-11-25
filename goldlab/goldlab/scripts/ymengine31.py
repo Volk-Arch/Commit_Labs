@@ -10,8 +10,8 @@ from goldlab.physics import ymcrystal as YC
 
 T0 = time.time()
 rho = float(_os.environ.get('RHO', '1')); H = float(_os.environ.get('HH', '8')); RR = float(_os.environ.get('RR', '2'))
-X = Wd.gold31(rho, 'cylinder', H=H, Rc=RR, Rs=50.0).X
-ew = R31.ExchangeWorld(X, rho, al=0.8)
+run = R31.Run(rho=rho, H=H, R=RR, m=1.0, sort='u', al=0.8, field=False)   # конфиг (§761): сорт u → цвет; поле ядра не нужно (YM-поле из самодействия)
+ew = R31.launch(run)   # единый движок из конфига (§761)
 Uu, g, beta = ew.ym_field(nsweep=int(_os.environ.get('NSWEEP', '80')))
 P = YC.plaquette(Uu, g['D'])
 print('ymengine31 самодействие YM: N=%d связей=%d ромбов=%d, β из геометрии=%.2f; плакет ⟨P⟩=%.4f (поле из самодействия, не фон)   %.0f с' % (

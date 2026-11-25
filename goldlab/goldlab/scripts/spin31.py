@@ -13,11 +13,12 @@ from goldlab.world import rules31 as R31
 rho = float(_os.environ.get('RHO', '1.0')); al = float(_os.environ.get('ALPHA', '0.8'))
 H = float(_os.environ.get('HH', '12.0')); R = float(_os.environ.get('RR', '5.0'))
 m = float(_os.environ.get('MM', '0.5'))
-X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
-EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, field=True)   # поле-галочка включена (одиночная в поле ядра), count-модуль (§761)
+run = R31.Run(rho=rho, al=al, H=H, R=R, m=m, sort='e', field=True)   # конфиг запуска (§761): сорт e → спин из сорта, поле-галочка включена
+EW = R31.launch(run)   # единый движок из конфига, count-модуль (§761)
 t0 = time.time()
+pauli = R31.spin_of(run.sort)               # спин ИЗ СОРТА (§761), не ручка
 w0 = EW.single(m, False)                    # свободная
 w1 = EW.single(m, True, ref=w0)             # связь без спина (регрессия = скалярный B_μ)
-w2 = EW.single(m, True, ref=w0, pauli=1.0)  # связь + член Паули σ·∇U
+w2 = EW.single(m, True, ref=w0, pauli=pauli)  # связь + член Паули σ·∇U (спин из сорта)
 print('N=%d R=%.1f H=%.1f m=%.3f поле=счётное (канон, модуль)' % (EW.n, R, H, m), flush=True)
 print('spin31 B_μ=%.4f (ω=%.4f); спин-сдвиг=%+.4f (ω_спин=%.4f)  %.1f с' % (w0 - w1, w1, w2 - w1, w2, time.time() - t0), flush=True)

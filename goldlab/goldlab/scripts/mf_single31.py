@@ -12,12 +12,12 @@ from goldlab.world import rules31 as R31
 rho = float(_os.environ.get('RHO', '1.0')); al = float(_os.environ.get('ALPHA', '0.8'))
 H = float(_os.environ.get('HH', '12.0')); R = float(_os.environ.get('RR', '5.0'))
 m = float(_os.environ.get('MM', '0.5'))
-X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
-n0 = len(X)
+run = R31.Run(rho=rho, al=al, H=H, R=R, m=m, field=True)   # конфиг запуска (§761): все параметры в одном месте, поле-галочка включена
 
 tracemalloc.start()
-EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, field=True)   # ЕДИНЫЙ движок, порядок O(N); поле-галочка включена, count-модуль (§761)
+EW = R31.launch(run)   # ЕДИНЫЙ движок из конфига, порядок O(N); поле count-модуль (§761)
 _, peak_eng = tracemalloc.get_traced_memory(); tracemalloc.stop()
+n0 = EW.n
 
 def dense_single(mm, coupled, ref=None):
     """плотный эталон: временная G (Gm) × фаза e^{−iŪΔT} (векторная связь §737), марш G[x,:x]@src — как фазовый single."""

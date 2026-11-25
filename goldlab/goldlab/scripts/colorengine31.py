@@ -10,8 +10,8 @@ from goldlab.world import regions as Wd, rules31 as R31
 
 T0 = time.time()
 rho = float(_os.environ.get('RHO', '1')); H = float(_os.environ.get('HH', '8')); R = float(_os.environ.get('RR', '3'))
-X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
-ew = R31.ExchangeWorld(X, rho, al=0.8)
+run = R31.Run(rho=rho, H=H, R=R, m=1.0, sort='u', al=0.8, field=False)   # конфиг (§761): сорт u → цвет; поле ядра не нужно (single_color — своё поле из закрутки)
+ew = R31.launch(run)   # единый движок из конфига (§761)
 print('colorengine31 кристалл 3+1: N=%d, цветной марш 4n=%d   %.0f с' % (ew.n, 4 * ew.n, time.time() - T0), flush=True)
 res = ew.single_color(m=1.0, kc=float(_os.environ.get('KC', '0.05')))
 print('colorengine31 заряд Вонга q(t) цвета (e1+ie2)/√2: ' + ' '.join('t+%.1f: сдвиг %+.3f q %+.3f' % (s, r[0], r[1]) for s, r in zip((1.5, 3.0, 4.5), res)), flush=True)
