@@ -9,13 +9,13 @@
 import math
 import numpy as np
 from scipy.special import j0, j1, gamma
-from scipy.optimize import brentq
 from goldlab.world.order import causal
 
 def mm_dim(C):
-    """размерность по доле сравнимых пар в ромбе: r = Γ(d+1)Γ(d/2)/(2Γ(3d/2)); (d̂, r)."""
-    n = len(C); r = C.sum() / (n * (n - 1) / 2); f = lambda d: math.exp(math.lgamma(d + 1) + math.lgamma(d / 2) - math.lgamma(1.5 * d)) / 2 - r
-    return brentq(f, 1.2, 8.0), r
+    """размерность по доле сравнимых пар в ромбе: r = Γ(d+1)Γ(d/2)/(2Γ(3d/2)); (d̂, r). Единый читатель — order.mm_dim_from_fraction."""
+    from goldlab.world.order import mm_dim_from_fraction
+    n = len(C); r = C.sum() / (n * (n - 1) / 2)
+    return mm_dim_from_fraction(r), r
 def A_d(d): return 2 ** (d - 1) * math.pi ** (d / 2 - 1) * gamma(d / 2)
 def pairs(X, C, src, Tmax):
     """сравнимые пары источник → будущее до Tmax: (номер источника в src, номер события, Δt)."""
@@ -79,3 +79,38 @@ def sj_wightman(C, n, h, d, m, a=0.5, rows=None, tau=None, gpu=False):
     S = A.T @ A; w, V = np.linalg.eigh(S); del S; w = np.sqrt(np.maximum(w, 0)); Vr = V if rows is None else V[rows]
     Re = 0.5 * (Vr * w) @ Vr.T; Im = 0.5 * (A if rows is None else A[np.ix_(rows, rows)])
     return Re + 1j * Im
+
+# ---------- обе ветви времени (фейнмановский пропагатор на порядке): море = замкнутые петли ----------
+def both_tau(C, tau):
+    """интервал на ОБЕИХ ветвях: обратная (античастица) несёт тот же τ̂, что прямая (interval_tau заполняет только прямую)."""
+    return np.where(C, tau, tau.T)
+def feynman_count(C, n, h, d, m, a=0.5, tau=None):
+    """Двухветвевой (прямая+обратная) счётный пропагатор: J0(mτ̂) на каждой сравнимой паре в ОБЕ стороны.
+    Запаздывающий (только C) даёт нулевые замкнутые петли (моря нет, порядок ацикличен); обе ветви — ненулевые (море)."""
+    if tau is None: tau = interval_tau(C, n, h, d, a)
+    w = weight(both_tau(C, tau), m, 'count')
+    return np.where(C | C.T, w, 0.0)
+def closed_loop(K):
+    """замкнутая 2-петля (простейшее море): trace K². Запаздывающий =0 (ацикличен), двухветвевой >0."""
+    return float(np.trace(K @ K))
+
+# ---------- фермионная статистика и детерминант на порядке (море как замкнутые петли с знаком −) ----------
+def dirac_kernel(C, tau, m):
+    """антисимметричное ядро Дирака на порядке A=K−Kᵀ (обе ветви). M=m+A → det M=Π(m²+λ²)>0 (фермионный детерминант, знак-проблемы нет при μ=0)."""
+    K = np.where(C, weight(tau, m, 'count'), 0.0); return K - K.T
+def fermion_loops(A, m, tol=1e-12, jmax=400):
+    """log det(m+A) по замкнутым петлям с ФЕРМИОННЫМ знаком: n·log m − Σ_j tr(A^{2j})/(2j·m^{2j}). Сходится при m>‖A‖; иначе прямой det."""
+    n = A.shape[0]; T = A / m; P = T @ T; acc = 0.0; j = 0
+    for j in range(1, jmax + 1):
+        term = np.trace(P) / (2 * j); acc -= term
+        if abs(term) < tol: break
+        P = P @ T @ T
+    return n * np.log(m) + acc, j
+def fermion_det(C, n, h, d, m, m0=None, a=0.5, tau=None):
+    """фермионный детерминант моря на порядке: (sign, logdet, конденсат tr M⁻¹/n, A). M=m+A, A=dirac_kernel(m0)."""
+    if tau is None: tau = interval_tau(C, n, h, d, a)
+    A = dirac_kernel(C, tau, m0 if m0 is not None else m)
+    M = m * np.eye(n) + A
+    sd, ld = np.linalg.slogdet(M)
+    cond = float(np.trace(np.linalg.inv(M)) / n)
+    return sd, ld, cond, A

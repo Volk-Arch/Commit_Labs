@@ -7,7 +7,7 @@ def pencil(Y, dt, K, L=None):
     Y = np.atleast_2d(Y); C, N = Y.shape; L = L or N // 2
     H0 = np.vstack([np.array([y[i:i + L] for i in range(N - L)]) for y in Y])       # строки — сдвиги, по всем каналам
     H1 = np.vstack([np.array([y[i + 1:i + 1 + L] for i in range(N - L)]) for y in Y])
-    U, s, Vh = np.linalg.svd(H0, full_matrices=False); K = min(K, len(s))
+    U, s, Vh = np.linalg.svd(H0, full_matrices=False); K = min(K, int((s > 1e-12 * max(s[0], 1e-30)).sum()))   # фильтр нулевых синг. значений (пустые каналы)
     Uk, sk, Vk = U[:, :K], s[:K], Vh[:K].conj().T
     A = np.diag(1 / sk) @ Uk.conj().T @ H1 @ Vk; z = np.linalg.eigvals(A)
     om = np.angle(z) / dt; ga = -np.log(np.abs(z)) / dt
@@ -21,3 +21,11 @@ def level(Y, dt, lo, hi, K=8):
     om, ga, w = pencil(Y, dt, K); m = (om > lo) & (om < hi) & (np.abs(ga) < 0.1)
     if not m.any(): return np.nan, (om, ga, w)
     i = np.nonzero(m)[0][0]; return om[i], (om, ga, w)
+
+def bin_shells(vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
+    """ЕДИНЫЙ бинning сигнала в шаровые слои × время — адаптер к pencil (§728, один читатель).
+    vals/dist/tim по событиям (амплитуда, расстояние от источника, время); средний vals в слое×шаге × объём слоя.
+    Используется rules31.ExchangeWorld.chan; частоты затем pencil/level. Не плодить отдельные биннеры."""
+    sh = np.linspace(0, Rmax, nsh + 1); nb = int(tim.max() / dtb) + 1; kb = np.minimum((tim / dtb).astype(int), nb - 1); b = np.digitize(dist, sh) - 1; ok = (b >= 0) & (b < nsh)
+    Y = np.zeros((nsh, nb), complex); C_ = np.zeros((nsh, nb)); np.add.at(Y, (b[ok], kb[ok]), vals[ok]); np.add.at(C_, (b[ok], kb[ok]), 1)
+    return Y / np.maximum(C_, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None], dtb

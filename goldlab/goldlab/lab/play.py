@@ -14,9 +14,10 @@
 import math
 import numpy as np
 from scipy.spatial import cKDTree
-from goldlab.world.core import crystal, TAU
+from goldlab.world.core import crystal, TAU, r_for_density
 from goldlab.world.particle import SORTS, FAMILY, from_bits, crystal_mass
 from goldlab.instruments.masses import use_in_world as _masses, dark_mass
+from goldlab.physics.pdg import PARTICLES, LIFE, DECAY   # опытные массы/времена жизни/распады — единый справочник (A9, §646)
 _masses()
 
 MEV = 1000.0
@@ -27,43 +28,30 @@ def _cat():
     for s, (fam, gen) in SORTS.items():
         q = from_bits(FAMILY[fam]); m = crystal_mass(s) * MEV; kind = 'кварк' if q['colour'] else 'лептон'
         out[s] = dict(name=s, kind=kind, Q=float(q['Q']), colour=bool(q['colour']), mass=m, src='кристалл', gen=gen, bits=''.join(map(str, FAMILY[fam])), spin=0.5)
-    for s, m, Q, kind, src in [('γ', 0.0, 0, 'бозон', 'поворот кадра тени'), ('g', 0.0, 0, 'бозон', 'поворот кадра тени (цвет)'),
-                               ('W', 80377.0, 1, 'бозон', 'опыт'), ('Z', 91188.0, 0, 'бозон', 'опыт'), ('H', 125200.0, 0, 'бозон', 'опыт (модель: 127.1 ± 0.9 ГэВ, §579)'),
-                               ('p', 938.272, 1, 'составная', 'опыт (uud)'), ('n', 939.565, 0, 'составная', 'опыт (udd)'), ('π', 139.570, 1, 'составная', 'опыт (ud̄)'),
-                               ('π0', 134.977, 0, 'составная', 'опыт (uū − dd̄)'), ('K', 493.677, 1, 'составная', 'опыт (us̄)'), ('K0', 497.611, 0, 'составная', 'опыт (ds̄)'),
-                               ('Λ', 1115.683, 0, 'составная', 'опыт (uds)'), ('Ω', 1672.45, -1, 'составная', 'опыт (sss)'), ('J/ψ', 3096.9, 0, 'составная', 'опыт (cc̄)'),
-                               ('Υ', 9460.3, 0, 'составная', 'опыт (bb̄)'), ('D+', 1869.66, 1, 'составная', 'опыт (cd̄)'), ('B', 5279.34, 1, 'составная', 'опыт (ub̄)'),
-                               ('dH', 1875.613, 1, 'ядро', 'опыт (дейтрон: p + n)'), ('He', 3727.38, 2, 'ядро', 'опыт (ядро гелия)'), ('Li', 6533.83, 3, 'ядро', 'опыт (ядро лития-7)'),
-                               ('C', 11174.86, 6, 'ядро', 'опыт (ядро углерода-12)'), ('O', 14895.08, 8, 'ядро', 'опыт (ядро кислорода-16)'), ('Fe', 52089.8, 26, 'ядро', 'опыт (ядро железа-56)')]:
-        out[s] = dict(name=s, kind=kind, Q=float(Q), colour=(s == 'g'), mass=m, src=src, gen=0, bits='—', spin=1.0 if kind == 'бозон' else 0.5, life=LIFE.get(s))
+    for s, src in [('γ', 'поворот кадра тени'), ('g', 'поворот кадра тени (цвет)')]:   # безмассовые: поворот кадра тени (геометрия), не PDG
+        out[s] = dict(name=s, kind='бозон', Q=0.0, colour=(s == 'g'), mass=0.0, src=src, gen=0, bits='—', spin=1.0, life=LIFE.get(s))
+    for s, d in PARTICLES.items():                                                    # опытные массы W/Z/H/адроны/ядра — единый справочник physics/pdg (A9)
+        out[s] = dict(name=s, kind=d['kind'], Q=float(d['Q']), colour=False, mass=d['mass'] * MEV, src=d['src'], gen=0, bits='—', spin=1.0 if d['kind'] == 'бозон' else 0.5, life=LIFE.get(s))
     out['D'] = dict(name='D', kind='тёмное', Q=0.0, colour=False, mass=dark_mass() * MEV,
                     src='зерно кристалла; без индекса тени и вершин (§597)', gen=0, bits='—', spin=0.0, life=None)
     for s in SORTS: out[s]['life'] = LIFE.get(s)
     return out
 
-# распады: продукты (двух- и трёхчастичные, биты и заряд сохраняются) и время жизни, с (опыт; μ, τ — поворот поколения через W). В песочнице время сжато: t_лаб = life_μ·(τ/τ_μ)^{1/4}
-LIFE = {'μ': 2.197e-6, 'τ': 2.903e-13, 'π': 2.603e-8, 'π0': 8.52e-17, 'K': 1.238e-8, 'K0': 5.1e-8, 'Λ': 2.632e-10, 'Ω': 8.21e-11, 'D+': 1.04e-12, 'B': 1.64e-12,
-        'W': 3.2e-25, 'Z': 2.6e-25, 'H': 1.6e-22, 'J/ψ': 7.1e-21, 'Υ': 1.2e-20, 'n': 878.4}
-DECAY = {'μ': [('e', 0), ('ν2', 0), ('ν1', 1)], 'τ': [('μ', 0), ('ν3', 0), ('ν2', 1)], 'π': [('μ', 1), ('ν2', 0)], 'π0': [('γ', 0), ('γ', 0)], 'K': [('μ', 1), ('ν2', 0)],
-         'K0': [('π', 0), ('π', 1)], 'Λ': [('p', 0), ('π', 1)], 'Ω': [('Λ', 0), ('K', 1)], 'D+': [('K', 1), ('π', 0), ('π', 0)], 'B': [('J/ψ', 0), ('K', 0)],
-         'W': [('e', 1), ('ν1', 0)], 'Z': [('μ', 0), ('μ', 1)], 'H': [('b', 0), ('b', 1)], 'J/ψ': [('μ', 0), ('μ', 1)], 'Υ': [('μ', 0), ('μ', 1)], 'n': [('p', 0), ('e', 0), ('ν1', 1)]}
+# LIFE/DECAY — единый справочник physics/pdg (импорт выше, A9); CAT = биты (фермионы, кристалл) + pdg.PARTICLES (опыт) + D (вывод)
 CAT = _cat()
 
 def catalog():
     return [dict(v) for v in CAT.values()]
 
 # ---------- мир потоком: 3D-вид ----------
-def r_dim(rho, d):
-    V = math.pi ** (d / 2) / math.gamma(d / 2 + 1); return (rho * 5 ** (d / 2) / V) ** (1 / d)
-
 def world_view(mode='2+1', H=8.0, rho=1.0, cap=60000, shift=None, chain=True):
     """3D-вид мира. '2+1' — ромб |t| + |x| < H, ось t вверх; цвет — тень события (|тень|/r: 0 — центр окна, глубоко, 1 — край, «точка» §235).
     '3+1' — пространство в один момент (тонкий слой времени). Плюс самая длинная цепочка ромба (свободное падение)."""
     if mode == '2+1':
-        r = r_dim(rho, 3); X, S = crystal([(-H, H)] * 3, r, shift=shift, shadow=True); k = np.abs(X[:, 0]) + np.hypot(X[:, 1], X[:, 2]) < H
+        r = r_for_density(rho, 3); X, S = crystal([(-H, H)] * 3, r, shift=shift, shadow=True); k = np.abs(X[:, 0]) + np.hypot(X[:, 1], X[:, 2]) < H
         X, S = X[k], S[k]
     else:
-        r = r_dim(rho, 4); X, S = crystal([(0.0, 0.35)] + [(-H, H)] * 3, r, shift=shift, shadow=True); k = np.linalg.norm(X[:, 1:], axis=1) < H; X, S = X[k], S[k]
+        r = r_for_density(rho, 4); X, S = crystal([(0.0, 0.35)] + [(-H, H)] * 3, r, shift=shift, shadow=True); k = np.linalg.norm(X[:, 1:], axis=1) < H; X, S = X[k], S[k]
     sh = np.linalg.norm(S, axis=1) / r; n = len(X)
     if n > cap:
         idx = np.random.default_rng(0).choice(n, cap, replace=False); X, sh = X[idx], sh[idx]
@@ -85,7 +73,7 @@ def _longest_dp(X, maxn=12000):
 
 def light_cone(pt, H=8.0, rho=1.0):
     """события ромба 2+1 в будущем и прошлом выбранной точки (порядок — конус)."""
-    r = r_dim(rho, 3); X = crystal([(-H, H)] * 3, r); X = X[np.abs(X[:, 0]) + np.hypot(X[:, 1], X[:, 2]) < H]
+    r = r_for_density(rho, 3); X = crystal([(-H, H)] * 3, r); X = X[np.abs(X[:, 0]) + np.hypot(X[:, 1], X[:, 2]) < H]
     d = X - np.asarray(pt, float); tl = d[:, 0] ** 2 > (d[:, 1:] ** 2).sum(1)
     return dict(future=np.round(X[tl & (d[:, 0] > 0)], 3).tolist(), past=np.round(X[tl & (d[:, 0] < 0)], 3).tolist())
 
@@ -139,53 +127,72 @@ def _forces(B, alpha, sigma, kappa, lam, Bz):
     return list(F), float(U)
 
 def _snap(b, t, rho, rng_shift):
-    """шаг цепочки: событие мира в будущем конусе прошлого события, ближайшее к ходу частицы; нет — остановка."""
-    r = r_dim(rho, 4); x = b.x; h = 0.9
+    """шаг цепочки: событие мира в будущем конусе прошлого события, ближайшее к ходу частицы; нет — остановка.
+    Беспараметрический и порядковый (A9): коробка — выведенная щель h=√5/(2r), окно по времени — радиус покрытия √τ.
+    Tie-break буст-инвариантный: для m>0 — квадрат пространственного расстояния в системе покоя частицы
+    d⊥²=(w·u)²−(w·w) (скаляр Лоренца; u=γ(1,v) — 4-скорость, w=Y−[t,x]); для m=0 — интервал w·w от текущего хода.
+    Конусный фильтр (d от b.ev) и так инвариантен; прежний евклидов плюс (Y₀−t)²+|Y−x|² при бусте менялся."""
+    r = r_for_density(rho, 4); x = b.x; h = math.sqrt(5) / (2 * r); tw = math.sqrt(TAU)
     b.steps += 1
-    try: X = crystal([(b.ev[0] + 1e-9, t + 0.6)] + [(x[k] - h, x[k] + h) for k in range(3)], r, shift=rng_shift)
+    try: X = crystal([(b.ev[0] + 1e-9, t + tw)] + [(x[k] - h, x[k] + h) for k in range(3)], r, shift=rng_shift)
     except ZeroDivisionError: X = np.empty((0, 4))
     if len(X) == 0: b.stops += 1; return
     d = X - b.ev; fut = (d[:, 0] > 0) & (d[:, 0] ** 2 > (d[:, 1:] ** 2).sum(1))
     if not fut.any(): b.stops += 1; return
-    Y = X[fut]; w = (Y[:, 0] - t) ** 2 + ((Y[:, 1:] - x) ** 2).sum(1); b.ev = Y[np.argmin(w)]
+    Y = X[fut]; w = Y - np.array([t, *x])
+    if b.m > 0:
+        v = b.vel(); g = 1 / math.sqrt(1 - min(v @ v, 0.999999)); u0 = g; us = g * v
+        wu = w[:, 0] * u0 - (w[:, 1:] * us).sum(1); ww = w[:, 0] ** 2 - (w[:, 1:] ** 2).sum(1)
+        dist = wu ** 2 - ww
+    else:
+        dist = w[:, 0] ** 2 - (w[:, 1:] ** 2).sum(1)
+    b.ev = Y[np.argmin(dist)]
 
-def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, progress=None):
-    """items: [{sort, x:[3], v:[3], anti, colour}] → кадры (места частиц), цепочки на кристалле, события вершин."""
-    rng = np.random.default_rng(seed); B = []; pid = 0
-    for it in items:
-        if it['sort'] not in CAT: continue
-        b = Body(it['sort'], it.get('x', (0, 0, 0)), it.get('v', (0, 0, 0)), it.get('anti', False), it.get('colour'), pid); pid += 1
+class Sim:
+    """Движок вещества на кристалле с СОСТОЯНИЕМ (для интерактивной пошаговой эволюции Вселенной).
+    Та же физика, что simulate (силы-счёт, вершины аннигиляция/пары/распады, цепочки кристалла); simulate — пакетная обёртка.
+    step() — один кадр (sub подшагов); add(items) — добавить частицы в текущий момент; состояние (B, t, events) живёт между шагами."""
+    def __init__(self, items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, growth=0.0):
+        self.rng = np.random.default_rng(seed); self.B = []; self.pid = 0
+        self.alpha = alpha; self.sigma = sigma; self.kappa = kappa; self.lam = lam; self.Bz = Bz; self.rho = rho
+        self.decays = decays; self.box = box; self.on_crystal = on_crystal; self.vertices = vertices; self.growth = growth   # рост окна с веществом: box(t)=box·(1+growth·t)
+        self.dtf = T / frames; self.sub = 12; self.dt = self.dtf / self.sub; self.t = 0.0; self.events = []; self.shift = None
+        self.me = CAT['e']['mass']; self.t_mu = life
+        for it in items: self._add(it)
+    def _add(self, it):
+        if it['sort'] not in CAT: return
+        b = Body(it['sort'], it.get('x', (0, 0, 0)), it.get('v', (0, 0, 0)), it.get('anti', False), it.get('colour'), self.pid, self.t); self.pid += 1
         if b.m == 0: b.p = b.p * float(it.get('E', 1.0))
-        B.append(b)
-    dtf = T / frames; sub = 12; dt = dtf / sub; t = 0.0; events = []; frames_out = []; times = []; shift = None
-    me = CAT['e']['mass']; t_mu = life
-    def emit(sort, x, p, anti=False, colour=None):
-        nonlocal pid
-        b = Body(sort, x, (0, 0, 0), anti, colour, pid, t); b.p = np.array(p, float); pid += 1; B.append(b); return b
-    for f in range(frames + 1):
-        # кадр
-        times.append(float(t)); frames_out.append([[b.id, *np.round(b.x, 3).tolist()] for b in B if b.alive])
-        if f == frames: break
-        for _ in range(sub):
+        self.B.append(b)
+    def add(self, items):
+        for it in items: self._add(it)
+    def emit(self, sort, x, p, anti=False, colour=None):
+        b = Body(sort, x, (0, 0, 0), anti, colour, self.pid, self.t); b.p = np.array(p, float); self.pid += 1; self.B.append(b); return b
+    def snapshot(self): return [[b.id, *np.round(b.x, 3).tolist()] for b in self.B if b.alive]
+    def bodies_out(self):
+        return [dict(id=b.id, sort=b.sort, label=b.label(), anti=b.anti, colour=b.colour, m=b.m, q=b.q, born=round(b.born, 3), died=None if b.died is None else round(b.died, 3),
+                     trail=b.trail, stops=b.stops, steps=b.steps) for b in self.B]
+    def step(self):
+        rng = self.rng; B = self.B; dt = self.dt; alpha = self.alpha; sigma = self.sigma; kappa = self.kappa; lam = self.lam; Bz = self.Bz
+        me = self.me; t_mu = self.t_mu; box = self.box * (1 + self.growth * self.t); vertices = self.vertices; decays = self.decays; rho = self.rho   # окно растёт с веществом
+        for _ in range(self.sub):
             live = [b for b in B if b.alive]; F, U = _forces(live, alpha, sigma, kappa, lam, Bz)
             for b, Fi in zip(live, F):
                 if b.m > 0: b.p = b.p + Fi * dt
                 b.x = b.x + b.vel() * dt
-            t += dt
-            # вершины: аннигиляция частица + своя античастица
+            self.t += dt; t = self.t
             live = [b for b in B if b.alive] if vertices else []
             for i, a in enumerate(live):
                 if not a.alive or a.sort in ('γ', 'g'): continue
                 for c in live[i + 1:]:
                     if not c.alive or c.sort != a.sort or c.anti == a.anti or a.sort in ('Z', 'H', 'π0'): continue
-                    if t - a.born < 0.6 or t - c.born < 0.6: continue                              # только что рождённые из одной вершины — разлетаются
+                    if t - a.born < 0.6 or t - c.born < 0.6: continue
                     if np.linalg.norm(a.x - c.x) < 0.35:
                         P = a.p + c.p; E = a.energy() + c.energy(); a.alive = c.alive = False; a.died = c.died = t
                         u = rng.normal(size=3); u /= np.linalg.norm(u); M = math.sqrt(max(E * E - P @ P, 1e-12))
-                        for sgn in (1, -1): emit('γ', (a.x + c.x) / 2, _boost(sgn * u * M / 2, M / 2, P / E))     # два света: в системе центра — навстречу, по M/2
-                        events.append(dict(t=round(t, 3), x=np.round((a.x + c.x) / 2, 3).tolist(), kind='аннигиляция', text=f'{a.label()} + {c.label()} → γ γ (биты в сумме — ноль)'))
+                        for sgn in (1, -1): self.emit('γ', (a.x + c.x) / 2, _boost(sgn * u * M / 2, M / 2, P / E))
+                        self.events.append(dict(t=round(t, 3), x=np.round((a.x + c.x) / 2, 3).tolist(), kind='аннигиляция', text=f'{a.label()} + {c.label()} → γ γ (биты в сумме — ноль)'))
                         break
-            # свет у заряда рождает пару
             for g_ in [b for b in B if b.alive and b.sort == 'γ' and vertices]:
                 Eg = np.linalg.norm(g_.p)
                 if Eg < 2 * me * 1.05: continue
@@ -193,10 +200,9 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
                     if c.alive and c.q and c.m > 50 and np.linalg.norm(c.x - g_.x) < 0.6 and rng.random() < 0.15:
                         g_.alive = False; g_.died = t; u = g_.p / Eg; pe = math.sqrt(max((Eg / 2) ** 2 - me * me, 0))
                         perp = np.cross(u, rng.normal(size=3)); perp /= np.linalg.norm(perp)
-                        emit('e', g_.x, pe * (0.9 * u + 0.44 * perp)); emit('e', g_.x, pe * (0.9 * u - 0.44 * perp), anti=True)
-                        events.append(dict(t=round(t, 3), x=np.round(g_.x, 3).tolist(), kind='рождение пары', text=f'γ ({Eg:.2f} МэВ) у {c.label()} → e⁻ e⁺ (вершина, без моря)'))
+                        self.emit('e', g_.x, pe * (0.9 * u + 0.44 * perp)); self.emit('e', g_.x, pe * (0.9 * u - 0.44 * perp), anti=True)
+                        self.events.append(dict(t=round(t, 3), x=np.round(g_.x, 3).tolist(), kind='рождение пары', text=f'γ ({Eg:.2f} МэВ) у {c.label()} → e⁻ e⁺ (вершина, без моря)'))
                         break
-            # распады (поворот поколения через W; адроны — переворот кварка той же вершиной)
             if decays:
                 for b in [b for b in B if b.alive and b.sort in DECAY]:
                     tau_l = t_mu * (LIFE[b.sort] / LIFE['μ']) ** 0.25; g = b.energy() / max(b.m, 1e-9)
@@ -206,21 +212,28 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
                         b.alive = False; b.died = t; n_ = len(prods); dirs = rng.normal(size=(n_, 3)); dirs -= dirs.mean(0); dirs /= np.linalg.norm(dirs, axis=1)[:, None] + 1e-12
                         Ek = Q / n_; bet = b.p / b.energy()
                         for (q, flip), mq, u in zip(prods, ms, dirs):
-                            pm = math.sqrt(max((Ek + mq) ** 2 - mq * mq, 0)); emit(q, b.x, _boost(u * pm, Ek + mq, bet), anti=(b.anti != bool(flip)) if q not in ('γ', 'π0') else False)
-                        events.append(dict(t=round(t, 3), x=np.round(b.x, 3).tolist(), kind='распад', text=f'{b.label()} → ' + ' '.join(('анти-' if (b.anti != bool(f)) and q not in ('γ',) else '') + q for q, f in prods)))
+                            pm = math.sqrt(max((Ek + mq) ** 2 - mq * mq, 0)); self.emit(q, b.x, _boost(u * pm, Ek + mq, bet), anti=(b.anti != bool(flip)) if q not in ('γ', 'π0') else False)
+                        self.events.append(dict(t=round(t, 3), x=np.round(b.x, 3).tolist(), kind='распад', text=f'{b.label()} → ' + ' '.join(('анти-' if (b.anti != bool(f)) and q not in ('γ',) else '') + q for q, f in prods)))
             for b in B:
                 if b.alive and np.abs(b.x).max() > box * 1.6: b.alive = False; b.died = t
-        if on_crystal:
+        if self.on_crystal:
             for b in B:
-                if b.alive and b.m > 0: _snap(b, t, rho, shift)
-                if b.alive: b.trail.append([round(float(b.ev[0]) if b.m > 0 and on_crystal else t, 3), *np.round(b.ev[1:] if (b.m > 0 and on_crystal) else b.x, 3).tolist()])
+                if b.alive and b.m > 0: _snap(b, self.t, rho, self.shift)
+                if b.alive: b.trail.append([round(float(b.ev[0]) if b.m > 0 else self.t, 3), *np.round(b.ev[1:] if b.m > 0 else b.x, 3).tolist()])
         else:
             for b in B:
-                if b.alive: b.trail.append([round(t, 3), *np.round(b.x, 3).tolist()])
+                if b.alive: b.trail.append([round(self.t, 3), *np.round(b.x, 3).tolist()])
+
+def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, progress=None, growth=0.0):
+    """items: [{sort, x:[3], v:[3], anti, colour}] → кадры (места частиц), цепочки на кристалле, события вершин. Пакетная обёртка Sim."""
+    sim = Sim(items, T=T, frames=frames, alpha=alpha, sigma=sigma, kappa=kappa, lam=lam, Bz=Bz, rho=rho, decays=decays, life=life, box=box, seed=seed, on_crystal=on_crystal, vertices=vertices, growth=growth)
+    frames_out = []; times = []
+    for f in range(frames + 1):
+        times.append(float(sim.t)); frames_out.append(sim.snapshot())
+        if f == frames: break
+        sim.step()
         if progress and progress((f + 1) / frames) is False: break
-    bodies = [dict(id=b.id, sort=b.sort, label=b.label(), anti=b.anti, colour=b.colour, m=b.m, q=b.q, born=round(b.born, 3), died=None if b.died is None else round(b.died, 3),
-                   trail=b.trail, stops=b.stops, steps=b.steps) for b in B]
-    return dict(bodies=bodies, frames=frames_out, events=events, T=T, dt=dtf, times=times, box=box,
+    return dict(bodies=sim.bodies_out(), frames=frames_out, events=sim.events, T=T, dt=sim.dtf, times=times, box=box,
                 notes=['Частица — цепочка событий кристалла (потоком, без хранения мира); ход — сумма цепочек = классический путь (§584).',
                        'Закон — счёт: заряды −α q₁q₂(1 − e^{−Λr})/r, цвет — нить σ·казимир·r, тяготение — темп от масс; связи — условия опыта.'])
 
@@ -256,22 +269,32 @@ def dust(n=150, R=6.0, kappa=5e-7, f=0.75, seed=2, sort='n'):
     return out
 
 
-def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24):
-    """Кадры живого расширения: окно r(η) или пыль с пересчётом профиля массы и сноса.
-    Для пыли a(t) читается из текущих положений, не подставляется из готовой формулы."""
+def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24, solver='slice'):
+    """Окно r(η), самосогласованная пыль, прежний попарный контроль или заселённый мир.
+    a(t) всегда читается из текущих положений, а не подставляется из готовой формулы."""
+    if mode == 'matter':
+        from goldlab.lab.grow import grow_world, grow_world_crystal, grow_world_full
+        if solver == 'archive': return grow_world()                            # архивный engine31
+        if solver == 'full': return grow_world_full()                          # полная самосогласованная геометрия F (§635, кэш траектории)
+        return grow_world_crystal()                                            # по умолчанию кристалл F: темп N=1+Φ (§634)
     from goldlab.world import regions as Wd
     frames, stats = [], []
     if mode == 'window':
-        r0 = r_dim(1.0, 3); box = [(-R, R)] * 3
+        r0 = r_for_density(1.0, 3); box = [(-R, R)] * 3
         for k in range(steps):
             eta = float(k); r = r0 * (1 + rate * eta); P, S = Wd.world_expanding(box, lambda e, rr=r: rr)
             frames.append(dict(pts=np.round(P, 4).tolist(), shadow=np.round(np.linalg.norm(S, axis=1) / r, 4).tolist()))
             stats.append(dict(eta=eta, r=r, a=1 + rate * eta, N=len(P)))
         return dict(frames=frames, stats=stats, notes=['Окно r(η) — условие опыта. События и тени — core.crystal; число N считается заново на каждом кадре.'])
+    if solver not in ('slice', 'pairwise'): raise ValueError(solver)
     kappa = 5e-7 * CAT['n']['mass'] / CAT[sort]['mass']             # одинаковая полная гравитационная масса у D и n
     items = dust(n=n, R=R, kappa=kappa, sort=sort)
-    sim = simulate(items, T=150.0, frames=max(steps - 1, 30), alpha=0.0, sigma=0.0, kappa=kappa,
-                   on_crystal=False, decays=False, box=80.0)
+    if solver == 'slice':
+        from goldlab.lab.live import simulate_slice
+        sim = simulate_slice(items, T=150.0, frames=max(steps - 1, 30), kappa=kappa)
+    else:
+        sim = simulate(items, T=150.0, frames=max(steps - 1, 30), alpha=0.0, sigma=0.0, kappa=kappa,
+                       on_crystal=False, decays=False, box=80.0)
     from scipy.integrate import solve_ivp
     GM = kappa * n * CAT[sort]['mass']; H0 = 0.75 * math.sqrt(2 * GM / R ** 3)
     times = np.asarray(sim['times'], float)
@@ -280,15 +303,21 @@ def expand_world(mode='window', sort='D', n=150, R=6.0, rate=0.08, steps=24):
     rms0 = None
     for k, pos in enumerate(sim['frames']):
         xyz = np.asarray([p[1:] for p in pos], float); masses = np.array([body_mass[p[0]] for p in pos])
-        r = np.linalg.norm(xyz, axis=1); order = np.argsort(r); enclosed = np.cumsum(masses[order]); rr = r[order]
+        r = np.linalg.norm(xyz, axis=1); order = np.argsort(r); rr = r[order]
+        enclosed = np.cumsum(masses[order]) - (masses[order] if solver == 'slice' else 0.0)
         beta = np.sqrt(2 * kappa * enclosed / np.maximum(rr, 1e-9)) if len(rr) else np.zeros(0)
         rms = float(np.sqrt(np.mean(r ** 2))) if len(r) else 0.0; rms0 = rms if rms0 is None else rms0
         frames.append(dict(pts=np.round(xyz, 4).tolist()))
         stats.append(dict(eta=float(times[k]), r=rms, a=rms / rms0 if rms0 else 1.0, N=len(pos), beta_max=float(beta[-1]) if len(beta) else 0.0,
-                          friedmann=float((rms / rms0) / sol.y[0][k]) if rms0 else 1.0))
-    return dict(frames=frames, stats=stats, bodies=sim['bodies'], T=sim['T'], dt=sim['dt'], times=sim['times'],
-                notes=['Пыль: движение и масштаб a(t) считаются из текущих координат; профиль m(r) и β(r) показаны на каждом кадре.',
-                       'Прежний шаг по координатному времени сохранён: layers() не заменяется без сверки с уровнями высоты. Трёхпроходная самосогласованность и остаток < 10⁻⁸ ещё не реализованы; a(t) не вложено.'])
+                          friedmann=float((rms / rms0) / sol.y[0][k]) if rms0 else 1.0,
+                          proper_min=float(min(sim['proper_times'][k])) if solver == 'slice' else float(times[k]),
+                          proper_max=float(max(sim['proper_times'][k])) if solver == 'slice' else float(times[k])))
+    notes = (['Пыль: движение и масштаб a(t) считаются из текущих координат; профиль m(r) и β(r) показаны на каждом кадре.',
+              'Прежний попарный интегратор сохранён как контроль. Его растущий остаток к Фридману не скрывается.'] if solver == 'pairwise' else
+             ['Самосогласованная пыль: один профиль m(r) для силы и сноса, три прохода неявных трапеций на каждом подшаге.',
+              f"Остаток после третьего прохода: {sim['residual']:.3e}; 128 подшагов на кадр. Собственные времена частиц отдельно, layers() сохранён."])
+    return dict(kind='dust', solver=solver, frames=frames, stats=stats, bodies=sim['bodies'], T=sim['T'], dt=sim['dt'], times=sim['times'],
+                residual=sim.get('residual'), passes=sim.get('passes'), sub=sim.get('sub'), notes=notes)
 
 # ---------- коллайдер ----------
 def _sqrt_s(a, b, E):

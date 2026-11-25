@@ -13,7 +13,8 @@ from scipy.optimize import minimize_scalar
 _D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _D)
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))
 from goldlab.instruments.thin_families import tau, lt, R2, Ftex
-from goldlab.instruments.masses import C, Cof, Fd, Fl, Y, err, nine, bestMC, UP
+from goldlab.instruments.masses import C, Cof, Fd, Fl, Y, err, nine, bestMC, UP, MG, v   # зерно и EW vev — единый источник (A9): MG=grain(), v=V_EW
+from goldlab.physics.sm_running import MZ
 L = lambda x: np.log(x) / lt; eu, ec, et, ed, es, eb = err[:6]; k3 = np.array([2, 1, 0]); h = lambda *e: np.sqrt(sum(x * x for x in e)) / lt
 q = tau ** 20 * C[2] / C[0]; dl = L(C[1] ** 2 / (C[0] * C[2])); lmC = bestMC(Fd, Fl, C); MIR = tau ** 4 * q ** (k3 - 1.0) * C
 print('лестница низа (части 10): (b/s)₁₀ = C₀/C₁ = ×%.2f (τ^%.3f), (s/d)₁₀ = C₁/C₂ = ×%.2f (τ^%.3f), вся — ×%.1f (τ^%.3f)' % (C[0] / C[1], L(C[0] / C[1]), C[1] / C[2], L(C[1] / C[2]), C[0] / C[2], L(C[0] / C[2])))
@@ -42,7 +43,7 @@ nd = 100 - L(C / C[2]); nu = nd[::-1] + 20 * np.arange(3) - 20                  
 print('то же картинкой (ступени от зерна; третье, второе, первое поколение): низ %s; верх без зрителя τ⁴ %s — общий центр концов %.2f и %.2f, общая средняя ступень, длины %.2f + %.2f = %.0f'
       % (' '.join('%.2f' % x for x in nd), ' '.join('%.2f' % x for x in nu), (nd[0] + nd[2]) / 2, (nu[0] + nu[2]) / 2, nd[2] - nd[0], nu[2] - nu[0], nd[2] - nd[0] + nu[2] - nu[0]))
 print('по масштабам сравнения (показатели t/d₁₀, c/s₁₀, u/b₁₀ | П1 | П2 и вторая ступень):')
-for lm in (np.log10(91.188), 5, lmC, 12, 13.57, 16):
+for lm in (np.log10(MZ), 5, lmC, 12, 13.57, 16):
     r = rel(lm, Fd); print('   10^%-5.2f %6.2f %5.2f %7.2f | %.2f | %.2f %.2f' % (lm, r['t'], r['c'], r['u'], r['p1'], r['p2'], r['p2b']))
 print('по текстурам низа при 10^13.57:')
 for nm, F in (('Шур, три обода (§337)', Fd), ('Шур, два обода', Ftex(-.5, (0, 1, -1))), ('диагональ, два обода (§316)', Ftex(-.5, (0, 1, -1), 'naive'))):
@@ -54,7 +55,7 @@ for lm, nm in ((13.57, 'с общим множителем лептонов f'),
     for fn, up in forms:
         f = 1.0 if lm == lmC else minimize_scalar(lambda x: nine(lm, up, x)[2], bounds=(0.6, 1.9), method='bounded').x; kap, rr, chi, rms = nine(lm, up, f)
         print('   %-58s f = %.3f | u c t %s | d s b %s | e μ τ %s | ск. %.1f %%, худшее %.1f %%' % (fn + ':', f, ' '.join('%.3f' % x for x in rr[:3]), ' '.join('%.3f' % x for x in rr[3:6]), ' '.join('%.3f' % x for x in rr[6:]), 100 * rms, 100 * np.abs(np.log(rr)).max()))
-v = 246.22; MG = 6.5e17; y = Y(13.57); k0 = MG * tau ** -100 / (C[2] * v / np.sqrt(2))
+y = Y(13.57); k0 = MG * tau ** -100 / (C[2] * v / np.sqrt(2))   # MG=grain(), v=V_EW — импорт выше (A9, не подобрано)
 print('девять абсолютных масс без свободной шкалы (κ·C₂·v/√2 = M_зерна·τ⁻¹⁰⁰, §343) при 10^13.57; модель/опыт:')
 for nm, f, up in (('зеркало, множитель лептонов 1.23', 1.23, MIR), ('зеркало, множитель √(3/2)', np.sqrt(1.5), MIR), ('§339: (2/3)·10^(2−k), множитель 1.23', 1.23, UP)):
     rr = k0 * np.concatenate([up[::-1], (C * Fd)[::-1], f * (C * Fl)[::-1]]) / y; l = np.log(rr)

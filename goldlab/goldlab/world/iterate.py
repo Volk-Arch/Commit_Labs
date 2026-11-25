@@ -6,24 +6,38 @@
 Тонкий мир — самодуальный куб |y|, |y′| ≤ r по каждой оси и шар тени |y′|² < r² (r — радиус окна 10D при плотности ρ)."""
 import math
 import numpy as np
-from goldlab.world.core import TAU, numbers
+from goldlab.world.core import TAU, numbers, r_for_density
 
 def r_window(rho, d=10):
-    """радиус шара окна тени, дающий ρ событий на единицу d-объёма (объём шара / √5^d)."""
-    V = math.pi ** (d / 2) / math.gamma(d / 2 + 1); return (rho * 5 ** (d / 2) / V) ** (1 / d)
+    """радиус шара окна тени, дающий ρ событий на единицу d-объёма — единая формула core.r_for_density (по умолчанию полный мир d=10)."""
+    return r_for_density(rho, d)
+
+def thin_enumerate(rax, rb=None, k=6, sort=True):
+    """общее перечисление тонких меток: алфавит c,c′ = Z[τ] в кубе |·| ≤ rax, индексы I в шаре тени |y′|² < rb² (rb=rax по умолчанию).
+    sort=True — алфавит сортируется по c (канонический порядок thin_families для типов/семейств); sort=False — порядок np.indices (thin_labels).
+    Единое правило окна тонкого мира; thin_labels / thin_families / thin_set / thin_set_r делегируют сюда (прежние локальные копии удалены)."""
+    rb = rax if rb is None else rb
+    c, cp = numbers(-rax, rax, -rax, rax)
+    if sort: o = np.argsort(c); c, cp = c[o], cp[o]
+    m = len(c); I = np.indices((m,) * k).reshape(k, -1).T; I = I[(cp[I] ** 2).sum(1) < rb * rb]
+    return c, cp, I
 
 def thin_labels(rho=0.24, k=6):
     """тонкие метки: (мир Yw, тень Yp) — все y ∈ Z[τ]^k с |y_a| ≤ r, |y′_a| ≤ r и |y′|² < r²."""
-    r = r_window(rho); c, cp = numbers(-r, r, -r, r); m = len(c)
-    I = np.indices((m,) * k).reshape(k, -1).T; ok = (cp[I] ** 2).sum(1) < r * r; I = I[ok]
+    r = r_window(rho); c, cp, I = thin_enumerate(r, r, k, sort=False)
     return c[I], cp[I], r
+
+def depth_backward(S2, r, kmax=8):
+    """глубина назад: сколько шагов ×τ тень переживает в окне (|тень|² < r²·τ^{−2k}). S2 — квадрат нормы тени. Единая ветка для depth/store.depth/mir.depth."""
+    a = np.zeros(len(S2), int)
+    for k in range(1, kmax + 1): a += S2 < r * r * TAU ** (-2 * k)
+    return a
 
 def depth(Yw, Yp, r, kmax=8):
     """глубина назад a (тень в шаре r/τᵃ) и вперёд b (мир в кубе r/τᵇ) — сколько шагов итератора метка переживает в каждую сторону."""
-    y2 = (Yp ** 2).sum(1); ym = np.abs(Yw).max(1)
-    a = np.zeros(len(Yw), int); b = np.zeros(len(Yw), int)
-    for k in range(1, kmax + 1):
-        a += y2 < r * r * TAU ** (-2 * k); b += ym <= r * TAU ** (-k) + 1e-9
+    a = depth_backward((Yp ** 2).sum(1), r, kmax); ym = np.abs(Yw).max(1)
+    b = np.zeros(len(Yw), int)
+    for k in range(1, kmax + 1): b += ym <= r * TAU ** (-k) + 1e-9
     return a, b
 
 def generations(Yw, Yp, r):

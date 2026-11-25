@@ -3,3 +3,5 @@ numpy
 scipy            # формула Майрхейма–Мейера, brentq, solve_triangular; без него order*.py не запускаются
 scikit-learn     # double_slit.py
 matplotlib       # только для double_slit.py --plot
+numba            # JIT поиска связей (instruments/field._links): мир31 43849 событий / 7.35M связей ~4 с против >600 с чистым python; без него — тот же счёт медленным циклом
+# cupy-cuda13x   # опционально GPU (пропагатор gpu=True, world/propagator.sj_wightman); ставится под свою CUDA: pip install cupy-cuda13x

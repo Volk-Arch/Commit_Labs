@@ -7,21 +7,22 @@
 import math, os
 from functools import lru_cache
 import numpy as np
-from goldlab.world.core import numbers, crystal
-from goldlab.world.iterate import r_window
-from goldlab.instruments import thin_families as TF
+from goldlab.world.core import numbers
 from goldlab.physics import sm_running as SM
 
 # ---------- 1. статистика тонких меток ----------
 def stats(rho, k=6):
     """Выводимые статистики окна: Q = |y′|², w = (r² − Q)²;
     x2 = Σw·(r² − Q)/(6Σw) = ⟨r_ℓ²⟩/6, y2 = Σw·Q/(6Σw).
-    N_eff = ρ₄/ρ_ℓ = Σw/max w; ā₄ = ρ₄^(−1/4), a_c = ā₄·N_eff^(1/4)."""
-    r = TF.r_of_rho(rho); c, cp = numbers(-r, r, -r, r); m = len(c); I = np.indices((m,) * k).reshape(k, -1).T
-    Q = (cp[I] ** 2).sum(1); ok = Q < r * r; I = I[ok]; R2 = r * r - Q[ok]; V = R2 ** 2; Z = V.sum()
-    x2 = (V * R2).sum() / 6 / Z; y2 = (V[:, None] * cp[I] ** 2).sum() / k / Z
+    N_eff = ρ₄/ρ_ℓ = Σw/max w; ā₄ = ρ₄^(−1/4), a_c = ā₄·N_eff^(1/4).
+    Перечисление тонких меток — единый построитель world.iterate.thin_labels (прежняя локальная копия удалена)."""
+    from goldlab.world.iterate import thin_labels
+    Yw, Yp, r = thin_labels(rho, k)
+    Q = (Yp ** 2).sum(1); R2 = r * r - Q; V = R2 ** 2; Z = V.sum()
+    x2 = (V * R2).sum() / 6 / Z; y2 = (V[:, None] * Yp ** 2).sum() / k / Z
     rho4 = (math.pi ** 2 / 2) * Z / 25; rho_l = (math.pi ** 2 / 2) * r ** 4 / 25
-    return dict(r=r, alph=np.sort(np.round(c, 3)), labels=len(I), ratio=x2 / y2, x2=x2, y2=y2, a4=rho4 ** -0.25, a=rho_l ** -0.25, Neff=rho4 / rho_l)
+    c, cp = numbers(-r, r, -r, r)
+    return dict(r=r, alph=np.sort(np.round(c, 3)), labels=len(Yw), ratio=x2 / y2, x2=x2, y2=y2, a4=rho4 ** -0.25, a=rho_l ** -0.25, Neff=rho4 / rho_l)
 
 # ---------- 2. шаг слоя, единица и зерно (§553, §563) ----------
 X_UNIT = math.pi * math.sqrt(2)                                         # ā₄/ℓ_P: G = ā₄²/(2π²) — счёт поворотов (§553); связи из геометрии тени сравниваем с бегом на самосогласованном шаге КК, не на зерне масс

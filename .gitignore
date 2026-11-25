@@ -4,24 +4,7 @@ __pycache__/
 files/
 .venv
 .idea
-/archive
-
-# кэш тонких миров (пересоздаётся transport_31.py)
-goldlab/work/transport_*.npz
-
-# логи и кэши прогонов в рабочей папке (пересчитываются сценариями)
-goldlab/work/*.log
-goldlab/work/*.npz
-goldlab/work/*.pkl
-
-# большие готовые предметы песочницы (> 5 МБ) — собираются сами при первом использовании (водород 80³ ~10 мин, литий 80³ ~25 мин)
-goldlab/work/engine/objects/Hlev_N80_*.npz
-goldlab/work/engine/objects/Li_hartree_N80_*.npz
-goldlab/work/engine/objects/Li+_hartree_*.npz
-
-# логи прогонов рождения пар и рассеяния (§490–492; пересчитываются сценариями)
-goldlab/work/pairs/
-goldlab/work/world/
-
-# кэш порядка миров с массой (world.bent.world_on_cut) — пересчитывается сам
-goldlab/work/order/
+.qwen
+/goldlab/goldlab/work
+/goldlab/goldlab/data
+goldlab/work

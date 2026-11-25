@@ -7,7 +7,7 @@
 Запуск: python -m goldlab.world.store — построить оба файла (мир31 ~5–10 мин один раз)."""
 import os, time
 import numpy as np
-from goldlab.world import core
+from goldlab.world import core, iterate
 from goldlab.world.core import TAU
 
 ROOT = os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work'))
@@ -16,16 +16,15 @@ W11 = dict(L=2400.0, rho=1.0)                         # мир11: 2400 собы�
 W31 = dict(rho=1.0, h=12.0, R=9.0, T=3.0)             # мир31: ромб полувысоты 12, срез радиуса 9, слой 3 (как atom31s, mol31s)
 
 def depth(S2, r, kmax=12):
-    """глубина события: сколько шагов ×τ его тень переживает в окне (|тень|² < r²·τ^{−2k})."""
-    k = np.zeros(len(S2), int)
-    for j in range(1, kmax + 1): k += S2 < r * r * TAU ** (-2 * j)
-    return k
+    """глубина события: сколько шагов ×τ его тень переживает в окне — единая backward-ветка world.iterate.depth_backward."""
+    return iterate.depth_backward(S2, r, kmax)
 
 def _path(name): os.makedirs(DIR, exist_ok=True); return os.path.join(DIR, name + '.npz')
 _MEM = {}
 
 def build11(L=W11['L'], rho=W11['rho']):
-    r = rho * 5 ** 0.5 / 2; x, s = core.numbers(0.0, L - 1e-9, -r, r); o = np.argsort(x); x, s = x[o], s[o]
+    from goldlab.world.mir import chain
+    x, s, r = chain(L, rho)                                       # единый построитель цепочки 1+1 (mir.chain); прежняя локальная копия удалена
     out = dict(x=x, s=s, r=np.array(r), depth=depth(s * s, r), L=np.array(L), rho=np.array(rho)); np.savez(_path('мир11'), **out); return out
 
 def build31(rho=W31['rho'], h=W31['h'], R=W31['R'], T=W31['T'], name='мир31'):

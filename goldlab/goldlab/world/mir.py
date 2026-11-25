@@ -18,7 +18,7 @@ def chain(L=200.0, rho=1.0):
     r = rho * 5 ** 0.5 / 2; x, s = core.numbers(0.0, L - 1e-9, -r, r); o = np.argsort(x); return x[o], s[o], r
 
 def depth(s, r, kmax=12):
-    return iterate.depth(np.zeros((len(s), 1)), s[:, None], r, kmax)[0]
+    return iterate.depth_backward(s * s, r, kmax)
 
 def operator(x, mass):
     """H = Γ·iD (вдоль цепочки) + β·mass — эрмитова матрица на (событие ⊗ спинор 2)."""

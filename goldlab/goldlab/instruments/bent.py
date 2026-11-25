@@ -61,19 +61,6 @@ def split(Mf, Mh, omega=0.4, r_in=1.8, r_out=20.0, n=2000):
     """развязанный срез (калибровка приборов, §23): ход часов f = 1 − 2M_f/r и пространство h = 1/(1 − 2M_h/r) задаются независимо. Не решение уравнений."""
     r = np.linspace(r_in, r_out, n); return WB.embed(r, 1 - 2 * Mf / r, 1 / (1 - 2 * Mh / r), omega, max(Mf, Mh))
 
-# ---------- часы из счёта (§21, clock31): собственное время неподвижного наблюдателя — счётом интервала ----------
-def clock(X, rho, c, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
-    """часы у точки c (x, y, z): событие a около t = 0 в шаре Rs и события b на слое t ≈ Dt; τ̂(a, b) = (24N/πρ)^{1/4}, N = |{z: a ≺ z ≺ b}|;
-    неподвижный наблюдатель — максимум τ̂ по b. Возвращает строки (r, τ̂/Δt, x, y, z)."""
-    from goldlab.instruments.slice import rel_rows
-    t = X[:, 0]; xs = X[:, 1:4]; c = np.asarray(c, float); A = np.nonzero((np.abs(t) < tol0) & (np.linalg.norm(xs - c, axis=1) < Rs))[0]; Bc = np.nonzero(np.abs(t - Dt) < tolD)[0]; out = []
-    for a in A:
-        bb = Bc[np.linalg.norm(xs[Bc] - xs[a], axis=1) < dx]
-        if len(bb) < 3: continue
-        fa = rel_rows(X, np.array([a]))[0]; pb = rel_rows(X, np.arange(len(X)), bb); N = (pb & fa[:, None]).sum(0); tau = (24 * N / (math.pi * rho)) ** 0.25
-        j = int(np.argmax(tau)); out.append((np.linalg.norm(xs[a]), tau[j] / (t[bb[j]] - t[a]), *xs[a]))
-    return np.array(out)
-
 # ---------- приборы §21 (gamma31, clock31) в прежней записи: тело в начале координат, мир — около (0, r0, 0, 0) ----------
 split_cut = split
 def bent_world(M, r0, h, rho, seed=0, omega=0.4, cut=None):
@@ -102,6 +89,7 @@ def pairs_fit(B, Mfit, R, lo=1.5, hi=4.0):
 
 def clock_at(X, rho, r0, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
     from goldlab.instruments.slice import rel_rows
+    from goldlab.world.stream import tau_hat
     t = X[:, 0]; xs = X[:, 1:4]; c = np.array([r0, 0, 0])
     A = np.nonzero((np.abs(t) < tol0) & (np.linalg.norm(xs - c, axis=1) < Rs))[0]
     Bc = np.nonzero(np.abs(t - Dt) < tolD)[0]
@@ -111,7 +99,7 @@ def clock_at(X, rho, r0, Dt, Rs, tol0=0.3, tolD=0.3, dx=0.8):
         if len(bb) < 3: continue
         fa = rel_rows(X, np.array([a]))[0]                                                                      # будущее a
         pb = rel_rows(X, np.arange(len(X)), bb)                                                                # [z, b]: z ≺ b
-        N = (pb & fa[:, None]).sum(0); tau = (24 * N / (math.pi * rho)) ** 0.25
+        N = (pb & fa[:, None]).sum(0); tau = tau_hat(N, rho, 4, a=0.0)
         j = int(np.argmax(tau)); out.append((np.linalg.norm(xs[a]), tau[j] / (t[bb[j]] - t[a]), *xs[a]))   # по времени Киллинга между a и лучшим b; дальше — место часов (для показа)
     return np.array(out)
 

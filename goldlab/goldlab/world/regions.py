@@ -2,7 +2,7 @@
 Миры Пуассона — для сравнения (не кристалл)."""
 import math
 import numpy as np
-from goldlab.world.core import TAU, TAU_ as TP, S5, ST, SI, crystal, r_for_density, numbers, numbers as zt_range
+from goldlab.world.core import crystal, r_for_density
 
 class World:
     def __init__(self, X, kind, rho, meta=None):
@@ -47,6 +47,14 @@ def poisson31(rho=1.0, H=10.0, seed=3):
     P = rs.uniform(-hh, hh, (N, 4)); P = P[np.abs(P[:, 0]) + np.linalg.norm(P[:, 1:], axis=1) <= hh]
     return World(P, 'poisson31', rho, {'H': H, 'seed': seed})
 
+def world10(rho=0.24, thick=1.0):
+    """канонический полный мир 10D (4 толстые + 6 тонкие оси) при t≈0: толстый куб ±thick, тонкий куб ±R0, R0=r_for_density(rho,10).
+    Та же формула ядра core.crystal на 10 осях; тонкий мир события в начале — 5917 меток при rho=0.24. Единая точка задания полного мира
+    (прежний единственный литеральный 10D-кристалл в exp_order10 с hardcoded R0 маршрутизирован сюда). Канонический 1+1 — gold11."""
+    R0 = r_for_density(rho, 10)
+    X = crystal([(-1e-6, 1e-6)] + [(-thick, thick)] * 3 + [(-R0, R0)] * 6, R0)
+    return World(X, 'world10', rho, {'thick': thick, 'window_r': R0})
+
 def make(kind='gold11', **kw):
     return {'gold11': gold11, 'poisson11': poisson11, 'gold31': gold31, 'poisson31': poisson31}[kind](**kw)
 
@@ -66,33 +74,6 @@ def unit_crystal(th, thc, rho=4.0, L=12.0):
         _, u = np.unique(np.round(X, 7), axis=0, return_index=True); X, sh = X[u], sh[u]
         keep = np.abs(X[:, 0]) + np.abs(X[:, 1]) <= L; X, sh = X[keep], sh[keep]; r *= math.sqrt(rho / (len(X) / (2 * L * L)))
     o = np.argsort(X[:, 0], kind='stable'); return World(X[o], 'unit', rho, {'L': L, 'theta': th, 'window_r': r}), sh[o]
-
-def gold11_shift(rho=4.0, L=12.0, c=(0.0, 0.0)):
-    """тот же золотой мир 1+1, но шар тени сдвинут на c = (c_t, c_x) («сдвиг фазона»): тот же закон, другие события —
-    честный ансамбль миров для усреднения измерителей (у сдвинутого мира нет точной симметрии x → −x)."""
-    r = r_for_density(rho, 2); ct, cx = c; tl, th = -L, L
-    a, ap = zt_range(tl / ST, th / ST, (ct - r) / SI, (ct + r) / SI); b, bp = zt_range(-L, L, cx - r, cx + r)
-    T = np.repeat(a * ST, len(b)); X = np.tile(b, len(a)); W = np.repeat((ap * SI - ct) ** 2, len(b)) + np.tile((bp - cx) ** 2, len(a))
-    P = np.c_[T, X][W <= r * r]; P = P[np.abs(P[:, 0]) + np.abs(P[:, 1]) <= L]
-    return World(P, 'gold11', rho, {'L': L, 'window_r': r, 'shift': (ct, cx)})
-
-
-def gen31(H, r, Rbig=None, shift=(0, 0, 0, 0), window=None):
-    """события 3+1 в ромбе высоты H с координатами Z[τ] (a, b по каждой оси), тенью и физикой; окно — шар радиуса r вокруг shift (или window(S) поверх шара Rbig)."""
-    hh = H / 2; R = Rbig or r; axes = []
-    for k in range(4):
-        if k == 0: c, cp = numbers(-hh / ST, hh / ST, (shift[0] - R) / SI, (shift[0] + R) / SI); x, s = c * ST, cp * SI
-        else: c, cp = numbers(-hh, hh, shift[k] - R, shift[k] + R); x, s = c, cp
-        b = np.round((c - cp) / 5 ** .5).astype(int); a = np.round(c - b * TAU).astype(int); axes.append((x, s, a, b))
-    X = np.zeros((1, 0)); S = np.zeros((1, 0)); A = np.zeros((1, 0), int); Bc = np.zeros((1, 0), int)
-    for x, s, a, b in axes:
-        n0, n1 = len(X), len(x)
-        X = np.hstack([np.repeat(X, n1, 0), np.tile(x, n0)[:, None]]); S = np.hstack([np.repeat(S, n1, 0), np.tile(s, n0)[:, None]])
-        A = np.hstack([np.repeat(A, n1, 0), np.tile(a, n0)[:, None]]); Bc = np.hstack([np.repeat(Bc, n1, 0), np.tile(b, n0)[:, None]])
-        keep = ((S - np.array(shift[:S.shape[1]])) ** 2).sum(1) <= R * R; X, S, A, Bc = X[keep], S[keep], A[keep], Bc[keep]
-    keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= hh
-    if window is not None: keep &= window(S - np.array(shift))
-    o = np.argsort(X[keep, 0], kind='stable'); return X[keep][o], S[keep][o], A[keep][o], Bc[keep][o]
 
 def shifted(kind, rho, box, seed):
     """кристалл со случайным сдвигом окна (seed ≠ 0) или пуассоновский посев той же плотности."""

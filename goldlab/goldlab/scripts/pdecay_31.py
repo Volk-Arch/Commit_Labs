@@ -7,9 +7,13 @@
     для сравнения — если бы тот же оператор жил на ступени (M_R) или там, где сходятся бегущие связи (~10¹⁵, §80, §113).
 (3) ΔB = 2 (переход нейтрон — антинейтрон) от вершины εεΔΔΔΔ — оценка через масштаб ступени.
 Формула распада (стандартная): Γ = m_p/(32π)·(1 − m_π²/m_p²)²·|C·A·W|²·(1 + (1 + |V_ud|²)²), W = ⟨π⁰|(ud)u|p⟩ = 0.131 ГэВ² (решётка КХД, Aoki и др. 2017), A = 2.5 (бег оператора)."""
+import os, sys
 import numpy as np
 from itertools import combinations_with_replacement
-TAU = (1 + 5 ** .5) / 2; MG = 6.5e17; MR = 2 * MG * TAU ** -20; aG = 1 / 45.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from goldlab.instruments.masses import MG   # зерно — единый источник grain() (A9, не 6.5e17 руками)
+from goldlab.physics import pdg
+TAU = (1 + 5 ** .5) / 2; MR = 2 * MG * TAU ** -20; aG = 1 / 45.
 # поля: имя → (верхние, нижние индексы SU(4), фермион?, размерность); сопряжённое меняет верхние и нижние местами
 F = {'ψ_L': (1, 0, True, 1.5), 'ψ_R^c': (0, 1, True, 1.5), 'Φ(1,2,2)': (0, 0, False, 1), 'Δ_R(10,1,3)': (2, 0, False, 1), 'Δ_L(10,3,1)': (2, 0, False, 1), 'A': (0, 0, False, 1)}
 ANTI = {'χ(6,1,1)'}                                                                         # антисимметричные: ε может взять два индекса одного поля
@@ -31,7 +35,7 @@ def vertices(maxdim=4, F=F):
             (out if feasible(us, abs(n), caps) else dead).append(([fl[i][0] for i in c], n))
     return out, dead
 def tau_p(C, A=2.5, W=0.131):
-    mp, mpi, Vud = 0.9383, 0.135, 0.974
+    mp, mpi, Vud = pdg.PARTICLES['p']['mass'], pdg.PARTICLES['π0']['mass'], pdg.VUD   # массы/CKM — единый справочник pdg (A9); W=0.131 ГэВ² (решётка КХД, Aoki 2017), A=2.5 (бег оператора)
     G = mp / (32 * np.pi) * (1 - mpi ** 2 / mp ** 2) ** 2 * abs(C * A * W) ** 2 * (1 + (1 + Vud ** 2) ** 2)
     return 6.582e-25 / G / 3.156e7
 if __name__ == '__main__':

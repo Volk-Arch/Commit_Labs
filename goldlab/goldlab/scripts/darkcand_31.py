@@ -23,7 +23,7 @@ def yukawa(i0):
 def lifetimes():
     from goldlab.instruments import masses as Mm
     from goldlab.instruments.unit import LAMBDA_L
-    MR = 2 * Mm.MG * Mm.tau ** -20 * LAMBDA_L; Mk = MR * Mm.tau ** (-20 * np.arange(3)); u = Mm.model()[0]; y = math.sqrt(2) * u / 246.22
+    MR = 2 * Mm.MG * Mm.tau ** -20 * LAMBDA_L; Mk = MR * Mm.tau ** (-20 * np.arange(3)); u = Mm.model()[0]; y = math.sqrt(2) * u / Mm.v   # v=V_EW — единый источник (A9)
     G = y ** 2 * Mk / (8 * math.pi); return Mk, y, 6.582e-25 / G
 
 if __name__ == '__main__':

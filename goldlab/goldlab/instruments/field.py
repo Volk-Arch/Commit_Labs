@@ -3,12 +3,7 @@
 Координаты нужны только для ускорения поиска связей."""
 import math
 import numpy as np
-try:
-    import numba                                   # ускоряет поиск связей; без него — тот же счёт обычным циклом (медленнее)
-except ImportError:
-    class numba:
-        njit = staticmethod(lambda *a, **k: (lambda f: f)); prange = range
-from goldlab.world.order import causal
+from goldlab.world.order import causal, numba      # шим numba — единый, в order.py (§668); без numba тот же счёт обычным циклом
 
 class GridField:
     """поле на равномерной сетке (t, x) с билинейной интерполяцией (быстро, векторно)."""
@@ -116,7 +111,20 @@ def nucleus(X, r_n=1.0):
     return g, nuc
 
 def field_links(X, rho, g, alpha, links_csr=None):
-    """поле заряда счётом по связям: U(x) = −α·4πc/ρ·Σ_{y ⋖ x} g(y), c = √ρ/(2π√6); X отсортирован по времени. Возвращает U на событиях."""
+    """◐ КОСТЫЛЬ (§689, ∝1/√ρ — не ковариантно), оставлен для совместимости прежних опытов; канон — count_field.
+    поле заряда счётом по связям: U(x) = −α·4πc/ρ·Σ_{y ⋖ x} g(y), c = √ρ/(2π√6); X отсортирован по времени. Возвращает U на событиях."""
     ptr, lk = links(X, rho) if links_csr is None else links_csr; c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6)); s = np.zeros(len(X))
     for x in range(len(X)): s[x] = g[lk[ptr[x]:ptr[x + 1]]].sum()
     return -alpha * 4 * math.pi * c / rho * s
+
+def count_field(X, Cb, TAU, rho, alpha, lamg=0.75, r_n=1.0):
+    """ЕДИНОЕ чистое счётное поле из порядка (§724/§728, ρ-КОВАРИАНТНО ✓: U·r −0.713 ρ=1 / −0.711 ρ=2).
+    Сумма пропагаторного хвоста по трубке источника r<r_n с зарядом g(y) (nucleus, единица заряда/время), интервал τ̂ ИЗ СЧЁТА (TAU):
+        U(x) = −α/ρ·Σ_{y≺x} g(y)·ΛJ₁(Λτ̂)/τ̂,  Λ = lamg·ρ^{1/4}.
+    Каноническое электрическое поле (замена field_links ∝1/√ρ §689). Трубковая сумма ковариантна (число событий трубки растёт с ρ
+    и компенсирует вес); цепная версия (longest_chain) НЕ ковариантна в цилиндре — слои не уплотняются (§724). Нормировка −α/ρ
+    (4π сокращается с пропагатором). TAU — счётный интервал (TAU_COUNT). Используется rules31.ExchangeWorld (FIELD=count)."""
+    from scipy.special import j1
+    g, _ = nucleus(X, r_n); r = np.linalg.norm(X[:, 1:], axis=1); nuc = np.nonzero(r < r_n)[0]; lam = lamg * rho**0.25
+    tail = np.where(Cb, lam * j1(lam * TAU) / np.maximum(TAU, 1e-12), 0.0)
+    return -alpha * (tail[:, nuc] * g[nuc][None, :]).sum(1) / rho

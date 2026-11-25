@@ -3,11 +3,12 @@
 G_{m₁} + Σc_i·G_{m_i} при Σc_i = −1 и всех m_i выше частот источника излучает ровно как G_{m₁} (тяжёлые не излучают, их конусы сокращают конус m₁).
 Остаются только хвосты на сравнимых парах — тот же вес, что у пропагатора §495: G_m − G_0 = −m·J₁(mτ)/(4πτ). Условие Σc_i·m_i² = 0 гасит вес при τ → 0,
 чтобы пары у самого конуса (где счёт интервала беден) не решали ответ. Выбор тяжёлых масс — не число мира: ответ от него не зависит (проверка — несколько наборов).
-Интервал — счётом: событий между N = ρ·πτ⁴/24 ⇒ τ̂ = (24(N + a)/(πρ))^{1/4}, ρ — измеренная густота; a = ½ — как в world.propagator.tau_hat."""
+Интервал — счётом: событий между N = ρ·πτ⁴/24 ⇒ τ̂ = (24(N + a)/(πρ))^{1/4}, ρ — измеренная густота; a = ½ — канон world.stream.tau_hat."""
 import math
 import numpy as np
 from scipy.special import j1
-from goldlab.world.core import precedes
+from goldlab.world.order import causal, rel_two
+from goldlab.world.stream import tau_hat
 
 def heavy_pair(ma, mb):
     """два тяжёлых с Σc = −1 и Σc·m² = 0: [(m, −c)] — веса разностей (G_{m₁} − G_m)."""
@@ -18,12 +19,9 @@ def weight(tau, m1, combo):
     tau = np.maximum(tau, 1e-9); light = m1 * j1(m1 * tau) / tau if m1 > 0 else 0.0
     return sum(c * (m * j1(m * tau) / tau - light) for m, c in combo) / (4 * math.pi)
 
-def between(XS, X, block=100, zblock=8000):
-    """N[x, y] = #{z ∈ X : x ≺ z ≺ y} для x, y из XS (порядок — core)."""
-    n = len(XS); Cr = np.zeros((n, len(X)), bool); Cl = np.zeros((n, len(X)), bool)
-    for c0 in range(0, n, block):
-        d = X[None, :, :] - XS[c0:c0 + block, None, :]; Cr[c0:c0 + block] = (d[..., 0] > 0) & (d[..., 0] ** 2 - (d[..., 1:] ** 2).sum(-1) > 1e-12)
-        d = -d; Cl[c0:c0 + block] = (d[..., 0] > 0) & (d[..., 0] ** 2 - (d[..., 1:] ** 2).sum(-1) > 1e-12)
+def between(XS, X, zblock=8000):
+    """N[x, y] = #{z ∈ X : x ≺ z ≺ y} для x, y из XS (порядок — единый читатель order.rel_two)."""
+    n = len(XS); Cr = rel_two(XS, X); Cl = rel_two(X, XS).T
     N = np.zeros((n, n), np.float32)
     for z0 in range(0, len(X), zblock): N += Cr[:, z0:z0 + zblock].astype(np.float32) @ Cl[:, z0:z0 + zblock].astype(np.float32).T
     return N
@@ -31,8 +29,8 @@ def between(XS, X, block=100, zblock=8000):
 def quanta(X, rho, jv, S, m1=0.0, combos=((1.5, 3.0),), a=0.5):
     """число квантов: X — события области (вся причинная оболочка опоры), jv — j на событиях, S — номера опоры источника.
     Возвращает {(ma, mb): (N по счёту, N по точному интервалу)} и число пар. Точный интервал — только сверка, в счёт не входит."""
-    XS = X[S]; C = precedes(XS); ii, jj = np.nonzero(C); Nm = between(XS, X)
-    tau_c = (24 * (Nm[ii, jj].astype(float) + a) / (math.pi * rho)) ** 0.25
+    XS = X[S]; C = causal(XS); ii, jj = np.nonzero(C); Nm = between(XS, X)
+    tau_c = tau_hat(Nm[ii, jj], rho, 4, a)
     dX = XS[jj] - XS[ii]; tau_x = np.sqrt(np.maximum(dX[:, 0] ** 2 - (dX[:, 1:] ** 2).sum(1), 1e-12))
     js = jv[S]; im = np.imag(np.conj(js[jj]) * js[ii]); out = {}
     for ma, mb in combos:
