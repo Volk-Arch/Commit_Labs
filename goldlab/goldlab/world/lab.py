@@ -118,9 +118,9 @@ class Lab31:
     def green(self):
         """K⁻² — резольвента лапласиана порядка (моды/k из оператора Q): матрица Green конечного среза (шар Неймана), БЕЗ расстояния.
         Единый корректный инструмент: поле ядра green()[:,ic], e–e отталкивание green(), гравитация Φ=green()@dens (вместо biased static31(Dord)).
-        Короткое расстояние регулирует полоса мод Kres. Поле = точное (1s/точное=0.994, §660–662)."""
-        nz = self.k > 0.05
-        return (self.Vb[:, nz] / self.k[nz] ** 2) @ self.Vb[:, nz].T
+        Короткое расстояние регулирует полоса мод Kres. Поле = точное (1s/точное=0.994, §660–662). Делегирует прибору instruments.resolvent (§773)."""
+        from goldlab.instruments import resolvent
+        return resolvent.green(self.W)
     def field(self, coupling, lamg=0.75, how='счёт'):
         """поле ядра на событиях среза. **'резольвента'** — K⁻² лапласиана порядка (моды/k из оператора Q): гладкое, равно точному полю
         конечного среза (шар Неймана), БЕЗ расстояния и без 1/r руками (poisson31/slice4 §7, 1s/точное=1.001) — корректный метод; короткое
@@ -128,7 +128,8 @@ class Lab31:
         'счёт' — запаздывающая сумма по цепочке ядра (count_field31, сходится к статике при длинной истории, мир молод — ±25%);
         'σ̂' — static31 на расстоянии из порядка (ПРИБЛИЖЕНИЕ: biased σ̂ ~2–3% + бесконечное пространство без конечных поправок; для точной работы — резольвента)."""
         if how == 'резольвента':
-            return -4 * np.pi * coupling * float(self.W['rho_s']) * self.green()[:, self.ic]
+            from goldlab.instruments import resolvent
+            return resolvent.field(self.W, coupling)
         if how == 'счёт': ch, ni = self.nucleus(); return law.count_field31(self.W, ch, ni, coupling, lamg)
         return law.static31(self.sigma, coupling, lamg, self.g)
     def levels(self, m, U=None, rate=None, nlev=8):

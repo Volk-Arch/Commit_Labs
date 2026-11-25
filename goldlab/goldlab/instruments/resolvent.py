@@ -1,0 +1,111 @@
+"""РЕЗОЛЬВЕНТА ИЗ ПОРЯДКА — ТОЧНЫЙ СТАЦИОНАРНЫЙ ЧИТАТЕЛЬ (прибор, не динамика).
+
+Поле/уровни из мод оператора «общее будущее» Q, построенного ИЗ ПРИЧИННОГО ПОРЯДКА на окне-антицепи.
+Антицепь — набор попарно несравнимых событий (пространственноподобных, причинно не связанных) = «пространство
+в один момент», определённое ТОЛЬКО отношением порядка (законное окно чтения, не костыль и не срез-динамика).
+Резольвента лапласиана K⁻²=(V/k²)@Vᵀ — матрица Green конечного окна (шар Неймана), БЕЗ расстояния и без 1/r руками;
+поле = точное (1s/точное=1.001, §7/§660–662). Короткое расстояние регулирует полоса мод Kres (физическое разрешение).
+
+УПАКОВКА (§773): ядро мод lives здесь, в слое приборов — переживает вырезку срезовой ДИНАМИКИ и перенос world→worldorder.
+`world.slice.slice_build` — тонкая обёртка (вызывает modes + добавляет Dord/кэш/QT). Динамика обмена — отдельный
+бессрезовый модуль `rules31.ExchangeWorld` (марш); этот прибор — точное статическое чтение для экспериментов.
+Зависит только от фундамента порядка `world.order` (не от срезовых скриптов)."""
+import os, math
+import numpy as np
+from scipy.special import jv, gamma
+from scipy.optimize import brentq
+from goldlab.world.order import _NB, _anti_nb, _incidence, rel_rows, world_counts, mm_dim_from_fraction
+
+
+def mm_dim_from(P, n):
+    return mm_dim_from_fraction(P.sum() / (n * (n - 1) / 2))
+
+
+def vol(d, tau):
+    w = math.pi ** ((d - 1) / 2) / gamma((d + 1) / 2); return 2 * w * (tau / 2) ** d / d
+
+
+def modes(rho, h, R, T, X=None, full=False, dist=True):
+    """Ядро мод из порядка: антицепь-окно A → оператор Q (инцидентность A→будущий слой) → собственные моды V/k по символу.
+    Возвращает (out, aux): out — словарь мод (XA/rhA/V/kk/ic/nA/rho_s/Kres/…); aux — промежуточные для Dord/QT/full (Q/tz/th/rh/A/X/P/F/d/slab/Qraw).
+    Точный код прежнего slice_build (бит-в-бит); dist выбирает драйвер eigh (evd хранит Q для Dord, evr — рабочий O(n))."""
+    if X is None:
+        from goldlab.world import regions as Wd
+        X = Wd.gold31(rho, 'diamond', H=2 * h).X
+    if getattr(X, 'bits', None) is None: X = X[np.argsort(X[:, 0], kind='stable')]
+    if getattr(X, 'diamond', False): h = brentq(lambda q: rho * vol(4, 2 * q) - len(X), 1e-3, 1e3)
+    flat = _NB and X.shape[1] == 4 and getattr(X, 'bits', None) is None
+    n = len(X); g = rho ** -0.25
+    P, F = world_counts(X); dh = mm_dim_from(P, n); d = 4 if X.shape[1] >= 4 else X.shape[1]; ds = d - 1
+    tb2 = (2 * h) ** 2 * ((P + 0.5) / n) ** (2 / d); tt2 = (2 * h) ** 2 * ((F + 0.5) / n) ** (2 / d); th = (tb2 - tt2) / (4 * h); rh = np.sqrt(np.maximum((th + h) ** 2 - tb2, 0))
+    cand = np.nonzero((np.abs(th) < 1.5 * g) & (rh < R + 2))[0]; cand = cand[np.argsort(np.abs(th[cand]))]
+    if flat:
+        blocked = np.zeros(len(cand), bool); ch = np.empty(len(cand), np.int64)
+        nch = _anti_nb(np.ascontiguousarray(X[cand]), blocked, ch); A = cand[ch[:nch]]
+    else:
+        Cc = rel_rows(X, cand, cand); rel = Cc | Cc.T; blocked = np.zeros(len(cand), bool); ch = []
+        for i in range(len(cand)):
+            if not blocked[i]: ch.append(i); blocked |= rel[i]; blocked[i] = True
+        A = cand[np.array(ch)]; del Cc, rel
+    A = A[rh[A] < R]; nA = len(A)
+    slab = np.nonzero((th > 0) & (th <= T) & (rh < R + T + 0.5))[0]
+    wp = float(os.environ.get('WP', '0')); wz = np.maximum(th[slab], 0.05) ** (-wp)
+    sp = flat and wp == 0.0
+    if sp:
+        Fs = _incidence(X, A, slab); Q = np.asfortranarray((Fs @ Fs.T).toarray(), dtype=np.float64); del Fs
+    else:
+        Fm = rel_rows(X, A, slab).astype(np.float32)
+        Q = np.asfortranarray((Fm * wz[None, :].astype(np.float32)) @ Fm.T, dtype=np.float64); del Fm
+    tzp = None
+    if os.environ.get('SYMT', '0') == '1':
+        slp = np.nonzero((th < 0) & (th >= -T) & (rh < R + T + 0.5))[0]
+        if sp:
+            Ps = _incidence(X, slp, A).T.tocsr(); Q += (Ps @ Ps.T).toarray().astype(np.float64); del Ps
+        else:
+            Pm = rel_rows(X, slp, A).T.astype(np.float32); Q += (Pm @ Pm.T).astype(np.float64); del Pm
+        tzp = -th[slp][rh[slp] < R]
+    rs = Q.sum(1); Dm = 1 / np.sqrt(rs)
+    Qraw = Q.copy() if os.environ.get('KEEPQ', '0') == '1' else None
+    Q *= Dm[:, None]; Q *= Dm[None, :]
+    from scipy.linalg import eigh as _eigh
+    if dist: lamQ, V = _eigh(Q, check_finite=False, driver='evd')
+    else: lamQ, V = _eigh(Q, overwrite_a=True, check_finite=False, driver='evr')
+    tz = th[slab][rh[slab] < R]; tz = tz if tzp is None else np.r_[tz, tzp]
+    def sym_w(k):
+        x = np.maximum(k * tz, 1e-9); j = gamma(ds / 2 + 1) * (2 / x) ** (ds / 2) * jv(ds / 2, x); ww = np.maximum(tz, 0.05) ** (-wp)
+        return np.sum(ww * tz ** (2 * ds) * j ** 2) / np.sum(ww * tz ** (2 * ds))
+    ksg = np.linspace(1e-4, 8.0, 1500); svv = np.minimum.accumulate(np.array([sym_w(q) for q in ksg]))
+    kk = np.minimum(np.interp(-np.clip(lamQ, svv[-1], 1.0), -svv, ksg), 3.0)
+    rho_s = nA / (4 * math.pi * R ** 3 / 3); Vs = nA / rho_s
+    Kg = np.linspace(0.3, 3.0, 28); ratio = np.array([(kk < K).sum() / (Vs * K ** ds / (6 * math.pi ** 2)) for K in Kg]); expd = np.array([Vs * K ** ds / (6 * math.pi ** 2) for K in Kg])
+    bad = np.nonzero((expd >= 15) & ((ratio > 1.8) | (ratio < 0.55)))[0]; Kres = Kg[bad[0] - 1] if len(bad) and bad[0] > 0 else Kg[-1]
+    c = A[np.argmax((P + F)[A])]; ic = int(np.nonzero(A == c)[0][0])
+    out = dict(XA=X[A], xc=X[c], rhA=rh[A], V=V, kk=kk, lamQ=lamQ, ic=ic, nA=nA, rho_s=rho_s, Kres=Kres, weyl=np.c_[Kg, ratio], n=n, dh=dh, R=R, g=g,
+               tA=X[A, 0], terr=np.abs(th - X[:, 0])[np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) < h - 2].mean())
+    aux = dict(Q=Q, tz=tz, th=th, rh=rh, A=A, X=X, P=P, F=F, d=d, slab=slab, Qraw=Qraw)
+    return out, aux
+
+
+def _band(W):
+    inb = W['kk'] <= float(W['Kres']); return W['V'][:, inb], W['kk'][inb]
+
+
+def green(W):
+    """K⁻² — резольвента лапласиана порядка (моды/k из Q): Green конечного окна (шар Неймана), БЕЗ расстояния (= точное поле, §660–662)."""
+    Vb, k = _band(W); nz = k > 0.05
+    return (Vb[:, nz] / k[nz] ** 2) @ Vb[:, nz].T
+
+
+def field(W, coupling):
+    """Точное поле ядра на событиях окна: −4π·coupling·ρ_s·K⁻²[:,ic] (без расстояния, без Λ)."""
+    return -4 * np.pi * coupling * float(W['rho_s']) * green(W)[:, int(W['ic'])]
+
+
+def levels(W, m, U=None, wall=5.0, wallw=1.0, nlev=8):
+    """Уровни частицы массы m в полосе мод: H=diag(√(k²+m²))+Vᵀ(U+стенка)V; возвращает (E−m, ⟨r⟩, состояния). Как Lab31.levels (бит-в-бит)."""
+    Vb, k = _band(W); E = np.sqrt(k ** 2 + m * m)
+    rA = np.linalg.norm(W['XA'][:, 1:] - W['xc'][1:], axis=1)
+    Uw = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0) + (0 if U is None else U)
+    Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
+    ev, EV = np.linalg.eigh(Hb); EV = Vb @ EV[:, :nlev]
+    return ev[:nlev] - m, (EV ** 2 * rA[:, None]).sum(0), EV
