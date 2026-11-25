@@ -109,3 +109,15 @@ def levels(W, m, U=None, wall=5.0, wallw=1.0, nlev=8):
     Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
     ev, EV = np.linalg.eigh(Hb); EV = Vb @ EV[:, :nlev]
     return ev[:nlev] - m, (EV ** 2 * rA[:, None]).sum(0), EV
+
+
+def binding(W, m, coupling, U=None, nlev=8):
+    """Энергия связи ОТ ПОРОГА нулевой моды (§668, согласование конвенции с маршем §775). Резольвента K⁻² исключает нулевую
+    моду → потенциал нуль-средний, сдвинут на +4π·coupling·m0 (m0=gC_mean(Kres,R) — среднее функции Грина по шару); уровни и порог
+    сдвинуты одинаково, поэтому связь = 4π·coupling·m0 − (E−m), а НЕ −(E−m) (от μ — питфолл порога, ложное «не связан»).
+    Марш читает связь от свободной моды (порога) — эта формула приводит резольвенту к той же конвенции. Возвращает (B, e, r)."""
+    from goldlab.instruments.slice import gC_mean
+    if U is None: U = field(W, coupling)
+    e, r, _ = levels(W, m, U=U, nlev=nlev)
+    shift = 4 * np.pi * coupling * gC_mean(float(W['Kres']), float(W['R']))
+    return shift - e[0], e, r
