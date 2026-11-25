@@ -93,6 +93,26 @@ def _sweep(X, ptr, lk, lw, ug, wg, du, f, Bm):
         src[x, 0] += Bm[x, 0, 0] * a0 + Bm[x, 0, 1] * a1; src[x, 1] += Bm[x, 1, 0] * a0 + Bm[x, 1, 1] * a1
     return phi
 
+@numba.njit(parallel=True)
+def _count_sweep(X, nuc, gn, kg, du, al, rho):
+    """Счётное поле matrix-free/numba (§765): U(x)=−α/ρ·Σ_{y≺x, y∈ядра} g(y)·ΛJ₁(Λτ)/τ, ядро — таблица по τ².
+    Сумма по МАЛОЙ трубке ядра (не N²), память O(N); тот же паттерн таблицы/интерполяции, что _acc/_sweep."""
+    n = X.shape[0]; U = np.zeros(n); nn = len(nuc)
+    for x in numba.prange(n):
+        s = 0.0
+        for k in range(nn):
+            y = nuc[k]
+            dt = X[x, 0] - X[y, 0]
+            if dt <= 0: continue
+            u = dt * dt - (X[x, 1] - X[y, 1]) ** 2 - (X[x, 2] - X[y, 2]) ** 2 - (X[x, 3] - X[y, 3]) ** 2
+            if u <= 1e-12: continue
+            f = u / du; i = int(f)
+            if i >= len(kg) - 1: w = kg[-1]
+            else: w = kg[i] + (f - i) * (kg[i + 1] - kg[i])
+            s += gn[k] * w
+        U[x] = -al / rho * s
+    return U
+
 class World:
     """мир, связи, таблица внутреннего веса; марш с вставками."""
     def __init__(self, X, rho, M, H, R, rho_ev=None):
@@ -632,15 +652,16 @@ class ExchangeWorld:
         Cb, L, TAU = self._dense_order(); return self._Gm_from(m, Cb, L, TAU)
     def _count_field_mf(self, g, lamg, r_n=1.0):
         """Каноническое счётное поле count_field (§724/728) БЕЗ N²-матриц: сумма по трубке ядра r<r_n (мало событий),
-        интервал τ̂ из координат по требованию. U(x)=−α/ρ·Σ_{y≺x} g(y)·ΛJ₁(Λτ̂)/τ̂, Λ=lamg·ρ^¼. O(N·N_ядра), память O(N)."""
+        интервал τ̂ из координат по требованию. U(x)=−α/ρ·Σ_{y≺x} g(y)·ΛJ₁(Λτ̂)/τ̂, Λ=lamg·ρ^¼. O(N·N_ядра), память O(N).
+        §765: numba-проход _count_sweep (таблица ядра по τ², тот же паттерн, что _sweep) — вместо питоновского цикла."""
+        from scipy.special import j1
         n = self.n; X = self.X; t = self.t; rho = self.rho; al = self.al
-        nuc = np.nonzero(self.r < r_n)[0]; lam = lamg * rho**0.25
-        Xn = X[nuc]; gn = g[nuc]; tn = t[nuc]; U = np.zeros(n)
-        for x in range(n):
-            dt = t[x] - tn; dx2 = ((X[x, 1:] - Xn[:, 1:])**2).sum(1); u = dt * dt - dx2
-            ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
-            U[x] = -al / rho * (gn[ok] * lam * j1(lam * tau) / np.maximum(tau, 1e-12)).sum()
-        return U
+        nuc = np.nonzero(self.r < r_n)[0].astype(np.int64); lam = lamg * rho**0.25
+        gn = np.ascontiguousarray(g[nuc])
+        umax = (t.max() - t.min()) ** 2 + 1; du = umax / 200000
+        ug = np.arange(200001) * du; tau = np.sqrt(ug) + 1e-9
+        kg = np.ascontiguousarray(lam * j1(lam * tau) / tau)
+        return _count_sweep(np.ascontiguousarray(X), nuc, gn, kg, du, al, rho)
     def _single_mf(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0):
         """Matrix-free марш одной частицы (§733): phi[x]=Σ_{y≺x} −m·j1(mτ̂)/(4πτ̂)·src[y] + c·Σ_{y⋖x} src[y]; src[x]+=B[x]·phi[x].
         Пропагатор применяется к вектору по требованию с координат + связей, N²-матриц нет. Память O(N). Сверено с плотным single (B_μ diff 1e-4).
