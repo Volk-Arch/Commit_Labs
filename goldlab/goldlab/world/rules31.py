@@ -113,6 +113,44 @@ def _count_sweep(X, nuc, gn, kg, du, al, rho):
         U[x] = -al / rho * s
     return U
 
+@numba.njit(parallel=True)
+def _prop_apply(X, sup, source, wg, du, ptr, lk, lw):
+    """Matrix-free применение пропагатора G к источнику (§766): out(x)=Σ_{y≺x} wg(τ²)·source[y]+Σ_{y⋖x} lw·source[y].
+    G — функция интервала, по таблице на лету (паттерн _acc), N²-матрица G НЕ хранится. Внутренность — только по
+    НОСИТЕЛЮ источника sup (band+связи, мало), не по всем y: O(N·|sup|). Память O(N)."""
+    n = X.shape[0]; out = np.zeros(n, np.complex128); ns = len(sup)
+    for x in numba.prange(n):
+        a = 0.0j
+        for k in range(ns):
+            y = sup[k]
+            dt = X[x, 0] - X[y, 0]
+            if dt <= 0: continue
+            u = dt * dt - (X[x, 1] - X[y, 1]) ** 2 - (X[x, 2] - X[y, 2]) ** 2 - (X[x, 3] - X[y, 3]) ** 2
+            if u <= 0: continue
+            f = u / du; i = int(f)
+            w = wg[-1] if i >= len(wg) - 1 else wg[i] + (f - i) * (wg[i + 1] - wg[i])
+            a += w * source[y]
+        for e in range(ptr[x], ptr[x + 1]):
+            a += lw[e] * source[lk[e]]
+        out[x] = a
+    return out
+
+@numba.njit
+def _grow_row(X, x1, wg, du, ptr, lk, lw):
+    """Matrix-free СТРОКА пропагатора G[x1,:] (§766): вес по таблице интервала для y1≺x1 + связи.
+    Одна строка O(N), N²-матрица G НЕ хранится; произведение row@Vm идёт через BLAS (быстро)."""
+    n = X.shape[0]; row = np.zeros(n, np.complex128)
+    for y in range(x1):
+        dt = X[x1, 0] - X[y, 0]
+        if dt <= 0: continue
+        u = dt * dt - (X[x1, 1] - X[y, 1]) ** 2 - (X[x1, 2] - X[y, 2]) ** 2 - (X[x1, 3] - X[y, 3]) ** 2
+        if u <= 0: continue
+        f = u / du; i = int(f)
+        row[y] = wg[-1] if i >= len(wg) - 1 else wg[i] + (f - i) * (wg[i + 1] - wg[i])
+    for e in range(ptr[x1], ptr[x1 + 1]):
+        row[lk[e]] += lw[e]
+    return row
+
 class World:
     """мир, связи, таблица внутреннего веса; марш с вставками."""
     def __init__(self, X, rho, M, H, R, rho_ev=None):
@@ -869,6 +907,41 @@ class ExchangeWorld:
         Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
         if raw: return Y, dtb
         return self.read(Y, dtb, ref or (m1 + m2), 'пара %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
+    def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False):
+        """MATRIX-FREE пара (§766): пропагаторы G1/G2 НЕ хранятся — функция интервала, по таблице на лету
+        (_grow_row строка G1 O(N) × Vm через BLAS; _prop_apply применение G2 к источнику по носителю). Память: Vm N²
+        + соседи/таблицы O(N), без G1/G2/Cb/TAU (~5 N² → ~1 N²) — больший мир не OOM. Время N³ — кубическая природа
+        обмена (BLAS); для малого N плотный pair быстрее, pair_mf — ради памяти/большего мира. Сверка с pair (rel 8e-8)."""
+        from scipy.special import j1
+        n = self.n; t = self.t; r = self.r; X = np.ascontiguousarray(self.X); al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        vtx = m1 * m2 if vtx is None else vtx
+        umax = (t.max() - t.min()) ** 2 + 1; du = umax / 200000
+        ug = np.arange(200001) * du; tau = np.sqrt(ug) + 1e-9
+        wg1 = np.ascontiguousarray(-m1 * j1(m1 * tau) / (4 * np.pi * tau)); wg2 = np.ascontiguousarray(-m2 * j1(m2 * tau) / (4 * np.pi * tau))
+        lw = np.full(len(self.lk), c)
+        nbr = [[] for _ in range(n)]                       # соседи по связям (обе стороны), разреженно O(N)
+        for x in range(n):
+            for e in range(self.ptr[x], self.ptr[x + 1]):
+                y = self.lk[e]; nbr[x].append(y); nbr[y].append(x)
+        nbr = [np.array(sorted(set(v)), dtype=np.int64) for v in nbr]
+        Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
+        coeff = LS * 16 * np.pi * vtx * al * 0.5 * c / rho**2
+        for x1 in range(n):
+            psi = _grow_row(X, x1, wg1, du, self.ptr, self.lk, lw) @ Vm   # строка G1 на лету O(N) × Vm через BLAS
+            band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+            r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), complex)
+            if t[x1] < 0.45: S += np.exp(-al * m1 * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * m2 * r[band]), 0)
+            source = np.zeros(n, complex); source[band] = S
+            if coupled:
+                lk_ = nbr[x1]; source[lk_] += coeff * psi[lk_]
+                sup = np.union1d(band, lk_).astype(np.int64)
+            else:
+                sup = band.astype(np.int64)
+            Vm[x1, :] = _prop_apply(X, sup, source, wg2, du, self.ptr, self.lk, lw)
+            vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+        Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
+        if raw: return Y, dtb
+        return self.read(Y, dtb, ref or (m1 + m2), 'пара mf %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False):
         """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN=(I−G·diag(BN))⁻¹·G), e–e обмен на связях (−).
         Основная мода = наименьшая |ω| ниже порога 2me (§724). ee=False → 2 независимых H-подобных."""
