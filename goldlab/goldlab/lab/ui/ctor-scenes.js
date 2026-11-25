@@ -1,0 +1,157 @@
+/* КОНСТРУКТОР + СЦЕНЫ как отдельные элементы (разборка прежнего lab-classic, §642):
+   lab-ctor — Конструктор (встраивается во «Вселенную»): мир/сорта/условия/приборы/посчитать (orderworlds, Lab11/Lab31), результат-срез + 3D inline.
+   lab-scenes — Сцены (отдельная топ-вкладка): готовые сцены + посчитанные (MADE) + 3D-показы опытов, Viewer + Vol3.
+   Общие: Viewer (2D-срез+график), Show3D (Vol3), MADE/SCENES/SHOWS. Прежний lab-classic (второй HTML с дублями вкладок) удалён. */
+(function(){
+const CSS="*{box-sizing:border-box}\n:host{margin:0;background:var(--bg);color:var(--fg)}\n:host{font:15px/1.5 var(--body);padding:20px max(16px,env(safe-area-inset-left)) 48px max(16px,env(safe-area-inset-right))}\n.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:16px}\n.grid2{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:start}\n@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}\n.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}\n.step{display:flex;gap:10px;align-items:baseline}\n.step i{font:700 13px var(--display);font-style:normal;color:var(--bg);background:var(--gold);border-radius:99px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex:none}\n.step h2{font:600 16px var(--display);margin:0}\n.hint{font-size:13px;color:var(--muted);margin:0}\n.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}\n.opt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--bg);text-align:left;font:inherit;color:inherit}\n.opt:hover{border-color:var(--gold)} .opt[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}\n.opt b{display:block;font-weight:600} .opt span{font-size:12px;color:var(--muted)}\n.items{display:flex;flex-direction:column;gap:6px}\n.item{display:grid;grid-template-columns:1fr auto;gap:4px 8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}\n.item .nm{font-weight:600} .item .xyz{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}\n.item input{width:58px;font:13px var(--mono);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 5px}\n.x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;line-height:1}\n.x:hover{color:var(--future)}\n.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}\n.chk input{accent-color:var(--violet);margin-top:4px} .chk small{display:block;color:var(--muted);font-size:12px}\nbutton.b{font:500 14px var(--body);background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}\nbutton.b:hover{border-color:var(--gold)} button.b.go{background:var(--gold);border-color:var(--gold);color:var(--bg);font-weight:600}\nbutton.b:disabled{opacity:.5;cursor:not-allowed}\ndetails{border-top:1px solid var(--line);padding-top:8px} summary{cursor:pointer;color:var(--muted);font-size:13px}\n.plan{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px}\n.status{font:13px var(--mono);color:var(--muted)} progress{width:100%;accent-color:var(--gold)}\n.viewer{display:flex;flex-direction:column;gap:10px;min-width:0}\n.viewer.blank .ctrls,.viewer.blank svg,.viewer.blank .card{display:none}\n.cv{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:1/1;width:100%;max-height:72vh}\n.cv canvas{width:100%;height:100%;display:block}\n.cv .lg span{background:color-mix(in srgb,var(--panel) 85%,transparent);padding:0 3px;border-radius:3px;width:fit-content}\n.cv .lg{position:absolute;left:10px;top:8px;font:12px var(--mono);color:var(--muted);display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:90%}\n.cv .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:24px}\n.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .ctrls input[type=range]{flex:1 1 200px;accent-color:var(--gold)}\nselect{font:14px var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;max-width:100%}\nsvg.chart{width:100%;height:auto;display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px}\nsvg .ax{stroke:var(--line)} svg .tk{fill:var(--muted);font:11px var(--mono)} svg .ln{fill:none;stroke:var(--gold);stroke-width:2} svg .cur{stroke:var(--violet);stroke-width:1.5;stroke-dasharray:4 3}\ndl.ro{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:0;font-size:13px} dl.ro dt{color:var(--muted)} dl.ro dd{margin:0;overflow-wrap:anywhere;font-family:var(--mono)}\n.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}\n.list button{width:100%;text-align:left}\ntable{border-collapse:collapse;width:100%;font-size:14px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}\nth{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}\n.pill{font:12px var(--mono);border:1px solid var(--line);border-radius:99px;padding:1px 8px;white-space:nowrap}\n.pill.ok{color:var(--past);border-color:var(--past)} .pill.half{color:var(--gold);border-color:var(--gold)} .pill.in{color:var(--violet);border-color:var(--violet)}\n.bits{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;font-size:12px}\n.bits div{border:1px solid var(--line);border-radius:8px;padding:5px 7px;background:var(--bg)} .bits code{font-family:var(--mono);color:var(--violet)}\n.v3box{position:relative;background:#0B0E1A;border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:4/3;width:100%;max-height:72vh}\n.v3box canvas{width:100%!important;height:100%!important;display:block}\n.v3box .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA0BA;text-align:center;padding:24px}\n.grp{font:600 12px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:10px 0 2px}\n[hidden]{display:none!important}";
+const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const MADE=[]; let SCENES=[], SHOWS=[];
+api('/api/scenes').then(a=>{SCENES=a||[];window.dispatchEvent(new Event('scenes-changed'));}).catch(()=>{});
+api('/api/shows').then(a=>{SHOWS=a||[];window.dispatchEvent(new Event('scenes-changed'));}).catch(()=>{});
+
+// ---------- просмотр сцены (2D-срез + график прибора); onVol — показать объёмом ----------
+function Viewer(host,onVol){
+  host.innerHTML=`<div class="cv"><canvas></canvas><div class="lg"></div><div class="empty">Здесь появится результат: облако электрона (срез через ядра), ядра — точки.</div></div>
+  <div class="ctrls"><button class="b" data-a="play">▶ Проиграть</button><button class="b" data-a="vol" hidden>Объёмом (3D)</button><input type="range" min="0" max="0" value="0" aria-label="Время"><span class="status" data-a="t"></span></div>
+  <div class="ctrls"><label class="hint">прибор на графике</label><select aria-label="Прибор"></select></div><svg class="chart" viewBox="0 0 600 190" role="img" aria-label="график прибора по времени"></svg><div class="card"><dl class="ro"></dl></div>`;
+  const vb=host.querySelector('[data-a=vol]');const cv=host.querySelector('canvas'),lg=host.querySelector('.lg'),em=host.querySelector('.empty'),sl=host.querySelector('input[type=range]'),pl=host.querySelector('[data-a=play]'),tt=host.querySelector('[data-a=t]'),sel=host.querySelector('select'),svg=host.querySelector('svg'),ro=host.querySelector('dl');
+  let S=null,f=0,timer=null;
+  function decode(s){if(s._u8)return;const bin=atob(s.frames),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);s._u8=u;}
+  function draw(){if(!S)return;const dpr=devicePixelRatio||1,W=cv.clientWidth*dpr,H=cv.clientHeight*dpr;cv.width=W;cv.height=H;const c=cv.getContext('2d');
+    const [nt,nx,ny]=S.shape,off=f*nx*ny,img=c.createImageData(nx,ny),g=css('--gold'),bg=css('--panel');const rgb=h=>{const v=parseInt(h.slice(1),16);return[v>>16&255,v>>8&255,v&255]};const G=rgb(g),Bk=rgb(bg);
+    for(let a=0;a<nx;a++)for(let b=0;b<ny;b++){const v=S._u8[off+a*ny+b]/255,k=((ny-1-b)*nx+a)*4;for(let q=0;q<3;q++)img.data[k+q]=Bk[q]+(G[q]-Bk[q])*v;img.data[k+3]=255;}
+    const tmp=document.createElement('canvas');tmp.width=nx;tmp.height=ny;tmp.getContext('2d').putImageData(img,0,0);c.fillStyle=bg;c.fillRect(0,0,W,H);const Q=Math.min(W,H),ox=(W-Q)/2,oy=(H-Q)/2;c.imageSmoothingEnabled=true;c.drawImage(tmp,ox,oy,Q,Q);
+    c.fillStyle=css('--violet');for(const R of (S.nuclei[f]||[])){const x=((R[0]+nx/2)%nx+nx)%nx,z=((R[2]+ny/2)%ny+ny)%ny;c.beginPath();c.arc(ox+(x+.5)*Q/nx,oy+Q-(z+.5)*Q/ny,5*dpr,0,7);c.fill();}
+    const au=S.a0?S.t[f]/(S.a0*S.a0):S.t[f];lg.innerHTML=`<span>${S.name}</span><span>t = ${S.a0?au.toFixed(1)+' ат. ед.':S.t[f].toFixed(0)}</span><span>${S.note||'срез через ядра: x → вправо, z → вверх'}</span>`;tt.textContent=`кадр ${f+1} из ${nt}`;chart();}
+  function chart(){const k=sel.value,ys=(S.series||{})[k];svg.innerHTML='';if(!ys||!ys.length)return;const xs=S.tm,W=600,H=190,L=56,R=12,T=14,Bm=26;
+    let y0=Math.min(...ys),y1=Math.max(...ys);const flat=(y1-y0)<=1e-6*Math.max(1,Math.abs(y1));if(flat){const c=(y0+y1)/2,h=Math.max(1e-3,Math.abs(c)*1e-2);y0=c-h;y1=c+h;}const dy=(y1-y0)||Math.abs(y1)||1,X=x=>L+(x-xs[0])/((xs[xs.length-1]-xs[0])||1)*(W-L-R),Y=y=>H-Bm-(y-(y0-.05*dy))/(1.1*dy)*(H-T-Bm);
+    let p='';ys.forEach((y,i)=>p+=(i?'L':'M')+X(xs[i]).toFixed(1)+','+Y(y).toFixed(1));const ft=v=>Math.abs(v)>=1e3||(Math.abs(v)<1e-2&&v!==0)?v.toExponential(2):v.toFixed(3);
+    svg.innerHTML=`<line class="ax" x1="${L}" y1="${H-Bm}" x2="${W-R}" y2="${H-Bm}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${H-Bm}"/><text class="tk" x="4" y="${Y(y1)+4}">${ft(y1)}</text><text class="tk" x="4" y="${Y(y0)+4}">${ft(y0)}</text><text class="tk" x="${W-R}" y="${H-6}" text-anchor="end">время →</text>${flat?`<text class="tk" x="${L+8}" y="${T+12}">не меняется: ${ys[0].toPrecision(6)} (разброс ${(Math.max(...ys)-Math.min(...ys)).toExponential(1)})</text>`:''}<path class="ln" d="${p}"/><line class="cur" x1="${X(S.t[f])}" y1="${T}" x2="${X(S.t[f])}" y2="${H-Bm}"/>`;}
+  sl.oninput=()=>{f=+sl.value;draw();};sel.onchange=chart;addEventListener('resize',draw);
+  pl.onclick=()=>{if(timer){clearInterval(timer);timer=null;pl.textContent='▶ Проиграть';return;}pl.textContent='❚❚ Пауза';timer=setInterval(()=>{f=(f+1)%S.shape[0];sl.value=f;draw();},90);};
+  host.classList.add('blank');
+  vb.onclick=()=>{if(S&&S.vol)onVol(S);};
+  return {show(s){S=s;decode(s);f=0;em.hidden=true;host.classList.remove('blank');vb.hidden=!s.vol;sl.max=s.shape[0]-1;sl.value=0;sel.innerHTML=Object.keys(s.series||{}).map(k=>`<option>${k}</option>`).join('');
+      const last=k=>{const v=s.series[k];return v&&v.length?v[v.length-1]:null};const fmt=v=>typeof v==='number'?(+v).toPrecision(5):JSON.stringify(v);
+      ro.innerHTML=(s.about?s.about.map(l=>`<dt>·</dt><dd style="font-family:var(--body)">${l}</dd>`).join(''):'')+Object.keys(s.series||{}).map(k=>`<dt>${k}</dt><dd>${fmt(last(k))} (в конце)</dd>`).join('')+(s.check?`<dt>сверка</dt><dd style="font-family:var(--body)">${s.check}</dd>`:'')+(s.ref?`<dt>эталон</dt><dd style="font-family:var(--body)">${s.ref}</dd>`:'');draw();}};
+}
+// ---------- 3D (Vol3) в своем хосте; viewerId — что прятать при открытии объёма ----------
+function Show3DOf(root,$,viewerId){
+  return {v:new Vol3(root,{box:'v3',sel:'v3sel',frame:'v3f',thr:'v3thr',play:'v3play',lab:'v3lab',note:'v3note'}),
+    hide(){this.v.stop();$('v-3d').hidden=true;$(viewerId).hidden=false;},
+    open(title,what){$(viewerId).hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';},
+    async run(o){this.open(o.title,(o.honesty?'⚑ '+o.honesty+'. ':'')+o.what);const r=await api('/api/run/'+o.run);this.v.set(r.volumes||[]);},
+    scene(s){this.open(s.name+' — объём',s.note||'');const [nt,n]=[s.vshape[0],s.vshape[1]],u8=s._v8||(s._v8=Uint8Array.from(atob(s.vol),c=>c.charCodeAt(0))),st=s.N/n;
+      this.v.set([{title:'плотность электронов (каждый '+(st>1?'второй':'')+' узел)',shape:[n,n,n],frames:Array.from({length:nt},(_,k)=>u8.subarray(k*n*n*n,(k+1)*n*n*n)),thr:20,step:st,
+        labels:s.t.map(t=>'t = '+(s.a0?(t/(s.a0*s.a0)).toFixed(1)+' ат. ед.':t.toFixed(0))),markersAt:k=>(s.nuclei[k]||[]).map(R=>({p:[R[0]/st+n/2-.5,R[1]/st+n/2-.5,R[2]/st+n/2-.5],r:.8,c:'#A88EFF'})),note:'Точки — узлы, где электрон есть; ядра — фиолетовые.'}]);},
+    set(vols){this.v.set(vols);},stop(){this.v.stop();}};
+}
+const V3HTML=`<div class="viewer" id="v-3d" hidden><h2 style="font:600 16px var(--display);margin:0" id="v3t"></h2><p class="hint" id="v3w" style="margin:0"></p>
+  <div id="v3" class="v3box"><div class="empty">Загрузка 3D…</div></div>
+  <div class="ctrls"><select id="v3sel" aria-label="Что показать"></select><button class="b" id="v3play">▶ Проиграть</button><input type="range" id="v3f" min="0" max="0" value="0" aria-label="Кадр"><span class="status" id="v3lab"></span></div>
+  <div class="ctrls"><label class="hint">порог яркости</label><input type="range" id="v3thr" min="2" max="200" value="45" aria-label="Порог"></div>
+  <p class="hint" id="v3note"></p></div>`;
+
+// ================= КОНСТРУКТОР (во Вселенную) =================
+const CTOR_HTML=`<div class="wrap"><div class="grid2">
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><div class="step"><i>1</i><h2>Мир</h2></div>
+      <div class="opts" id="worlds"></div>
+      <div id="gridbox"><p class="hint">Кусок среза кристалла, на котором считаются электроны. Больше — просторнее и медленнее; атом в любом куске одного размера (a₀ = 4 шага).</p>
+      <div class="ctrls"><input type="range" id="grid" min="0" max="0" value="1" aria-label="Размер куска мира" style="flex:1 1 200px;accent-color:var(--gold)"><b id="gridv" style="font:600 15px var(--mono);min-width:5ch"></b></div>
+      <div class="hint" id="gridh"></div></div>
+      <p class="hint" id="worldh" hidden></p>
+      <details><summary>Правила мира — что фиксировано</summary><div id="rules" class="hint" style="margin-top:6px"></div></details></div>
+    <div class="card"><div class="step"><i>2</i><h2>Что положить</h2></div>
+      <p class="hint" id="puth"></p><div class="opts" id="catalog"></div><div class="items" id="items"></div>
+      <div id="conds" style="display:flex;flex-direction:column;gap:6px"></div>
+      <details><summary>16 частиц поколения из битов</summary><div class="bits" id="gen" style="margin-top:8px"></div></details></div>
+    <div class="card"><div class="step"><i>3</i><h2>Приборы</h2></div><p class="hint">Что читать из мира во время счёта. Подходящие отмечены сами.</p>
+      <div id="instr" style="display:flex;flex-direction:column;gap:6px"></div></div>
+    <div class="card"><div class="step"><i>4</i><h2>Посчитать</h2></div>
+      <div class="opts" id="durs"></div><div class="plan" id="plan" aria-live="polite"></div>
+      <div class="ctrls"><button class="b go" id="go">Посчитать</button><button class="b" id="stop" hidden>Остановить</button></div>
+      <progress id="prog" max="1" value="0" hidden></progress><div class="status" id="status"></div></div>
+  </div>
+  <div style="min-width:0"><div class="viewer" id="v-build"></div>${V3HTML}</div>
+</div></div>`;
+class LabCtor extends HTMLElement{connectedCallback(){if(this._i)return;this._i=1;const root=this.attachShadow({mode:'open'});root.innerHTML='<style>'+CSS+'</style>'+CTOR_HTML;
+const $=id=>root.getElementById(id);
+let META=null; const ST={N:48,world:'кристалл 1+1',items:[],conds:{},instr:null,touched:false,dur:'короткое',job:null}; const ORD=()=>true;
+const S3D=Show3DOf(root,$,'v-build'); const VB=Viewer($('v-build'),s=>S3D.scene(s));
+function opt(host,arr,cur,on){host.innerHTML=arr.map(o=>`<button class="opt" aria-pressed="${o.name===cur}" data-n="${o.name}"><b>${o.name}</b><span>${o.what}</span></button>`).join('');host.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{on(b.dataset.n);host.querySelectorAll('.opt').forEach(x=>x.setAttribute('aria-pressed',x===b));plan();});}
+function names(){return ST.items.map(i=>i.name).concat(Object.keys(ST.conds).filter(k=>ST.conds[k].on));}
+function suggest(){const n=names(),nh=n.filter(x=>x==='водород').length,nn=n.filter(x=>['водород','протон','ядро гелия','гелий'].includes(x)).length+2*n.filter(x=>x==='молекула H₂').length;const o=['норма'];
+  if(n.includes('водород'))o.push('населённости уровней атома');if(n.includes('внешнее поле'))o.push('среднее положение электрона');if(nn>=2&&!n.includes('молекула H₂'))o.push('заселённость у второго ядра');
+  if(n.includes('молекула H₂'))o.push('расстояние между ядрами','полная энергия (с отдачей)');if(nh>=2)o.push('фаза обмена спинов φ','CHSH (наибольшее)');return o;}
+function drawItems(){if(ORD())return drawItemsOrd();$('items').innerHTML=ST.items.map((it,i)=>`<div class="item"><span class="nm">${it.name}</span><button class="x" data-i="${i}" aria-label="Убрать">✕</button>
+  <div class="xyz">место (a₀) ${[0,1,2].map(k=>`<input type="number" step="0.5" data-i="${i}" data-k="p${k}" value="${it.pos[k]}" aria-label="координата ${'xyz'[k]}">`).join('')}</div>
+  <div class="xyz">скорость (ат. ед.) ${[0,1,2].map(k=>`<input type="number" step="0.5" data-i="${i}" data-k="v${k}" value="${it.vel[k]}" aria-label="скорость ${'xyz'[k]}">`).join('')}</div></div>`).join('')||'<p class="hint">Пока пусто — нажмите на предмет выше.</p>';
+  $('items').querySelectorAll('.x').forEach(b=>b.onclick=()=>{ST.items.splice(+b.dataset.i,1);changed();});
+  $('items').querySelectorAll('input').forEach(e=>e.onchange=()=>{const it=ST.items[+e.dataset.i],k=e.dataset.k;(k[0]==='p'?it.pos:it.vel)[+k[1]]=+e.value;plan();});}
+function drawItemsOrd(){const one=ST.world==='кристалл 1+1';$('items').innerHTML=ST.items.map((it,i)=>`<div class="item"><span class="nm">${it.anti?'анти-':''}${it.name}</span><button class="x" data-i="${i}" aria-label="Убрать">✕</button>
+  ${one?`<div class="xyz"><label class="chk" style="font-size:13px"><input type="checkbox" data-i="${i}" data-k="anti" ${it.anti?'checked':''}> античастица</label></div>
+  <div class="xyz">место (событие 0…200) <input type="number" step="5" data-i="${i}" data-k="p0" value="${it.pos[0]}"> импульс <input type="number" step="0.05" data-i="${i}" data-k="v0" value="${it.vel[0]}"></div>`:`<div class="xyz hint">пробная частица (масса на срезе 1): импульс 0 — уровни в поле ядра; иначе — пакет во времени</div><div class="xyz">место ${[0,1,2].map(k=>`<input type="number" step="0.5" data-i="${i}" data-k="p${k}" value="${it.pos[k]||0}">`).join('')}</div><div class="xyz">импульс ${[0,1,2].map(k=>`<input type="number" step="0.1" data-i="${i}" data-k="v${k}" value="${it.vel[k]||0}">`).join('')}</div>`}</div>`).join('')||`<p class="hint">Пока пусто — нажмите на сорт выше.${one?'':' Ядро уже лежит в центре среза.'}</p>`;
+  $('items').querySelectorAll('.x').forEach(b=>b.onclick=()=>{ST.items.splice(+b.dataset.i,1);changed();});
+  $('items').querySelectorAll('input').forEach(e=>e.onchange=()=>{const it=ST.items[+e.dataset.i],k=e.dataset.k;if(k==='anti')it.anti=e.checked;else (k[0]==='p'?it.pos:it.vel)[+k[1]]=+e.value;drawItems();plan();});}
+function drawCatalog(){const ord=ORD();$('gridbox').hidden=ord;$('worldh').hidden=!ord;$('instr').closest('.card').hidden=ord;
+  $('worldh').textContent=(META.worlds.find(w=>w.name===ST.world)||{}).what||'';
+  $('puth').textContent=!ord?'Каждая частица — из битов события (заряд считается из битов). Атомы собраны по правилам мира один раз. Положение — в радиусах атома a₀, скорость — в атомных единицах.':
+    ST.world==='кристалл 1+1'?'Сорт — из битов события: заряд и цвет считаются из битов, масса — с кристалла (отношения масс сохраняются, тяжёлому — щель сетки 0.2). Одна или две частицы.':'Одна частица — ядро в центре среза и пробная частица (уровни или пакет во времени); две частицы — видят друг друга счётом (знак — из зарядов битов): импульсы нулевые — уровни пары, иначе — обе во времени (~5–10 мин).';
+  if(!ord){const groups={};META.catalog.forEach(c=>(groups[c.group]=groups[c.group]||[]).push(c));
+    $('catalog').innerHTML=Object.entries(groups).map(([g,a])=>a.map(c=>`<button class="opt" data-n="${c.name}" title="${c.what}"><b>${c.name}</b><span>заряд ${c.Q}${c.group==='атомы'?' · атом':''}</span></button>`).join('')).join('');
+    $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const k=ST.items.length;ST.items.push({name:b.dataset.n,pos:[k?4*k:0,0,0],vel:[0,0,0]});changed();});}
+  else{const ss=ST.world==='кристалл 1+1'?META.sorts:META.sorts.filter(x=>x.Q==='-1');const fm=v=>v>=1?v.toFixed(2)+' ГэВ':v>=1e-4?(v*1e3).toFixed(v>=1e-3?1:2)+' МэВ':v>=1e-7?(v*1e6).toFixed(0)+' кэВ':(v*1e9).toFixed(3)+' эВ';
+    $('catalog').innerHTML=ss.map(c=>`<button class="opt" data-n="${c.name}" title="биты ${c.bits}, поколение ${c.gen}"><b>${c.name}</b><span>заряд ${c.Q}${c.colour?' · цвет':''} · ${fm(c.mass)}</span></button>`).join('');
+    $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const n=2;if(ST.items.length>=n)ST.items.shift();const k=ST.items.length;ST.items.push(ST.world==='кристалл 1+1'?{name:b.dataset.n,anti:false,pos:[k?130:70,0,0],vel:[k?-0.3:0.3,0,0]}:{name:b.dataset.n,anti:false,pos:[0,0,0],vel:[0,0,0]});changed();});}
+  const dl=ST.world==='кристалл 1+1'?['60 шагов (пары: сдвиг ΔK = 0.5)','120 шагов (ΔK = 1)','200 шагов (ΔK = 1.6)']:ST.world==='срез 3+1 из порядка'?['пакет: время 12','время 24','время 48']:null;
+  opt($('durs'),META.durations.map((d,i)=>({name:d.name,what:dl?dl[i]:`${d.au.toFixed(0)} ат. ед. времени`})),ST.dur,n=>ST.dur=n);
+  drawConds();}
+function drawConds(){const list=!ORD()?META.conditions:ST.world==='кристалл 1+1'?META.cond11:META.cond31;ST.conds={};
+  $('conds').innerHTML='<p class="hint" style="margin:4px 0 0">Условия опыта (ставит экспериментатор, не мир):</p>'+list.map(c=>`<label class="chk"><input type="checkbox" data-c="${c.name}"><span>${c.name}<small>${c.what}</small></span></label>${c.param?`<div class="xyz hint" data-cp="${c.name}" hidden>${c.param[1]} <input type="number" step="0.005" value="${c.param[2]}" data-cv="${c.name}" style="width:80px;font:13px var(--mono)"></div>`:''}`).join('');
+  $('conds').querySelectorAll('input[data-c]').forEach(e=>e.onchange=()=>{const n=e.dataset.c;ST.conds[n]=ST.conds[n]||{F:+(($('conds').querySelector(`[data-cv="${n}"]`)||{}).value||0)};ST.conds[n].on=e.checked;const p=$('conds').querySelector(`[data-cp="${n}"]`);if(p)p.hidden=!e.checked;changed();});
+  $('conds').querySelectorAll('input[data-cv]').forEach(e=>e.onchange=()=>{const n=e.dataset.cv;ST.conds[n]=ST.conds[n]||{};ST.conds[n].F=+e.value;plan();});}
+function drawInstr(){if(!ST.touched)ST.instr=suggest();const row=o=>`<label class="chk"><input type="checkbox" value="${o.name}" ${ST.instr.includes(o.name)?'checked':''}><span>${o.name}<small>${o.what}${o.when?' · нужно: '+o.when:''}</small></span></label>`;
+  const on=META.instruments.filter(o=>ST.instr.includes(o.name)),off=META.instruments.filter(o=>!ST.instr.includes(o.name)),open=$('instr').querySelector('details')?.open?' open':'';
+  $('instr').innerHTML=on.map(row).join('')+(off.length?`<details${open}><summary>ещё приборы (${off.length})</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${off.map(row).join('')}</div></details>`:'');
+  $('instr').querySelectorAll('input').forEach(e=>e.onchange=()=>{ST.touched=true;ST.instr=[...$('instr').querySelectorAll('input:checked')].map(x=>x.value);plan();});}
+function changed(){drawItems();drawInstr();plan();}
+function desc(){return {world:ST.world,N:ST.N,items:ST.items,conditions:Object.keys(ST.conds).filter(k=>ST.conds[k].on).map(k=>({name:k,F:ST.conds[k].F})),instruments:ST.instr,duration:ST.dur};}
+const PAIRS=()=>Object.keys(ST.conds).some(k=>ST.conds[k].on&&/рождение пар/.test(k));const READY=()=>ST.items.length>0||PAIRS();
+let pt=null;function plan(){clearTimeout(pt);pt=setTimeout(async()=>{if(!READY()){$('plan').innerHTML='<span>Положите в мир хотя бы один предмет — здесь появится, что именно будет посчитано.</span>';$('go').disabled=true;return;}
+  $('go').disabled=!!ST.job;const r=await api('/api/lab/describe',desc());const e=r.est,tm=s=>s<90?Math.max(1,Math.round(s))+' с':s<5400?Math.round(s/60)+' мин':(s/3600).toFixed(1)+' ч';
+  $('plan').innerHTML='<b>Что будет посчитано</b>'+(r.lines||[r.error]).map(l=>`<span>${l}</span>`).join('')+(e?`<span><b>На этом компьютере:</b> ≈ ${tm(e.run_s)}${e.missing.length?` + один раз собрать ${e.missing.join(', ')} для ${e.N}³ ≈ ${tm(e.build_s)}`:''}; память ≈ ${e.mem<1024?Math.round(e.mem)+' МБ':(e.mem/1024).toFixed(1)+' ГБ'}.</span>`:'');},150);}
+async function initBuild(){META=await api('/api/lab');
+  const g=$('grid');g.max=META.grid.length-1;g.value=META.grid.indexOf(48);const gs=()=>{ST.N=META.grid[+g.value];$('gridv').textContent=ST.N+'³';$('gridh').textContent=`куб со стороной ${ST.N/4} a₀ · ${(ST.N**3/1e6).toFixed(2)} млн узлов`;};g.oninput=()=>{gs();plan();};gs();opt($('durs'),META.durations.map(d=>({name:d.name,what:`${d.au.toFixed(0)} ат. ед. времени`})),ST.dur,n=>ST.dur=n);
+  $('rules').innerHTML='<p style="margin:0 0 6px">Из кристалла: решётка счёта — срез кристалла (шаг ā), поле заряда — тот же оператор, заряды частиц — из битов.</p>'+META.hand.filter(h=>/кинетика|масштаб/.test(h[0])).map(h=>`<p style="margin:0 0 4px">Руками: <b>${h[0]}</b> — ${h[1]}</p>`).join('');
+  opt($('worlds'),META.worlds,ST.world,n=>{ST.world=n;ST.items=[];drawCatalog();changed();});drawCatalog();
+  $('gen').innerHTML=META.generation.map(g=>`<div><code>${g.bits}</code><br>${g.kind} · Q = ${g.Q}</div>`).join('');changed();}
+$('go').onclick=async()=>{const r=await api('/api/lab/run',desc());ST.job=r.job;$('go').disabled=true;$('stop').hidden=false;$('prog').hidden=false;$('prog').value=0;poll();};
+$('stop').onclick=()=>{if(ST.job)api('/api/cancel/'+ST.job,{});};
+async function poll(){if(!ST.job)return;const j=await api('/api/job/'+ST.job);const pc=Math.round(100*(j.progress||0));
+  $('status').textContent=j.status==='queued'?'в очереди…':j.status==='running'?`считается: ${pc} %${j.note?' — '+j.note:''}`:j.status==='done'?`готово за ${j.seconds} с`:j.status==='error'?'ошибка: '+j.error:'остановлено';$('prog').value=j.progress||0;
+  if(j.status==='done'){j.result.name=(ST.items.map(i=>i.name).join(' + ')||j.result.name)+' — своя сцена';MADE.unshift(j.result);window.dispatchEvent(new Event('scenes-changed'));VB.show(j.result);end();}else if(['error','cancelled'].includes(j.status))end();else setTimeout(poll,1000);}
+function end(){ST.job=null;$('stop').hidden=true;$('prog').hidden=true;$('go').disabled=!READY();}
+initBuild();
+}}
+
+// ================= СЦЕНЫ (отдельная топ-вкладка) =================
+const SCENES_HTML=`<div class="wrap"><div class="grid2">
+  <div class="card"><h2 style="font:600 16px var(--display);margin:0">Готовые сцены</h2><p class="hint">Записанные расчёты по правилам мира (срез и, где записан, объём 3D) и 3D-показы опытов реестра. Сюда же попадает то, что посчитано в Конструкторе (вкладка Вселенная).</p><ul class="list" id="sc-list"></ul></div>
+  <div style="min-width:0"><div class="viewer" id="v-scenes"></div>${V3HTML}</div>
+</div></div>`;
+class LabScenes extends HTMLElement{connectedCallback(){if(this._i)return;this._i=1;const root=this.attachShadow({mode:'open'});root.innerHTML='<style>'+CSS+'</style>'+SCENES_HTML;
+const $=id=>root.getElementById(id);
+const S3D=Show3DOf(root,$,'v-scenes'); const VS=Viewer($('v-scenes'),s=>S3D.scene(s));
+function drawList(){const all=MADE.map(s=>({s,tag:'посчитано сейчас'})).concat(SCENES.map(s=>({s,tag:s.vol?'есть 3D':''})));
+  $('sc-list').innerHTML='<li class="grp">Сцены</li>'+(all.map((o,i)=>`<li><button class="b" data-i="${i}"><b>${o.s.name}</b>${o.tag?` <span class="pill in">${o.tag}</span>`:''}<br><span class="hint">${(o.s.objects||[]).map(x=>x.kind).join(', ')}</span></button></li>`).join('')||'<li class="hint">сцен пока нет</li>')
+   +(SHOWS.length?'<li class="grp">3D-показы опытов</li>'+SHOWS.map((o,i)=>`<li><button class="b" data-k="${i}"><b>${o.title}</b> <span class="pill in">3D</span><br><span class="hint">опыт ${o.id} · ${o.n} ${o.n>1?'вида':'вид'}</span></button></li>`).join(''):'');
+  $('sc-list').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{S3D.hide();VS.show(all[+b.dataset.i].s);});
+  $('sc-list').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>S3D.run(SHOWS[+b.dataset.k]));}
+window.addEventListener('scenes-changed',drawList);
+drawList();
+}}
+customElements.define('lab-ctor',LabCtor);
+customElements.define('lab-scenes',LabScenes);
+})();

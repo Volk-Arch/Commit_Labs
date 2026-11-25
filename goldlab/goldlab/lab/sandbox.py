@@ -340,18 +340,3 @@ def record(spec, name='сцена', progress=None):
     return dict(**extra, name=name, ref=spec.get('ref', ''), check='', N=sc.N, a0=1 / (sc.m * sc.kap), t=[f[0] for f in fr], frames=base64.b64encode(U8.tobytes()).decode(), shape=list(U8.shape),
                 nuclei=[f[2] for f in fr], tm=tm, series=ser, objects=[{k: (list(v) if isinstance(v, tuple) else v) for k, v in o.items()} for o in spec['objects']]), sc, hist
 
-# ---------- страница песочницы (П4): генератор миров, сцены 3D, живая сцена ----------
-def build_page(out, scenes=None, boot=''):
-    """собирает самодостаточную страницу: шаблон sandbox_page.html + вшитые сцены (work/scenes.json)."""
-    here = os.path.dirname(os.path.abspath(__file__)); tpl = open(os.path.join(here, 'sandbox_page.html'), encoding='utf-8').read()
-    scenes = scenes or os.path.join(here, '..', 'work', 'scenes.json'); data = open(scenes, encoding='utf-8').read() if os.path.exists(scenes) else '[]'
-    cf = os.path.join(here, '..', 'work', 'couplings.json'); coup = open(cf, encoding='utf-8').read() if os.path.exists(cf) else 'null'     # прибор связей (ctable31)
-    sf = os.path.join(here, '..', 'work', 'strings.json'); strs = open(sf, encoding='utf-8').read() if os.path.exists(sf) else 'null'       # струна и её разрыв (strpage_31)
-    sf = os.path.join(here, '..', 'work', 'strings.json'); strs = open(sf, encoding='utf-8').read() if os.path.exists(sf) else 'null'       # струна и её разрыв (strpage_31)
-    html = tpl.replace('/*SCENES*/', data).replace('/*BOOT*/', boot).replace('/*COUPLINGS*/null', coup).replace('/*STRINGS*/null', strs).replace('/*STRINGS*/null', strs)
-    if out is None: return html
-    open(out, 'w', encoding='utf-8').write(html); return out
-
-if __name__ == '__main__':
-    import sys
-    if '--page' in sys.argv: print('страница:', build_page(sys.argv[sys.argv.index('--page') + 1]))

@@ -4,7 +4,8 @@
 import os, sys, subprocess, numpy as np, scipy.linalg as la
 from goldlab.instruments.thin_families import thin_set_r, r_of_rho, thin_H, sectors, WORK
 from goldlab.world.threads import gammas
-TAU = (1 + 5 ** 0.5) / 2; R0 = r_of_rho(0.24); R2 = R0 * R0
+from goldlab.world.core import TAU
+R0 = r_of_rho(0.24); R2 = R0 * R0
 _, c, cp, I, _ = thin_set_r(R0, k=6, rax=R0); y2 = (cp[I] ** 2).sum(1); n = len(I); Y = c[I]
 G = [np.array(g, complex) for g in gammas(6)]; d = 8
 G7 = np.eye(d, dtype=complex)

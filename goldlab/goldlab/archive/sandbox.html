@@ -1,0 +1,579 @@
+<title>Золотая песочница</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Лабораторный журнал пространства-времени: слева — диаграмма (время вверх), справа — пульт опыта. Золото = τ. */
+:root {
+  --paper: #eceff3; --panel: #f7f8fa; --ink: #14171d; --muted: #5a6270; --line: #c7cdd7;
+  --gold: #a87a0a; --gold-soft: rgba(168,122,10,.14); --cyan: #1a6a86; --wall: #8a3b2e; --dot: rgba(20,23,29,.28);
+  --f-display: "Unbounded", "Onest", system-ui, sans-serif;
+  --f-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0d1015; --panel: #141920; --ink: #e5e8ee; --muted: #8a92a2; --line: #29303b;
+  --gold: #e3b640; --gold-soft: rgba(227,182,64,.16); --cyan: #55b6d6; --wall: #d07a66; --dot: rgba(229,232,238,.30); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0d1015; --panel: #141920; --ink: #e5e8ee; --muted: #8a92a2; --line: #29303b;
+  --gold: #e3b640; --gold-soft: rgba(227,182,64,.16); --cyan: #55b6d6; --wall: #d07a66; --dot: rgba(229,232,238,.30); color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 32px }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(20px, 3.2vw, 28px); letter-spacing: .01em; margin: 0; text-wrap: balance }
+h1 .tau { color: var(--gold) }
+header p { margin: 0; color: var(--muted); max-width: 62ch }
+.main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 18px; align-items: start }
+@media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr) } }
+.stage { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 8px }
+canvas { width: 100%; max-width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 6px; touch-action: none }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted) }
+.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px }
+.panel { min-width: 0; display: grid; gap: 14px }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap }
+.tabs button { font: 500 13.5px var(--f-body); padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink) }
+.tabs button:focus-visible, .seg button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: grid; gap: 10px; background: var(--panel) }
+legend { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 6px }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center }
+.row label { font-size: 13.5px }
+.row output { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums }
+.row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--gold) }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap }
+.seg button { font: 500 13px var(--f-body); padding: 6px 10px; border: 0; background: transparent; color: var(--ink); cursor: pointer }
+.seg button[aria-pressed="true"] { background: var(--gold-soft); color: var(--ink); box-shadow: inset 0 -2px 0 var(--gold) }
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px }
+.stat { border-left: 2px solid var(--line); padding: 2px 0 2px 10px }
+.stat b { display: block; font-family: var(--f-mono); font-weight: 500; font-size: 17px; font-variant-numeric: tabular-nums }
+.stat span { font-size: 12px; color: var(--muted) }
+.stat.key { border-left-color: var(--gold) }
+.chart { width: 100%; max-width: 100%; aspect-ratio: 16 / 7; display: block }
+.note { font-size: 13px; color: var(--muted); margin: 0; max-width: 62ch }
+.foot { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 4px }
+.foot b { color: var(--ink); font-weight: 500 }
+.busy { font-family: var(--f-mono); font-size: 12px; color: var(--gold) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Золотая песочница <span class="tau">1+1</span></h1>
+    <p>Мир — числа a + bτ, у которых «тень» лежит в круге. Время идёт вверх, свет — по диагоналям. Ставьте опыты прямо на кристалле: каждое событие и каждое звено — настоящие.</p>
+  </header>
+
+  <div class="main">
+    <section class="stage" aria-label="Диаграмма пространства-времени">
+      <canvas id="cv" width="800" height="800" aria-label="Мир событий: время вверх, пространство вправо"></canvas>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="panel">
+      <div class="tabs" role="tablist" aria-label="Опыт">
+        <button role="tab" id="tab-slits" aria-selected="true">Две щели</button>
+        <button role="tab" id="tab-light" aria-selected="false">Квант из точки</button>
+        <button role="tab" id="tab-mass" aria-selected="false">Массивная частица</button>
+        <button role="tab" id="tab-atom" aria-selected="false">Атом</button>
+        <button role="tab" id="tab-bell" aria-selected="false">Алиса и Боб</button>
+      </div>
+
+      <fieldset>
+        <legend>Мир</legend>
+        <div class="seg" role="group" aria-label="Тип мира">
+          <button id="w-gold" aria-pressed="true">Золотой кристалл</button>
+          <button id="w-pois" aria-pressed="false">Случайная посыпка</button>
+        </div>
+        <div class="row"><label for="rho">Плотность событий ρ</label><output id="rho-o">4</output>
+          <input type="range" id="rho" min="2" max="8" step="1" value="4"></div>
+        <div class="row" id="row-kernel"><label for="m0">Масштаб ядра события m₀</label><output id="m0-o">2.0</output>
+          <input type="range" id="m0" min="0.1" max="4" step="0.1" value="2"></div>
+        <div class="seg" role="group" aria-label="Ядро события" id="kern">
+          <button id="k-mink" aria-pressed="true">Минковский</button>
+          <button id="k-kink" aria-pressed="false">«Излом»</button>
+        </div>
+      </fieldset>
+
+      <fieldset id="fs-slits">
+        <legend>Две щели</legend>
+        <div class="row"><label for="dsl">Расстояние между щелями</label><output id="dsl-o">3.0</output>
+          <input type="range" id="dsl" min="1" max="6" step="0.5" value="3"></div>
+        <div class="seg" role="group" aria-label="Какие щели открыты">
+          <button id="o-both" aria-pressed="true">Обе</button>
+          <button id="o-l" aria-pressed="false">Левая</button>
+          <button id="o-r" aria-pressed="false">Правая</button>
+        </div>
+        <svg class="chart" id="screen" viewBox="0 0 320 140" role="img" aria-label="Распределение на экране"></svg>
+        <p class="note">Столбики — обе щели; линия — сумма опытов с одной щелью. Разница — интерференция.</p>
+      </fieldset>
+
+      <fieldset id="fs-mass" hidden>
+        <legend>Массивная частица (сумма предков, Джонстон)</legend>
+        <div class="row"><label for="mass">Масса m</label><output id="mass-o">1.0</output>
+          <input type="range" id="mass" min="0" max="1.6" step="0.1" value="1"></div>
+        <svg class="chart" id="clock" viewBox="0 0 320 140" role="img" aria-label="Поле в центре против времени"></svg>
+        <p class="note">Источник — полоса «покоя» внизу. Поле в центре колеблется: частота часов ≈ m. Правило: событие складывает предков, ½ за шаг и −m²/ρ за остановку.</p>
+      </fieldset>
+
+      <fieldset id="fs-atom" hidden>
+        <legend>Атом: тяжёлое ядро и частица массы 1</legend>
+        <div class="seg" role="group" aria-label="Знаки зарядов">
+          <button id="a-att" aria-pressed="true">Разноимённые</button>
+          <button id="a-rep" aria-pressed="false">Одноимённые</button>
+        </div>
+        <div class="row"><label for="alpha">Заряд ядра α</label><output id="alpha-o">0.60</output>
+          <input type="range" id="alpha" min="0.2" max="0.9" step="0.05" value="0.6"></div>
+        <div class="row"><label for="core">Размер ядра a</label><output id="core-o">0.5</output>
+          <input type="range" id="core" min="0.1" max="1.5" step="0.1" value="0.5"></div>
+        <div class="seg" role="group" aria-label="Форма удара">
+          <button id="p-odd" aria-pressed="true">Нечётный удар (s-уровни водорода)</button>
+          <button id="p-even" aria-pressed="false">Чётный удар</button>
+        </div>
+        <svg class="chart" id="spec" viewBox="0 0 320 140" role="img" aria-label="Спектр отклика атома"></svg>
+        <p class="note">По ядру «ударили» внизу диаграммы; поле звенит на частотах уровней. Кривая — спектр отклика на кристалле, пунктир — уровни уравнения Клейна–Гордона для того же ядра. Нечётные состояния одномерного атома — это ровно s-уровни водорода (u = r·R). Поле передаётся по световому «уголку» с силой поля в каждом узле.</p>
+      </fieldset>
+
+      <fieldset id="fs-bell" hidden>
+        <legend>Алиса и Боб: пара из распада накачки</legend>
+        <div class="seg" role="group" aria-label="Накачка">
+          <button id="b-odd" aria-pressed="true">Нечётная накачка</button>
+          <button id="b-even" aria-pressed="false">Чётная накачка</button>
+        </div>
+        <div class="row"><label for="angA">Угол Алисы α</label><output id="angA-o">0°</output>
+          <input type="range" id="angA" min="0" max="180" step="2.5" value="0"></div>
+        <div class="row"><label for="angB">Угол Боба β</label><output id="angB-o">22.5°</output>
+          <input type="range" id="angB" min="0" max="180" step="2.5" value="22.5"></div>
+        <svg class="chart" id="corr" viewBox="0 0 320 140" role="img" aria-label="Корреляция Алисы и Боба против угла Боба"></svg>
+        <p class="note">Пара рождается в неизвестном месте полосы накачки внизу (сумма по местам рождения), кванты летят к портам Алисы (слева) и Боба (справа) по полярному правилу света. Порты Боба — зеркальные образы портов Алисы. Тонкая тёмная линия — корреляция на кристалле при текущем α, широкая голубая — идеальный синглет −cos 2(α − β); на золоте с нечётной накачкой они совпадают. Измерение здесь — идеальный поворот базиса; в полной модели это делитель из события кристалла.</p>
+      </fieldset>
+
+      <div class="readout" id="readout"></div>
+      <div class="busy" id="busy" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div class="foot">
+    <div><b>Что считается.</b> Свет — полярное событие: каждое событие переводит амплитуды входящих звеньев в выходящие ближайшей изометрией к ядру; лишнее уходит в «тень» (сток), поэтому мир + тень = 1 точно. Масса — пропагатор Джонстона. Атом — тот же пропагатор, фаза поля идёт по световому «уголку», сила поля добавляется в каждом узле (точно при любой силе поля).</div>
+    <div><b>Дальше по роадмапу:</b> делители-события у Алисы и Боба вместо идеального поворота, распад массивной частицы на два кванта, атом из двух подвижных частиц, 2+1.</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const TAU = (1 + Math.sqrt(5)) / 2, TP = -1 / TAU, ST = Math.sqrt(TAU), SI = Math.sqrt(1 / TAU);
+const $ = id => document.getElementById(id);
+const state = { tab: "slits", world: "gold", rho: 4, m0: 2.0, kernel: "mink", dsl: 3.0, open: "both", mass: 1.0, L: 10, pump: "odd", angA: 0, angB: 22.5, sign: 1, alpha: 0.6, core: 0.5, parity: "odd" };
+const atomL = () => state.rho <= 4 ? 22 : 16;
+let W = null;          // мир: события, звенья, матрицы событий
+let view = null;       // что рисовать
+
+// ---------- мир ----------
+function coordValues(lo, hi, rint) {
+  const out = [], s5 = Math.sqrt(5);
+  const bmin = Math.floor((lo - rint) / s5) - 1, bmax = Math.ceil((hi + rint) / s5) + 1;
+  for (let b = bmin; b <= bmax; b++) {
+    const alo = Math.max(Math.ceil(lo - b * TAU), Math.ceil(-rint - b * TP));
+    const ahi = Math.min(Math.floor(hi - b * TAU), Math.floor(rint - b * TP));
+    for (let a = alo; a <= ahi; a++) out.push([a + b * TAU, a + b * TP]);
+  }
+  return out;
+}
+function goldWorld(rho, L) {
+  const r = Math.sqrt(5 * rho / Math.PI), pts = [];
+  const ts = coordValues(-L / ST, L / ST, r / SI), xs = coordValues(-L, L, r);
+  for (const [t, tp] of ts) { const T = t * ST, Tq = tp * SI;
+    for (const [c, cp] of xs) if (Tq * Tq + cp * cp <= r * r && Math.abs(T) + Math.abs(c) <= L) pts.push([T, c]); }
+  return pts;
+}
+function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function poissonWorld(rho, L) {
+  const rnd = mulberry(7), lam = rho * 2 * L * L; let N = Math.round(lam + Math.sqrt(lam) * (rnd() - 0.5)), pts = [];
+  while (pts.length < N) { const u = (rnd() * 2 - 1) * L, v = (rnd() * 2 - 1) * L; pts.push([(u + v) / 2, (u - v) / 2]); }
+  return pts;
+}
+function buildWorld() {
+  const raw = state.world === "gold" ? goldWorld(state.rho, state.L) : poissonWorld(state.rho, state.L);
+  raw.sort((a, b) => a[0] - b[0]);
+  const n = raw.length, T = new Float64Array(n), X = new Float64Array(n), U = new Float64Array(n), V = new Float64Array(n);
+  raw.forEach((p, i) => { T[i] = p[0]; X[i] = p[1]; U[i] = p[0] + p[1]; V[i] = p[0] - p[1]; });
+  // звенья: непосредственные последователи = «лестница» минимумов в будущем (порядок в 1+1 — двойное доминирование)
+  const la = [], lb = [], outL = Array.from({ length: n }, () => []), inL = Array.from({ length: n }, () => []);
+  const idx = [...Array(n).keys()].sort((i, j) => U[i] - U[j]);
+  const eps = 1e-9;
+  for (let i = 0; i < n; i++) {
+    let minV = Infinity;
+    for (const j of idx) {
+      if (U[j] <= U[i] + eps || V[j] <= V[i] + eps) continue;
+      if (V[j] < minV - eps) { const e = la.length; la.push(i); lb.push(j); outL[i].push(e); inL[j].push(e); minV = V[j]; }
+    }
+  }
+  W = { n, T, X, U, V, la: Int32Array.from(la), lb: Int32Array.from(lb), E: la.length, outL, inL };
+  buildEvents();
+}
+// ---------- ближайшая изометрия: V = K (KᵀK)^{-1/2} через собственное разложение Якоби ----------
+function jacobiEig(A, m) {
+  const a = A.slice(), Q = new Float64Array(m * m); for (let i = 0; i < m; i++) Q[i * m + i] = 1;
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0; for (let p = 0; p < m; p++) for (let q = p + 1; q < m; q++) off += a[p * m + q] ** 2;
+    if (off < 1e-22) break;
+    for (let p = 0; p < m; p++) for (let q = p + 1; q < m; q++) {
+      const apq = a[p * m + q]; if (Math.abs(apq) < 1e-300) continue;
+      const th = (a[q * m + q] - a[p * m + p]) / (2 * apq), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+      const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < m; k++) { const akp = a[k * m + p], akq = a[k * m + q]; a[k * m + p] = c * akp - s * akq; a[k * m + q] = s * akp + c * akq; }
+      for (let k = 0; k < m; k++) { const apk = a[p * m + k], aqk = a[q * m + k]; a[p * m + k] = c * apk - s * aqk; a[q * m + k] = s * apk + c * aqk; }
+      for (let k = 0; k < m; k++) { const qkp = Q[k * m + p], qkq = Q[k * m + q]; Q[k * m + p] = c * qkp - s * qkq; Q[k * m + q] = s * qkp + c * qkq; }
+    }
+  }
+  const lam = new Float64Array(m); for (let i = 0; i < m; i++) lam[i] = a[i * m + i];
+  return { lam, Q };
+}
+function buildEvents() {
+  const { n, T, X, la, lb, inL, outL } = W, mats = new Array(n);
+  const dT = e => T[lb[e]] - T[la[e]], dX = e => X[lb[e]] - X[la[e]];
+  const tauOf = (a, b) => Math.sqrt(Math.max(a * a - b * b, 0));
+  for (let k = 0; k < n; k++) {
+    const li = inL[k], lo = outL[k], di = li.length, dO = lo.length;
+    if (!di || !dO) { mats[k] = null; continue; }
+    const K = new Float64Array(dO * di);
+    for (let j = 0; j < dO; j++) for (let i = 0; i < di; i++) {
+      const ot = dT(lo[j]), ox = dX(lo[j]), it = dT(li[i]), ix = dX(li[i]);
+      let w;
+      if (state.kernel === "mink") w = Math.exp(-(ot * it - ox * ix) / state.m0);
+      else { const kap = tauOf(ot + it, ox + ix) - tauOf(ot, ox) - tauOf(it, ix); w = Math.exp(-kap / state.m0); }
+      K[j * di + i] = w;
+    }
+    const G = new Float64Array(di * di);
+    for (let p = 0; p < di; p++) for (let q = 0; q < di; q++) { let s = 0; for (let j = 0; j < dO; j++) s += K[j * di + p] * K[j * di + q]; G[p * di + q] = s; }
+    const { lam, Q } = jacobiEig(G, di), lmax = Math.max(...lam);
+    const S = new Float64Array(di * di);           // (KᵀK)^{-1/2} на ненулевом подпространстве
+    for (let r = 0; r < di; r++) { if (lam[r] <= 1e-11 * lmax) continue; const f = 1 / Math.sqrt(lam[r]);
+      for (let p = 0; p < di; p++) for (let q = 0; q < di; q++) S[p * di + q] += Q[p * di + r] * f * Q[q * di + r]; }
+    const Vm = new Float64Array(dO * di);
+    for (let j = 0; j < dO; j++) for (let q = 0; q < di; q++) { let s = 0; for (let p = 0; p < di; p++) s += K[j * di + p] * S[p * di + q]; Vm[j * di + q] = s; }
+    mats[k] = Vm;
+  }
+  W.mats = mats;
+}
+function nearestEvent(t, x, band = 0.6) {
+  let best = -1, bd = Infinity;
+  for (let k = 0; k < W.n; k++) { if (Math.abs(W.T[k] - t) > band) continue; const d = Math.abs(W.X[k] - x) + 0.3 * Math.abs(W.T[k] - t); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+// ---------- свет: прогон полярной системы ----------
+function runLight(src, cfg) {
+  const { n, T, X, la, lb, inL, outL, mats, E } = W, amp = new Float64Array(E);
+  let shadow = 0, edge = 0, wallAbs = 0; const scr = cfg.screen ? new Float64Array(cfg.nbins) : null;
+  const cross = (e, t) => T[la[e]] < t && T[lb[e]] >= t;
+  const xAt = (e, t) => X[la[e]] + (X[lb[e]] - X[la[e]]) * (t - T[la[e]]) / (T[lb[e]] - T[la[e]]);
+  for (let k = 0; k < n; k++) {
+    const li = inL[k], lo = outL[k], di = li.length, dO = lo.length;
+    const vin = new Float64Array(di); let nin = 0; for (let i = 0; i < di; i++) { vin[i] = amp[li[i]]; nin += vin[i] * vin[i]; }
+    let vout = new Float64Array(dO);
+    if (di && dO) { const M = mats[k]; for (let j = 0; j < dO; j++) { let s = 0; for (let i = 0; i < di; i++) s += M[j * di + i] * vin[i]; vout[j] = s; } }
+    let nout = 0; for (let j = 0; j < dO; j++) nout += vout[j] * vout[j];
+    if (!dO) edge += nin; else shadow += nin - nout;
+    if (k === src && dO) for (let j = 0; j < dO; j++) vout[j] += 1 / Math.sqrt(dO);
+    for (let j = 0; j < dO; j++) {
+      const e = lo[j], a = vout[j];
+      if (cfg.wall && cross(e, cfg.wallT) && !cfg.slits.has(la[e]) && !cfg.slits.has(lb[e])) { wallAbs += a * a; continue; }
+      if (cfg.screen && cross(e, cfg.screenT)) { const x = xAt(e, cfg.screenT), b = Math.floor((x - cfg.x0) / (cfg.x1 - cfg.x0) * cfg.nbins);
+        if (b >= 0 && b < cfg.nbins) scr[b] += a * a; else edge += a * a; continue; }
+      amp[e] = a;
+    }
+  }
+  return { amp, shadow, edge, wallAbs, scr };
+}
+// ---------- масса: пропагатор Джонстона φ = ½ Σ_{y≺x} (f + bφ) ----------
+function runMass() {
+  const { n, T, X, U, V } = W, b = -state.mass * state.mass / state.rho, f = new Float64Array(n), phi = new Float64Array(n);
+  const t0 = -state.L * 0.62;
+  for (let k = 0; k < n; k++) if (Math.abs(T[k] - t0) < 0.45 && Math.abs(X[k]) < state.L * 0.45) f[k] = 1;
+  for (let x = 0; x < n; x++) { let s = 0; for (let y = 0; y < x; y++) if (U[y] < U[x] - 1e-9 && V[y] < V[x] - 1e-9) s += f[y] + b * phi[y]; phi[x] = 0.5 * s; }
+  // поле в центре против времени; лучшая синусоида
+  const pts = []; for (let k = 0; k < n; k++) if (Math.abs(X[k]) < 1.0 && T[k] > t0 + 0.6) pts.push([T[k] - t0, phi[k]]);
+  pts.sort((a, c) => a[0] - c[0]);
+  const binned = []; for (const p of pts) { const last = binned[binned.length - 1]; if (last && Math.abs(last[0] - p[0]) < 0.15) { last[1] += p[1]; last[2]++; } else binned.push([p[0], p[1], 1]); }
+  const series = binned.map(b => [b[0], b[1] / b[2]]);
+  let best = { w: 0, r2: 0 };
+  if (state.mass > 0 && pts.length > 6) {
+    const ym = pts.reduce((s, p) => s + p[1], 0) / pts.length, vy = pts.reduce((s, p) => s + (p[1] - ym) ** 2, 0);
+    for (let w = 0.05; w <= 3.0; w += 0.01) {
+      let ss = 0, sc = 0, cc = 0, ys = 0, yc = 0;
+      for (const [t, y] of pts) { const s = Math.sin(w * t), c = Math.cos(w * t); ss += s * s; sc += s * c; cc += c * c; ys += (y - ym) * s; yc += (y - ym) * c; }
+      const det = ss * cc - sc * sc; if (Math.abs(det) < 1e-12) continue;
+      const A = (ys * cc - yc * sc) / det, B = (yc * ss - ys * sc) / det, expl = (A * ys + B * yc) / vy;
+      if (expl > best.r2) best = { w, r2: expl };
+    }
+  }
+  return { phi, f, t0, pts: series, best };
+}
+// ---------- атом: Джонстон со световым «уголком» и вставкой силы поля ----------
+// U(x) = −s·α/√(x² + a²). Фаза пары y → x: ∫U dt по уголку y → (u_x, v_y) → x = P(x_y) + P(x_x) − 2P(x_c), P′ = U.
+// Вставка в узле: B = −(m² − iU′)/ρ. Точно в континууме при любом поле.
+function shapeOf(x) { const sg = 1.5, e = Math.exp(-x * x / (2 * sg * sg)); return state.parity === "odd" ? x * e : e; }
+function runAtom() {
+  const { n, T, X, U, V } = W, m = 1, rho = state.rho, sgn = state.sign, al = state.alpha, a = state.core, L = state.L;
+  const Pf = x => -sgn * al * Math.asinh(x / a), dU = x => sgn * al * x / Math.pow(x * x + a * a, 1.5);
+  const P = Float64Array.from(X, Pf), Bre = -m * m / rho, Bim = Float64Array.from(X, x => dU(x) / rho);
+  const ts = -L + 6, f = new Float64Array(n);
+  for (let k = 0; k < n; k++) if (Math.abs(T[k] - ts) < 0.45) f[k] = shapeOf(X[k]);
+  const pr = new Float64Array(n), pi = new Float64Array(n), sr = Float64Array.from(f), si = new Float64Array(n);
+  for (let j = 0; j < n; j++) {
+    let ar = 0, ai = 0; const Uj = U[j], Vj = V[j], Pj = P[j];
+    for (let i = 0; i < j; i++) {
+      if (!(U[i] < Uj - 1e-9 && V[i] < Vj - 1e-9)) continue;
+      if (sr[i] === 0 && si[i] === 0) continue;
+      const ph = P[i] + Pj - 2 * Pf(0.5 * (U[i] - Vj)), c = Math.cos(ph), s = Math.sin(ph);
+      ar += c * sr[i] - s * si[i]; ai += s * sr[i] + c * si[i];
+    }
+    pr[j] = 0.5 * ar; pi[j] = 0.5 * ai;
+    sr[j] = f[j] + Bre * pr[j] - Bim[j] * pi[j]; si[j] = Bre * pi[j] + Bim[j] * pr[j];
+  }
+  // спектр ветви частицы (e^{+iEt}) с весом формы удара, окно Тьюки
+  const sel = []; for (let k = 0; k < n; k++) if (T[k] > ts + 1.5 && T[k] < L - 6 && Math.abs(X[k]) < 8) sel.push(k);
+  let t0 = Infinity, t1 = -Infinity; for (const k of sel) { t0 = Math.min(t0, T[k]); t1 = Math.max(t1, T[k]); }
+  const om = [], S = [];
+  for (let w = 0.5; w <= 1.4 + 1e-9; w += 0.002) {
+    let re = 0, im = 0;
+    for (const k of sel) { const u = (T[k] - t0) / (t1 - t0), win = u < 0.15 ? Math.sin(Math.PI * u / 0.3) ** 2 : u > 0.85 ? Math.sin(Math.PI * (1 - u) / 0.3) ** 2 : 1;
+      const g = win * shapeOf(X[k]), c = Math.cos(w * T[k]), s = -Math.sin(w * T[k]);
+      re += g * (pr[k] * c - pi[k] * s); im += g * (pr[k] * s + pi[k] * c); }
+    om.push(w); S.push(re * re + im * im);
+  }
+  const Smax = Math.max(...S), peaks = [];
+  for (let i = 1; i < S.length - 1; i++) if (S[i] > S[i - 1] && S[i] > S[i + 1] && S[i] > 0.05 * Smax) {
+    const d = 0.5 * (S[i - 1] - S[i + 1]) / (S[i - 1] - 2 * S[i] + S[i + 1]); peaks.push({ E: om[i] + d * 0.002, h: S[i] / Smax }); }
+  // доля поля у ядра на позднем срезе
+  let near = 0, all = 0; for (let k = 0; k < n; k++) if (Math.abs(T[k] - 0.3 * L) < 0.5) { const p2 = pr[k] ** 2 + pi[k] ** 2; all += p2; if (Math.abs(X[k]) < 4) near += p2; }
+  return { pr, pi, ts, om, S: S.map(v => v / (Smax || 1)), peaks, theory: kgLevels(sgn, al, a), nearFrac: all ? near / all : 0 };
+}
+// уровни Клейна–Гордона: u'' = (m² − (E − U)²)u, стрельба от x = 0 (нечётные: u = 0, u' = 1; чётные: u = 1, u' = 0)
+function kgLevels(sgn, al, a) {
+  if (sgn < 0) return [];
+  const Uf = x => -al / Math.sqrt(x * x + a * a), odd = state.parity === "odd";
+  const tail = E => { let x = 0, u = odd ? 0 : 1, v = odd ? 1 : 0, h = 0.02, mx = 1;
+    const F = (x, u) => (1 - (E - Uf(x)) ** 2) * u;
+    for (let k = 0; k < 2500; k++) { const k1u = v, k1v = F(x, u), k2u = v + h / 2 * k1v, k2v = F(x + h / 2, u + h / 2 * k1u), k3u = v + h / 2 * k2v, k3v = F(x + h / 2, u + h / 2 * k2u), k4u = v + h * k3v, k4v = F(x + h, u + h * k3u);
+      u += h / 6 * (k1u + 2 * k2u + 2 * k3u + k4u); v += h / 6 * (k1v + 2 * k2v + 2 * k3v + k4v); x += h; mx = Math.max(mx, Math.abs(u)); if (mx > 1e60) { u /= 1e60; v /= 1e60; mx /= 1e60; } }
+    return u / mx; };
+  const out = []; let pE = 0.4, pv = tail(pE);
+  for (let E = 0.4 + 0.0025; E < 0.9995; E += 0.0025) { const v = tail(E);
+    if (Math.sign(v) !== Math.sign(pv)) { let lo = pE, hi = E, flo = pv; for (let it = 0; it < 30; it++) { const mid = 0.5 * (lo + hi), fm = tail(mid); if (Math.sign(fm) === Math.sign(flo)) { lo = mid; flo = fm; } else hi = mid; } out.push(0.5 * (lo + hi)); }
+    pE = E; pv = v; }
+  return out;
+}
+// ---------- Алиса и Боб: пара из распада накачки, синглет из зеркальной симметрии ----------
+function mirrorOf(k) {
+  for (let j = 0; j < W.n; j++) if (Math.abs(W.T[j] - W.T[k]) < 1e-9 && Math.abs(W.X[j] + W.X[k]) < 1e-9) return { k: j, exact: true };
+  return { k: nearestEvent(W.T[k], -W.X[k], 0.6), exact: false };
+}
+function runBell() {
+  const L = state.L, { T, X, inL } = W;
+  const strip = []; for (let k = 0; k < W.n; k++) if (Math.abs(T[k] + 0.6 * L) < 0.45 && Math.abs(X[k]) <= 3 && Math.abs(X[k]) > 1e-9) strip.push(k);
+  const A1 = nearestEvent(0.3 * L, -0.3 * L, 0.6); let A2 = -1, bd = Infinity;
+  for (let k = 0; k < W.n; k++) { if (k === A1 || Math.abs(T[k] - T[A1]) > 0.6) continue; const d = Math.abs(X[k] - (X[A1] - 1.3)); if (d < bd) { bd = d; A2 = k; } }
+  const m1 = mirrorOf(A1), m2 = mirrorOf(A2), ports = [A1, A2, m1.k, m2.k];
+  const arr = (amp, k) => { let s = 0; for (const e of inL[k]) s += amp[e]; return s; };
+  const M = [[0, 0], [0, 0]], field = new Float64Array(W.E);
+  for (const sx of strip) {
+    const p = state.pump === "odd" ? Math.sign(X[sx]) : 1, r = runLight(sx, { wall: false, screen: false });
+    const a = [arr(r.amp, A1), arr(r.amp, A2)], b = [arr(r.amp, m1.k), arr(r.amp, m2.k)];
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) M[i][j] += p * a[i] * b[j];
+    for (let e = 0; e < W.E; e++) field[e] += p * r.amp[e];
+  }
+  const nrm = Math.hypot(M[0][0], M[0][1], M[1][0], M[1][1]) || 1, psi = [M[0][0] / nrm, M[0][1] / nrm, M[1][0] / nrm, M[1][1] / nrm];
+  const singlet = ((psi[1] - psi[2]) ** 2) / 2;
+  // корреляция: исход «+» вдоль (cos θ, sin θ), «−» вдоль (−sin θ, cos θ)
+  const E = (al, be) => { const ra = al * Math.PI / 180, rb = be * Math.PI / 180, va = [[Math.cos(ra), Math.sin(ra)], [-Math.sin(ra), Math.cos(ra)]], vb = [[Math.cos(rb), Math.sin(rb)], [-Math.sin(rb), Math.cos(rb)]];
+    let e = 0; for (let x = 0; x < 2; x++) for (let y = 0; y < 2; y++) { const amp = va[x][0] * (vb[y][0] * psi[0] + vb[y][1] * psi[1]) + va[x][1] * (vb[y][0] * psi[2] + vb[y][1] * psi[3]); e += (x === y ? 1 : -1) * amp * amp; } return e; };
+  // наибольший CHSH (Хородецкие): S = 2√(λ₁ + λ₂), λ — собственные числа TᵀT, T_ij = ⟨σ_i ⊗ σ_j⟩ (ψ вещественное: σ_y·σ_y-члены)
+  const [a, b, c, d] = psi;
+  const Tm = [[2 * (a * d + b * c), 0, (a * a - b * b + c * c - d * d)], [0, -2 * (a * d - b * c), 0], [2 * (a * c - b * d), 0, a * a - b * b - c * c + d * d]];
+  const TT = new Float64Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { let s2 = 0; for (let k = 0; k < 3; k++) s2 += Tm[k][i] * Tm[k][j]; TT[i * 3 + j] = s2; }
+  const lam = Array.from(jacobiEig(TT, 3).lam).sort((p, q) => q - p);
+  return { strip, ports, exact: m1.exact && m2.exact, psi, singlet, E, Smax: 2 * Math.sqrt(Math.max(lam[0] + lam[1], 0)), field };
+}
+// ---------- расчёт по вкладке ----------
+function compute() {
+  const L = state.L;
+  if (state.tab === "mass") { view = { kind: "mass", ...runMass() }; return; }
+  if (state.tab === "atom") { view = { kind: "atom", ...runAtom() }; return; }
+  if (state.tab === "bell") { view = { kind: "bell", ...runBell() }; return; }
+  const src = nearestEvent(-L * 0.72, 0, 0.9);
+  if (state.tab === "light") { const r = runLight(src, { wall: false, screen: false }); view = { kind: "light", src, ...r }; return; }
+  const wallT = -L * 0.25, screenT = L * 0.38, nb = 36, x0 = -(L - Math.abs(screenT)) * 0.92, x1 = -x0;
+  const sR = nearestEvent(wallT, state.dsl / 2, 0.5);
+  let sL = -1;  // зеркальная щель: событие (t, −x) — в золоте существует точно
+  for (let k = 0; k < W.n; k++) if (Math.abs(W.T[k] - W.T[sR]) < 1e-9 && Math.abs(W.X[k] + W.X[sR]) < 1e-9) sL = k;
+  if (sL < 0) sL = nearestEvent(wallT, -state.dsl / 2, 0.5);
+  const cfg = s => ({ wall: true, wallT: W.T[sR] - 0.001, slits: new Set(s), screen: true, screenT, nbins: nb, x0, x1 });
+  const both = runLight(src, cfg([sL, sR])), left = runLight(src, cfg([sL])), right = runLight(src, cfg([sR]));
+  const shown = state.open === "both" ? both : state.open === "l" ? left : right;
+  view = { kind: "slits", src, sL, sR, wallT: W.T[sR], screenT, x0, x1, nb, both, left, right, shown };
+}
+// ---------- рисование ----------
+function tok(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function draw() {
+  const cv = $("cv"), dpr = window.devicePixelRatio || 1, w = cv.clientWidth;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr);
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const L = state.L, pad = 10, s = (w - 2 * pad) / (2 * L);
+  const px = x => pad + (x + L) * s, py = t => pad + (L - t) * s;
+  const C = { paper: tok("--panel"), ink: tok("--ink"), muted: tok("--muted"), line: tok("--line"), gold: tok("--gold"), cyan: tok("--cyan"), wall: tok("--wall"), dot: tok("--dot") };
+  g.fillStyle = C.paper; g.fillRect(0, 0, w, w);
+  g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(px(0), py(L)); g.lineTo(px(L), py(0)); g.lineTo(px(0), py(-L)); g.lineTo(px(-L), py(0)); g.closePath(); g.stroke();
+  const { T, X, la, lb, E, n } = W;
+  // поле / амплитуды
+  if (view && view.kind === "atom") {
+    // яркость нормирована по каждому срезу времени (полоса 0.5): видна форма поля по x в каждый момент
+    const amp = new Float64Array(n), bin = k => Math.floor((T[k] + L) / 0.5), bmax = new Map();
+    for (let k = 0; k < n; k++) { amp[k] = Math.hypot(view.pr[k], view.pi[k]); const b = bin(k); bmax.set(b, Math.max(bmax.get(b) || 0, amp[k])); }
+    for (let k = 0; k < n; k++) { if (T[k] < view.ts - 0.5) continue; const v = amp[k] / (bmax.get(bin(k)) || 1); if (v < 0.03) continue;
+      g.globalAlpha = 0.15 + 0.85 * v; g.fillStyle = C.gold; g.beginPath(); g.arc(px(X[k]), py(T[k]), 0.8 + 2.4 * v, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = C.wall; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(px(0), py(L)); g.lineTo(px(0), py(-L)); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(px(-4), py(view.ts)); g.lineTo(px(4), py(view.ts)); g.stroke();
+  }
+  if (view && view.kind !== "mass" && view.kind !== "atom") {
+    const a = view.kind === "slits" ? view.shown.amp : view.kind === "bell" ? view.field : view.amp; let mx = 0; for (let e = 0; e < E; e++) mx = Math.max(mx, a[e] * a[e]);
+    g.lineCap = "round";
+    for (let e = 0; e < E; e++) { const v = a[e] * a[e] / (mx || 1); if (v < 1e-7) continue;
+      const lv = Math.min(1, (Math.log10(v) + 7) / 7);           // логарифмическая шкала: видно и слабое за стенкой
+      g.globalAlpha = 0.15 + 0.85 * lv * lv; g.strokeStyle = a[e] >= 0 ? C.gold : C.cyan; g.lineWidth = 0.6 + 2.4 * lv * lv;
+      g.beginPath(); g.moveTo(px(X[la[e]]), py(T[la[e]])); g.lineTo(px(X[lb[e]]), py(T[lb[e]])); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  if (view && view.kind === "mass") {
+    let mx = 0; for (let k = 0; k < n; k++) mx = Math.max(mx, Math.abs(view.phi[k]));
+    for (let k = 0; k < n; k++) { const v = view.phi[k] / (mx || 1); g.globalAlpha = Math.min(1, 0.12 + 0.88 * Math.abs(v));
+      g.fillStyle = v >= 0 ? C.gold : C.cyan; const r = 1.2 + 2.6 * Math.abs(v); g.beginPath(); g.arc(px(X[k]), py(T[k]), r, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = C.muted; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(px(-1), py(L)); g.lineTo(px(-1), py(-L)); g.moveTo(px(1), py(L)); g.lineTo(px(1), py(-L)); g.stroke(); g.setLineDash([]);
+  } else if (!view || view.kind !== "atom") {
+    g.fillStyle = C.dot; for (let k = 0; k < n; k++) { g.fillRect(px(X[k]) - 0.9, py(T[k]) - 0.9, 1.8, 1.8); }
+  }
+  if (view && view.kind === "slits") {
+    const wl = L - Math.abs(view.wallT); g.strokeStyle = C.wall; g.lineWidth = 3;
+    const gaps = [view.sL, view.sR].filter(k => state.open === "both" || (state.open === "l" ? k === view.sL : k === view.sR)).map(k => X[k]).sort((a, b) => a - b);
+    let x = -wl; for (const gx of gaps) { g.beginPath(); g.moveTo(px(x), py(view.wallT)); g.lineTo(px(gx - 0.18), py(view.wallT)); g.stroke(); x = gx + 0.18; }
+    g.beginPath(); g.moveTo(px(x), py(view.wallT)); g.lineTo(px(wl), py(view.wallT)); g.stroke();
+    g.strokeStyle = C.ink; g.lineWidth = 1.5; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(px(view.x0), py(view.screenT)); g.lineTo(px(view.x1), py(view.screenT)); g.stroke(); g.setLineDash([]);
+  }
+  if (view && view.kind === "bell") {
+    g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(px(-3), py(-0.6 * L)); g.lineTo(px(3), py(-0.6 * L)); g.stroke();
+    view.ports.forEach(k => { g.fillStyle = C.paper; g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.arc(px(X[k]), py(T[k]), 6, 0, 7); g.fill(); g.stroke(); });
+    g.fillStyle = C.ink; g.font = "13px " + tok("--f-body"); g.fillText("Алиса", px(Math.min(X[view.ports[0]], X[view.ports[1]])) - 14, py(T[view.ports[0]]) - 14); g.fillText("Боб", px(Math.max(X[view.ports[2]], X[view.ports[3]])) - 18, py(T[view.ports[2]]) - 14);
+  }
+  if (view && view.src >= 0 && view.kind !== "mass" && view.kind !== "atom") { g.fillStyle = C.ink; g.beginPath(); g.arc(px(X[view.src]), py(T[view.src]), 4, 0, 7); g.fill(); }
+  if (view && view.kind === "mass") { g.strokeStyle = C.ink; g.lineWidth = 2; const t0 = view.t0, hw = L * 0.45; g.beginPath(); g.moveTo(px(-hw), py(t0)); g.lineTo(px(hw), py(t0)); g.stroke(); }
+  // подписи осей
+  g.fillStyle = C.muted; g.font = "12px " + tok("--f-mono"); g.fillText("t ↑", px(0) + 6, py(L) + 26); g.fillText("x →", px(L) - 34, py(0) - 6);
+}
+function svgChart(el, series, opts) {
+  const Wd = 320, H = 140, pl = 30, pr = 8, pt = 8, pb = 22, C = { ink: tok("--ink"), muted: tok("--muted"), line: tok("--line"), gold: tok("--gold"), cyan: tok("--cyan") };
+  let lo = opts.ymin ?? Infinity, hi = opts.ymax ?? -Infinity; for (const s of series) for (const p of s.pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+  if (!(hi > lo)) { hi = lo + 1; }
+  const xl = opts.xmin, xh = opts.xmax, sx = x => pl + (x - xl) / (xh - xl) * (Wd - pl - pr), sy = y => pt + (hi - y) / (hi - lo) * (H - pt - pb);
+  let h = `<line x1="${pl}" y1="${sy(lo)}" x2="${Wd - pr}" y2="${sy(lo)}" stroke="${C.line}"/>`;
+  if (lo < 0 && hi > 0) h += `<line x1="${pl}" y1="${sy(0)}" x2="${Wd - pr}" y2="${sy(0)}" stroke="${C.line}" stroke-dasharray="3 3"/>`;
+  for (const s of series) {
+    if (s.type === "bars") { const bw = (Wd - pl - pr) / s.pts.length * 0.8; for (const [x, y] of s.pts) h += `<rect x="${sx(x) - bw / 2}" y="${sy(Math.max(y, 0))}" width="${bw}" height="${Math.abs(sy(y) - sy(0 > lo ? 0 : lo))}" fill="${C.gold}" opacity=".85" rx="1"/>`; }
+    else { h += `<polyline fill="none" stroke="${s.color === "cyan" ? C.cyan : C.ink}" stroke-width="${s.w || 1.6}" points="${s.pts.map(p => sx(p[0]).toFixed(1) + "," + sy(p[1]).toFixed(1)).join(" ")}"/>`; }
+  }
+  for (const mk of (opts.marks || [])) h += `<line x1="${sx(mk)}" y1="${pt}" x2="${sx(mk)}" y2="${H - pb}" stroke="${C.cyan}" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+  h += `<text x="${pl - 4}" y="${sy(hi) + 4}" fill="${C.muted}" font-size="9" text-anchor="end" font-family="monospace">${opts.fmt(hi)}</text>`;
+  h += `<text x="${pl - 4}" y="${sy(lo)}" fill="${C.muted}" font-size="9" text-anchor="end" font-family="monospace">${opts.fmt(lo)}</text>`;
+  h += `<text x="${Wd - pr}" y="${H - 6}" fill="${C.muted}" font-size="9" text-anchor="end" font-family="monospace">${opts.xlabel}</text>`;
+  el.innerHTML = h;
+}
+function stat(label, value, key) { return `<div class="stat${key ? " key" : ""}"><b>${value}</b><span>${label}</span></div>`; }
+function renderPanel() {
+  const ro = $("readout"), lg = $("legend");
+  lg.innerHTML = state.tab === "bell" ? `<span><i style="background:var(--gold)"></i>поле пары > 0</span><span><i style="background:var(--cyan)"></i>поле пары < 0 (логарифм. шкала)</span><span>кружки — порты Алисы и Боба</span><span><i style="background:var(--ink)"></i>полоса накачки</span>`
+    : state.tab === "atom" ? `<span><i style="background:var(--gold)"></i>|поле|, яркость по каждому моменту времени</span><span><i style="background:var(--wall)"></i>ядро (пунктир)</span><span><i style="background:var(--ink)"></i>удар</span>`
+    : state.tab === "mass" ? `<span><i style="background:var(--gold)"></i>поле φ > 0</span><span><i style="background:var(--cyan)"></i>φ < 0</span><span>пунктир — полоса, где снимаются часы</span>`
+    : `<span><i style="background:var(--gold)"></i>|амплитуда|² на звене (логарифм. шкала)</span><span><i style="background:var(--cyan)"></i>отрицательная амплитуда</span>${state.tab === "slits" ? `<span><i style="background:var(--wall)"></i>стенка</span>` : ""}`;
+  if (!view) return;
+  if (view.kind === "slits") {
+    const v = view.shown, scr = v.scr.reduce((a, b) => a + b, 0), tot = scr + v.wallAbs + v.shadow + v.edge;
+    const nb = view.nb, xs = i => view.x0 + (i + 0.5) * (view.x1 - view.x0) / nb;
+    const B = Array.from(view.both.scr), Sm = Array.from(view.left.scr, (a, i) => a + view.right.scr[i]);
+    let mx = 0; for (let i = 0; i < nb; i++) mx = Math.max(mx, B[i], Sm[i]);
+    const shownScr = Array.from(state.open === "both" ? B : state.open === "l" ? view.left.scr : view.right.scr);
+    svgChart($("screen"), [{ type: "bars", pts: shownScr.map((y, i) => [xs(i), y / (mx || 1)]) }, ...(state.open === "both" ? [{ type: "line", pts: Sm.map((y, i) => [xs(i), y / (mx || 1)]) }] : [])],
+      { xmin: view.x0, xmax: view.x1, ymin: 0, fmt: y => y.toFixed(2), xlabel: "x на экране" });
+    let inter = 0, base = 0; for (let i = 0; i < nb; i++) { inter = Math.max(inter, Math.abs(B[i] - Sm[i])); base = Math.max(base, Sm[i]); }
+    ro.innerHTML = stat("мир + тень (всё учтено)", tot.toFixed(6), true) + stat("на экран", scr.toFixed(4)) + stat("в стенку", v.wallAbs.toFixed(3)) +
+      stat("в тень", v.shadow.toFixed(3)) + stat("за край мира", v.edge.toFixed(3)) + stat("интерференция, макс.", base ? (inter / base).toFixed(2) : "—");
+  } else if (view.kind === "light") {
+    let world = 0; const { T, la, lb, X } = W; const tc = state.L * 0.1; let near = 0;
+    for (let e = 0; e < W.E; e++) if (T[la[e]] < tc && T[lb[e]] >= tc) { const a2 = view.amp[e] ** 2; world += a2;
+      const dt = tc - T[view.src], xm = X[la[e]] + (X[lb[e]] - X[la[e]]) * (tc - T[la[e]]) / (T[lb[e]] - T[la[e]]); if (Math.abs(xm - X[view.src]) / dt > 0.8) near += a2; }
+    ro.innerHTML = stat("мир + тень + край (всё учтено)", (view.shadow + view.edge).toFixed(6), true) + stat("в тени к концу", view.shadow.toFixed(3)) +
+      stat("ушло за край", view.edge.toFixed(3)) + stat("доля у светового конуса (t = 0.1L)", world ? (near / world).toFixed(2) : "—");
+  } else if (view.kind === "bell") {
+    const al = state.angA, pts = [], th = []; for (let b2 = 0; b2 <= 180; b2 += 2.5) { pts.push([b2, view.E(al, b2)]); th.push([b2, -Math.cos(2 * (al - b2) * Math.PI / 180)]); }
+    svgChart($("corr"), [{ type: "line", pts: th, color: "cyan", w: 4 }, { type: "line", pts }], { xmin: 0, xmax: 180, ymin: -1, ymax: 1, fmt: y => y.toFixed(0), xlabel: "угол Боба β (°)", marks: [state.angB] });
+    ro.innerHTML = stat("CHSH, наибольшее S (классика ≤ 2, предел 2√2 = 2.83)", view.Smax.toFixed(3), true) + stat("доля синглета в паре", view.singlet.toFixed(4)) +
+      stat("корреляция E(α, β)", view.E(state.angA, state.angB).toFixed(3)) + stat("порты Боба — точные зеркала", view.exact ? "да" : "нет (приблизительно)");
+  } else if (view.kind === "atom") {
+    svgChart($("spec"), [{ type: "line", pts: view.om.map((w, i) => [w, view.S[i]]) }], { xmin: 0.5, xmax: 1.4, ymin: 0, fmt: y => y.toFixed(1), xlabel: "энергия E (масса = 1)", marks: view.theory.filter(e => e >= 0.5) });
+    const pk = view.peaks.filter(p => p.E < 0.995 && p.h > 0.15).sort((a, b) => a.E - b.E), th = view.theory;
+    const dev = pk.length && th.length ? ((pk[0].E - th[0]) / th[0] * 100) : NaN;
+    ro.innerHTML = stat("уровни на кристалле (ниже 1)", pk.length ? pk.map(p => p.E.toFixed(3)).join(" · ") : "нет", true) +
+      stat("Клейн–Гордон", th.length ? th.slice(0, 4).map(e => e.toFixed(3)).join(" · ") : "связанных нет") +
+      stat("основной: отклонение", isFinite(dev) ? (dev > 0 ? "+" : "") + dev.toFixed(1) + " %" : "—") +
+      stat(`поле у ядра (|x| < 4) при t = ${(0.3 * state.L).toFixed(0)}`, (view.nearFrac * 100).toFixed(0) + " %");
+  } else {
+    const p = view.pts; svgChart($("clock"), [{ type: "line", pts: p }], { xmin: 0, xmax: p.length ? p[p.length - 1][0] : 1, fmt: y => y.toFixed(1), xlabel: "время от источника" });
+    ro.innerHTML = stat("масса m", state.mass.toFixed(1)) + stat("частота часов (подгонка)", state.mass > 0 ? view.best.w.toFixed(2) : "—", true) +
+      stat("объяснено синусом", state.mass > 0 ? view.best.r2.toFixed(2) : "—") + stat("m²/ρ (≤ 1 — в пределах разрешения)", (state.mass ** 2 / state.rho).toFixed(2));
+  }
+}
+// ---------- управление ----------
+let timer = null;
+function rerun(rebuild) {
+  $("busy").textContent = "считаю…";
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    try { if (rebuild === "world") buildWorld(); else if (rebuild === "events") buildEvents(); compute(); draw(); renderPanel();
+      $("busy").textContent = `событий ${W.n}, звеньев ${W.E}`; }
+    catch (err) { $("busy").textContent = "Не получилось посчитать: " + err.message; console.log(err.stack); }
+  }, 30);
+}
+function setPressed(ids, on) { ids.forEach(id => $(id).setAttribute("aria-pressed", id === on ? "true" : "false")); }
+const TABS = [["tab-slits", "slits"], ["tab-light", "light"], ["tab-mass", "mass"], ["tab-atom", "atom"], ["tab-bell", "bell"]];
+TABS.forEach(([id, t]) => $(id).addEventListener("click", () => {
+  state.tab = t; TABS.forEach(([x]) => $(x).setAttribute("aria-selected", x === id ? "true" : "false"));
+  $("fs-slits").hidden = t !== "slits"; $("fs-mass").hidden = t !== "mass"; $("fs-atom").hidden = t !== "atom"; $("fs-bell").hidden = t !== "bell";
+  const noKernel = t === "mass" || t === "atom"; $("row-kernel").hidden = noKernel; $("kern").hidden = noKernel;
+  const L = t === "atom" ? atomL() : 10; if (L !== state.L) { state.L = L; rerun("world"); } else rerun();
+}));
+$("b-odd").onclick = () => { state.pump = "odd"; setPressed(["b-odd", "b-even"], "b-odd"); rerun(); };
+$("b-even").onclick = () => { state.pump = "even"; setPressed(["b-odd", "b-even"], "b-even"); rerun(); };
+$("angA").oninput = e => { state.angA = +e.target.value; $("angA-o").textContent = state.angA + "°"; if (view && view.kind === "bell") { renderPanel(); } };
+$("angB").oninput = e => { state.angB = +e.target.value; $("angB-o").textContent = state.angB + "°"; if (view && view.kind === "bell") { renderPanel(); } };
+$("a-att").onclick = () => { state.sign = 1; setPressed(["a-att", "a-rep"], "a-att"); rerun(); };
+$("a-rep").onclick = () => { state.sign = -1; setPressed(["a-att", "a-rep"], "a-rep"); rerun(); };
+$("p-odd").onclick = () => { state.parity = "odd"; setPressed(["p-odd", "p-even"], "p-odd"); rerun(); };
+$("p-even").onclick = () => { state.parity = "even"; setPressed(["p-odd", "p-even"], "p-even"); rerun(); };
+$("alpha").oninput = e => { state.alpha = +e.target.value; $("alpha-o").textContent = state.alpha.toFixed(2); rerun(); };
+$("core").oninput = e => { state.core = +e.target.value; $("core-o").textContent = state.core.toFixed(1); rerun(); };
+$("w-gold").onclick = () => { state.world = "gold"; setPressed(["w-gold", "w-pois"], "w-gold"); rerun("world"); };
+$("w-pois").onclick = () => { state.world = "pois"; setPressed(["w-gold", "w-pois"], "w-pois"); rerun("world"); };
+$("k-mink").onclick = () => { state.kernel = "mink"; state.m0 = 2.0; $("m0").value = 2; $("m0-o").textContent = "2.0"; setPressed(["k-mink", "k-kink"], "k-mink"); rerun("events"); };
+$("k-kink").onclick = () => { state.kernel = "kink"; state.m0 = 0.3; $("m0").value = 0.3; $("m0-o").textContent = "0.3"; setPressed(["k-mink", "k-kink"], "k-kink"); rerun("events"); };
+$("o-both").onclick = () => { state.open = "both"; setPressed(["o-both", "o-l", "o-r"], "o-both"); rerun(); };
+$("o-l").onclick = () => { state.open = "l"; setPressed(["o-both", "o-l", "o-r"], "o-l"); rerun(); };
+$("o-r").onclick = () => { state.open = "r"; setPressed(["o-both", "o-l", "o-r"], "o-r"); rerun(); };
+$("rho").oninput = e => { state.rho = +e.target.value; $("rho-o").textContent = state.rho; if (state.tab === "atom") state.L = atomL(); rerun("world"); };
+$("m0").oninput = e => { state.m0 = +e.target.value; $("m0-o").textContent = state.m0.toFixed(1); rerun("events"); };
+$("dsl").oninput = e => { state.dsl = +e.target.value; $("dsl-o").textContent = state.dsl.toFixed(1); rerun(); };
+$("mass").oninput = e => { state.mass = +e.target.value; $("mass-o").textContent = state.mass.toFixed(1); rerun(); };
+window.addEventListener("resize", () => { if (W) { draw(); } });
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { draw(); renderPanel(); }); } catch (e) {}
+new MutationObserver(() => { if (W) { draw(); renderPanel(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+rerun("world");
+</script>

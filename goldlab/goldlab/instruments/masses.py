@@ -16,7 +16,7 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 from goldlab.instruments.thin_families import tau, lt, R2, Nt, t2, Nk, rk, Li, cmat, Ftex
 from goldlab.instruments.spinor10 import F_of_form
-from goldlab.physics.sm_running import lg, T, err, Y, Yx, vMZ, mMZ
+from goldlab.physics.sm_running import lg, T, err, Y, Yx, vMZ, mMZ, V_EW
 
 # ---------- 2. места поворота ----------
 P1 = lambda a, r2: (lambda u: 2 * u - u * u)(np.clip(a / r2, 0, 1))                  # доля 4-шара радиуса² r2 с плоскостью в круге радиуса² a
@@ -27,7 +27,7 @@ Fd, Fl = Ftex(-.5), Ftex(1.5)                                                   
 
 # ---------- 3. единица и зерно (instruments.unit) ----------
 from goldlab.instruments.unit import unit, grain, LAMBDA_L
-MG = float(os.environ['MG']) if 'MG' in os.environ else grain(); lgMG = math.log10(MG); v = 246.22
+MG = float(os.environ['MG']) if 'MG' in os.environ else grain(); lgMG = math.log10(MG); v = V_EW   # EW vev — единый источник sm_running.V_EW (A9, не дубль)
 LREAD = lgMG - 20 * math.log10(tau)                                                 # П7′: ступень ниже зерна
 
 # ---------- 4. показатель поворота ----------
@@ -38,23 +38,24 @@ F_DIRAC = F_of_form(1)                                                          
 N_FIRST = ladder(F_DIRAC[0], 6, 2)                                                  # 100
 
 # ---------- 5. автомат канона ----------
-RIMS = {'нет': (0, 0, 0), 'внешний': (-1, 0, 0), 'два': (0, 1, -1), 'три': (-1, 1, -1)}
 names = 'u c t d s b e μ τ'.split()
-def model(up='зеркало', rims='три'):
-    """массы на зерне (ГэВ), поколения (третье, второе, первое): верх, низ, лептон и низ части 10."""
+def model():
+    """массы на зерне (ГэВ), поколения (третье, второе, первое): верх, низ, лептон и низ части 10.
+    Верх — направление итератора (§434): читается с другого конца лестницы, u = τ^(24−20k)·d10[2−k] (не выбор зеркала).
+    Обода — знаки (−1)^(k+1) из шага итератора iΓ₇ (§420, Ftex по умолчанию), не выбор; прежние варианты RIMS — журнал §606."""
     m1 = MG * tau ** -N_FIRST; d10 = m1 * C / C[2]
-    if rims == 'нет': fd = fl = np.ones(3)
-    else: fd, fl = Ftex(-.5, RIMS[rims]), Ftex(1.5, RIMS[rims])
-    k = np.arange(3); u = tau ** (24 - 20 * k) * d10[2 - k] if up == 'зеркало' else tau ** 4 * d10
+    fd, fl = Ftex(-.5), Ftex(1.5)
+    k = np.arange(3); u = tau ** (24 - 20 * k) * d10[2 - k]
     return u, d10 * fd, d10 * fl, d10
 def compare(lm, u, d, e):
     """модель/опыт по девяти массам при масштабе 10^lm: (отношения, среднее, разброс, худшее)."""
     pred = np.concatenate([u[::-1], d[::-1], e[::-1]]); expm = Yx(lm) * v / np.sqrt(2); r = pred / expm; l = np.log(r)
     return r, np.exp(l.mean()), np.exp(l.std()), np.exp(np.abs(l).max())
 def neutrinos(u, lread=LREAD, lam=1.0):
-    """качели: m₃, m₂, m₁ (эВ), Δm²₃₁, Δm²₂₁; lam — множитель лептонного сектора у M_R."""
+    """качели: m₃, m₂, m₁ (эВ), Δm²₃₁, Δm²₂₁; lam — множитель лептонного сектора у M_R.
+    0.752 — бег оператора Вайнберга κ(M_Z)/κ(M_R) (одна петля СМ, λ из m_h = 125.25), §324; стандартный RG-множитель, не подгонка."""
     MR = 2 * MG * tau ** -20 * lam; Mk = MR * tau ** (-20 * np.arange(3)); lMR = np.log10(MR)
-    mD = u * (Yx(lMR)[[2, 1, 0]] / Yx(lread)[[2, 1, 0]]); m = mD ** 2 / Mk * 1e9 * 0.752; m3, m2, m1 = m
+    mD = u * (Yx(lMR)[[2, 1, 0]] / Yx(lread)[[2, 1, 0]]); m = mD ** 2 / Mk * 1e9 * 0.752; m3, m2, m1 = m   # 0.752 = бег Вайнберга §324
     return m3, m2, m1, m3 ** 2 - m1 ** 2, m2 ** 2 - m1 ** 2
 def spectrum(lread=LREAD, lepton_orbit=True):
     """двенадцать масс канона (ГэВ при масштабе чтения 10^lread; нейтрино — эВ) и сверка с опытом. lepton_orbit — зерно своей орбиты у лептонного сектора (× λ_L у e, μ, τ и M_R)."""
@@ -66,16 +67,22 @@ def spectrum(lread=LREAD, lepton_orbit=True):
 
 # ---------- для симулятора ----------
 def dark_mass():
-    """Тёмное зерно D (ГэВ): нет индекса тени ⇒ нет условия глубины ⇒ поворот на каждом событии.
-    Это MG, а не бегущая масса из spectrum(); не бежит, спектр монохромный."""
-    return MG
+    """Масса тёмного скаляра D (ГэВ) — вывод, не вход (§616). Нет плоскостей ⇒ F = 0, нет слотов ⇒ f = 0,
+    нет тонкой метки ⇒ ступеней поколения нет ⇒ a = 0; остаётся основание лестницы n = 20 — ДВЕ КОПИИ спаривания.
+    Копия — глубокое событие |s| < r/τ (доля τ⁻¹⁰, всегда пуста, §477): условие на тень СОБЫТИЯ, а не на индекс
+    частицы, поэтому отсутствие индекса снимает 10F и заполнение, но не основание пары. D вещественный (сам себе
+    античастица), член ½m²φ² — поля одинаковые, два назначения ролей ⇒ множитель 2 (§330, как у ν^cν^c).
+    Итого m_D = 2·MG·τ⁻²⁰ = M_R/λ_L — та же ступень, что майорановская масса правого нейтрино.
+    Прежнее «нет условия глубины ⇒ поворот всюду ⇒ MG» снято: MG вне диапазона лестницы (n ≥ 20) в τ²⁰ раз.
+    Не бежит, спектр монохромный (один уровень a = 0)."""
+    return 2 * MG * tau ** -20
 
 
 def gaps_for(species, top=0.3):
     """Щели на сетке с отношениями масс канона. D допустим только в отдельной сцене:
-    на смешанной сетке M_D/m_t ≈ 7.64·10¹⁵ делает массы СМ неразрешимыми."""
+    на смешанной сетке M_D/m_t ≈ 1.01·10¹² делает массы СМ неразрешимыми."""
     if 'D' in species and set(species) != {'D'}:
-        raise ValueError('сорт D считается только на отдельной сетке: M_D/m_t ≈ 7.64·10¹⁵, массы СМ не разрешатся')
+        raise ValueError('сорт D считается только на отдельной сетке: M_D/m_t ≈ 1.01·10¹², массы СМ не разрешатся')
     m = dict(spectrum()['masses'], D=dark_mass()); mx = max(m[s] for s in species)
     return {s: top * m[s] / mx for s in species}
 

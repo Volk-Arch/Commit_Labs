@@ -10,6 +10,12 @@
   --bg:#f3f1ec; --panel:#ffffff; --ink:#1d1b16; --ink2:#5b574d; --ink3:#8b8679; --line:#e2ddd2; --gold:#a8730d; --gold2:#d9a441;
   --chip:#f6f2e8; --accent:#2c5fa8; --good:#2e7d4f; --bad:#b03a2e; --canvas:#fbfaf7; --grid:#e6e1d6;
   --pt-deep:#a8730d; --pt-edge:#7a95c4; --pt-point:#c64a4a;
+  /* alias-переменные для нативных вкладок (пульт/классик в shadow DOM наследуют тему студии) */
+  --fg:var(--ink); --muted:var(--ink2); --violet:var(--accent); --past:var(--good); --future:var(--bad); --soft:var(--chip);
+  --paper:var(--bg); --cyan:var(--accent); --wall:var(--bad); --ok:var(--good); --near:var(--gold); --off:var(--bad);
+  --gold-soft:color-mix(in srgb,var(--gold) 14%,transparent); --dot:color-mix(in srgb,var(--ink) 30%,transparent);
+  --display:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; --body:var(--display); --mono:ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --f-display:var(--display); --f-body:var(--body); --f-mono:var(--mono);
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#141310; --panel:#1d1b17; --ink:#ece8de; --ink2:#b5ae9f; --ink3:#857f72; --line:#322e27; --gold:#e0ac4a; --gold2:#f0c56e;
@@ -32,6 +38,7 @@ nav button.on{color:var(--ink);border-bottom-color:var(--gold);font-weight:600}
 main{padding:16px 24px 24px}
 .tab{display:none}.tab.on{display:grid;grid-template-columns:330px 1fr;gap:16px}
 .tab.full.on{display:block}
+lab-pult,lab-ctor,lab-scenes{display:block;width:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .card h3{margin:0 0 8px;font-size:14px}
 .side{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 150px);overflow:auto}
@@ -68,7 +75,6 @@ table.t{border-collapse:collapse;width:100%;font-size:12px}
 table.t td,table.t th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 table.t th{color:var(--ink3);font-weight:500}
 .pbar{height:6px;background:var(--gold2);border-radius:3px}
-iframe{width:100%;height:calc(100vh - 140px);border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
 .st{font-weight:600}
 .err{color:var(--bad);font-size:12px}
@@ -86,145 +92,96 @@ svg text{fill:var(--ink2);font-size:11px}
   <div style="margin-left:auto"><button class="b" id="theme">тема</button></div>
 </header>
 <nav id="nav">
-  <button data-t="world" class="on">Мир 3D</button>
-  <button data-t="sand">Песочница</button>
-  <button data-t="coll">Коллайдер</button>
-  <button data-t="atom">Атом на срезе</button>
-  <button data-t="expand">Расширение</button>
+  <button data-t="uni" class="on">Вселенная</button>
+  <button data-t="scenes">Сцены</button>
   <button data-t="exp">Опыты</button>
-  <button data-t="classic">Конструктор и сцены</button>
   <button data-t="nums">Числа мира</button>
 </nav>
 <main>
 <!-- МИР -->
-<section class="tab on" id="t-world">
-  <div class="side">
-    <div class="card">
-      <h3>Кусок мира</h3>
-      <div class="row"><select id="w-mode"><option value="2+1">2+1: ромб, время вверх</option><option value="3+1">3+1: пространство в один момент</option></select></div>
-      <label class="sl">полувысота ромба H <span class="val" id="w-Hv">7</span><input type="range" id="w-H" min="3" max="12" step="0.5" value="7"></label>
-      <label class="sl">густота событий ρ <span class="val" id="w-rv">2</span><input type="range" id="w-r" min="0.5" max="6" step="0.25" value="2"></label>
-      <div class="row"><label><input type="checkbox" id="w-chain" checked> самая длинная цепочка (свободное падение)</label></div>
-      <div class="row"><label><input type="checkbox" id="w-lupa"> лупа ×τ: глубокие события — весь мир, увеличенный в τ (§590)</label></div>
-      <div class="row"><button class="b go" id="w-go">построить</button><span class="hint" id="w-info"></span></div>
-    </div>
-    <div class="card">
-      <h3>Что видно</h3>
-      <div class="legend"><span><i class="dot" style="background:var(--pt-deep)"></i> тень у центра окна — глубокое событие</span><span><i class="dot" style="background:var(--pt-edge)"></i> тень у края</span><span><i class="dot" style="background:var(--pt-point)"></i> «точка»: тонкий мир — одна метка (§235)</span></div>
-      <p class="hint">Щёлкни по событию — покажу его световой конус: будущее (оранжевым) и прошлое (синим) — это и есть порядок. Цепочка — самый длинный путь от низа ромба к верху: так падает свободное тело. Тянуть — вращать, колесо — приблизить, правая кнопка — сдвиг.</p>
-    </div>
-  </div>
-  <div class="stage"><canvas id="cw"></canvas><div class="ov" id="w-ov"></div><div class="ov2" id="w-ov2"></div></div>
-</section>
 
 <!-- ПЕСОЧНИЦА -->
-<section class="tab" id="t-sand">
+
+<!-- КОЛЛАЙДЕР -->
+
+<!-- АТОМ -->
+
+<!-- РАСШИРЕНИЕ -->
+<section class="tab on" id="t-uni">
   <div class="side">
     <div class="card">
-      <h3>Готовые сборки</h3>
-      <div class="row"><select id="s-preset"></select><button class="b" id="s-load">положить</button></div>
-      <div class="row"><button class="b" id="s-cluster">облако из 80 масс (только тяготение)</button></div>
-      <div class="row"><button class="b" id="s-dust">шар пыли разлетается (Фридман)</button></div>
+      <h3>Единый мир — один кристалл, операции</h3>
+      <div class="row">заселить <select id="u-seed"><option value="пыль">пыль</option><option value="пусто">пусто (окно)</option><option value="атомы">атомы (квантово)</option><option value="кварки">кварки</option><option value="своё">своё (редактор)</option></select><button class="b" id="u-populate">заселить</button></div>
+      <div class="row" id="u-n-row">частиц <select id="u-n"><option>60</option><option selected>120</option><option>240</option></select> сорт <select id="u-sort"><option value="n">n</option><option value="D">D</option></select></div>
+      <label class="sl" id="u-R-row">радиус R <span class="val" id="u-Rv">6</span><input type="range" id="u-R" min="3" max="10" step="0.5" value="6"></label>
+      <label class="sl">рост окна <span class="val" id="u-growthv">0</span><input type="range" id="u-growth" min="0" max="0.2" step="0.01" value="0"></label>
+      <div class="row">точность <select id="u-fidelity"><option value="темп">темп (быстро)</option><option value="полная">полная геометрия (кэш)</option></select></div>
+      <div class="row"><button class="b go" id="u-go">эволюция ▶</button><button class="b" id="u-step">шаг</button><button class="b" id="u-play" title="пауза" disabled>⏸</button><span class="hint" id="u-info"></span></div>
+      <div class="row"><button class="b" id="u-grow">расти окно</button><button class="b" id="u-add">добавить</button><button class="b" id="u-collide">столкнуть e⁻e⁺</button></div>
+      <p class="hint">Заселяешь → «шаг»/«эволюция» (между шагами можно «добавить»/«столкнуть») → «расти окно» → читаешь. «своё» — редактор частиц (щёлкни по сцене, затем «добавить»). Уровни атома/пролёт/кристалл — в «Прочитать».</p>
     </div>
-    <div class="card">
-      <h3>Что положить</h3>
-      <div id="s-pal"></div>
-      <div class="row"><label><input type="checkbox" id="s-anti"> античастица</label>
-        <span class="hint">цвет:</span><select id="s-col"><option value="r">красный</option><option value="g">зелёный</option><option value="b">синий</option></select></div>
-      <div class="row"><span class="hint">скорость (доля c):</span> vx <input type="number" id="s-vx" step="0.05" value="0"> vy <input type="number" id="s-vy" step="0.05" value="0"> vz <input type="number" id="s-vz" step="0.05" value="0"></div>
-      <div class="row hint" id="s-Erow" style="display:none">энергия света, МэВ <input type="number" id="s-E" step="0.5" value="5"></div>
-      <div class="row"><span class="hint">форма:</span><select id="s-shape"><option value="1">одна</option><option value="line">линия из 5</option><option value="sq">квадрат 3×3</option><option value="cube">куб 3×3×3</option><option value="ring">кольцо из 8 (с вращением)</option></select>
-        <span class="hint">шаг</span><input type="number" id="s-step" step="0.5" value="1"></div>
-      <label class="sl">высота плоскости, куда кладём <span class="val" id="s-hv">0</span><input type="range" id="s-h" min="-6" max="6" step="0.5" value="0"></label>
-      <p class="hint">Выбери частицу и щёлкни по сцене — она ляжет на клетку сетки (шаг 0.5). Массы фермионов — с кристалла, заряды — из битов; адроны и ядра — массы опыта. Нестабильные распадаются (время сжато: ∝ τ^¼).</p>
-      <div class="list" id="s-list"></div>
-      <div class="row"><button class="b" id="s-clear">очистить</button><button class="b" id="s-undo">↶ убрать последнее</button><span class="hint" id="s-n"></span></div>
-      <div class="row"><input id="s-name" placeholder="имя сборки" style="flex:1;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)"><button class="b" id="s-save">сохранить</button></div>
-      <div class="row"><select id="s-saved" style="flex:1"></select><button class="b" id="s-open">открыть</button></div>
+    <div class="card" id="u-parts-card">
+      <h3>Частицы — своё заселение</h3>
+      <div class="row">пресет <select id="u-preset"></select><button class="b" id="u-load">положить</button></div>
+      <div id="u-pal"></div>
+      <div class="row"><label><input type="checkbox" id="u-anti"> античастица</label><span class="hint">цвет:</span><select id="u-col"><option value="r">красный</option><option value="g">зелёный</option><option value="b">синий</option></select></div>
+      <div class="row"><span class="hint">скорость (доля c):</span> vx <input type="number" id="u-vx" step="0.05" value="0"> vy <input type="number" id="u-vy" step="0.05" value="0"> vz <input type="number" id="u-vz" step="0.05" value="0"></div>
+      <div class="row hint" id="u-Erow" style="display:none">энергия света, МэВ <input type="number" id="u-E" step="0.5" value="5"></div>
+      <div class="row"><span class="hint">форма:</span><select id="u-shape"><option value="1">одна</option><option value="line">линия из 5</option><option value="sq">квадрат 3×3</option><option value="cube">куб 3×3×3</option><option value="ring">кольцо из 8</option></select><span class="hint">шаг</span><input type="number" id="u-step" step="0.5" value="1"></div>
+      <label class="sl">высота плоскости <span class="val" id="u-hv">0</span><input type="range" id="u-h" min="-6" max="6" step="0.5" value="0"></label>
+      <div class="list" id="u-list"></div>
+      <div class="row"><button class="b" id="u-clear">очистить</button><button class="b" id="u-undo">↶ убрать</button><span class="hint" id="u-nparts"></span></div>
+      <p class="hint">Выбери частицу и щёлкни по сцене — ляжет на клетку (шаг 0.5). Массы фермионов — с кристалла, заряды — из битов; адроны/ядра — массы опыта.</p>
     </div>
     <div class="card">
       <h3>Закон и условия</h3>
-      <label class="sl">заряды α (счёт событий источника) <span class="val" id="s-av">1</span><input type="range" id="s-a" min="0" max="3" step="0.1" value="1"></label>
-      <label class="sl">нить цвета σ <span class="val" id="s-sv">0.3</span><input type="range" id="s-s" min="0" max="1" step="0.05" value="0.3"></label>
-      <label class="sl">тяготение κ, ×10⁻⁵ <span class="val" id="s-kv">0</span><input type="range" id="s-k" min="0" max="20" step="0.05" value="0"></label>
-      <label class="sl">магнитное поле B <span class="val" id="s-bv">0</span><input type="range" id="s-b" min="0" max="1" step="0.05" value="0"></label>
-      <label class="sl">густота мира ρ (событий на единицу 4-объёма) <span class="val" id="s-rv">4</span><input type="range" id="s-r" min="1" max="16" step="1" value="4"></label>
-      <label class="sl">длительность T <span class="val" id="s-Tv">30</span><input type="range" id="s-T" min="5" max="120" step="5" value="30"></label>
-      <div class="row"><label><input type="checkbox" id="s-cr" checked> частицы — цепочки событий кристалла</label></div>
-      <div class="row"><label><input type="checkbox" id="s-dec" checked> распады (поворот поколения)</label></div>
-      <div class="row"><button class="b go" id="s-go">запустить</button><span class="hint" id="s-info"></span></div>
-      <div class="err" id="s-err"></div>
+      <label class="sl">заряды α <span class="val" id="u-av">1</span><input type="range" id="u-a" min="0" max="3" step="0.1" value="1"></label>
+      <label class="sl">нить цвета σ <span class="val" id="u-sv">0</span><input type="range" id="u-s" min="0" max="1" step="0.05" value="0"></label>
+      <label class="sl">тяготение κ, ×10⁻⁵ <span class="val" id="u-kv">0</span><input type="range" id="u-k" min="0" max="20" step="0.05" value="0"></label>
+      <label class="sl">магнитное поле B <span class="val" id="u-bv">0</span><input type="range" id="u-b" min="0" max="1" step="0.05" value="0"></label>
+      <label class="sl">густота мира ρ <span class="val" id="u-rv">4</span><input type="range" id="u-r" min="1" max="16" step="1" value="4"></label>
+      <label class="sl">время T <span class="val" id="u-Tv">40</span><input type="range" id="u-T" min="5" max="150" step="5" value="40"></label>
+      <div class="row"><label><input type="checkbox" id="u-cr" checked> частицы — цепочки кристалла</label></div>
+      <div class="row"><label><input type="checkbox" id="u-dec" checked> распады (поворот поколения)</label></div>
     </div>
-    <div class="card"><h3>Вершины</h3><div class="ev" id="s-ev"><span class="hint">здесь появятся аннигиляции, рождение пар и распады</span></div></div>
-  </div>
-  <div class="stage"><canvas id="cs" class="place"></canvas><div class="ov" id="s-ov"></div><div class="ov2" id="s-ov2"></div>
-    <div class="bar"><button class="b" id="s-play">▶</button><input type="range" id="s-f" min="0" max="0" value="0"><span class="hint val" id="s-t">t = 0</span></div></div>
-</section>
-
-<!-- КОЛЛАЙДЕР -->
-<section class="tab" id="t-coll">
-  <div class="side">
     <div class="card">
-      <h3>Пучки</h3>
-      <div class="row">пучок A <select id="c-a"></select></div>
-      <div class="row">пучок B <select id="c-b"></select><label><input type="checkbox" id="c-anti" checked> античастица</label></div>
-      <label class="sl">энергия пучка, ГэВ <span class="val" id="c-Ev">5</span><input type="range" id="c-E" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
-      <label class="sl">поле детектора B <span class="val" id="c-Bv">0.6</span><input type="range" id="c-B" min="0" max="2" step="0.1" value="0.6"></label>
-      <div class="row">событий <select id="c-n"><option>60</option><option selected>200</option><option>1000</option></select><button class="b go" id="c-go">столкнуть</button></div>
-      <p class="hint">Каналы — из битов: вершина сохраняет биты, частица со своей античастицей — ноль битов, поэтому через свет рождается любая пара f f̄ выше порога. Вес — заряд² × число цветов (счёт вершины). Следы гнутся в поле: знак кривизны — знак заряда.</p>
+      <h3>Прочитать</h3>
+      <div class="row hint">атом на срезе: связь α</div>
+      <label class="sl">α ядра <span class="val" id="u-aav">0.8</span><input type="range" id="u-aa" min="0" max="1.6" step="0.05" value="0.8"></label>
+      <label class="sl">масса m <span class="val" id="u-amv">1</span><input type="range" id="u-am" min="0.3" max="3" step="0.1" value="1"></label>
+      <div class="row"><button class="b" id="u-levels">уровни атома</button><button class="b" id="u-flight">пролёт (b=1.5)</button></div>
+      <div class="row"><button class="b" id="u-crystal">кристалл 3+1</button><span class="hint">щёлкни по событию — световой конус</span></div>
+      <div class="row"><button class="b" id="u-phason">кристалл 1+1</button><span class="hint">сдвиг окна</span><input type="number" id="u-phseed" value="0" style="width:60px;font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)"><button class="b" id="u-phrnd">другой</button><label><input type="checkbox" id="u-phshadow"> тень</label></div>
+      <canvas id="u-phcv" style="width:100%;aspect-ratio:1/1;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:none"></canvas>
+      <div id="u-lev" class="hint">—</div>
     </div>
-    <div class="card"><h3>Итог</h3><div id="c-sum" class="hint">столкни пучки</div></div>
-    <div class="card"><h3>R = адроны / μμ: счёт вершины против опыта</h3><div id="c-r"></div></div>
-  </div>
-  <div class="stage"><canvas id="cc"></canvas><div class="ov" id="c-ov"></div><div class="ov2" id="c-ov2"></div>
-    <div class="bar"><span class="hint">событие</span><span id="c-evs"></span><button class="b" id="c-play">▶</button><input type="range" id="c-f" min="0" max="0" value="0"></div></div>
-</section>
-
-<!-- АТОМ -->
-<section class="tab" id="t-atom">
-  <div class="side">
     <div class="card">
-      <h3>Атом на срезе 3+1 из порядка</h3>
-      <p class="hint">Квантово: частица — амплитуда на событиях среза, моды — оператор «общее будущее» (только порядок). Ядро — вставленная частица, его мировая линия — самая длинная цепочка мира; поле — счёт её событий.</p>
-      <label class="sl">связь α (заряд ядра × α) <span class="val" id="a-av">0.8</span><input type="range" id="a-a" min="0" max="1.6" step="0.05" value="0.8"></label>
-      <label class="sl">масса частицы m (в зерне счёта) <span class="val" id="a-mv">1</span><input type="range" id="a-m" min="0.3" max="3" step="0.1" value="1"></label>
-      <div class="row">поле <select id="a-how"><option value="σ̂">1/σ̂ на расстоянии из порядка</option><option value="счёт">счёт по цепочке ядра</option></select></div>
-      <div class="row"><button class="b go" id="a-go">посчитать уровни</button><span class="hint" id="a-info"></span></div>
+      <h3>Столкнуть пучки — каналы из битов</h3>
+      <div class="row">пучок A <select id="u-ca"></select> пучок B <select id="u-cb"></select><label><input type="checkbox" id="u-canti" checked> анти</label></div>
+      <label class="sl">энергия пучка, ГэВ <span class="val" id="u-cEv">5</span><input type="range" id="u-cE" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
+      <label class="sl">поле детектора B <span class="val" id="u-cBv">0.6</span><input type="range" id="u-cB" min="0" max="2" step="0.1" value="0.6"></label>
+      <div class="row">событий <select id="u-cn"><option>60</option><option selected>200</option><option>1000</option></select><button class="b" id="u-cgo">столкнуть</button><button class="b" id="u-cplay" disabled>▶</button></div>
+      <div class="row"><span class="hint">событие</span><span id="u-cevs"></span><input type="range" id="u-cf" min="0" max="0" value="0" style="flex:1"></div>
+      <div id="u-csum" class="hint">сталкиваю пучки — каналы и R</div>
+      <div id="u-cr"></div>
     </div>
-    <div class="card"><h3>Уровни</h3><div id="a-lev" class="hint">—</div></div>
-    <div class="card"><h3>Пролёт: лёгкая мимо тяжёлой (квантово)</h3>
-      <p class="hint">Две частицы — одна амплитуда на парах событий среза; лёгкая (m = 1) летит мимо тяжёлой (m = 30). Синим — где лёгкая, золотым — тяжёлая. Считается несколько минут один раз, потом берётся из work/.</p>
-      <label class="sl">прицельное расстояние <span class="val" id="f-bv">1.5</span><input type="range" id="f-b" min="0" max="4" step="0.5" value="1.5"></label>
-      <div class="row"><button class="b go" id="f-go">запустить пролёт</button><span class="hint" id="f-info"></span></div></div>
+    <div class="card"><h3>Вершины</h3><div class="ev" id="u-ev"><span class="hint">аннигиляции, рождение пар и распады</span></div></div>
+    <div class="card"><h3>Счёт по кадрам</h3><div id="u-stats" class="hint">—</div></div>
   </div>
-  <div class="stage"><canvas id="ca"></canvas><div class="ov" id="a-ov"></div><div class="ov2" id="a-ov2"></div></div>
+  <div class="stage"><canvas id="cu" class="place"></canvas><div class="ov" id="u-ov"></div><div class="ov2" id="u-ov2"></div>
+    <div class="bar"><span class="hint">кадр</span><input type="range" id="u-f" min="0" max="0" value="0"></div></div>
+  <div style="grid-column:1/-1"><details><summary style="cursor:pointer;font:600 15px var(--display);color:var(--gold);padding:8px 0">Конструктор — вырастить атом / молекулу / пары на кристалле (мир из порядка, Lab11/Lab31)</summary><lab-ctor></lab-ctor></details></div>
 </section>
 
-<!-- РАСШИРЕНИЕ -->
-<section class="tab" id="t-expand">
-  <div class="side">
-    <div class="card">
-      <h3>Живое расширение</h3>
-      <div class="row">режим <select id="e-mode"><option value="window">окно r(η): кристалл растёт</option><option value="dust">пыль: вещество ↔ срез</option><option value="matter">заселённый мир: атомы и кварки</option></select></div>
-      <div class="row" id="e-solver-row">решатель <select id="e-solver"><option value="slice">срез: 3 прохода</option><option value="pairwise">прежний попарный контроль</option></select></div>
-      <div class="row" id="e-sort-row">сорт <select id="e-sort"><option value="D">D — тёмный</option><option value="n">n — видимый</option></select></div>
-      <div class="row" id="e-n-row">частиц <select id="e-n"><option>60</option><option selected>150</option><option>240</option></select></div>
-      <label class="sl" id="e-R-row">начальный радиус R <span class="val" id="e-Rv">6</span><input type="range" id="e-R" min="3" max="10" step="0.5" value="6"></label>
-      <label class="sl" id="e-rate-row">темп окна <span class="val" id="e-ratev">0.08</span><input type="range" id="e-rate" min="0.01" max="0.2" step="0.01" value="0.08"></label>
-      <div class="row"><button class="b go" id="e-go">вырастить</button><button class="b" id="e-play" title="проиграть / пауза" disabled>▶</button><span class="hint" id="e-info"></span></div>
-      <p class="hint">Ядра — цветные события, не шарики. Прозрачные облака не закрывают содержимое. Пыль считается тремя проходами до измеренного остатка. В заселённом мире архивный движок меняет атомы и молекулы, а кварки связаны цветной нитью.</p>
-    </div>
-    <div class="card"><h3>Счёт по кадрам</h3><div id="e-stats" class="hint">—</div></div>
-  </div>
-  <div class="stage"><canvas id="ce"></canvas><div class="ov" id="e-ov"></div><div class="ov2" id="e-ov2"></div>
-    <div class="bar"><span class="hint">кадр</span><input type="range" id="e-f" min="0" max="0" value="0"></div></div>
-</section>
 
-<section class="tab full" id="t-exp"><iframe data-src="/pult" title="Опыты"></iframe></section>
-<section class="tab full" id="t-classic"><iframe data-src="/classic" title="Конструктор и сцены"></iframe></section>
+<section class="tab full" id="t-exp"><lab-pult></lab-pult></section>
+<section class="tab full" id="t-scenes"><lab-scenes></lab-scenes></section>
 <section class="tab full" id="t-nums"><div class="card"><h3>Числа мира — что выведено из кристалла</h3><div id="n-tab"></div><h3 style="margin-top:16px">Что задано руками</h3><div id="n-hand"></div></div></section>
 </main>
 
+<script src="/ui/vol3.js"></script>
+<script src="/ui/ctor-scenes.js"></script>
+<script src="/ui/pult.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -234,21 +191,10 @@ async function api(p, body){ const r = await fetch(p, body ? {method:'POST', hea
 $('#theme').onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try{localStorage.setItem('gl-theme', r.dataset.theme)}catch(e){} views.forEach(v => v.draw()); };
 try{ const t = localStorage.getItem('gl-theme'); if (t) document.documentElement.dataset.theme = t; }catch(e){}
 
-/* ---------- вкладки: одна оболочка, без вложенной старой главной ---------- */
-function unifyFrame(fr){
-  const clean = () => { try{
-    const d = fr.contentDocument; if (!d) return;
-    const st = d.createElement('style'); st.dataset.unified = '1';
-    st.textContent = 'body{padding:0!important}.wrap{max-width:none!important}header,nav{display:none!important}';
-    d.head.appendChild(st);
-  }catch(e){} };
-  fr.addEventListener('load', clean); clean();
-}
-document.querySelectorAll('.tab.full iframe').forEach(unifyFrame);
+/* ---------- вкладки: одна оболочка, нативные custom-elements (пульт/классик), без iframe ---------- */
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.t));
-  const fr = document.querySelector('#t-' + b.dataset.t + ' iframe'); if (fr && !fr.src) fr.src = fr.dataset.src;
   views.forEach(v => v.resize());
   try{ localStorage.setItem('gl-tab', b.dataset.t); history.replaceState(null, '', '#' + b.dataset.t); }catch(e){}
 });
@@ -318,132 +264,125 @@ function pcolor(sort, colour, cat){
   if (c.kind === 'тёмное') return '#697587'; if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'ядро') return ({dH:'#c48a5a', He:'#b07d1a', Li:'#a0662c', C:'#6b5b45', O:'#c0503a', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
 function pradius(sort){ const m = (CAT[sort] || {}).mass || 0; if (m === 0) return 0.13; return 0.16 + 0.07 * Math.log10(1 + m); }
 let CAT = {}, CATL = [];
-
-/* ---------- МИР ---------- */
-const VW = new View($('#cw')); VW.dist = 30; VW.pitch = 0.25;
-let WD = null;
-function slv(id, out, f){ const e = $(id); const o = $(out); const u = () => o.textContent = f ? f(+e.value) : e.value; e.addEventListener('input', u); u(); }
-slv('#w-H', '#w-Hv'); slv('#w-r', '#w-rv');
-async function buildWorld(){
-  const mode = $('#w-mode').value; $('#w-go').classList.add('busy'); $('#w-info').textContent = 'строю потоком…';
-  try{ WD = await api(`/api/play/world?mode=${encodeURIComponent(mode)}&H=${$('#w-H').value}&rho=${$('#w-r').value}`); }
-  catch(e){ $('#w-info').textContent = e.message; $('#w-go').classList.remove('busy'); return; }
-  $('#w-go').classList.remove('busy'); drawWorld(); }
-function wpos(p){ return WD.mode === '2+1' ? [p[1], p[2], p[0]] : [p[1], p[2], p[3]]; }
-function drawWorld(cone){
-  const deep = [], edge = [], point = []; const P = WD.pts.map(wpos);
-  WD.shadow.forEach((s, i) => (s*s > 0.877 ? point : s < 0.6 ? deep : edge).push(P[i]));
-  const dense = P.length > 15000; const sz = dense ? 1.6 : 2.6;
-  VW.points = [{pts:deep, c:css('--pt-deep'), s:sz}, {pts:edge, c:css('--pt-edge'), s:sz}, {pts:point, c:css('--pt-point'), s:sz}];
-  VW.lines = []; VW.balls = []; VW.labels = [];
-  if (WD.mode === '2+1'){ const H = WD.H; const ax = [[0,0,-H],[0,0,H]]; VW.lines.push({pts:ax, c:css('--ink3'), w:1, dash:[4,4]}); VW.labels.push({p:[0,0,H], t:'время'});
-    const ring = (z) => { const r = H - Math.abs(z); const o = []; for (let k = 0; k <= 64; k++) o.push([r*Math.cos(k/64*6.283), r*Math.sin(k/64*6.283), z]); return o; };
-    VW.lines.push({pts:ring(0), c:css('--ink3'), w:1, a:.5}); VW.lines.push({pts:[[H,0,0],[0,0,H],[-H,0,0],[0,0,-H],[H,0,0]], c:css('--ink3'), w:1, a:.4});
-    if ($('#w-chain').checked && WD.chain && WD.chain.length) VW.lines.push({pts:WD.chain.map(wpos), c:css('--gold'), w:3}); }
-  if ($('#w-lupa').checked && WD.mode === '2+1'){ const T = 1.6180339887; const sc = WD.pts.filter(p => Math.abs(p[0]) + Math.hypot(p[1], p[2]) < WD.H / T).map(p => wpos(p.map(v => v * T)));
-    const dp = P.filter((_, i) => WD.shadow[i] <= 1 / T + 1e-9); VW.points = [{pts:P, c:css('--ink3'), s:1.5, a:.35}, {pts:dp, c:css('--gold'), s:5, a:.9}, {pts:sc, c:css('--accent'), s:2, a:1}];
-    $('#w-ov2').textContent = `глубоких событий ${dp.length}; весь мир ×τ — ${sc.length} точек: синие точки ложатся в золотые`; }
-  if (cone){ VW.points.push({pts:cone.future.map(wpos), c:'#e8862c', s:3.5, a:1}, {pts:cone.past.map(wpos), c:'#2c7be8', s:3.5, a:1}); VW.balls.push({p:wpos(cone.pt), c:css('--gold'), r:0.25, sel:true}); }
-  VW.tg = [0,0,0]; VW.draw();
-  $('#w-info').textContent = `событий ${WD.n.toLocaleString('ru')}` + (WD.shown < WD.n ? ` (показано ${WD.shown.toLocaleString('ru')})` : '');
-  $('#w-ov').textContent = WD.mode === '2+1' ? 'Ромб 2+1: |t| + |x| < H. Ось вверх — время. Каждая точка — событие кристалла.' : 'Пространство 3D в один момент (тонкий слой времени) — события кристалла.';
-  $('#w-ov2').textContent = `«точек» ${(100*point.length/Math.max(P.length,1)).toFixed(0)} % · цепочка ${WD.chain ? WD.chain.length : 0} событий`;
-}
-VW.onclick = async e => { if (!WD || WD.mode !== '2+1') return; const P = WD.pts.map(wpos); const i = VW.nearest(e, P); if (i == null) return;
-  const pt = WD.pts[i]; const c = await api(`/api/play/cone?pt=${pt.join(',')}&H=${$('#w-H').value}&rho=${$('#w-r').value}`); c.pt = pt; drawWorld(c);
-  $('#w-ov2').textContent = `событие t = ${pt[0].toFixed(2)}: в будущем ${c.future.length}, в прошлом ${c.past.length}`; };
-$('#w-go').onclick = buildWorld; $('#w-mode').onchange = buildWorld; $('#w-chain').onchange = () => WD && drawWorld(); $('#w-lupa').onchange = () => WD && drawWorld();
-
-/* ---------- ПЕСОЧНИЦА ---------- */
-const VS = new View($('#cs')); VS.dist = 24; VS.pitch = 0.7; VS.grid = {n:12, s:1, h:0};
-let ITEMS = [], BRUSH = 'e', SIM = null, FR = 0, PLAY = false;
-slv('#s-a', '#s-av'); slv('#s-s', '#s-sv'); slv('#s-k', '#s-kv'); slv('#s-b', '#s-bv'); slv('#s-T', '#s-Tv'); slv('#s-r', '#s-rv');
-slv('#s-h', '#s-hv'); $('#s-h').addEventListener('input', () => { VS.grid.h = +$('#s-h').value; drawSand(); });
+function slv(id, out, f){ const e = $(id); const o = $(out); if (!e || !o) return; const u = () => o.textContent = f ? f(+e.value) : e.value; e.addEventListener('input', u); u(); }
 function fmtm(m){ if (m === 0) return '0'; if (m < 1e-6) return (m*1e9).toPrecision(2) + ' мэВ'; if (m < 1e-3) return (m*1e6).toPrecision(2) + ' эВ'; if (m < 1) return (m*1e3).toPrecision(3) + ' кэВ'; if (m < 1000) return m.toPrecision(3) + ' МэВ'; return (m/1000).toPrecision(3) + ' ГэВ'; }
-function palette(){
-  const groups = [['лептон', 'лептоны'], ['кварк', 'кварки'], ['бозон', 'бозоны'], ['составная', 'адроны (составные)'], ['ядро', 'ядра'], ['тёмное', 'тёмный сектор (только тяготение)']]; const el = $('#s-pal'); el.innerHTML = '';
-  for (const [k, title] of groups){ const h = document.createElement('div'); h.className = 'grp'; h.textContent = title; el.appendChild(h); const g = document.createElement('div'); g.className = 'pal'; el.appendChild(g);
-    for (const c of CATL.filter(c => c.kind === k)){ const b = document.createElement('button'); b.className = c.name === BRUSH ? 'on' : '';
-      b.innerHTML = `<span class="nm"><i class="dot" style="background:${pcolor(c.name, c.colour && c.name !== 'g' ? $('#s-col').value : null)}"></i>${c.name}</span><span class="mm">${c.Q > 0 ? '+' : ''}${+c.Q.toFixed(2)} · ${fmtm(c.mass)}</span>`;
-      b.title = `${c.name}: заряд ${c.Q}, масса ${fmtm(c.mass)} — ${c.src}${c.bits !== '—' ? ', биты ' + c.bits : ''}${c.life ? ', живёт ' + c.life.toExponential(1) + ' с' : ''}`;
-      b.onclick = () => { BRUSH = c.name; palette(); $('#s-Erow').style.display = c.mass === 0 ? '' : 'none'; }; g.appendChild(b); } } }
-$('#s-col').onchange = palette;
-function itemsList(){ const el = $('#s-list'); el.innerHTML = ''; ITEMS.forEach((it, i) => { const d = document.createElement('div');
-  d.innerHTML = `<span><i class="dot" style="background:${pcolor(it.sort, it.colour)}"></i> ${it.anti ? 'анти-' : ''}${it.sort} (${it.x.map(v => v.toFixed(1)).join(', ')})${it.v && it.v.some(v => v) ? ' v=(' + it.v.map(v => (+v).toFixed(2)).join(', ') + ')' : ''}</span>`;
-  const x = document.createElement('button'); x.textContent = '×'; x.onclick = () => { ITEMS.splice(i, 1); SIM = null; itemsList(); drawSand(); }; d.appendChild(x); el.appendChild(d); });
-  $('#s-n').textContent = ITEMS.length ? `частиц: ${ITEMS.length}` : ''; }
-function drawSand(){
-  VS.lines = []; VS.balls = []; VS.points = []; VS.labels = [];
-  if (!SIM){ for (const it of ITEMS){ const c = pcolor(it.sort, it.colour); VS.balls.push({p:it.x, c, r:pradius(it.sort), anti:it.anti, label:(it.anti ? '' : '') + it.sort});
-      if (it.v && it.v.some(v => v)) VS.lines.push({pts:[it.x, it.x.map((a, k) => a + 4*it.v[k])], c, w:2}); }
-    $('#s-ov').textContent = ITEMS.length ? 'Сборка готова: «запустить» — частицы пойдут по цепочкам кристалла.' : 'Выбери частицу слева и щёлкни по сетке — положу её в мир.'; VS.draw(); return; }
-  const f = SIM.frames[FR] || []; const t = FR * SIM.dt; const by = Object.fromEntries(SIM.bodies.map(b => [b.id, b]));
-  for (const b of SIM.bodies){ const tr = b.trail.filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VS.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:b.m === 0 ? 1.2 : 1.8, a:b.m === 0 ? 0.8 : 0.9, dash:b.sort.startsWith('ν') ? [3,3] : null}); }
-  for (const [id, x, y, z] of f){ const b = by[id]; VS.balls.push({p:[x, y, z], c:pcolor(b.sort, b.colour), r:pradius(b.sort), anti:b.anti, label:f.length > 16 ? '' : b.label}); }
-  $('#s-t').textContent = `t = ${t.toFixed(1)}`; const ev = SIM.events.filter(e => e.t <= t);
-  $('#s-ov').textContent = ev.length ? ev[ev.length - 1].text : 'Следы — цепочки событий кристалла (частица переходит на событие в будущем конусе прошлого).';
-  VS.draw(); }
-VS.onclick = e => { if (SIM){ SIM = null; } const p = VS.onPlane(e, +$('#s-h').value); if (!p) return; const sn = v => Math.round(v * 2) / 2; const x = [sn(p[0]), sn(p[1]), +$('#s-h').value];
-  const c = CAT[BRUSH]; const it = {sort:BRUSH, x, v:[+$('#s-vx').value, +$('#s-vy').value, +$('#s-vz').value], anti:$('#s-anti').checked}; if (c.colour && BRUSH !== 'g') it.colour = $('#s-col').value; if (c.mass === 0){ it.E = +$('#s-E').value; if (!it.v.some(v => v)) it.v = [1, 0, 0]; }
-  const sh = $('#s-shape').value, st = +$('#s-step').value || 1, add = [];
-  const off = sh === 'line' ? [-2,-1,0,1,2].map(k => [k*st, 0, 0]) : sh === 'sq' ? [-1,0,1].flatMap(a => [-1,0,1].map(b => [a*st, b*st, 0])) : sh === 'cube' ? [-1,0,1].flatMap(a => [-1,0,1].flatMap(b => [-1,0,1].map(c => [a*st, b*st, c*st]))) : sh === 'ring' ? [...Array(8).keys()].map(k => [2*st*Math.cos(k*Math.PI/4), 2*st*Math.sin(k*Math.PI/4), 0]) : [[0,0,0]];
-  off.forEach((o, k) => { const c2 = JSON.parse(JSON.stringify(it)); c2.x = x.map((a, i) => +(a + o[i]).toFixed(3));
-    if (sh === 'ring'){ const w = 0.12; c2.v = [it.v[0] - w*o[1], it.v[1] + w*o[0], it.v[2]]; } add.push(c2); });
-  ITEMS.push(...add); LAST.push(add.length); itemsList(); drawSand(); };
-let LAST = [];
-$('#s-undo').onclick = () => { const k = LAST.pop() || 1; ITEMS.splice(-k, k); SIM = null; itemsList(); drawSand(); };
-function savedList(){ let d = {}; try{ d = JSON.parse(localStorage.getItem('gl-builds') || '{}'); }catch(e){} $('#s-saved').innerHTML = Object.keys(d).map(k => `<option>${k}</option>`).join('') || '<option value="">нет сохранённых</option>'; return d; }
-$('#s-save').onclick = () => { const n = $('#s-name').value.trim() || ('сборка ' + new Date().toLocaleTimeString('ru')); const d = savedList(); d[n] = ITEMS; try{ localStorage.setItem('gl-builds', JSON.stringify(d)); }catch(e){} savedList(); };
-$('#s-open').onclick = () => { const d = savedList(); const n = $('#s-saved').value; if (d[n]){ ITEMS = JSON.parse(JSON.stringify(d[n])); SIM = null; itemsList(); drawSand(); } };
-savedList();
-$('#s-clear').onclick = () => { ITEMS = []; SIM = null; $('#s-ev').innerHTML = ''; itemsList(); drawSand(); };
-$('#s-load').onclick = async () => { ITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#s-preset').value)); SIM = null; const nm = $('#s-preset').value;
-  if (nm.includes('пару')){ $('#s-T').value = 25; } if (nm.includes('нити') || nm.includes('кварк')) $('#s-s').value = 0.3; ['#s-s','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); itemsList(); drawSand(); };
-$('#s-cluster').onclick = async () => { ITEMS = await api('/api/play/preset?name=облако&n=80'); $('#s-a').value = 0; $('#s-k').value = 2; $('#s-T').value = 60; ['#s-a','#s-k','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); SIM = null; itemsList(); drawSand(); };
-$('#s-dust').onclick = async () => { ITEMS = await api('/api/play/preset?name=пыль'); $('#s-a').value = 0; $('#s-k').value = 0.05; $('#s-T').value = 120; $('#s-cr').checked = false; ['#s-a','#s-k','#s-T'].forEach(i => $(i).dispatchEvent(new Event('input'))); SIM = null; itemsList(); drawSand();
-  $('#s-ov').textContent = 'Хаббловский разлёт чуть медленнее критического: шар расширится, остановится и сожмётся — Фридман с той массой, что положили (каждая сфера — по массе внутри).'; };
-$('#s-go').onclick = async () => { if (!ITEMS.length) return; $('#s-err').textContent = ''; $('#s-go').classList.add('busy'); $('#s-info').textContent = 'считаю…';
-  const body = {items:ITEMS, T:+$('#s-T').value, frames:Math.round(4 * +$('#s-T').value), alpha:+$('#s-a').value, sigma:+$('#s-s').value, kappa:+$('#s-k').value * 1e-5, Bz:+$('#s-b').value, decays:$('#s-dec').checked, on_crystal:$('#s-cr').checked, rho:+$('#s-r').value};
-  try{ SIM = await api('/api/play/run', body); }catch(e){ $('#s-err').textContent = e.message; $('#s-go').classList.remove('busy'); $('#s-info').textContent = ''; return; }
-  $('#s-go').classList.remove('busy'); FR = 0; $('#s-f').max = SIM.frames.length - 1; $('#s-f').value = 0;
-  const st = SIM.bodies.filter(b => b.steps).reduce((a, b) => [a[0] + b.stops, a[1] + b.steps], [0, 0]);
-  $('#s-info').textContent = `частиц ${SIM.bodies.length}, вершин ${SIM.events.length}`; $('#s-ov2').textContent = st[1] ? `шагов по цепочкам ${st[1]}, из них остановок ${st[0]}` : '';
-  $('#s-ev').innerHTML = SIM.events.length ? SIM.events.map(e => `<div><span class="st">t = ${e.t.toFixed(1)}</span> · ${e.kind}: ${e.text}</div>`).join('') : '<span class="hint">вершин не было</span>';
-  PLAY = true; $('#s-play').textContent = '⏸'; tick(); };
-$('#s-f').oninput = () => { FR = +$('#s-f').value; drawSand(); };
-$('#s-play').onclick = () => { PLAY = !PLAY; $('#s-play').textContent = PLAY ? '⏸' : '▶'; if (PLAY){ if (SIM && FR >= SIM.frames.length - 1) FR = 0; tick(); } };
-function tick(){ if (!PLAY || !SIM) return; FR = Math.min(FR + 1, SIM.frames.length - 1); $('#s-f').value = FR; drawSand(); if (FR >= SIM.frames.length - 1){ PLAY = false; $('#s-play').textContent = '▶'; return; } setTimeout(() => requestAnimationFrame(tick), 40); }
 
-/* ---------- КОЛЛАЙДЕР ---------- */
-const VC = new View($('#cc')); VC.dist = 42; VC.pitch = 0.3;
-let COL = null, CSHOW = 0, CF = 0, CPLAY = false;
-const cE = () => Math.pow(10, +$('#c-E').value);
-slv('#c-E', '#c-Ev', v => { const E = Math.pow(10, v); return E < 10 ? E.toFixed(2) : E < 1000 ? E.toFixed(0) : (E/1000).toFixed(2) + ' ТэВ'; }); slv('#c-B', '#c-Bv');
+/* ---------- ВСЕЛЕННАЯ: единый мир (объединение вкладок: редактор частиц + закон + вершины + чтения) ---------- */
+const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a', 'протон uud (КВ)':'#8e5bd6', 'нейтрон udd (КВ)':'#a66a9b', 'самосогласованное облако':'#3a7bd5', 'срез (геометрия)':'#8a7a63'};
+const VU = new View($('#cu')); VU.dist = 26; VU.pitch = 0.55; VU.grid = {n:12, s:1, h:0};
+let UW = null, URES = null, UF = 0, UPLAY = false, UVIEW = 'world';
+let UITEMS = [], UBRUSH = 'e', ULAST = [], UATOM = null, UALEV = 0, UFL = null, UFF = 0, UCRY = null, UCONE = null;
+['#u-R','#u-growth','#u-T','#u-a','#u-k','#u-s','#u-b','#u-r','#u-h','#u-aa','#u-am'].forEach((id, i) => slv(id, ['#u-Rv','#u-growthv','#u-Tv','#u-av','#u-kv','#u-sv','#u-bv','#u-rv','#u-hv','#u-aav','#u-amv'][i]));
+$('#u-h').addEventListener('input', () => { VU.grid.h = +$('#u-h').value; uDraw(); });
+function usync(){ const s = $('#u-seed').value; $('#u-n-row').hidden = s !== 'пыль'; $('#u-R-row').hidden = !(s === 'пыль' || s === 'пусто'); $('#u-parts-card').hidden = s !== 'своё'; }
+$('#u-seed').onchange = usync; usync();
+function uPalette(){ const groups = [['лептон','лептоны'],['кварк','кварки'],['бозон','бозоны'],['составная','адроны'],['ядро','ядра'],['тёмное','тёмный сектор']]; const el = $('#u-pal'); el.innerHTML = '';
+  for (const [k, title] of groups){ const h = document.createElement('div'); h.className = 'grp'; h.textContent = title; el.appendChild(h); const g = document.createElement('div'); g.className = 'pal'; el.appendChild(g);
+    for (const c of CATL.filter(c => c.kind === k)){ const b = document.createElement('button'); b.className = c.name === UBRUSH ? 'on' : '';
+      b.innerHTML = `<span class="nm"><i class="dot" style="background:${pcolor(c.name, c.colour && c.name !== 'g' ? $('#u-col').value : null)}"></i>${c.name}</span><span class="mm">${c.Q > 0 ? '+' : ''}${+c.Q.toFixed(2)} · ${fmtm(c.mass)}</span>`;
+      b.onclick = () => { UBRUSH = c.name; uPalette(); $('#u-Erow').style.display = c.mass === 0 ? '' : 'none'; }; g.appendChild(b); } } }
+$('#u-col').onchange = uPalette;
+function uItemsList(){ const el = $('#u-list'); el.innerHTML = ''; UITEMS.forEach((it, i) => { const d = document.createElement('div');
+  d.innerHTML = `<span><i class="dot" style="background:${pcolor(it.sort, it.colour)}"></i> ${it.anti ? 'анти-' : ''}${it.sort} (${it.x.map(v => v.toFixed(1)).join(', ')})</span>`;
+  const x = document.createElement('button'); x.textContent = '×'; x.onclick = () => { UITEMS.splice(i, 1); uItemsList(); uDraw(); }; d.appendChild(x); el.appendChild(d); });
+  $('#u-nparts').textContent = UITEMS.length ? `частиц: ${UITEMS.length}` : ''; }
+function uParams(){ return {seed:$('#u-seed').value, n:+$('#u-n').value, R:+$('#u-R').value, sort:$('#u-sort').value, T:+$('#u-T').value, frames:60, growth:+$('#u-growth').value, fidelity:$('#u-fidelity').value, alpha:+$('#u-a').value, sigma:+$('#u-s').value, kappa:+$('#u-k').value * 1e-5, Bz:+$('#u-b').value, rho:+$('#u-r').value, decays:$('#u-dec').checked, on_crystal:$('#u-cr').checked}; }
+async function uEnsure(){ if (!UW){ const p = uParams(); if (p.seed === 'своё') p.items = UITEMS; const r = await api('/api/play/universe', Object.assign({op:'new'}, p)); UW = r.world; } }
+$('#u-populate').onclick = async () => { const p = uParams(); if (p.seed === 'своё') p.items = UITEMS; const r = await api('/api/play/universe', Object.assign({op:'new'}, p)); UW = r.world; URES = null; UVIEW = 'world';
+  $('#u-info').textContent = 'мир заселён: ' + r.cfg.seed + (r.cfg.items ? ', частиц ' + r.cfg.items.length : '') + ' — жми «шаг»/«эволюция»';
+  if (p.seed === 'своё'){ UITEMS = []; ULAST = []; uItemsList(); } uDraw(); };
+$('#u-collide').onclick = async () => { await uEnsure(); await api('/api/play/universe', {op:'collide', world:UW, a:'e', b:'e', anti_b:true, E:3000}); $('#u-info').textContent = 'пучки e⁻e⁺ добавлены — жми «шаг»/«эволюция»'; };
+$('#u-load').onclick = async () => { UITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#u-preset').value)); ULAST = [UITEMS.length]; uItemsList(); uDraw(); };
+$('#u-clear').onclick = () => { UITEMS = []; ULAST = []; uItemsList(); uDraw(); };
+$('#u-undo').onclick = () => { const k = ULAST.pop() || 1; UITEMS.splice(-k, k); uItemsList(); uDraw(); };
+VU.onclick = e => {
+  if (UVIEW === 'crystal' && UCRY){ const p = VU.onPlane(e, 0); if (!p) return; api(`/api/play/cone?pt=${p.join(',')}&H=7&rho=2`).then(c => { UCONE = c; uDraw(); }); return; }
+  if ($('#u-seed').value !== 'своё') return; const p = VU.onPlane(e, +$('#u-h').value); if (!p) return; const sn = v => Math.round(v * 2) / 2; const x = [sn(p[0]), sn(p[1]), +$('#u-h').value];
+  const c = CAT[UBRUSH]; const it = {sort:UBRUSH, x, v:[+$('#u-vx').value, +$('#u-vy').value, +$('#u-vz').value], anti:$('#u-anti').checked}; if (c.colour && UBRUSH !== 'g') it.colour = $('#u-col').value; if (c.mass === 0){ it.E = +$('#u-E').value; if (!it.v.some(v => v)) it.v = [1, 0, 0]; }
+  const sh = $('#u-shape').value, st = +$('#u-step').value || 1, add = [];
+  const off = sh === 'line' ? [-2,-1,0,1,2].map(k => [k*st, 0, 0]) : sh === 'sq' ? [-1,0,1].flatMap(a => [-1,0,1].map(b => [a*st, b*st, 0])) : sh === 'cube' ? [-1,0,1].flatMap(a => [-1,0,1].flatMap(b => [-1,0,1].map(c => [a*st, b*st, c*st]))) : sh === 'ring' ? [...Array(8).keys()].map(k => [2*st*Math.cos(k*Math.PI/4), 2*st*Math.sin(k*Math.PI/4), 0]) : [[0,0,0]];
+  off.forEach(o => { const c2 = JSON.parse(JSON.stringify(it)); c2.x = x.map((a, i) => +(a + o[i]).toFixed(3)); add.push(c2); });
+  UITEMS.push(...add); ULAST.push(add.length); uItemsList(); uDraw(); };
+function uIsParticles(){ return ['пыль', 'кварки', 'своё'].includes($('#u-seed').value); }
+function uEvList(){ $('#u-ev').innerHTML = (URES && URES.events && URES.events.length) ? URES.events.map(e => `<div><span class="st">t = ${e.t.toFixed(1)}</span> · ${e.kind}: ${e.text}</div>`).join('') : '<span class="hint">вершин не было</span>'; }
+async function uStepOnce(){ const r = await api('/api/play/universe', {op:'step', world:UW}); URES = r; UVIEW = 'world'; UF = URES.frames.length - 1; $('#u-f').max = UF; $('#u-f').value = UF; $('#u-play').disabled = false; uEvList(); uDraw(); }
+$('#u-step').onclick = async () => { if (!uIsParticles()){ $('#u-info').textContent = 'шаг — для вещества-частиц (пыль/кварки/своё)'; return; } await uEnsure();
+  try{ await uStepOnce(); $('#u-info').textContent = 't = ' + URES.times[URES.times.length - 1].toFixed(1) + ' · частиц ' + URES.bodies.filter(b => b.died == null).length; }catch(e){ $('#u-info').textContent = e.message; } };
+let UAUTO = false;
+function uAutoStop(){ UAUTO = false; $('#u-go').textContent = 'эволюция ▶'; $('#u-go').classList.remove('busy'); }
+async function uAutoLoop(){ if (!UAUTO) return; try{ await uStepOnce(); }catch(e){ $('#u-info').textContent = e.message; uAutoStop(); return; }
+  if (URES.times[URES.times.length - 1] >= URES.T - 1e-9){ uAutoStop(); $('#u-info').textContent = 'эволюция до t = T завершена'; return; } setTimeout(uAutoLoop, 100); }
+$('#u-go').onclick = async () => {
+  if (UAUTO){ uAutoStop(); return; }
+  if ($('#u-go').disabled) return; upause(); await uEnsure();
+  if (uIsParticles()){ UAUTO = true; $('#u-go').textContent = 'эволюция ⏸'; $('#u-go').classList.add('busy'); uAutoLoop(); return; }
+  $('#u-go').disabled = true; $('#u-go').classList.add('busy'); $('#u-info').textContent = 'считаю мир…';
+  try{ await api('/api/play/universe', Object.assign({op:'set', world:UW}, uParams()));
+    URES = await api('/api/play/universe', {op:'run', world:UW}); UVIEW = 'world'; }
+  catch(e){ $('#u-info').textContent = e.message; $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); return; }
+  $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); $('#u-info').textContent = (URES.notes && URES.notes[0]) || 'готово';
+  uEvList(); UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; $('#u-play').disabled = false; UPLAY = true; $('#u-play').textContent = '⏸'; uDraw(); utick(); };
+$('#u-grow').onclick = async () => { const g = +$('#u-growth').value; if (g <= 0){ $('#u-info').textContent = 'задай темп роста окна (слайдер «рост окна»)'; return; }
+  await uEnsure(); await api('/api/play/universe', {op:'set', world:UW, growth:g});
+  if ($('#u-seed').value === 'пусто'){ URES = await api('/api/play/universe', {op:'run', world:UW}); UVIEW = 'world'; UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; uDraw(); $('#u-info').textContent = 'окно растёт r(η) — листай кадры'; }
+  else $('#u-info').textContent = 'рост окна с веществом задан (box·(1+growth·t)) — жми «шаг»/«эволюция»: мир расширяется, частицы эволюционируют'; };
+$('#u-add').onclick = async () => { if (!UITEMS.length){ $('#u-info').textContent = 'положи частицы в редакторе («своё», щёлкни по сцене), затем «добавить»'; return; }
+  await uEnsure(); const n = UITEMS.length; await api('/api/play/universe', {op:'add', world:UW, items:UITEMS}); UITEMS = []; ULAST = []; uItemsList();
+  $('#u-info').textContent = 'добавлено частиц: ' + n + ' — жми «шаг»/«эволюция»'; uDraw(); };
+function upause(){ UPLAY = false; $('#u-play').textContent = '▶'; }
+$('#u-play').onclick = () => { if (UAUTO){ uAutoStop(); return; } UPLAY = !UPLAY; $('#u-play').textContent = UPLAY ? '⏸' : '▶'; if (UPLAY){ if (URES && UF >= URES.frames.length - 1) UF = 0; utick(); } };
+$('#u-f').oninput = () => { UF = +$('#u-f').value; upause(); uDraw(); };
+function utick(){ if (!UPLAY || !URES || UVIEW !== 'world') return; uDraw(); if (UF >= URES.frames.length - 1){ upause(); return; } UF++; $('#u-f').value = UF; setTimeout(utick, 120); }
+/* чтения: уровни атома / пролёт / кристалл — те же API, что прежние вкладки Атом/Мир */
+$('#u-levels').onclick = async () => { $('#u-info').textContent = 'считаю уровни…'; try{ UATOM = await api(`/api/play/atom?alpha=${$('#u-aa').value}&m=${$('#u-am').value}&how=${encodeURIComponent('σ̂')}`); }catch(e){ $('#u-info').textContent = e.message; return; }
+  UVIEW = 'atom'; UALEV = 0; $('#u-info').textContent = 'уровни атома на срезе';
+  $('#u-lev').innerHTML = '<table class="t"><tr><th></th><th>E − m</th><th>⟨r⟩</th></tr>' + UATOM.E.map((e, i) => `<tr style="cursor:pointer" data-ul="${i}"><td>${i + 1}</td><td>${e.toFixed(4)}</td><td>${UATOM.r[i].toFixed(2)}</td></tr>`).join('') + '</table>';
+  document.querySelectorAll('#u-lev tr[data-ul]').forEach(tr => tr.onclick = () => { UALEV = +tr.dataset.ul; uDraw(); }); uDraw(); };
+$('#u-flight').onclick = async () => { $('#u-info').textContent = 'считаю пролёт (минуты, один раз)…'; try{ UFL = await api('/api/play/flight?b=1.5'); }catch(e){ $('#u-info').textContent = e.message; return; }
+  UVIEW = 'flight'; UFF = 0; $('#u-info').textContent = UFL.notes[0]; const step = () => { uDraw(); if (UFF < UFL.frames.length - 1){ UFF++; setTimeout(step, 350); } }; step(); };
+$('#u-crystal').onclick = async () => { $('#u-info').textContent = 'строю кристалл…'; try{ UCRY = await api('/api/play/world?mode=3%2B1&H=7&rho=2'); }catch(e){ $('#u-info').textContent = e.message; return; }
+  UVIEW = 'crystal'; UCONE = null; $('#u-info').textContent = 'кристалл 3+1 — щёлкни по событию: световой конус'; uDraw(); };
+/* фазон: кристалл 1+1 со сдвигом окна (бывшая вкладка Мир в lab-classic) — 2D, тень, конус по клику */
+let UPH = null, UPHSEL = -1;
+async function uPhLoad(){ const s = +$('#u-phseed').value || 0; if (UPH && UPH.seed === s){ $('#u-phcv').style.display = 'block'; uPhDraw(); return; }
+  UPH = await api(`/api/crystal?L=11&rho=1&seed=${s}`); UPHSEL = -1; $('#u-phcv').style.display = 'block'; uPhDraw(); $('#u-info').textContent = 'кристалл 1+1: сдвиг окна (фазон) меняет события; щёлкни — конус'; }
+function uPhDraw(){ const D = UPH; if (!D) return; const cv = $('#u-phcv'), dpr = devicePixelRatio || 1, W = cv.clientWidth * dpr, H = cv.clientHeight * dpr; cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.fillStyle = css('--panel'); c.fillRect(0, 0, W, H);
+  const sh = $('#u-phshadow').checked, n = D.t.length, pad = 18 * dpr, sc = Math.min(W, H) / 2 - pad;
+  if (sh){ const R = D.r * 1.15, M = (x, y) => [W/2 + x/R*sc, H/2 - y/R*sc]; c.strokeStyle = css('--violet'); c.lineWidth = 1.5 * dpr; c.beginPath(); const o = M(D.s[1], D.s[0]); c.arc(o[0], o[1], D.r/R*sc, 0, 7); c.stroke();
+    for (let i = 0; i < n; i++){ const p = M(D.xp[i], D.tp[i]); c.fillStyle = i === UPHSEL ? css('--gold') : css('--violet'); c.globalAlpha = i === UPHSEL ? 1 : .75; c.beginPath(); c.arc(p[0], p[1], (i === UPHSEL ? 5 : 2.4) * dpr, 0, 7); c.fill(); } c.globalAlpha = 1; return; }
+  const L = D.L * 1.04, M = (t, x) => [W/2 + x/L*sc, H/2 - t/L*sc], s = UPHSEL;
+  for (let i = 0; i < n; i++){ let col = css('--muted'), r = 2.4; if (s >= 0){ const dt = D.t[i] - D.t[s], dx = D.x[i] - D.x[s]; if (i === s){ col = css('--gold'); r = 5; } else if (dt*dt - dx*dx > 1e-9){ col = dt > 0 ? css('--future') : css('--past'); r = 3; } }
+    const p = M(D.t[i], D.x[i]); c.fillStyle = col; c.beginPath(); c.arc(p[0], p[1], r * dpr, 0, 7); c.fill(); } }
+$('#u-phason').onclick = () => uPhLoad().catch(e => $('#u-info').textContent = e.message);
+$('#u-phrnd').onclick = () => { $('#u-phseed').value = 1 + Math.floor(Math.random() * 999); uPhLoad(); };
+$('#u-phseed').onchange = () => uPhLoad();
+$('#u-phshadow').onchange = () => uPhDraw();
+$('#u-phcv').onclick = e => { const D = UPH; if (!D) return; const r = $('#u-phcv').getBoundingClientRect(), dpr = devicePixelRatio || 1, W = r.width * dpr, H = r.height * dpr, pad = 18 * dpr, sc = Math.min(W, H) / 2 - pad, px = (e.clientX - r.left) * dpr, py = (e.clientY - r.top) * dpr; let best = -1, bd = 1e9;
+  const sh = $('#u-phshadow').checked, R = D.r * 1.15, L = D.L * 1.04; for (let i = 0; i < D.t.length; i++){ const p = sh ? [W/2 + D.xp[i]/R*sc, H/2 - D.tp[i]/R*sc] : [W/2 + D.x[i]/L*sc, H/2 - D.t[i]/L*sc]; const d = (p[0]-px)**2 + (p[1]-py)**2; if (d < bd){ bd = d; best = i; } } UPHSEL = best; uPhDraw();
+  if (best >= 0) $('#u-info').textContent = `событие t=${D.t[best].toFixed(2)}, x=${D.x[best].toFixed(2)} · тень t′=${D.tp[best].toFixed(2)}, x′=${D.xp[best].toFixed(2)} (прошлое/будущее подсвечены)`; };
+/* коллайдер во Вселенной: пучки → каналы из битов, R против опыта, событие в детекторе */
+let UCOL = null, UCSHOW = 0, UCF = 0, UCPLAY = false;
+const ucE = () => Math.pow(10, +$('#u-cE').value);
+slv('#u-cE', '#u-cEv', v => { const E = Math.pow(10, v); return E < 10 ? E.toFixed(2) : E < 1000 ? E.toFixed(0) : (E/1000).toFixed(2) + ' ТэВ'; }); slv('#u-cB', '#u-cBv');
 function detector(){ const L = []; const ring = (z, R) => { const o = []; for (let k = 0; k <= 48; k++) o.push([R*Math.cos(k/48*6.283), R*Math.sin(k/48*6.283), z]); return o; };
   for (const z of [-10, 10]) for (const R of [3, 7, 10]) L.push({pts:ring(z, R), c:css('--ink3'), w:1, a:.35});
   for (let k = 0; k < 8; k++){ const a = k/8*6.283; L.push({pts:[[10*Math.cos(a), 10*Math.sin(a), -10], [10*Math.cos(a), 10*Math.sin(a), 10]], c:css('--ink3'), w:1, a:.25}); }
   L.push({pts:[[0,0,-14],[0,0,14]], c:css('--ink3'), w:1, dash:[5,5], a:.6}); return L; }
-function drawColl(){ VC.lines = detector(); VC.balls = []; VC.labels = [{p:[0,0,14], t:'пучок'}];
-  if (COL && COL.shows[CSHOW]){ const S = COL.shows[CSHOW].sim; const t = CF * S.dt; const by = Object.fromEntries(S.bodies.map(b => [b.id, b]));
-    for (const b of S.bodies){ const tr = b.trail.filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VC.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:2, dash:b.sort.startsWith('ν') || b.sort === 'γ' ? [4,3] : null}); }
-    const fr = S.frames[CF] || []; for (const [id, x, y, z] of fr){ const b = by[id]; VC.balls.push({p:[x, y, z], c:pcolor(b.sort, b.colour), r:0.22, anti:b.anti, label:fr.length > 14 ? '' : b.label}); }
-    $('#c-ov').textContent = `событие ${CSHOW + 1}: ${COL.shows[CSHOW].channel} — ${COL.shows[CSHOW].how}`; }
-  VC.draw(); }
-function cevs(){ const el = $('#c-evs'); el.innerHTML = ''; (COL ? COL.shows : []).forEach((s, i) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = i + 1; b.style.padding = '2px 8px'; if (i === CSHOW) b.style.borderColor = css('--gold');
-  b.onclick = () => { CSHOW = i; CF = 0; cevs(); $('#c-f').max = COL.shows[i].sim.frames.length - 1; CPLAY = true; ctick(); }; el.appendChild(b); }); }
-function ctick(){ if (!CPLAY || !COL) return; const S = COL.shows[CSHOW].sim; CF = Math.min(CF + 1, S.frames.length - 1); $('#c-f').value = CF; drawColl(); if (CF >= S.frames.length - 1){ CPLAY = false; $('#c-play').textContent = '▶'; return; } setTimeout(() => requestAnimationFrame(ctick), 45); }
-$('#c-play').onclick = () => { CPLAY = !CPLAY; $('#c-play').textContent = CPLAY ? '⏸' : '▶'; if (CPLAY){ CF = 0; ctick(); } };
-$('#c-f').oninput = () => { CF = +$('#c-f').value; drawColl(); };
-$('#c-go').onclick = async () => { $('#c-go').classList.add('busy'); $('#c-sum').textContent = 'сталкиваю…';
-  try{ COL = await api('/api/play/collide', {a:$('#c-a').value, b:$('#c-b').value, anti_b:$('#c-anti').checked, E:cE()*1000, n:+$('#c-n').value, Bz:+$('#c-B').value}); }
-  catch(e){ $('#c-sum').textContent = e.message; $('#c-go').classList.remove('busy'); return; }
-  $('#c-go').classList.remove('busy'); CSHOW = 0; CF = 0; cevs(); if (COL.shows.length) $('#c-f').max = COL.shows[0].sim.frames.length - 1;
-  const tot = Object.values(COL.tally).reduce((a, b) => a + b, 0) || 1;
-  let h = `<p>√s = <b>${(COL.sqrt_s/1000).toPrecision(4)} ГэВ</b>${COL.R != null ? ` · R по счёту вершины = <b>${COL.R.toFixed(2)}</b>` : ''}</p><table class="t"><tr><th>канал</th><th>вероятность</th><th>из ${tot}</th></tr>`;
-  for (const c of COL.channels.slice().sort((a, b) => b.p - a.p)) h += `<tr><td>${c.final}<div class="hint">${c.how}</div></td><td style="width:90px"><div class="pbar" style="width:${Math.max(2, 90*c.p)}px"></div>${(100*c.p).toFixed(1)} %</td><td>${COL.tally[c.final] || 0}</td></tr>`;
-  $('#c-sum').innerHTML = h + '</table>' + COL.notes.map(n => `<p class="hint">${n}</p>`).join('');
-  CPLAY = true; $('#c-play').textContent = '⏸'; ctick(); };
-async function rscan(){ const R = await api('/api/play/rscan'); const W = 290, H = 150, x0 = 34, y0 = 12, xs = v => x0 + (Math.log10(v) - 0.2) / (1.6 - 0.2) * (W - x0 - 8), ys = v => H - 22 - (v - 1.5) / 2.8 * (H - 22 - y0);
+function ucevs(){ const el = $('#u-cevs'); el.innerHTML = ''; (UCOL ? UCOL.shows : []).forEach((s, i) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = i + 1; b.style.padding = '2px 8px'; if (i === UCSHOW) b.style.borderColor = css('--gold');
+  b.onclick = () => { UCSHOW = i; UCF = 0; ucevs(); $('#u-cf').max = UCOL.shows[i].sim.frames.length - 1; UCPLAY = true; uctick(); }; el.appendChild(b); }); }
+function uctick(){ if (!UCPLAY || !UCOL || UVIEW !== 'coll') return; const S = UCOL.shows[UCSHOW].sim; UCF = Math.min(UCF + 1, S.frames.length - 1); $('#u-cf').value = UCF; uDraw(); if (UCF >= S.frames.length - 1){ UCPLAY = false; $('#u-cplay').textContent = '▶'; return; } setTimeout(() => requestAnimationFrame(uctick), 45); }
+$('#u-cplay').onclick = () => { UCPLAY = !UCPLAY; $('#u-cplay').textContent = UCPLAY ? '⏸' : '▶'; if (UCPLAY){ UCF = 0; UVIEW = 'coll'; uctick(); } };
+$('#u-cf').oninput = () => { UCF = +$('#u-cf').value; UVIEW = 'coll'; uDraw(); };
+$('#u-cgo').onclick = async () => { $('#u-cgo').classList.add('busy'); $('#u-csum').textContent = 'сталкиваю…';
+  try{ UCOL = await api('/api/play/collide', {a:$('#u-ca').value, b:$('#u-cb').value, anti_b:$('#u-canti').checked, E:ucE()*1000, n:+$('#u-cn').value, Bz:+$('#u-cB').value}); }
+  catch(e){ $('#u-csum').textContent = e.message; $('#u-cgo').classList.remove('busy'); return; }
+  $('#u-cgo').classList.remove('busy'); UCSHOW = 0; UCF = 0; UVIEW = 'coll'; ucevs(); if (UCOL.shows.length) $('#u-cf').max = UCOL.shows[0].sim.frames.length - 1;
+  const tot = Object.values(UCOL.tally).reduce((a, b) => a + b, 0) || 1;
+  let h = `<p>√s = <b>${(UCOL.sqrt_s/1000).toPrecision(4)} ГэВ</b>${UCOL.R != null ? ` · R по счёту вершины = <b>${UCOL.R.toFixed(2)}</b>` : ''}</p><table class="t"><tr><th>канал</th><th>вероятность</th><th>из ${tot}</th></tr>`;
+  for (const c of UCOL.channels.slice().sort((a, b) => b.p - a.p)) h += `<tr><td>${c.final}<div class="hint">${c.how}</div></td><td style="width:90px"><div class="pbar" style="width:${Math.max(2, 90*c.p)}px"></div>${(100*c.p).toFixed(1)} %</td><td>${UCOL.tally[c.final] || 0}</td></tr>`;
+  $('#u-csum').innerHTML = h + '</table>' + UCOL.notes.map(n => `<p class="hint">${n}</p>`).join('');
+  UCPLAY = true; $('#u-cplay').disabled = false; $('#u-cplay').textContent = '⏸'; uDraw(); uctick(); };
+async function urscan(){ const R = await api('/api/play/rscan'); const W = 290, H = 150, x0 = 34, y0 = 12, xs = v => x0 + (Math.log10(v) - 0.2) / (1.6 - 0.2) * (W - x0 - 8), ys = v => H - 22 - (v - 1.5) / 2.8 * (H - 22 - y0);
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="${x0}" y1="${H-22}" x2="${W-6}" y2="${H-22}" stroke="currentColor" opacity=".3"/>`;
   for (const v of [2, 3, 4]) s += `<text x="4" y="${ys(v)+4}">${v}</text><line x1="${x0}" x2="${W-6}" y1="${ys(v)}" y2="${ys(v)}" stroke="currentColor" opacity=".08"/>`;
   for (const e of [2, 5, 10, 30]) s += `<text x="${xs(e)-6}" y="${H-6}">${e}</text>`;
@@ -451,84 +390,64 @@ async function rscan(){ const R = await api('/api/play/rscan'); const W = 290, H
   s += `<path d="${path}" fill="none" stroke="${css('--gold')}" stroke-width="2"/>`;
   for (const r of R) s += `<line x1="${xs(r.sqrt_s)}" x2="${xs(r.sqrt_s)}" y1="${ys(r.R_data - r.dR)}" y2="${ys(r.R_data + r.dR)}" stroke="${css('--accent')}" stroke-width="2"/><circle cx="${xs(r.sqrt_s)}" cy="${ys(r.R_data)}" r="3" fill="${css('--accent')}"/>`;
   s += `<text x="${W-150}" y="16" fill="${css('--gold')}">— счёт: 3·ΣQ²</text><text x="${W-150}" y="30" fill="${css('--accent')}">● опыт</text></svg>`;
-  $('#c-r').innerHTML = s + '<p class="hint">√s в ГэВ. Ступени 2 → 10/3 → 11/3 — открываются c и b. Опыт выше на 4–7 %: это поправка от испускания глюонов (≈ α_s/π), в счёт вершины она не входит.</p>'; }
-
-/* ---------- РАСШИРЕНИЕ ---------- */
-const VE = new View($('#ce')); VE.dist = 24; VE.pitch = 0.55; let EXP = null, EF = 0, EPLAY = false;
-slv('#e-R', '#e-Rv'); slv('#e-rate', '#e-ratev');
-function esync(){ const mode = $('#e-mode').value, dust = mode === 'dust';
-  $('#e-solver-row').hidden = !dust; $('#e-sort-row').hidden = !dust; $('#e-n-row').hidden = !dust;
-  $('#e-R-row').hidden = mode === 'matter'; $('#e-rate-row').hidden = mode !== 'window'; }
-$('#e-mode').onchange = esync; esync();
-const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a'};
-function drawMatter(f, s){
-  for (const cl of f.clouds){
-    const color = MCOL[cl.kind] || '#6682a6', layers = [[], [], []];
-    cl.pts.forEach((p, i) => { const d = cl.dens[i]; layers[d > .45 ? 2 : d > .15 ? 1 : 0].push(p); });
-    VE.points.push({pts:layers[0], c:color, s:1.5, a:.25}, {pts:layers[1], c:color, s:2.5, a:.58}, {pts:layers[2], c:color, s:4, a:.92});
-    if (cl.pts.length){ const center = cl.pts.reduce((a, p) => a.map((v, i) => v + p[i] / cl.pts.length), [0,0,0]);
-      VE.halos.push({p:center, c:color, r:cl.kind === 'молекула H₂' ? 5 : 4, a:.07}); VE.labels.push({p:center, t:cl.kind, c:color}); }
-  }
-  VE.points.push({pts:f.nuclei.map(n => n.p), c:css('--gold'), s:5.5, a:1});
-  const byId = Object.fromEntries((EXP.bodies || []).map(b => [b.id, b])), xyz = Object.fromEntries(f.particles.map(p => [p[0], p.slice(1)])), bound = {};
-  for (const [a, b, kind] of f.links){ if (xyz[a] && xyz[b]){ VE.lines.push({pts:[xyz[a], xyz[b]], c:kind === 'барион' ? '#9b7b42' : '#6682a6', w:2, a:.65}); (bound[kind] ??= []).push(xyz[a], xyz[b]); } }
-  for (const [kind, pts] of Object.entries(bound)){ const center = pts.reduce((v, p) => v.map((x, i) => x + p[i] / pts.length), [0,0,0]); VE.labels.push({p:center, t:kind, c:kind === 'барион' ? '#9b7b42' : '#6682a6'}); }
-  for (const b of EXP.bodies || []){ const tr = (b.trail || []).filter(p => p[0] <= s.eta + 1e-9).map(p => p.slice(1)); if (tr.length > 1) VE.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:1, a:.35}); }
-  VE.points.push({pts:f.particles.map(p => p.slice(1)), c:'#8a7a63', s:3.5, a:.95});
-  f.particles.forEach(p => { const b = byId[p[0]]; if (b) VE.points.push({pts:[p.slice(1)], c:pcolor(b.sort, b.colour), s:4.5, a:1}); });
-}
-function drawExpand(){ if (!EXP) return; EF = Math.min(EF, EXP.frames.length - 1); const f = EXP.frames[EF], s = EXP.stats[EF];
-  VE.points = []; VE.lines = []; VE.balls = []; VE.halos = []; VE.labels = []; VE.grid = null;
-  if (EXP.kind === 'matter') drawMatter(f, s);
-  else if (EXP.stats[0].beta_max !== undefined){
-    VE.points = [{pts:f.pts, c:pcolor($('#e-sort').value), s:2.5, a:.85}];
-    VE.halos = [{p:[0,0,0], c:'#6682a6', r:Math.max(s.r * 1.5, 1), a:.13}];
-    for (const b of EXP.bodies || []){ const tr = (b.trail || []).filter(p => p[0] <= s.eta + 1e-9).map(p => p.slice(1)); if (tr.length > 1) VE.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:1.2, a:.45}); }
+  $('#u-cr').innerHTML = s + '<p class="hint">√s в ГэВ. Ступени 2 → 10/3 → 11/3 — открываются c и b. Опыт выше на 4–7 %: поправка от испускания глюонов (≈ α_s/π), в счёт вершины не входит.</p>'; }
+function uDraw(){
+  VU.points = []; VU.lines = []; VU.balls = []; VU.labels = []; VU.halos = [];
+  if (UVIEW === 'coll' && UCOL){ VU.lines = detector(); VU.labels = [{p:[0,0,14], t:'пучок'}]; VU.grid = null; VU.dist = 42; VU.pitch = 0.3;
+    if (UCOL.shows[UCSHOW]){ const S = UCOL.shows[UCSHOW].sim; const t = UCF * S.dt; const by = Object.fromEntries(S.bodies.map(b => [b.id, b]));
+      for (const b of S.bodies){ const tr = b.trail.filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VU.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:2, dash:b.sort.startsWith('ν') || b.sort === 'γ' ? [4,3] : null}); }
+      const fr = S.frames[UCF] || []; for (const [id, x, y, z] of fr){ const b = by[id]; VU.balls.push({p:[x,y,z], c:pcolor(b.sort, b.colour), r:0.22, anti:b.anti, label:fr.length > 14 ? '' : b.label}); }
+      $('#u-ov').textContent = `коллайдер · событие ${UCSHOW + 1}: ${UCOL.shows[UCSHOW].channel} — ${UCOL.shows[UCSHOW].how}`; $('#u-ov2').textContent = ''; }
+    VU.draw(); return; }
+  if (UVIEW === 'atom' && UATOM){ const d = UATOM.dens[UALEV]; const lay = [[], [], [], []];
+    UATOM.pts.forEach((p, i) => { const v = d[i]; if (v > 0.6) lay[3].push(p); else if (v > 0.3) lay[2].push(p); else if (v > 0.1) lay[1].push(p); else lay[0].push(p); });
+    VU.points = [{pts:lay[0], c:css('--ink3'), s:1.4, a:.25}, {pts:lay[1], c:css('--pt-edge'), s:3, a:.7}, {pts:lay[2], c:css('--accent'), s:4, a:.85}, {pts:lay[3], c:css('--gold'), s:5.5, a:1}];
+    VU.halos = [{p:[0,0,0], c:'#c4572a', r:3, a:.08}]; VU.points.push({pts:[[0,0,0]], c:'#c4572a', s:6, a:1}); VU.grid = null; VU.dist = 22;
+    $('#u-ov').textContent = `атом · уровень ${UALEV + 1}: E − m = ${UATOM.E[UALEV].toFixed(4)}, ⟨r⟩ = ${UATOM.r[UALEV].toFixed(2)}`; $('#u-ov2').textContent = `событий среза ${UATOM.n}`; VU.draw(); return; }
+  if (UVIEW === 'flight' && UFL){ const f = UFL.frames[UFF]; const P = UFL.pts; const L1 = [[], []], L2 = [[], []];
+    f.i1.forEach((i, k) => L1[f.v1[k] > 0.4 ? 1 : 0].push(P[i])); f.i2.forEach((i, k) => L2[f.v2[k] > 0.4 ? 1 : 0].push(P[i]));
+    VU.points = [{pts:P, c:css('--ink3'), s:1.2, a:.18}, {pts:L2[0], c:css('--gold2'), s:3, a:.6}, {pts:L2[1], c:css('--gold'), s:5, a:1}, {pts:L1[0], c:css('--pt-edge'), s:3, a:.6}, {pts:L1[1], c:css('--accent'), s:5, a:1}];
+    VU.lines = [{pts:UFL.pos.slice(0, UFF + 1).map(p => p[0]), c:css('--accent'), w:2}, {pts:UFL.pos.slice(0, UFF + 1).map(p => p[1]), c:css('--gold'), w:2}]; VU.grid = null; VU.dist = 24;
+    $('#u-ov').textContent = `пролёт · t = ${UFL.ts[UFF].toFixed(1)} — лёгкая (синие) мимо тяжёлой (золотые)`; $('#u-ov2').textContent = ''; VU.draw(); return; }
+  if (UVIEW === 'crystal' && UCRY){ const deep = [], edge = [], far = [];
+    UCRY.pts.forEach((p, i) => { const q = UCRY.shadow[i]; if (q < .6) deep.push(p); else if (q > .877) far.push(p); else edge.push(p); });
+    VU.points = [{pts:far, c:css('--pt-point'), s:1.5, a:.45}, {pts:edge, c:css('--pt-edge'), s:2.2, a:.75}, {pts:deep, c:css('--gold'), s:2.8, a:.9}];
+    if (UCONE){ VU.points.push({pts:UCONE.future, c:'#e08a3c', s:2.5, a:.85}, {pts:UCONE.past, c:'#4a7bd5', s:2.5, a:.85}); }
+    if (UCRY.chain && UCRY.chain.length > 1) VU.lines = [{pts:UCRY.chain, c:css('--accent'), w:2, a:.8}];
+    VU.grid = null; VU.dist = Math.max(12, UCRY.H * 3); $('#u-ov').textContent = `кристалл 3+1 · событий ${UCRY.n}`; $('#u-ov2').textContent = UCONE ? 'конус: будущее (оранжевое) и прошлое (синее) — порядок' : 'щёлкни по событию — световой конус'; VU.draw(); return; }
+  VU.grid = {n:12, s:1, h:+$('#u-h').value};
+  if (!URES){ for (const it of UITEMS){ const c = pcolor(it.sort, it.colour); VU.balls.push({p:it.x, c, r:pradius(it.sort), anti:it.anti, label:it.sort});
+      if (it.v && it.v.some(v => v)) VU.lines.push({pts:[it.x, it.x.map((a, k) => a + 4*it.v[k])], c, w:2}); }
+    $('#u-ov').textContent = UITEMS.length ? 'Сборка готова — «запустить»: частицы пойдут по цепочкам кристалла.' : 'Засели мир (выбери слева) или положи частицы в «своё», затем «запустить».'; $('#u-ov2').textContent = ''; $('#u-stats').innerHTML = '—'; VU.draw(); return; }
+  const f = URES.frames[UF]; const s = (URES.stats && URES.stats[UF]) || {};
+  if (URES.kind === 'matter'){
+    for (const cl of (f.clouds || [])){ const color = MCOL[cl.kind] || '#6682a6'; const layers = [[], [], []];
+      cl.pts.forEach((p, i) => { const d = cl.dens[i]; layers[d > .45 ? 2 : d > .15 ? 1 : 0].push(p); });
+      VU.points.push({pts:layers[0], c:color, s:1.5, a:.25}, {pts:layers[1], c:color, s:2.5, a:.58}, {pts:layers[2], c:color, s:4, a:.92});
+      if (cl.pts.length){ const center = cl.pts.reduce((a, p) => a.map((v, i) => v + p[i] / cl.pts.length), [0,0,0]); VU.halos.push({p:center, c:color, r:4, a:.07}); VU.labels.push({p:center, t:cl.kind, c:color}); } }
+    VU.points.push({pts:(f.nuclei || []).map(n => n.p), c:css('--gold'), s:5.5, a:1}); VU.grid = null;
+    $('#u-ov').textContent = `Единый мир · квантовое заселение · кадр ${UF}`;
+    $('#u-ov2').textContent = URES.solver === 'full' ? `геометрия: f₀ ${(s.f0||0).toFixed(4)} · событий ${s.nev||0} · перенос ${(s.transfer||0).toFixed(4)}` : `облаков ${(f.clouds||[]).length} · норма ${(s.norm||1).toFixed(6)}`;
+    VU.dist = 24;
+  } else if (f && f.pts){
+    const deep = [], edge = [], far = []; f.pts.forEach((p, i) => { const q = f.shadow ? f.shadow[i] : 0.5; if (q < .6) deep.push(p); else if (q > .877) far.push(p); else edge.push(p); });
+    VU.points.push({pts:far, c:css('--pt-point'), s:1.5, a:.45}, {pts:edge, c:css('--pt-edge'), s:2.2, a:.75}, {pts:deep, c:css('--gold'), s:2.8, a:.9});
+    VU.halos.push({p:[0,0,0], c:'#6682a6', r:s.r || 6, a:.13}); VU.grid = null;
+    $('#u-ov').textContent = `Единый мир · рост окна · η ${(s.eta||0).toFixed(1)}`; $('#u-ov2').textContent = `a = ${(s.a||1).toFixed(3)} · N = ${s.N||0}`; VU.dist = Math.max(12, (s.r||6) * 4.2);
   } else {
-    const deep = [], edge = [], far = []; f.pts.forEach((p, i) => { const q = f.shadow[i]; if (q < .6) deep.push(p); else if (q > .877) far.push(p); else edge.push(p); });
-    VE.points = [{pts:far, c:css('--pt-point'), s:1.5, a:.45}, {pts:edge, c:css('--pt-edge'), s:2.2, a:.75}, {pts:deep, c:css('--gold'), s:2.8, a:.9}];
-    VE.halos = [{p:[0,0,0], c:'#6682a6', r:s.r, a:.13}];
+    const t = UF * (URES.dt || 1); const by = Object.fromEntries((URES.bodies || []).map(b => [b.id, b]));
+    for (const b of (URES.bodies || [])){ const tr = (b.trail || []).filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VU.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:b.m === 0 ? 1.2 : 1.8, a:.8}); }
+    for (const [id, x, y, z] of (f || [])){ const b = by[id]; if (b) VU.balls.push({p:[x,y,z], c:pcolor(b.sort, b.colour), r:pradius(b.sort), anti:b.anti, label:(f.length > 16 ? '' : b.label)}); }
+    const ev = (URES.events || []).filter(e => e.t <= t);
+    $('#u-ov').textContent = `Единый мир · вещество на кристалле · t = ${t.toFixed(1)}`;
+    $('#u-ov2').textContent = ev.length ? ev[ev.length-1].text : `частиц ${(URES.bodies||[]).length} · вершин ${(URES.events||[]).length}`;
+    VU.dist = 30;
   }
-  VE.dist = Math.max(EXP.kind === 'matter' ? 24 : 12, s.r * (EXP.kind === 'matter' ? 3.4 : 4.2)); VE.draw();
-  const title = EXP.kind === 'matter' ? 'Заселённый мир' : EXP.kind === 'dust' ? 'Пыль' : 'Окно';
-  $('#e-ov').textContent = `${title}: η = ${s.eta.toFixed(1)}, a = ${s.a.toFixed(3)}, N = ${s.N}`;
-  $('#e-ov2').textContent = EXP.kind === 'matter' ? `ядер ${s.nuclei} · электронов ${s.electrons} · кварков ${s.quarks} · норма ${s.norm.toFixed(8)}` : `r = ${s.r.toFixed(2)}${s.beta_max !== undefined ? ` · β = ${s.beta_max.toFixed(3)}` : ''}${EXP.residual !== null && EXP.residual !== undefined ? ` · остаток ${EXP.residual.toExponential(2)}` : ''}`;
-  $('#e-stats').innerHTML = EXP.stats.map((q, i) => `<div class="row" style="cursor:pointer;${i === EF ? 'color:var(--gold)' : ''}" data-frame="${i}">η ${q.eta.toFixed(1)} · a ${q.a.toFixed(3)}${q.friedmann !== undefined ? ` · к/Ф ${q.friedmann.toFixed(3)}` : ''}${q.norm !== undefined ? ` · норма ${q.norm.toFixed(6)}` : ''} · N ${q.N}</div>`).join('');
-  document.querySelectorAll('#e-stats [data-frame]').forEach(el => el.onclick = () => { EF = +el.dataset.frame; $('#e-f').value = EF; epause(); drawExpand(); });
+  $('#u-stats').innerHTML = URES.frames.map((q, i) => `<div class="row" style="cursor:pointer;${i === UF ? 'color:var(--gold)' : ''}" data-uf="${i}">кадр ${i}</div>`).join('');
+  document.querySelectorAll('#u-stats [data-uf]').forEach(el => el.onclick = () => { UF = +el.dataset.uf; $('#u-f').value = UF; upause(); uDraw(); });
+  VU.draw();
 }
-function epause(){ EPLAY = false; $('#e-play').textContent = '▶'; }
-$('#e-go').onclick = async () => { if ($('#e-go').disabled) return; epause(); $('#e-go').disabled = true; $('#e-play').disabled = true; $('#e-go').classList.add('busy'); $('#e-info').textContent = $('#e-mode').value === 'matter' ? 'движок считает мир (до минуты)…' : 'выращиваю…';
-  try{ EXP = await api(`/api/play/expand?mode=${$('#e-mode').value}&sort=${$('#e-sort').value}&n=${$('#e-n').value}&R=${$('#e-R').value}&rate=${$('#e-rate').value}&steps=24&solver=${$('#e-solver').value}`); }
-  catch(e){ $('#e-info').textContent = e.message; $('#e-go').disabled = false; $('#e-play').disabled = !EXP; $('#e-go').classList.remove('busy'); return; }
-  $('#e-go').disabled = false; $('#e-play').disabled = false; $('#e-go').classList.remove('busy'); $('#e-info').textContent = EXP.notes[0]; EF = 0; $('#e-f').max = EXP.frames.length - 1; $('#e-f').value = 0; drawExpand(); };
-$('#e-f').oninput = () => { EF = +$('#e-f').value; epause(); drawExpand(); };
-function etick(){ if (!EPLAY || !EXP) return; drawExpand(); if (EF >= EXP.frames.length - 1){ epause(); return; } EF++; $('#e-f').value = EF; setTimeout(etick, 350); }
-$('#e-play').onclick = () => { if (!EXP) return; if (EPLAY){ epause(); return; } if (EF >= EXP.frames.length - 1){ EF = 0; $('#e-f').value = 0; } EPLAY = true; $('#e-play').textContent = '⏸'; etick(); };
-
-/* ---------- АТОМ ---------- */
-const VA = new View($('#ca')); VA.dist = 22; VA.pitch = 0.5; let AT = null, ALEV = 0;
-slv('#a-a', '#a-av'); slv('#a-m', '#a-mv');
-function drawAtom(){ if (!AT) return; const d = AT.dens[ALEV]; const lay = [[], [], [], []];
-  AT.pts.forEach((p, i) => { const v = d[i]; if (v > 0.6) lay[3].push(p); else if (v > 0.3) lay[2].push(p); else if (v > 0.1) lay[1].push(p); else lay[0].push(p); });
-  VA.points = [{pts:lay[0], c:css('--ink3'), s:1.4, a:.25}, {pts:lay[1], c:css('--pt-edge'), s:3, a:.7}, {pts:lay[2], c:css('--accent'), s:4, a:.85}, {pts:lay[3], c:css('--gold'), s:5.5, a:1}];
-  VA.balls = []; VA.halos = [{p:[0,0,0], c:'#c4572a', r:3.0, a:.08}]; VA.points.push({pts:[[0,0,0]], c:'#c4572a', s:6, a:1}); VA.draw();
-  $('#a-ov').textContent = `уровень ${ALEV + 1}: E − m = ${AT.E[ALEV].toFixed(4)}, ⟨r⟩ = ${AT.r[ALEV].toFixed(2)} — точки среза окрашены по |ψ|²`; $('#a-ov2').textContent = `событий среза ${AT.n}`; }
-$('#a-go').onclick = async () => { $('#a-go').classList.add('busy'); $('#a-info').textContent = 'считаю…';
-  try{ AT = await api(`/api/play/atom?alpha=${$('#a-a').value}&m=${$('#a-m').value}&how=${encodeURIComponent($('#a-how').value)}`); }catch(e){ $('#a-info').textContent = e.message; $('#a-go').classList.remove('busy'); return; }
-  $('#a-go').classList.remove('busy'); $('#a-info').textContent = ''; ALEV = 0;
-  $('#a-lev').innerHTML = '<table class="t"><tr><th></th><th>E − m</th><th>⟨r⟩</th></tr>' + AT.E.map((e, i) => `<tr style="cursor:pointer" data-l="${i}"><td>${i + 1}</td><td>${e.toFixed(4)}</td><td>${AT.r[i].toFixed(2)}</td></tr>`).join('') + '</table>' + AT.notes.map(n => `<p class="hint">${n}</p>`).join('');
-  document.querySelectorAll('#a-lev tr[data-l]').forEach(tr => tr.onclick = () => { ALEV = +tr.dataset.l; drawAtom(); }); drawAtom(); };
-
-let FL = null, FF = 0;
-slv('#f-b', '#f-bv');
-function drawFlight(){ if (!FL) return; const f = FL.frames[FF]; const P = FL.pts; const L1 = [[], []], L2 = [[], []];
-  f.i1.forEach((i, k) => L1[f.v1[k] > 0.4 ? 1 : 0].push(P[i])); f.i2.forEach((i, k) => L2[f.v2[k] > 0.4 ? 1 : 0].push(P[i]));
-  VA.points = [{pts:P, c:css('--ink3'), s:1.2, a:.18}, {pts:L2[0], c:css('--gold2'), s:3, a:.6}, {pts:L2[1], c:css('--gold'), s:5, a:1}, {pts:L1[0], c:css('--pt-edge'), s:3, a:.6}, {pts:L1[1], c:css('--accent'), s:5, a:1}];
-  const ps = FL.pos[FF]; VA.balls = []; VA.halos = []; VA.lines = [{pts:FL.pos.slice(0, FF + 1).map(p => p[0]), c:css('--accent'), w:2}, {pts:FL.pos.slice(0, FF + 1).map(p => p[1]), c:css('--gold'), w:2}];
-  VA.draw(); $('#a-ov').textContent = `t = ${FL.ts[FF].toFixed(1)} — лёгкая (синие события) и тяжёлая (золотые) на событиях среза; линии — их средние места`; }
-$('#f-go').onclick = async () => { $('#f-go').classList.add('busy'); $('#f-info').textContent = 'считаю (несколько минут, один раз)…';
-  try{ FL = await api(`/api/play/flight?b=${$('#f-b').value}`); }catch(e){ $('#f-info').textContent = e.message; $('#f-go').classList.remove('busy'); return; }
-  $('#f-go').classList.remove('busy'); $('#f-info').textContent = FL.notes[0]; FF = 0; const step = () => { drawFlight(); if (FF < FL.frames.length - 1){ FF++; setTimeout(step, 350); } }; step(); };
+uDraw();
 
 /* ---------- ЧИСЛА ---------- */
 function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><th>значение</th><th>где</th><th>статус</th></tr>' + N.numbers.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="hint">${r[2]}</td><td>${r[3]}</td></tr>`).join('') + '</table>';
@@ -537,9 +456,9 @@ function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><
 /* ---------- старт ---------- */
 (async () => {
   const C = await api('/api/play/catalog'); CATL = C.catalog; CAT = Object.fromEntries(CATL.map(c => [c.name, c]));
-  $('#s-preset').innerHTML = C.presets.map(p => `<option>${p}</option>`).join(''); palette(); itemsList(); drawSand(); nums(C.numbers);
-  const beams = CATL.filter(c => ['лептон', 'кварк'].includes(c.kind) || ['p'].includes(c.name)).map(c => `<option>${c.name}</option>`).join(''); $('#c-a').innerHTML = beams; $('#c-b').innerHTML = beams;
-  drawColl(); rscan(); buildWorld();
+  $('#u-preset').innerHTML = C.presets.map(p => `<option>${p}</option>`).join(''); uPalette(); uItemsList(); nums(C.numbers);
+  const beams = CATL.filter(c => ['лептон', 'кварк'].includes(c.kind) || ['p'].includes(c.name)).map(c => `<option>${c.name}</option>`).join(''); $('#u-ca').innerHTML = beams; $('#u-cb').innerHTML = beams;
+  urscan();
   try{ const t = location.hash.slice(1) || localStorage.getItem('gl-tab'); if (t) document.querySelector(`#nav button[data-t="${t}"]`)?.click(); }catch(e){}
 })();
 </script>

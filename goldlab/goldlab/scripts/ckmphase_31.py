@@ -5,7 +5,7 @@
 import os, sys, itertools, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from goldlab.instruments.mixing import ckm, amps, EXP_CKM as EXP, fmt
-a = amps('места', True)
+a = amps()
 def rel(phi_u, phi_d):
     return np.radians(phi_u(0) - phi_d(1)), np.radians(phi_u(1) - phi_d(0))     # пары (2–1, 3–2): верх k = 0 / низ k = 1; верх k = 1 / низ k = 0
 ok = lambda r: abs(r['us'] / EXP['us'] - 1) < .1 and abs(r['cb'] / EXP['cb'] - 1) < .1

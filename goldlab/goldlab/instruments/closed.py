@@ -5,7 +5,8 @@
 (их в мире поровну) — в резервуар тени: |v_in|² − |v_out|² уходит туда, полная норма «мир + тень» сохраняется точно. Скрытых ног нет (шаг 19).
 Динамика вещественна; комплексность — только от поля закрученного среза (тест Renou)."""
 import math, numpy as np
-from goldlab.world.core import crystal, precedes, r_for_density, TAU
+from goldlab.world.core import crystal, r_for_density, TAU
+from goldlab.world.order import causal
 
 ST = math.sqrt(TAU); ETA0 = math.acosh(TAU)
 G = np.array([[TAU, ST], [ST, TAU]])                          # золотой буст в мире (t, x) — переводит кристалл в себя
@@ -28,7 +29,7 @@ class Closed:
         box = [(-L, L)] * 2 + [(-(wt if wt else L), wt if wt else L)] * (dim - 2)
         X, W = crystal(box, r_for_density(rho, dim), shadow=True); keep = np.abs(X[:, 0]) + np.linalg.norm(X[:, 1:], axis=1) <= L
         X, W = X[keep], W[keep]; o = np.lexsort(tuple(X[:, i] for i in range(X.shape[1] - 1, -1, -1))); self.X, self.W = X[o], W[o]; n = self.n = len(self.X)
-        R = self.R = precedes(self.X); Rf = R.astype(np.float32); Lk = R & ((Rf @ Rf) == 0)                     # звенья — связи порядка
+        R = self.R = causal(self.X); Rf = R.astype(np.float32); Lk = R & ((Rf @ Rf) == 0)                       # звенья — связи порядка
         I, J = np.nonzero(Lk); self.edges = list(zip(I.tolist(), J.tolist())); self.E = len(self.edges); self.d = self.X[J] - self.X[I]
         self.m0 = m0; self.f = np.ones(self.E); self.key = {tuple(np.round(np.r_[self.X[k], self.W[k]], 9)): k for k in range(n)}
         ein = [[] for _ in range(n)]; eout = [[] for _ in range(n)]

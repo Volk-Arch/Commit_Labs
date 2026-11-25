@@ -1,7 +1,8 @@
 """УРАВНЕНИЕ ЩЕЛИ НА СРЕЗЕ 1+1 — одетый вакуум лёгких кварков, отклик (RPA, TDHF), кинетика по порядку (бывшие функции сценария gap_chain; ими пользуются gap_chain, slice_order, chiral0, cov_slice).
 Лёгкие кварки, шаг 2: уравнение щели (одетый вакуум) на СРЕЗЕ — слое событий золотого кристалла (три расстояния в отношении τ)."""
 import os, math, time, numpy as np
-TAU = (1 + 5 ** 0.5) / 2; SG = float(os.environ.get("SG", "-1")); OMIN = float(os.environ.get('OMIN', '0.25'))
+from goldlab.world.core import TAU
+SG = float(os.environ.get("SG", "-1")); OMIN = float(os.environ.get('OMIN', '0.25'))
 def chain(kind, n, a):
     if kind == 'UNI': return np.arange(n) * a
     # фибоначчиева цепочка = слой золотого кристалла: точки x = j + (тень в окне) — сечение и проекция (то же правило, что core.crystal в 1D)
@@ -140,7 +141,7 @@ def tdhf2(H0, D, sig, Pi, xs, T=40.0, dt=0.02, eps=1e-4, kick='ps', P=0.0):
 def run_order(xs, mg, sig=math.pi, rpa_ok=True, td=False, T=40.0, coord=None, kick='ps', P=0.0):
     """coord: 'ruler' — кварк по настоящим x точек среза; 'count' — по счёту событий вдоль среза (x_j = j·ā, ā — среднее расстояние; это координата
     из порядка, как время = счёт), взаимодействие — по настоящим x (VX=count — тоже по счёту)."""
-    coord = coord or os.environ.get('COORD', 'count'); hv = os.environ.get('H0V', 'slac'); hf = {'2': h0_order2, '1': h0_order, 'slac': h0_count, 'four': h0_fourier}[hv]
+    coord = coord or os.environ.get('COORD', 'count'); hv = os.environ.get('H0V', 'four'); hf = {'2': h0_order2, '1': h0_order, 'slac': h0_count, 'four': h0_fourier}[hv]   # дефолт — канон §65 four (при m=0 совпадает со slac, проверено)
     xc = xs[0] + np.arange(len(xs)) * (xs[-1] - xs[0]) / (len(xs) - 1); xk = xc if coord == 'count' else xs; xv = xc if os.environ.get('VX', 'ruler') == 'count' else xs
     m = math.sqrt(2) * mg; n = len(xs); H0 = hf(xk, m); D = vlin_dof(np.r_[xv, xv], xv)
     Pi0, _ = sign_h(hf(xk, m + 0.6)); Pi, H, e, res, k = gap_h(H0, D, sig, Pi0)
@@ -159,7 +160,7 @@ def h0_order2(xs, m):
     ev, U = np.linalg.eigh(S / sw); A = (U * np.sqrt(np.maximum(ev, 0))) @ U.T; Dm = 0.5 * (Hs @ A + A @ Hs)
     return np.block([[Dm, m * np.eye(n)], [m * np.eye(n), -Dm]])
 def h0_count(xs, m):
-    """Вариант В (канон): кварк меряет расстояние СЧЁТОМ событий вдоль среза: x_j = j·ā. На такой «счётной» цепочке точная производная —
+    """Вариант В (ручной вход §64; канон с 20 окт. — four §65, при m=0 совпадает с этим): кварк меряет расстояние СЧЁТОМ событий вдоль среза: x_j = j·ā. На такой «счётной» цепочке точная производная —
     синк-производная (у плоских волн D(k) = k во всей зоне: ни двойников, ни подмешивания зерна; киральность при m = 0 точная); масса — локальная mσ_x."""
     n = len(xs); a = (xs[-1] - xs[0]) / (n - 1); Dm = slac(n, a)
     return np.block([[-1j * Dm, m * np.eye(n)], [m * np.eye(n), 1j * Dm]])

@@ -3,15 +3,16 @@
 по кускам, с памятью O(n). Так держали 2·10⁶ событий в 0.04 ГБ ещё в архиве (bigworld/streaming); здесь — то же в ядре.
 Мир с массой (world.bent) свой порядок хранит: там «раньше» — путь по изогнутому срезу, а не прямая.
   diamond(H, dim, rho, shift) — события ромба |t| + |x| < H (по времени);
-  prec(A, B) — A ≺ B для двух наборов координат (по кускам);
+  prec(A, B) — A ≺ B для двух наборов координат (единый читатель отношения order.rel_two);
   count_between(X, S, A) — для пар (s ∈ S, a ∈ A), s ≺ a: число событий X строго между ними, без матрицы
      (фильтр: для любого единичного n̂ событие интервала лежит в полосе t − n̂·x ∈ (w_s, w_a); n̂ берётся вдоль пары — полоса тонкая);
   count_many(X, S, A) — то же для многих пар сразу: N = C(S, E)·C(E, A) по кускам мира E (отбор E по t ± |x|; видеокарта — если есть cupy); в сотни раз быстрее (расчётная сессия, `gwzonefast_31`);
-  tau_hat(N, rho, dim) — интервал из числа событий (3+1: τ̂ = (24(N + ½)/(πρ))^{1/4}; 1+1: τ̂ = (2(N + ½)/ρ)^{1/2});
+  tau_hat(N, rho, dim, a) — интервал из числа событий (3+1: τ̂ = (24(N + a)/(πρ))^{1/4}; 1+1: τ̂ = (2(N + a)/ρ)^{1/2}; a = ½ канон, 0 — без поправки);
   longest(X) — самая длинная цепочка (1+1 — возрастающая подпоследовательность по световым координатам, O(n log n); иначе — ДП по кускам)."""
 import math, bisect
 import numpy as np
 from goldlab.world.core import crystal, r_for_density
+from goldlab.world.order import rel_two
 
 def diamond(H, dim=4, rho=1.0, shift=None):
     """события ромба полувысоты H, отсортированные по времени: (X, ρ фактическая)."""
@@ -19,12 +20,9 @@ def diamond(H, dim=4, rho=1.0, shift=None):
     X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); vol = (2 * H * H if dim == 2 else math.pi * (2 * H) ** 4 / 24)
     return X, len(X) / vol
 
-def prec(A, B, chunk=2000):
-    """A ≺ B (bool, |A| × |B|) по кускам A."""
-    A = np.atleast_2d(A); B = np.atleast_2d(B); out = np.zeros((len(A), len(B)), bool)
-    for a in range(0, len(A), chunk):
-        d = B[None, :, :] - A[a:a + chunk, None, :]; out[a:a + chunk] = (d[..., 0] > 0) & (d[..., 0] ** 2 > (d[..., 1:] ** 2).sum(-1))
-    return out
+def prec(A, B):
+    """A ≺ B (bool, |A| × |B|) — единый читатель отношения (order.rel_two), память O(|A|·|B|) бит без n²×dim-временных."""
+    return rel_two(A, B)
 
 def count_between(X, S, A, w_sort=None):
     """N[i, j] = #{e ∈ X : S_i ≺ e ≺ A_j} (−1, если S_i не раньше A_j). Для каждого A_j — одна сортировка X по w = t − n̂·x (n̂ — от середины S к A_j),
@@ -59,10 +57,12 @@ def count_many(X, S, A, step=None):
         e = xp.asarray(E[i:i + step]); N += xp.rint(before(Sg, e).astype(xp.float32) @ before(e, Ag).astype(xp.float32)).astype(xp.int64)
     return asnp(N)
 
-def tau_hat(N, rho, dim=4):
-    """интервал из числа событий между концами (объём ромба — по счёту)."""
+def tau_hat(N, rho, dim=4, a=0.5):
+    """интервал из числа событий между концами (объём ромба — по счёту): τ̂ = (24(N+a)/(πρ))^{1/4} (3+1) или √(2(N+a)/ρ) (1+1).
+    Единый читатель ρ-формы. a — названная поправка счёта (§523): ½ — канон (пары с малым N), 0 — без поправки (часы clock_at, frw31, chainrate).
+    Ромб-форма (интервал из высоты и счёта ромба, 2h·((N+a)/n)^{1/d}) — world.propagator.tau_hat: иное чтение, не дубль."""
     N = np.asarray(N, float)
-    return (24 * (N + 0.5) / (math.pi * rho)) ** 0.25 if dim == 4 else np.sqrt(2 * (N + 0.5) / rho)
+    return (24 * (N + a) / (math.pi * rho)) ** 0.25 if dim == 4 else np.sqrt(2 * (N + a) / rho)
 
 def longest(X):
     """самая длинная цепочка (индексы по порядку). 1+1 — по световым координатам за O(n log n); 3+1 — ДП (события по времени), O(n²) по кускам."""

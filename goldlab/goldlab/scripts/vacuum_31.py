@@ -7,9 +7,11 @@ import os, numpy as np
 _D = os.path.dirname(os.path.abspath(__file__))
 import sys; sys.path.insert(0, os.path.join(_D, '..', '..'))
 from goldlab.physics.sm_running import yukawa_masses as masses, UQ as U, DQ as D, EL as E
+from goldlab.instruments.unit import grain
 tau = (1 + 5 ** .5) / 2; x = [0.131, 0.905, -0.980]; F = 4
+MG_CANON = grain(); MG_PROBE = 4.8e17   # канон — зерно из кристалла (A9); 4.8e17 — исторический пробник §205 (наведённое, машина убрана §551), только сравнение
 print('основание: дираковский поворот F = %d ⇒ n = 20·(1 + F) = %d; пара вакуума F = 0 ⇒ n = 20; разность 80 (измерено 79.7, §322)' % (F, 20 * (1 + F)))
-for Mg in (4.8e17, 6.5e17):
+for Mg in (MG_PROBE, MG_CANON):
     for nm, mu in (('M_PS = 10^13.57', 10 ** 13.57), ('зерно', Mg)):
         m = masses(mu); pred = {}
         for s_, Dk, c in ((U, 12, 0.), (D, 8, -.5), (E, 8, 1.5)):
@@ -20,7 +22,7 @@ print('вакуум: готово')
 # §326: три хвоста одним проходом
 # (1) звено 4: наклон «одна ступень вакуума на плоскость» из двух независимых чисел — n₀ (девять масс) и n_R (схождение сил)
 from scipy.optimize import brentq
-lt = lambda v: np.log(v) / np.log(tau); Mg = 6.5e17; m = masses(10 ** 13.57)
+lt = lambda v: np.log(v) / np.log(tau); Mg = MG_CANON; m = masses(10 ** 13.57)
 kap = np.exp(np.mean([np.log(m[q] / (tau ** (Dk * (2 - k)) * abs(1 + c * x[k]))) for s_, Dk, c in ((U, 12, 0.), (D, 8, -.5), (E, 8, 1.5)) for k, q in enumerate(reversed(s_))]))
 n0, nR = lt(Mg / kap), lt(Mg / 10 ** 13.57)
 print('(1) n₀ = %.2f, n_R (связи) = %.2f ⇒ на одну перевёрнутую плоскость (n₀ − n_R)/4 = %.2f (гипотеза 20), основание n_R = %.2f (20); ступени лестницы вакуума 20, 40, 60 — поколения ν^c (качели τ⁴), 100 — основание заряженных' % (n0, nR, (n0 - nR) / 4, nR))

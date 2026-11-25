@@ -23,7 +23,7 @@ RULES = [
 _DIR = os.environ.get('GOLDLAB_ENGINE', os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'work', 'engine'))
 
 class World:
-    """[решётка] периодическая решётка счёта N³ (шаг ā = 1); кинетика — точный импульс; поле ядра — (−Δ)⁻¹ той же решётки (бесконечной, `instruments31.coulomb`)."""
+    """[решётка] периодическая решётка счёта N³ (шаг ā = 1); кинетика — точный импульс; поле ядра — (−Δ)⁻¹ той же решётки (бесконечной, `instruments.lattice.coulomb`)."""
     def __init__(self, N, m=1.0, kap=0.25):
         from goldlab.instruments.lattice import coulomb, kgrid
         self.N, self.m, self.kap = N, m, kap; self.sh = (N,) * 3

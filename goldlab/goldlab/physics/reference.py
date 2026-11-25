@@ -31,7 +31,7 @@ def one_on_string(g, m, n=3, N=2048, box=400.0):
 from goldlab.physics.sm_running import lg, T, err, Y, Yx, vMZ, mMZ   # опытная таблица юкав — в physics/sm_running (одно место)
 
 
-# ---------- эталоны на 3D-сетке Фурье (бывшие функции сценария slice3; ими пользуются slice3, slice4, count3d, spin31) ----------
+# ---------- эталоны на 3D-сетке Фурье (бывшие функции сценария slice3; ими пользуются slice4, count3d, spin31) ----------
 def salpeter_s(m, alpha, lam, L=80.0, N=4096, k=3):
     """эталон: √(p² + m²) − α(1 − e^{−Λr})/r, s-волны = нечётные решения на прямой (мост 3D s ↔ 1D)."""
     x = (np.arange(N) - N // 2 + 0.5) * (L / N); p = 2 * np.pi * np.fft.fftfreq(N, L / N); E = np.sqrt(p * p + m * m)
@@ -65,6 +65,25 @@ def eri_grid(Vo, alpha, lam, Lb=26.0, Ng=64):
     nb = Vo.shape[1]; dx = Lb / Ng; dV = dx ** 3; M = 2 * Ng
     q = (np.arange(M) - M // 2) * dx; q = np.fft.ifftshift(q); Rr = np.sqrt(q[:, None, None] ** 2 + q[None, :, None] ** 2 + q[None, None, :] ** 2)
     K = np.where(Rr > 0, alpha * (1 - np.exp(-lam * Rr)) / np.maximum(Rr, 1e-12), alpha * lam); Kf = np.fft.rfftn(K)
+    pairs = [(i, j) for i in range(nb) for j in range(i, nb)]; rho = {}; phi = {}
+    for i, j in pairs:
+        r_ = (Vo[:, i] * Vo[:, j]).reshape(Ng, Ng, Ng); rho[(i, j)] = r_
+        pad = np.zeros((M, M, M)); pad[:Ng, :Ng, :Ng] = r_; phi[(i, j)] = np.fft.irfftn(np.fft.rfftn(pad) * Kf, s=(M, M, M), axes=(0, 1, 2))[:Ng, :Ng, :Ng]
+    eri = np.zeros((nb, nb, nb, nb))
+    for a in pairs:
+        for b in pairs:
+            v = np.sum(rho[a] * phi[b])
+            for (i, j) in {a, a[::-1]}:
+                for (k, l) in {b, b[::-1]}: eri[i, j, k, l] = v
+    return eri
+
+def eri_band(Vo, alpha, Kres, Lb=26.0, Ng=64):
+    """(ij|kl) с кулоновским ядром в ПОЛОСЕ |p|≤Kres (2/π·Si(Kres·r)/r) — согласовано с резольвентой K⁻² среза (шар Неймана).
+    Единый e–e эталон для атома/молекул на срезе (§662–663, тот же что slice4); свёртка на удвоенной сетке (без периодических зеркал)."""
+    from scipy.special import sici
+    nb = Vo.shape[1]; dx = Lb / Ng; M = 2 * Ng
+    q = np.fft.ifftshift((np.arange(M) - M // 2) * dx); Rr = np.sqrt(q[:, None, None] ** 2 + q[None, :, None] ** 2 + q[None, None, :] ** 2)
+    K = np.where(Rr > 0, alpha * 2 / math.pi * sici(Kres * np.maximum(Rr, 1e-12))[0] / np.maximum(Rr, 1e-12), alpha * 2 * Kres / math.pi); Kf = np.fft.rfftn(K)
     pairs = [(i, j) for i in range(nb) for j in range(i, nb)]; rho = {}; phi = {}
     for i, j in pairs:
         r_ = (Vo[:, i] * Vo[:, j]).reshape(Ng, Ng, Ng); rho[(i, j)] = r_
