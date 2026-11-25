@@ -5,6 +5,6 @@ files/
 .venv
 .idea
 .qwen
-/goldlab/goldlab/work
-/goldlab/goldlab/data
-goldlab/work
+goldlab/goldlab/work/
+goldlab/goldlab/data/
+work/
