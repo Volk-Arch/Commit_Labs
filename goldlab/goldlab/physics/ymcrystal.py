@@ -80,6 +80,21 @@ def plaquette(Uu, D):
     return np.trace(P, axis1=-2, axis2=-1).real / 3
 
 
+def fermion_M(g, Uu, m):
+    """ФЕРМИОННЫЙ ОПЕРАТОР МОРЯ на причинном графе кристалла (§784): D[U] — ковариантный хоппинг ½·U по связи
+    (early→late) минус эрмитово сопряжение (D антиэрмитов), M=m+D → det M=Π(m²+λ²)>0 (знак-проблемы нет).
+    ОБРАТНАЯ РЕАКЦИЯ моря: det M[U] весит глюонный ансамбль (перевзвешивание ⟨O⟩_dyn=⟨O·detM⟩/⟨detM⟩) или даёт силу (HMC).
+    Кристалл-нативный аналог staggered det M (sea_det31 — решёточный эталон), граф из порядка, не решётка."""
+    n = g['n']; dim = n * 3
+    D = np.zeros((dim, dim), complex)
+    for e in range(g['E']):
+        a, b = g['early'][e], g['late'][e]
+        blk = 0.5 * Uu[e]
+        D[3 * b:3 * b + 3, 3 * a:3 * a + 3] += blk
+        D[3 * a:3 * a + 3, 3 * b:3 * b + 3] -= blk.conj().T
+    return m * np.eye(dim) + D
+
+
 def beta_from_geometry(rhos=0.24):
     """β SU(3) из тени кристалла (§97/§553, §746): α⁻¹_тонк=⟨y′²⟩/(4ℓ_P²), β=1.5α⁻¹/π."""
     import math
