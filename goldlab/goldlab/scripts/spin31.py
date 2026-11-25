@@ -14,7 +14,7 @@ rho = float(_os.environ.get('RHO', '1.0')); al = float(_os.environ.get('ALPHA', 
 H = float(_os.environ.get('HH', '12.0')); R = float(_os.environ.get('RR', '5.0'))
 m = float(_os.environ.get('MM', '0.5'))
 X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
-EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False)   # поле — каноническое счётное (модуль, §760)
+EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, field=True)   # поле-галочка включена (одиночная в поле ядра), count-модуль (§761)
 t0 = time.time()
 w0 = EW.single(m, False)                    # свободная
 w1 = EW.single(m, True, ref=w0)             # связь без спина (регрессия = скалярный B_μ)

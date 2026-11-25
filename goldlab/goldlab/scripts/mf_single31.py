@@ -16,7 +16,7 @@ X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
 n0 = len(X)
 
 tracemalloc.start()
-EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False)   # ЕДИНЫЙ движок, порядок O(N); поле — каноническое счётное (модуль, §760)
+EW = R31.ExchangeWorld(X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, field=True)   # ЕДИНЫЙ движок, порядок O(N); поле-галочка включена, count-модуль (§761)
 _, peak_eng = tracemalloc.get_traced_memory(); tracemalloc.stop()
 
 def dense_single(mm, coupled, ref=None):

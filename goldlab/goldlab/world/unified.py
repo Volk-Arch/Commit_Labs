@@ -189,7 +189,7 @@ class CleanF:
     def __init__(self, rho=1.0, al=0.8, H=12.0, R=5.0, TAU_COUNT=False, LS=1.0):
         from goldlab.world import regions as Wd, rules31 as R31
         X = Wd.gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0).X
-        self.ew = R31.ExchangeWorld(X, rho, al, LS=LS, TAU_COUNT=TAU_COUNT)   # поле — каноническое счётное (модуль, §760)
+        self.ew = R31.ExchangeWorld(X, rho, al, LS=LS, TAU_COUNT=TAU_COUNT, field=True)   # поле-галочка включена (вещество в поле ядра), count-модуль (§761)
         self.rho = rho; self.al = al; self.H = H; self.R = R
     def levels(self, m, U=None, coupled=True, ref=None):
         """стационарное решение вещества массы m на чистом движке: связанная частота марша single (фаза G1). E−m=ω−m.

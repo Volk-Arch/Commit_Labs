@@ -15,7 +15,7 @@ TAU = (1 + 5 ** .5) / 2; m = 1 / TAU ** 2                          # лёгки�
 X = Af.make_world(rho, HH, RR)
 print('канон атома из порядка (единый движок): мир R=%g H=%g ρ=%g → %d событий, m=1/τ²=%.5f, α=%.2f   %.0f с'
       % (RR, HH, rho, len(X), m, alpha, time.time() - T0), flush=True)
-EW = R.ExchangeWorld(X, rho, alpha)                # поле ядра — каноническое счётное (модуль, §760)
+EW = R.ExchangeWorld(X, rho, alpha, field=True)                # поле ядра — галочка включена, count-модуль (§761)
 E = EW.level(m, pauli=pauli, R=RR, H=HH)                          # самосогласованный E, канон §36 (прибор shell_channels R/H цилиндра)
 print('уровень 1s%s (неподвижная точка ω(E)=E, ExchangeWorld.level): %.5f   %.0f с' % (' +спин' if pauli else '', E, time.time() - T0), flush=True)
 Af.AL = alpha                                                    # согласовать связь эталона с дискретным прибором

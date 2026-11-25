@@ -532,20 +532,59 @@ def run_hybrid(W, U, T, f=None, pauli=0.0, dU=None):
 
 # ---------------- ЕДИНЫЙ ОБМЕННЫЙ ДВИЖОК (§727, унификация G4/A7): плотный порядок + пропагатор + марш 1..N частиц ----------------
 from scipy.special import j1
+from dataclasses import dataclass
+
+# ---------------- ЗАПУСК ЮЗКЕЙСА (§761): все параметры в одном месте, физика — галочки/модули ----------------
+@dataclass
+class Run:
+    """Юзкейс запуска (§761): параметры мира/частицы/физики в одном месте. Опыт задаёт начальные данные
+    (мир через regions/core, сорт/место/импульс) и галочки физики; движок и приборы — модули, работают независимо.
+    Мир работает от ядра и без поля/спина/цвета — это способы читать/считать мир, не требования для его работы."""
+    rho: float = 1.0          # плотность событий
+    H: float = 12.0           # высота мира (длинная история нужна полю count, чтобы установиться §759)
+    R: float = 5.0            # радиус мира
+    shape: str = 'cylinder'   # форма окна regions
+    m: float = 1.0            # масса частицы
+    sort: str = ''            # сорт → спин/цвет (spin_of/has_color); пусто — скалярный пробник
+    field: bool = False     # ГАЛОЧКА: поле ядра count_field (True — дороже, длинная история; False — без поля, дёшево)
+    al: float = 0.8           # связь
+    TAU_COUNT: bool = False   # интервал из счёта (иначе координатный)
+    LAMG: float = 0.75        # масштаб счётного поля
+
+def spin_of(sort):
+    """Спин из сорта (§761): фермионы (все SORTS) — спин 1/2 (pauli=1), бозоны γ/D и пустой пробник — 0.
+    Спин — свойство сорта (биты тени), не ручка опыта: опыт кладёт сорт, движок применяет спин сам."""
+    from goldlab.world import particle
+    if sort in ('', particle.LIGHT, particle.DARK): return 0.0
+    return 1.0
+
+def has_color(sort):
+    """Цвет из сорта (§761): кварки u/c/t/d/s/b — цветные (SU(3) из нормального расслоения), лептоны/бозоны — бесцветные.
+    Цвет — свойство сорта (цветовые биты), не ручка опыта: опыт кладёт сорт, движок применяет цвет сам."""
+    return sort in ('u', 'c', 't', 'd', 's', 'b')
+
+def launch(run):
+    """Запуск юзкейса (§761): мир из regions по параметрам run → единый движок ExchangeWorld (галочки физики).
+    Опыт = юзкейс: задаёт параметры мира и частицы, импортирует приборы; физику не конфигурирует вручную."""
+    from goldlab.world import regions
+    X = regions.gold31(run.rho, run.shape, H=run.H, Rc=run.R, Rs=50.0).X
+    return ExchangeWorld(X, run.rho, run.al, TAU_COUNT=run.TAU_COUNT, LAMG=run.LAMG, field=run.field)
+
 class ExchangeWorld:
     """КАНОНИЧЕСКИЙ обменный движок (перенос марша из two_body_wc.py, §727 — чтобы не было других реализаций).
     Плотный причинный порядок Cb, интервал TAU (счёт TAU_COUNT/координата), связи L, пропагатор Gm (хвост+конус),
-    поле ядра — КАНОНИЧЕСКОЕ счётное count_field (ρ-ковариантно §724/728; костыль field_links ∝1/√ρ убран §760),
+    поле ядра — каноническое счётное count_field (ρ-ковариантно §724/728; костыль field_links ∝1/√ρ убран §760),
     марш single (1 частица, спин pauli) / pair (2) / helium (2e+ядро) / lithium / single_color (цвет/КХД).
     Обмен светом по связям K=λ·½c·([x2⋖x1]+[x1⋖x2])/ρ², λ=16π·m1·m2·α (Вик–Каткоски). Все опыты обмена вызывают ЭТОТ движок.
-    ФИЗИКА — МОДУЛЬ (§760): поле/спин/цвет — свойства движка, работают независимо от опыта; опыт — юзкейс (задаёт мир через
-    regions/core, импортирует приборы hinv). Флага FIELD нет — поле всегда счётное каноническое."""
-    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, LAMG=0.75):
+    ФИЗИКА — МОДУЛЬ (§760/§761): поле/спин/цвет — свойства движка; опыт — юзкейс (задаёт мир через regions/core, импортирует
+    приборы hinv). Поле/спин/цвет — ГАЛОЧКИ запуска (§761): field=True считает поле ядра (count, дороже — длинная история),
+    field=False — без поля (дёшево); спин/цвет следуют из сорта частицы (spin_of/has_color). Мир работает от ядра и без них."""
+    def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, LAMG=0.75, field=False):
         from goldlab.instruments.field import nucleus, count_field
         # ЕДИНЫЙ БЭКЕНД (§734): постоянное хранилище — ПОРЯДОК O(N) (координаты + разреженные связи; изогнутый — упакованные bits n²/8).
         # N²-матрицы Cb/TAU/L/G постоянно НЕ хранятся — по требованию (_dense_order/Gm). single — matrix-free O(N);
         # pair/helium/lithium — точный марш, временная G для BLAS (освобождается). Флага matrix_free нет (§733 развилка убрана).
-        self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl; self.TAU_COUNT = TAU_COUNT; self.LAMG = LAMG
+        self.rho = rho; self.al = al; self.LS = LS; self.Dl = Dl; self.TAU_COUNT = TAU_COUNT; self.LAMG = LAMG; self.field = field
         self.c = math.sqrt(rho) / (2 * math.pi * math.sqrt(6))
         _bits = getattr(X, 'bits', None)
         if _bits is not None and getattr(X, 'ok', lambda: False)():
@@ -556,12 +595,15 @@ class ExchangeWorld:
             X = np.ascontiguousarray(X[np.argsort(X[:, 0], kind='stable')]); self.X = X; self.n = len(X); self._path_order = False; self._bits = None
             self.t = X[:, 0] - X[:, 0].min(); self.r = np.linalg.norm(X[:, 1:], axis=1)
             self.ptr, self.lk = links(X, rho)   # разреженный CSR связей y⋖x, O(N)
-        g, _ = nucleus(self.X, 1.0)
-        # ПОЛЕ — КАНОНИЧЕСКИЙ СЧЁТНОЙ МОДУЛЬ (§760): count_field ρ-ковариантен (§724/728), работает независимо от опыта.
-        # Флага FIELD нет — костыль field_links ∝1/√ρ (§689) убран. Запаздывание count снимается длинной историей мира (§759).
-        if self._path_order or TAU_COUNT:
+        # ПОЛЕ — ГАЛОЧКА (§761): field=True → каноническое счётное count_field (ρ-ковариантен §724/728; запаздывание
+        # снимается длинной историей §759). field=False → поля нет (UL=0, дёшево): мир/обмен работают и без него.
+        if not field:
+            self.UL = np.zeros(self.n)
+        elif self._path_order or TAU_COUNT:
+            g, _ = nucleus(self.X, 1.0)
             Cb, L, TAU = self._dense_order(); self.UL = count_field(self.X, Cb, TAU, rho, al, LAMG); del Cb, L, TAU   # поле из порядка (временные матрицы)
         else:
+            g, _ = nucleus(self.X, 1.0)
             self.UL = self._count_field_mf(g, LAMG)   # O(N) счётное поле по трубке ядра, интервал из координат
     def _dense_order(self):
         """Cb/L/TAU ПО ТРЕБОВАНИЮ (временные N², не хранятся): плоский — конус из координат, изогнутый — rel_bits(bits).T.
@@ -716,6 +758,16 @@ class ExchangeWorld:
         for x in range(n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
+    def single_by_sort(self, sort, m=None, coupled=None, ref=None, raw=False):
+        """СПИН/ЦВЕТ ИЗ СОРТА (§761): опыт кладёт сорт (начальные данные), движок САМ применяет нужную физику —
+        фермион → спин (Паули), кварк → цвет (single_color), бозон/свет → скаляр. Не ручка pauli и не выбор метода опытом.
+        Масса m — с кристалла (particle.crystal_mass), если не задана. coupled — по галочке поля (self.field)."""
+        from goldlab.world import particle
+        if m is None: m = particle.crystal_mass(sort)
+        if coupled is None: coupled = self.field
+        if has_color(sort):
+            return self.single_color(m, raw=raw)
+        return self.single(m, coupled, ref=ref, raw=raw, pauli=spin_of(sort))
     def ym_field(self, beta=None, nsweep=80, seed=7):
         """ДИНАМИЧЕСКОЕ YM-поле на связях кристалла из САМОДЕЙСТВИЯ (§753, physics/ymcrystal): тепловая баня по причинным ромбам,
         β из геометрии (§746) если не задан. Поле живёт по своим уравнениям (действие Вильсона), не фиксированный фон — для марша."""
