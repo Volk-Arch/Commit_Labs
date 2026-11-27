@@ -4,7 +4,7 @@
 Замер: ρ=1 1s 0.33700 (+9.5%) → ρ=2 0.32188 (+4.5%), эталон 0.30792 — ошибка падает вдвое при удвоении ρ (conv≈0.48, ∝1/ρ), сходимость к +0.4% при ρ→∞.
 Дефект вершины конуса обойдён: канон берёт вершину прямо из счёта (внутренность=Бессель от τ̂), а не собирает из света (§703, algebra-doc §3.2/§4.1).
 Порт G14: World.level → ExchangeWorld.level (numba _sweep O(N·deg), тот же канон вставки-при-E; источник — минимальные события, прибор shell R/H).
-Старый World остаётся для наблюдателей (run_gps/radar/gps/observed_world) — их порт отдельный."""
+Старый World и связанные архивные опыты удалены (§814); геометрия порядка (радар/GPS/часы) — в world/orderobs.py."""
 import os as _os, sys as _sys, time, math
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]

@@ -1,6 +1,6 @@
-# СТАТУС: ЕДИНЫЙ ОБМЕННЫЙ ДВИЖОК 3+1 (ExchangeWorld, §727–812). Старый World+марши вынесены в legacy31.py (только архив),
-# геометрия порядка в orderobs.py (§812); ниже — общие numba-ядра + ExchangeWorld + Run/launch + re-export вынесенного для совместимости.
-"""Единые правила 3+1 (dirac-doc §33). Только сравнимые пары. Старый канон World.order_setup/level_order — в legacy31.py (§812); здесь единый движок ExchangeWorld.
+# СТАТУС: ЕДИНЫЙ ОБМЕННЫЙ ДВИЖОК 3+1 (ExchangeWorld, §727–814). Старый World+марши (legacy31) и связанные архивные опыты УДАЛЕНЫ (§814),
+# геометрия порядка в orderobs.py (§812); ниже — общие numba-ядра + ExchangeWorld + Run/launch + re-export геометрии для совместимости.
+"""Единые правила 3+1 (dirac-doc §33). Только сравнимые пары. Старый канон World удалён (§814), замены — ExchangeWorld.level/single; здесь единый движок ExchangeWorld.
  1. Свет (край конуса) — один шаг по связям: y ⋖ x (в интервале пусто), вес c = √ρ/(2π√6).
  2. Частица — вес пары = край + внутренность −m J1(mτ)/(4πτ) по всем y ≺ x (масса в весе, а не повторением шага).
  3. Остановка — вставка V = 2EU − U² при энергии E (энергия в полюсе), цепочка только по V.
@@ -693,9 +693,8 @@ class ExchangeWorld:
         return self.lithium(me, Z=Zc, ee=True, htime=htime)
 
 
-# ---------------- ВЫНЕСЕННЫЕ МОДУЛИ (§812, G14): геометрия порядка → orderobs, старый World+марши → legacy31 ----------------
-# Re-export для совместимости импортов (активный frame_symmetry31 и архив вызывают rules31.X). Старый движок изолирован в legacy31.
+# ---------------- ГЕОМЕТРИЯ ПОРЯДКА (§812, G14): вынесена в orderobs, re-export для совместимости (frame_symmetry31) ----------------
+# Старый движок World+марши (legacy31) и связанные архивные опыты УДАЛЕНЫ (§814): замены — ExchangeWorld/contref/orderobs.
 from goldlab.world.orderobs import (retina_world, nucleus, kick, axis_chain, radar, order_channels, modes_any,
     dt_stencil, nv_of, observer_chain, chain_clock, radar_dist, anchor_frame, gps, procrustes_check, radar_channels)
-from goldlab.world.legacy31 import (World, cells, run_es, run_dyn, run_gps, run_phase, run_hybrid, observed_world, level_radar)
 
