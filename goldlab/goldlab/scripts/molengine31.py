@@ -28,5 +28,13 @@ run = R31.Run(rho=1, al=0.8, H=10, R=4, LS=1.0, Dl=0.4, LAMG=0.75, m=1.0, sort='
 ew = R31.launch(run)
 wp0, wp1 = ew.pair_by_sort('u', 'u', m1=1.0, m2=1.0, alpha_s=0.4)
 print('molengine31 кварконий марш pair_color (механизм): B=%.4f (>0 — цветной обмен связывает q-q̄)   %.0f с' % (wp0 - wp1, time.time() - T0), flush=True)
-print('molengine31 итог: H2 синглет связан (DE=%.4f, R=%.2f), триплет отталкивает; кварконий Корнелл+марш — один атом два прибора (§807, G25); абсолютная точность G9/A4   %.0f с' % (
-    best[0], best[1], time.time() - T0), flush=True)
+# H₂ МАРШ (§808, G25): 2 электрона в 2-центровом count-поле (ExchangeWorld.h2), механизм тот же обмен, что helium.
+runh = R31.Run(rho=1, al=0.8, H=24, R=3.5, LS=1.0, Dl=0.4, LAMG=0.75, m=1.0, sort='e', field=True)
+ewh = R31.launch(runh)
+wH = ewh.single(1.0, True)
+wH2_0 = ewh.h2(1.0, 2.0, ee=False)
+wH2 = ewh.h2(1.0, 2.0, ee=True)
+print('molengine31 H2 марш (2-центровое поле, Rsep=2): E(H2)-2E(H)=%.4f (<0 — молекула связана); e–e сдвиг=%.4f (>0 — отталкивание, знак верный)   %.0f с' % (
+    wH2 - 2 * wH, wH2 - wH2_0, time.time() - T0), flush=True)
+print('molengine31 итог: H2 синглет связан (резольвента DE=%.4f R=%.2f; марш E(H2)-2E(H)=%.4f), триплет отталкивает; кварконий Корнелл+марш — один атом два прибора (§807/§808, G25); абсолютная точность G1/G9/A4   %.0f с' % (
+    best[0], best[1], wH2 - 2 * wH, time.time() - T0), flush=True)

@@ -698,14 +698,19 @@ class ExchangeWorld:
         """Каноническое счётное поле count_field (§724/728) БЕЗ N²-матриц: сумма по трубке ядра r<r_n (мало событий),
         интервал τ̂ из координат по требованию. U(x)=−α/ρ·Σ_{y≺x} g(y)·ΛJ₁(Λτ̂)/τ̂, Λ=lamg·ρ^¼. O(N·N_ядра), память O(N).
         §765: numba-проход _count_sweep (таблица ядра по τ², тот же паттерн, что _sweep) — вместо питоновского цикла."""
+        nuc = np.nonzero(self.r < r_n)[0].astype(np.int64)
+        return self._count_field_at(g, nuc, lamg)
+    def _count_field_at(self, g, nuc, lamg):
+        """Счётное поле от ПРОИЗВОЛЬНОЙ трубки источника nuc (§808 H₂: второе ядро на разносе Rsep).
+        Тот же _count_sweep, что _count_field_mf, но центр задаётся маской nuc (не обязательно r=0)."""
         from scipy.special import j1
-        n = self.n; X = self.X; t = self.t; rho = self.rho; al = self.al
-        nuc = np.nonzero(self.r < r_n)[0].astype(np.int64); lam = lamg * rho**0.25
+        t = self.t; rho = self.rho; al = self.al
+        nuc = np.ascontiguousarray(nuc, np.int64); lam = lamg * rho**0.25
         gn = np.ascontiguousarray(g[nuc])
         umax = (t.max() - t.min()) ** 2 + 1; du = umax / 200000
         ug = np.arange(200001) * du; tau = np.sqrt(ug) + 1e-9
         kg = np.ascontiguousarray(lam * j1(lam * tau) / tau)
-        return _count_sweep(np.ascontiguousarray(X), nuc, gn, kg, du, al, rho)
+        return _count_sweep(np.ascontiguousarray(self.X), nuc, gn, kg, du, al, rho)
     def _single_mf(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0):
         """Matrix-free марш одной частицы (§733): phi[x]=Σ_{y≺x} −m·j1(mτ̂)/(4πτ̂)·src[y] + c·Σ_{y⋖x} src[y]; src[x]+=B[x]·phi[x].
         Пропагатор применяется к вектору по требованию с координат + связей, N²-матриц нет. Память O(N). Сверено с плотным single (B_μ diff 1e-4).
@@ -1002,16 +1007,17 @@ class ExchangeWorld:
         wp0 = self.pair_mf(m1, m2, False)
         wp1 = self.pair_mf(m1, m2, True, ref=wp0)
         return wp0, wp1
-    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None):
+    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None, U=None):
         """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN=(I−G·diag(BN))⁻¹·G), e–e обмен на связях (−).
         Основная мода = наименьшая |ω| ниже порога 2me (§724). ee=False → 2 независимых H-подобных.
-        vtx_ee — переопределение вершины обмена (цвет §801: helium_color задаёт глюонную +C_F·α_s); None → EM (−me²·al)."""
+        vtx_ee — переопределение вершины обмена (цвет §801: helium_color задаёт глюонную +C_F·α_s); None → EM (−me²·al).
+        U — переопределение поля ядра (H₂ §808: 2-центровое поле); None → self.UL (одно ядро)."""
         import scipy.linalg as sl
         import time
         from goldlab.instruments import hinv as Hv
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         Cb, L, TAU = self._dense_order(); G = self._Gm_from(me, Cb, L, TAU); del Cb, TAU   # временные G/L для BLAS (§734)
-        BN = -2 * me * Z * self.UL / rho
+        BN = -2 * me * Z * (self.UL if U is None else U) / rho
         _ts = time.time(); GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True); _tsolve = time.time() - _ts
         G1 = GN; G2T = GN.T.copy(); Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
         coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2; _tm = time.time()
@@ -1051,6 +1057,18 @@ class ExchangeWorld:
         if has_color(sort):
             return self.helium_color(me, alpha_s=alpha_s, Zc=Zc, blk=blk, htime=htime)
         return self.helium(me, Z=Zc, ee=True, blk=blk, htime=htime)
+    def h2(self, me, Rsep, ee=True, blk=256, htime=False, r_n=1.0):
+        """МОЛЕКУЛА H₂ — 2 ядра + 2 электрона, марш P×P (§808, G25). Второе ядро — трубка |x−x2|<r_n,
+        x2=(Rsep,0,0) на разносе Rsep; поле 2 центров UL_h2=UL+UL2 (count_field из порядка, каждый заряд единица,
+        та же трубковая сумма §724). Марш helium с 2-центровым полем (Z=1 на ядро, e–e обмен −). Основная мода
+        ниже порога 2me; энергия диссоциации E(H₂)−2E(H) — против одиночного H тем же маршем. Кристалл-нативно."""
+        from goldlab.instruments.field import nucleus
+        x2 = np.array([Rsep, 0.0, 0.0])
+        nuc2 = np.nonzero(np.linalg.norm(self.X[:, 1:] - x2, axis=1) < r_n)[0]
+        T = np.ptp(self.X[:, 0]); rho_bar = self.n / (np.pi * 4 / 3 * (self.r.max() ** 3) * T)
+        g2 = np.zeros(self.n); g2[nuc2] = rho_bar * T / max(len(nuc2), 1)   # единица заряда/время, как nucleus
+        UL2 = self._count_field_at(g2, nuc2, self.LAMG)
+        return self.helium(me, Z=1.0, ee=ee, blk=blk, htime=htime, U=self.UL + UL2)
     def lithium(self, me, Z=3.0, ee=True, htime=False, vtx_ee=None):
         """ЛИТИЙ 4 тела (§732): 3 электрона + ядро Z, e–N фаза из счёта (одетый GN), e–e обмен попарно (−).
         Марш P³ (амплитуда psi[x1,x2,x3], O(n⁴)) — малый мир; оптимальная иерархия/полоса — далее (§726).
