@@ -111,6 +111,29 @@ def levels(W, m, U=None, wall=5.0, wallw=1.0, nlev=8):
     return ev[:nlev] - m, (EV ** 2 * rA[:, None]).sum(0), EV
 
 
+def spin_orbit(W, m, coupling, U=None, wall=5.0, wallw=1.0, nb=60):
+    """СПИН-СДВИГ СТАЦИОНАРНО, 2-й порядок Паули (§818/G13, «кирпич спина» §38): поправка члена Паули σ·∇U во втором
+    порядке — ΔE = Σ_j ⟨0|U'(r)·r̂_j·G'(E₀)·U'(r)·r̂_j|0⟩, G' — приведённая резольвента (собственные моды без состояния 0,
+    знаменатель E₀−E_n). Угловой фактор r̂_x·r̂_y = cos θ между событиями (§38: cos θ из порядка радаром, корр 0.949; здесь
+    r̂ из координат окна резольвенты — согласованно с её модами). БЕЗ частотного предела pencil (§771). Возвращает (ΔE, E₀−m).
+    Знак/конвенция сверяются с маршем single(pauli); спин-орбита 2p½/2p3/2 — расщепление по j (тот же 2-й порядок)."""
+    Vb, k = _band(W)
+    xA = W['XA'][:, 1:] - W['xc'][1:]; rA = np.linalg.norm(xA, axis=1)
+    if U is None: U = field(W, coupling)
+    Uw = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0) + U
+    Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
+    ev, EVm = np.linalg.eigh(Hb); EV = Vb @ EVm; E0 = ev[0]; psi0 = EV[:, 0]
+    rb = np.linspace(1e-6, rA.max(), nb + 1); ib = np.clip(np.digitize(rA, rb) - 1, 0, nb - 1); rc = 0.5 * (rb[:-1] + rb[1:])
+    Ub = np.array([U[ib == j].mean() if (ib == j).any() else np.nan for j in range(nb)])
+    gok = ~np.isnan(Ub); Ub = np.interp(rc, rc[gok], Ub[gok]); dUdr = np.interp(rA, rc, np.gradient(Ub, rc))
+    rh = xA / np.maximum(rA, 1e-9)[:, None]; mask = np.arange(len(ev)) != 0; denom = E0 - ev[mask]
+    dE = 0.0
+    for j in range(3):
+        Mn = EV[:, mask].T @ (dUdr * rh[:, j] * psi0)
+        dE += float(np.sum(np.abs(Mn) ** 2 / denom))
+    return dE, float(E0 - m)
+
+
 def binding(W, m, coupling, U=None, nlev=8):
     """Энергия связи ОТ ПОРОГА нулевой моды (§668, согласование конвенции с маршем §775). Резольвента K⁻² исключает нулевую
     моду → потенциал нуль-средний, сдвинут на +4π·coupling·m0 (m0=gC_mean(Kres,R) — среднее функции Грина по шару); уровни и порог
