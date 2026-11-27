@@ -329,6 +329,46 @@ class ExchangeWorld:
             src[x] += Bm[x] @ phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi[:, 0], r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f спин' % m, *((0.6, 0.999) if ref else (0.7, 2.0)))
+    def spinor_free(self, m, p0, x0=None, sigma=2.0, hel=+1, strip=0.0):
+        """СВОБОДНЫЙ СПИНОРНЫЙ ПАКЕТ С ИНЕРЦИЕЙ (консолидация C5/G13 §832): направленный источник
+        (гаусс × фаза e^{ip0·x}, спинор — собственное состояние спиральности σ·p̂0=hel) + марш Джонстона
+        (верная инерция ω=√(k²+m²), C8 ✓) БЕЗ поля/вставки. Спинор 2-комп, пропагатор скалярный×eye —
+        спиральность сохраняется (спин-импульс связь в начальном состоянии, свободный полёт не крутит спин).
+        strip>0 — источник-полоса t<strip с множителем e^{−iωt} (положительная частота → бегущий пакет, как
+        mir31-проекция 0.5(f+Hk/eps) и принцип G3 «источник-полоса»); strip=0 — начальный срез (минимальные события).
+        Возвращает phi (n,2). Построения пакет/инерция/спин/импульс — в движке (не mir31-решётка/weyl4-архив)."""
+        n = self.n; t = self.t; X = self.X; c = self.c; ptr = self.ptr; lk = self.lk
+        p0 = np.asarray(p0, float); pn = np.linalg.norm(p0)
+        ph = p0 / pn if pn > 1e-9 else np.array([0.0, 0.0, 1.0])
+        th = math.acos(max(-1.0, min(1.0, ph[2]))); fa = math.atan2(ph[1], ph[0])
+        if hel >= 0: spin = np.array([math.cos(th / 2), np.exp(1j * fa) * math.sin(th / 2)], complex)
+        else: spin = np.array([-np.exp(-1j * fa) * math.sin(th / 2), math.cos(th / 2)], complex)
+        x0 = np.zeros(3) if x0 is None else np.asarray(x0, float)
+        g = np.exp(-((X[:, 1:] - x0) ** 2).sum(1) / (4 * sigma ** 2))
+        phase = np.exp(1j * (X[:, 1:] @ p0))
+        omega = math.sqrt(pn * pn + m * m)
+        if strip > 0: early = t < strip; drive = np.exp(-1j * omega * t)
+        else: early = np.diff(ptr) == 0; drive = np.ones(n)   # начальный срез (как level §738)
+        src = np.zeros((n, 2), complex)
+        src[early, 0] = (g * phase * drive)[early] * spin[0]; src[early, 1] = (g * phase * drive)[early] * spin[1]
+        phi = np.zeros((n, 2), complex)
+        for x in range(n):
+            dt = t[x] - t[:x]; dx2 = ((X[x, 1:] - X[:x, 1:]) ** 2).sum(1); u = dt * dt - dx2
+            ok = (dt > 0) & (u > 1e-12); tau = np.sqrt(u[ok])
+            w = -m * j1(m * tau) / (4 * np.pi * np.maximum(tau, 1e-12))
+            lk_x = lk[ptr[x]:ptr[x + 1]]
+            phi[x] = (w[:, None] * src[:x][ok]).sum(0) + c * src[lk_x].sum(0)
+        return phi
+    def spinor_moments(self, phi, tlo=None, thi=None):
+        """(⟨x⟩(3), ⟨Σ⟩(3)) спинорного поля в окне [tlo,thi] — место/спин из движка (консолидация C5/G13)."""
+        t = self.t; msk = np.ones(self.n, bool)
+        if tlo is not None: msk &= t >= tlo
+        if thi is not None: msk &= t < thi
+        rho = (np.abs(phi) ** 2).sum(1) * msk; R = rho.sum()
+        if R < 1e-30: return np.zeros(3), np.zeros(3)
+        pos = np.array([(rho * self.X[:, j]).sum() / R for j in (1, 2, 3)])
+        spin = np.array([np.real(np.einsum('xa,ab,xb->', phi[msk].conj(), S, phi[msk])) / R for S in (SX, SY, SZ)])
+        return pos, spin
     def level(self, m, pauli=0.0, U=None, E0=None, nsh=6, R=None, H=None):
         """КАНОН атома из порядка (§33–39, порт atomorder31/World.level_order на единый движок, §738):
         самосогласованная вставка при энергии E: b=−(2EU−U²)/ρ (векторная связь), неподвижная точка ω(E)=E (_fixed_point).
