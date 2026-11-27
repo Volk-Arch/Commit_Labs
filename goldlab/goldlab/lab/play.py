@@ -60,6 +60,22 @@ def world_view(mode='2+1', H=8.0, rho=1.0, cap=60000, shift=None, chain=True):
         ch = _longest_dp(X); out['chain'] = np.round(X[ch], 3).tolist() if len(ch) else []
     return out
 
+def world_show(H=20.0, rho=1.0, cap=60000):
+    """БОЛЬШОЙ МИР ДЁШЕВО В 3D (§780/G6): только формула кристалла (событие ⟺ тень в шаре), БЕЗ приборов/марша/чтения.
+    Перечисление O(N) дёшево; дорогое чтение корреляций (N³) не нужно чтобы ПОКАЗАТЬ мир (§777/§778: мир считается и
+    показывается быстро, эксперименты — отдельный запрос по требованию). Пространственный срез t≈0 → 3D квазикристалл (x,y,z),
+    цвет — тень (глубина окна). Рисование миллионов точек дорого → выборка до cap (перечисление всё равно полное и дешёвое)."""
+    import time
+    r4 = r_for_density(rho, 4)
+    t0 = time.time(); X, S = crystal([(-H, H)] * 4, r4, shadow=True); t_enum = time.time() - t0
+    t0 = time.time(); k = np.abs(X[:, 0]) < 0.5; Xs, Ss = X[k], S[k]; ns = int(len(Xs))
+    if ns > cap:
+        idx = np.random.default_rng(0).choice(ns, cap, replace=False); Xs, Ss = Xs[idx], Ss[idx]
+    sh = np.linalg.norm(Ss, axis=1) / r4; t_slice = time.time() - t0
+    return dict(n=int(len(X)), ns=ns, shown=int(len(Xs)), H=H, rho=rho, r=r4,
+                pts=np.round(Xs[:, 1:], 3).tolist(), shadow=np.round(sh, 3).tolist(),
+                t_enum=round(t_enum, 3), t_slice=round(t_slice, 3))
+
 def _longest_dp(X, maxn=12000):
     """самая длинная цепочка от нижней вершины к верхней (ДП по времени; порядок — конус)."""
     if len(X) > maxn: return []

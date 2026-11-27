@@ -153,6 +153,10 @@ svg text{fill:var(--ink2);font-size:11px}
       <div class="row"><button class="b" id="u-crystal">кристалл 3+1</button><span class="hint">щёлкни по событию — световой конус</span></div>
       <div class="row"><button class="b" id="u-phason">кристалл 1+1</button><span class="hint">сдвиг окна</span><input type="number" id="u-phseed" value="0" style="width:60px;font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)"><button class="b" id="u-phrnd">другой</button><label><input type="checkbox" id="u-phshadow"> тень</label></div>
       <canvas id="u-phcv" style="width:100%;aspect-ratio:1/1;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:none"></canvas>
+      <div class="row"><button class="b" id="u-big">большой мир</button><span class="hint">формула в точке, без чтения (§780)</span></div>
+      <label class="sl">полуокно H <span class="val" id="u-bigHv">20</span><input type="range" id="u-bigH" min="8" max="32" step="2" value="20"></label>
+      <label class="sl">густота ρ <span class="val" id="u-bigRv">1</span><input type="range" id="u-bigR" min="1" max="2" step="1" value="1"></label>
+      <div id="u-biginfo" class="hint"></div>
       <div id="u-lev" class="hint">—</div>
     </div>
     <div class="card">
@@ -360,6 +364,17 @@ $('#u-phshadow').onchange = () => uPhDraw();
 $('#u-phcv').onclick = e => { const D = UPH; if (!D) return; const r = $('#u-phcv').getBoundingClientRect(), dpr = devicePixelRatio || 1, W = r.width * dpr, H = r.height * dpr, pad = 18 * dpr, sc = Math.min(W, H) / 2 - pad, px = (e.clientX - r.left) * dpr, py = (e.clientY - r.top) * dpr; let best = -1, bd = 1e9;
   const sh = $('#u-phshadow').checked, R = D.r * 1.15, L = D.L * 1.04; for (let i = 0; i < D.t.length; i++){ const p = sh ? [W/2 + D.xp[i]/R*sc, H/2 - D.tp[i]/R*sc] : [W/2 + D.x[i]/L*sc, H/2 - D.t[i]/L*sc]; const d = (p[0]-px)**2 + (p[1]-py)**2; if (d < bd){ bd = d; best = i; } } UPHSEL = best; uPhDraw();
   if (best >= 0) $('#u-info').textContent = `событие t=${D.t[best].toFixed(2)}, x=${D.x[best].toFixed(2)} · тень t′=${D.tp[best].toFixed(2)}, x′=${D.xp[best].toFixed(2)} (прошлое/будущее подсвечены)`; };
+/* большой мир дёшево В 3D (§780/G6): формула O(N) + срез t≈0 → 3D-вид VU, без приборов/марша; эксперименты — отдельный запрос (§777/§778) */
+let UBIG = null;
+async function uBigLoad(){ $('#u-info').textContent = 'перечисляю большой мир формулой…';
+  UBIG = await api(`/api/play/world_show?H=${$('#u-bigH').value}&rho=${$('#u-bigR').value}`);
+  UVIEW = 'big'; uDraw();
+  $('#u-biginfo').textContent = `мир N=${UBIG.n.toLocaleString('ru')} перечислен формулой за ${UBIG.t_enum.toFixed(2)} с; срез t≈0: ${UBIG.ns.toLocaleString('ru')} точек, показано ${UBIG.shown.toLocaleString('ru')} за ${UBIG.t_slice.toFixed(2)} с — 3D, без приборов/марша`;
+  $('#u-info').textContent = 'большой мир показан дёшево в 3D (формула в точке); дорогое чтение/эксперименты — отдельный запрос по требованию'; }
+$('#u-big').onclick = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
+$('#u-bigH').onchange = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
+$('#u-bigR').onchange = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
+slv('#u-bigH', '#u-bigHv'); slv('#u-bigR', '#u-bigRv');
 /* коллайдер во Вселенной: пучки → каналы из битов, R против опыта, событие в детекторе */
 let UCOL = null, UCSHOW = 0, UCF = 0, UCPLAY = false;
 const ucE = () => Math.pow(10, +$('#u-cE').value);
@@ -415,6 +430,12 @@ function uDraw(){
     if (UCONE){ VU.points.push({pts:UCONE.future, c:'#e08a3c', s:2.5, a:.85}, {pts:UCONE.past, c:'#4a7bd5', s:2.5, a:.85}); }
     if (UCRY.chain && UCRY.chain.length > 1) VU.lines = [{pts:UCRY.chain, c:css('--accent'), w:2, a:.8}];
     VU.grid = null; VU.dist = Math.max(12, UCRY.H * 3); $('#u-ov').textContent = `кристалл 3+1 · событий ${UCRY.n}`; $('#u-ov2').textContent = UCONE ? 'конус: будущее (оранжевое) и прошлое (синее) — порядок' : 'щёлкни по событию — световой конус'; VU.draw(); return; }
+  if (UVIEW === 'big' && UBIG){ const deep = [], edge = [], far = [];
+    UBIG.pts.forEach((p, i) => { const q = UBIG.shadow[i]; if (q < .6) deep.push(p); else if (q > .877) far.push(p); else edge.push(p); });
+    VU.points = [{pts:far, c:css('--pt-point'), s:1.5, a:.45}, {pts:edge, c:css('--pt-edge'), s:2.2, a:.75}, {pts:deep, c:css('--gold'), s:2.8, a:.9}];
+    VU.grid = null; VU.dist = Math.max(12, UBIG.H * 3);
+    $('#u-ov').textContent = `большой мир 3+1 · N=${UBIG.n.toLocaleString('ru')} · срез t≈0: ${UBIG.ns.toLocaleString('ru')} (показано ${UBIG.shown.toLocaleString('ru')})`;
+    $('#u-ov2').textContent = `формула ${UBIG.t_enum.toFixed(2)} с, срез ${UBIG.t_slice.toFixed(2)} с — без приборов/марша; эксперименты — отдельный запрос`; VU.draw(); return; }
   VU.grid = {n:12, s:1, h:+$('#u-h').value};
   if (!URES){ for (const it of UITEMS){ const c = pcolor(it.sort, it.colour); VU.balls.push({p:it.x, c, r:pradius(it.sort), anti:it.anti, label:it.sort});
       if (it.v && it.v.some(v => v)) VU.lines.push({pts:[it.x, it.x.map((a, k) => a + 4*it.v[k])], c, w:2}); }
