@@ -156,8 +156,9 @@ svg text{fill:var(--ink2);font-size:11px}
       <div class="row"><button class="b" id="u-big">большой мир</button><span class="hint">формула в точке, без чтения (§780)</span></div>
       <label class="sl">полуокно H <span class="val" id="u-bigHv">20</span><input type="range" id="u-bigH" min="8" max="32" step="2" value="20"></label>
       <label class="sl">густота ρ <span class="val" id="u-bigRv">1</span><input type="range" id="u-bigR" min="1" max="2" step="1" value="1"></label>
-      <label class="sl">срез времени t <span class="val" id="u-bigtv">0</span><input type="range" id="u-bigt" min="-20" max="20" step="0.5" value="0"></label>
-      <div class="row"><label><input type="checkbox" id="u-bigfull" checked> срез целиком</label><span class="hint">без обрезки; снять — выборка 60к (быстрее на огромных мирах)</span></div>
+      <label class="sl">от t₀ <span class="val" id="u-bigt0v">-20</span><input type="range" id="u-bigt0" min="-20" max="20" step="0.5" value="-20"></label>
+      <label class="sl">до t₁ <span class="val" id="u-bigt1v">20</span><input type="range" id="u-bigt1" min="-20" max="20" step="0.5" value="20"></label>
+      <div class="row"><button class="b" id="u-bigplay">▶ набрать</button><label><input type="checkbox" id="u-bigfull"> целиком</label><span class="hint">все события t₀…t₁ — структуры вне времени; ▶ набирает во времени</span></div>
       <div id="u-biginfo" class="hint"></div>
       <div id="u-lev" class="hint">—</div>
     </div>
@@ -369,18 +370,25 @@ $('#u-phcv').onclick = e => { const D = UPH; if (!D) return; const r = $('#u-phc
 /* большой мир дёшево В 3D (§780/G6): формула O(N) + срез t≈0 → 3D-вид VU, без приборов/марша; эксперименты — отдельный запрос (§777/§778) */
 let UBIG = null;
 async function uBigLoad(){ $('#u-info').textContent = 'перечисляю большой мир формулой…';
-  const cap = $('#u-bigfull').checked ? 0 : 60000, H = +$('#u-bigH').value, ts = $('#u-bigt');
-  ts.min = -H; ts.max = H; if (+ts.value > H) ts.value = H; if (+ts.value < -H) ts.value = -H;
-  UBIG = await api(`/api/play/world_show?H=${H}&rho=${$('#u-bigR').value}&cap=${cap}&tcut=${ts.value}`);
+  const H = +$('#u-bigH').value, cap = $('#u-bigfull').checked ? 0 : 120000, s0 = $('#u-bigt0'), s1 = $('#u-bigt1');
+  s0.min = -H; s0.max = H; s1.min = -H; s1.max = H;
+  let t0 = +s0.value, t1 = +s1.value; if (t0 > t1){ const z = t0; t0 = t1; t1 = z; }
+  UBIG = await api(`/api/play/world_show?H=${H}&rho=${$('#u-bigR').value}&cap=${cap}&t0=${t0}&t1=${t1}`);
   UVIEW = 'big'; uDraw();
-  $('#u-biginfo').textContent = `мир N=${UBIG.n.toLocaleString('ru')} формулой ${UBIG.t_enum.toFixed(2)} с; срез t=${UBIG.tcut}: ${UBIG.ns.toLocaleString('ru')} точек, показано ${UBIG.shown.toLocaleString('ru')}${UBIG.shown < UBIG.ns ? ' (выборка)' : ' (целиком)'} — 3D, без приборов/марша`;
-  $('#u-info').textContent = 'большой мир в 3D: крути/зумь внутрь, ползунок t — срез в любой момент; эксперименты — отдельный запрос'; }
+  $('#u-biginfo').textContent = `мир N=${UBIG.n.toLocaleString('ru')} формулой ${UBIG.t_enum.toFixed(2)} с; события t∈[${UBIG.t0}, ${UBIG.t1}]: ${UBIG.ns.toLocaleString('ru')}, показано ${UBIG.shown.toLocaleString('ru')}${UBIG.shown < UBIG.ns ? ' (выборка)' : ' (целиком)'} — структуры вне времени`;
+  $('#u-info').textContent = 'большой мир в 3D: все события t₀…t₁ — видны структуры, живущие сквозь время; ▶ набирает во времени'; }
 $('#u-big').onclick = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
 $('#u-bigH').onchange = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
 $('#u-bigR').onchange = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
-$('#u-bigt').onchange = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
+$('#u-bigt0').onchange = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
+$('#u-bigt1').onchange = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
 $('#u-bigfull').onchange = () => uBigLoad().catch(e => $('#u-info').textContent = e.message);
-slv('#u-bigH', '#u-bigHv'); slv('#u-bigR', '#u-bigRv'); slv('#u-bigt', '#u-bigtv');
+let UBIGPLAY = null;
+$('#u-bigplay').onclick = () => { if (UBIGPLAY){ clearInterval(UBIGPLAY); UBIGPLAY = null; $('#u-bigplay').textContent = '▶ набрать'; return; }
+  const H = +$('#u-bigH').value, s1 = $('#u-bigt1'); s1.value = $('#u-bigt0').value; $('#u-bigt1v').textContent = (+s1.value).toFixed(1); $('#u-bigplay').textContent = '❚❚';
+  UBIGPLAY = setInterval(async () => { let v = +s1.value + H / 40; const done = v >= H; if (done) v = H; s1.value = v; $('#u-bigt1v').textContent = v.toFixed(1);
+    await uBigLoad().catch(() => {}); if (done){ clearInterval(UBIGPLAY); UBIGPLAY = null; $('#u-bigplay').textContent = '▶ набрать'; } }, 450); };
+slv('#u-bigH', '#u-bigHv'); slv('#u-bigR', '#u-bigRv'); slv('#u-bigt0', '#u-bigt0v'); slv('#u-bigt1', '#u-bigt1v');
 /* коллайдер во Вселенной: пучки → каналы из битов, R против опыта, событие в детекторе */
 let UCOL = null, UCSHOW = 0, UCF = 0, UCPLAY = false;
 const ucE = () => Math.pow(10, +$('#u-cE').value);
@@ -440,8 +448,8 @@ function uDraw(){
     UBIG.pts.forEach((p, i) => { const q = UBIG.shadow[i]; if (q < .6) deep.push(p); else if (q > .877) far.push(p); else edge.push(p); });
     VU.points = [{pts:far, c:css('--pt-point'), s:1.5, a:.45}, {pts:edge, c:css('--pt-edge'), s:2.2, a:.75}, {pts:deep, c:css('--gold'), s:2.8, a:.9}];
     VU.grid = null; VU.dist = Math.max(12, UBIG.H * 3);
-    $('#u-ov').textContent = `большой мир 3+1 · N=${UBIG.n.toLocaleString('ru')} · срез t=${UBIG.tcut}: ${UBIG.ns.toLocaleString('ru')} (показано ${UBIG.shown.toLocaleString('ru')})`;
-    $('#u-ov2').textContent = `формула ${UBIG.t_enum.toFixed(2)} с — без приборов/марша; крути/зумь внутрь, ползунок t — любой момент; эксперименты — запрос`; VU.draw(); return; }
+    $('#u-ov').textContent = `большой мир 3+1 · N=${UBIG.n.toLocaleString('ru')} · t∈[${UBIG.t0}, ${UBIG.t1}]: ${UBIG.ns.toLocaleString('ru')} (показано ${UBIG.shown.toLocaleString('ru')})`;
+    $('#u-ov2').textContent = `формула ${UBIG.t_enum.toFixed(2)} с — структуры вне времени; крути/зумь внутрь, ▶ набирает; эксперименты — запрос`; VU.draw(); return; }
   VU.grid = {n:12, s:1, h:+$('#u-h').value};
   if (!URES){ for (const it of UITEMS){ const c = pcolor(it.sort, it.colour); VU.balls.push({p:it.x, c, r:pradius(it.sort), anti:it.anti, label:it.sort});
       if (it.v && it.v.some(v => v)) VU.lines.push({pts:[it.x, it.x.map((a, k) => a + 4*it.v[k])], c, w:2}); }
