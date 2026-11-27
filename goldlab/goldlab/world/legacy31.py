@@ -2,8 +2,10 @@
 # Активный код полностью на ExchangeWorld (rules31). Вставка-при-E — диагностический прибор чтения (§708/§709), не механизм;
 # чистый механизм — фаза на всех шагах (ExchangeWorld.single / cleanatom31). Общие numba-ядра (links/_sweep/_acc) — в rules31.
 import math, numpy as np, numba
-from goldlab.instruments import atom31f as Af
-from goldlab.world.rules31 import links, _sweep, _acc
+from goldlab.instruments import contref
+from goldlab.instruments.hinv import _fixed_point
+from goldlab.world.regions import make_world
+from goldlab.world.rules31 import links, _sweep, _acc, SX, SY, SZ
 from goldlab.world.orderobs import (nucleus, axis_chain, nv_of, dt_stencil, radar_channels,
                                     observer_chain, chain_clock, gps, radar_dist)
 
@@ -18,7 +20,7 @@ class World:
         xs = np.repeat(np.arange(len(self.X)), np.diff(self.ptr)); self.lw = np.ascontiguousarray((self.rev[xs] * self.rev[self.lk]) ** 0.25 / (2 * math.pi * math.sqrt(6)))
         umax = (self.X[:, 0].max() - self.X[:, 0].min()) ** 2 + 1; self.du = umax / 200000; ug = np.arange(200001) * self.du; tau = np.sqrt(ug) + 1e-9
         self.ug = ug; self.wg = -M * j1(M * tau) / (4 * np.pi * tau)
-        self.at = Af.Atom(self.X, rho, M, H, R)
+        self.at = Atom(self.X, rho, M, H, R)
     def run(self, b, pauli=0.0, f=None, dU=None):
         at = self.at; dUv = at.dU if dU is None else dU
         Bm = np.ascontiguousarray((b[:, None, None] * at.eye + pauli * 1j * dUv[:, None, None] * at.sr) / self.rev[:, None, None], dtype=np.complex128)
@@ -37,8 +39,8 @@ class World:
         self.chain = axis_chain(self.X); return self
     def level_order(self, pauli=0.0, E0=None, dU=None):
         """уровень по канону: поле из связей, пинок по начальному срезу; энергия — собственная частота (неподвижная точка ω(E) = E)."""
-        U = self.U_order; lev = lambda phi: Af.level_hinv(self.at, phi) if np.all(np.isfinite(phi)) else np.nan
-        return Af._fixed_point(lambda E: lev(self.run(-(2 * E * U - U * U), pauli, f=self.f_order, dU=dU)), E0 or 0.85 * self.M, tol=3e-4, it=6)
+        U = self.U_order; lev = lambda phi: level_hinv(self.at, phi) if np.all(np.isfinite(phi)) else np.nan
+        return _fixed_point(lambda E: lev(self.run(-(2 * E * U - U * U), pauli, f=self.f_order, dU=dU)), E0 or 0.85 * self.M, tol=3e-4, it=6)
     def clock(self):
         """часы ядра из порядка: собственное время k-го тика = τ из числа событий в интервале (тик 0, тик k), таблица кристалла."""
         import os
@@ -49,8 +51,8 @@ class World:
             out.append(float((24 * nv_of(n, tab) / (math.pi * self.rho)) ** 0.25) if n > 0 else 0.0)
         return np.array(out)
     def level(self, U, pauli=0.0, E0=None):
-        lev = lambda phi: Af.level_hinv(self.at, phi) if np.all(np.isfinite(phi)) else np.nan
-        return Af._fixed_point(lambda E: lev(self.run(-(2 * E * U - U * U), pauli)), E0 or 0.85 * self.M, tol=3e-4, it=6)
+        lev = lambda phi: level_hinv(self.at, phi) if np.all(np.isfinite(phi)) else np.nan
+        return _fixed_point(lambda E: lev(self.run(-(2 * E * U - U * U), pauli)), E0 or 0.85 * self.M, tol=3e-4, it=6)
 
 
 
@@ -177,7 +179,7 @@ def run_dyn(W, U, f=None, T=None, tmax=2.5, order=1):
 def observed_world(M, alpha=0.6, R=11.0, sep=6.0, Hbig=56.0, H=20.0, rho=1.0, margin=18.0):
     """возвращает (W, obs): W — канон атома из порядка на под-мире; obs — по событиям W: T, D (радар ядра, часы из счёта), P (GPS в кадре цепей),
     ok (GPS определён), A (стоянки из порядка). Срез под-мира — одновременность по часам ядра (понятие порядка)."""
-    XB = Af.make_world(rho, Hbig, R); XB = XB[np.argsort(XB[:, 0], kind='stable')]
+    XB = make_world(rho, Hbig, R); XB = XB[np.argsort(XB[:, 0], kind='stable')]
     anch = [(0, 0, 0), (sep, 0, 0), (0, sep, 0), (0, 0, sep), (-sep, 0, 0), (0, -sep, 0), (0, 0, -sep)]
     chs = [axis_chain(XB)] + [observer_chain(XB, a, 0.8) for a in anch[1:]]; clks = [chain_clock(XB, c, rho) for c in chs]
     Tn, P, res, ok, A = gps(XB, chs, clks); _, D0, _ = radar_dist(XB, chs[0], clks[0])
@@ -289,3 +291,31 @@ def run_hybrid(W, U, T, f=None, pauli=0.0, dU=None):
     f = np.ascontiguousarray((W.f_order if f is None else f) * (W.rev.min() / W.rev)[:, None], dtype=np.complex128)
     return _sweep_hybrid(W.X, W.ptr, W.lk, W.lw, W.ug, W.wg, W.du, f, Bm, np.ascontiguousarray(U, np.float64), np.ascontiguousarray(T, np.float64))[:, 0]
 
+
+
+class Atom:
+    """Спинорная структура атома (eye/sr/dU/src) для канона World; fuzzy-марш убран (§813/G27)."""
+    def __init__(self, X, rho, M, H, R):
+        self.X, self.rho, self.M, self.H, self.R = X, rho, M, H, R; n = self.n = len(X)
+        self.r = np.linalg.norm(X[:, 1:], axis=1); self.t = X[:, 0]
+        rh = np.where(self.r[:, None] > 1e-9, X[:, 1:] / np.maximum(self.r, 1e-9)[:, None], 0)
+        self.sr = rh[:, 0, None, None] * SX + rh[:, 1, None, None] * SY + rh[:, 2, None, None] * SZ
+        self.dU = contref.AL * self.r / (self.r ** 2 + contref.A * contref.A) ** 1.5; self.eye = np.broadcast_to(np.eye(2), (n, 2, 2))
+    def src(self, x0=0.0, spin=0):
+        rr = np.linalg.norm(self.X[:, 1:] - np.array([x0, 0, 0]), axis=1)
+        return np.ascontiguousarray(np.where((self.t < 0.45)[:, None], np.exp(-contref.AL * self.M * rr)[:, None] * np.eye(2)[spin][None, :], 0).astype(np.complex128))
+
+
+def shell_channels(at, phi, nsh=6, dtb=0.5):
+    """каналы — шаровые слои по r; среднее φ в слое и шаге времени × объём слоя (на кристалле — по числу событий: гребёнка)."""
+    from goldlab.instruments import hinv as Hv
+    shells = np.linspace(0, at.R, nsh + 1); sh = np.digitize(at.r, shells) - 1; ed = np.arange(1.5, at.H - 0.3 + 1e-9, dtb); kb = np.digitize(at.t, ed) - 1; Y = []
+    for c in range(nsh):
+        ok = (sh == c) & (kb >= 0) & (kb < len(ed) - 1); cnt = np.bincount(kb[ok], minlength=len(ed) - 1)
+        v = (np.bincount(kb[ok], phi[ok].real, minlength=len(ed) - 1) + 1j * np.bincount(kb[ok], phi[ok].imag, minlength=len(ed) - 1)) / np.maximum(cnt, 1)
+        Y.append(v * (4 / 3 * np.pi * (shells[c + 1] ** 3 - shells[c] ** 3)))
+    return np.array(Y), dtb
+
+def level_hinv(at, phi):
+    from goldlab.instruments import hinv as Hv
+    Y, dtb = shell_channels(at, phi); return Hv.level(Y, dtb, 0.05, at.M)[0]

@@ -9,7 +9,7 @@ _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_
 _sys.path[:0] = [_HERE, _ROOT]
 import numpy as np
 from goldlab.world import rules31 as R
-from goldlab.instruments import atom31f as Af
+from goldlab.instruments import contref as Af
 from goldlab.instruments import hinv as Hv
 T0 = time.time()
 M = float(_os.environ.get('MM', '0.618')); al = float(_os.environ.get('AL', '0.6')); rho = float(_os.environ.get('RHO', '1'))

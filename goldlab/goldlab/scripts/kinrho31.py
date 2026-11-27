@@ -9,13 +9,11 @@ import os as _os, sys as _sys, time, math
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]
 import numpy as np
-from goldlab.world import rules31 as R
-from goldlab.instruments import atom31f as Af
+from goldlab.world import rules31 as R, regions as Wd
 T0 = time.time(); al = float(_os.environ.get('ALPHA', '0.6')); M = 1.0 / ((1 + 5 ** 0.5) / 2) ** 2
 HH = float(_os.environ.get('HH', '20')); RR = float(_os.environ.get('RR', '11'))
-Af.AL = al                                    # связь источника согласована с полем (§688)
 for rho in (1.0, 2.0):
-    X = Af.make_world(rho, HH, RR); r = np.linalg.norm(X[:, 1:], axis=1); n = len(X)
+    X = Wd.make_world(rho, HH, RR); r = np.linalg.norm(X[:, 1:], axis=1); n = len(X)
     ew = R.ExchangeWorld(X, rho, al, field=False)
     U = -al / np.sqrt(r * r + 0.25)
     E = ew.level(M, U=U, E0=0.85 * M, R=RR, H=HH)

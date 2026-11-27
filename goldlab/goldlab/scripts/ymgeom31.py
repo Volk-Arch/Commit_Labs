@@ -13,8 +13,8 @@ import os as _os, sys as _sys, time, math
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]
 import numpy as np
-from goldlab.instruments import unit as U, atom31f as Af
-from goldlab.world import rules31 as R
+from goldlab.instruments import unit as U
+from goldlab.world import rules31 as R, regions as Wd
 from goldlab.physics.ym import _cm_link, _dag, ym_reunit
 
 T0 = time.time()
@@ -32,7 +32,7 @@ print('ymgeom31 сверка с бегом СМ (M_Z→M_P, опыт при M_Z)
 
 # ---------- 2. граф кристалла и причинные ромбы ----------
 rho = float(_os.environ.get('RHO', '1')); H = float(_os.environ.get('HH', '4')); RR = float(_os.environ.get('RR', '2'))
-X = Af.make_world(rho, H, RR); n = len(X); t = X[:, 0]
+X = Wd.make_world(rho, H, RR); n = len(X); t = X[:, 0]
 ptr, lk = R.links(X, rho)
 E = len(lk); late = np.repeat(np.arange(n), np.diff(ptr)); early = lk      # связь e: early[e] ≺ late[e]
 eidx = {(int(a), int(b)): e for e, (a, b) in enumerate(zip(early, late))}

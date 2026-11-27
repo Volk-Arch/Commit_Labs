@@ -29,3 +29,12 @@ def bin_shells(vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
     sh = np.linspace(0, Rmax, nsh + 1); nb = int(tim.max() / dtb) + 1; kb = np.minimum((tim / dtb).astype(int), nb - 1); b = np.digitize(dist, sh) - 1; ok = (b >= 0) & (b < nsh)
     Y = np.zeros((nsh, nb), complex); C_ = np.zeros((nsh, nb)); np.add.at(Y, (b[ok], kb[ok]), vals[ok]); np.add.at(C_, (b[ok], kb[ok]), 1)
     return Y / np.maximum(C_, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None], dtb
+
+
+# ---------------- неподвижная точка ω(E)=E (секущая, вынесено из atom31f §813/G27) ----------------
+def _fixed_point(omega, E0, tol=2e-4, it=6):
+    w0 = omega(E0); E1 = w0; w1 = omega(E1)
+    for _ in range(it):
+        if abs(w1 - E1) < tol: break
+        E2 = E1 - (w1 - E1) * (E1 - E0) / ((w1 - E1) - (w0 - E0)); E0, w0, E1 = E1, w1, E2; w1 = omega(E1)
+    return E1

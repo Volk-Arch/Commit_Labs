@@ -92,3 +92,11 @@ def world_expanding(box, r_of_eta):
     P, S = crystal(box, rmax, shadow=True)
     keep = np.linalg.norm(S, axis=1) <= r_of_eta(P[:, 0]) + 1e-12
     return P[keep], S[keep]
+
+
+# ---------------- мир для опытов (вынесено из atom31f, §813/G27): кристалл-цилиндр / посыпка Пуассона ----------------
+def make_world(rho, H, R, shift=None, poisson_seed=None):
+    if poisson_seed is not None:
+        rng = np.random.default_rng(poisson_seed); n = rng.poisson(rho * (H + 0.7) * (2 * R) ** 3); P = np.c_[rng.uniform(-0.6, H + 0.1, n), rng.uniform(-R, R, (n, 3))]
+        P = P[np.linalg.norm(P[:, 1:], axis=1) <= R]; return np.ascontiguousarray(P[np.argsort(P[:, 0])])
+    return np.ascontiguousarray(gold31(rho, 'cylinder', H=H, Rc=R, Rs=50.0, shift=shift).X)

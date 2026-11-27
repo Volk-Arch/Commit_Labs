@@ -9,7 +9,7 @@
 Связи ищутся точно по порядку (пустой интервал); координаты — только для ускорения поиска (ячейки по направлению) и, ПОКА, для τ
 внутренних пар (τ из объёма = средний счёт; поштучный счёт для 10⁵ событий дорог — см. §32–33)."""
 import math, numpy as np, numba
-from goldlab.instruments import atom31f as Af
+SX = np.array([[0, 1], [1, 0]], complex); SY = np.array([[0, -1j], [1j, 0]]); SZ = np.array([[1, 0], [0, -1]], complex)   # Паули (вынесено из atom31f §813)
 
 @numba.njit(parallel=True)
 def _links(X, uc, s0, h, cnt_only, ptr, out):
@@ -304,7 +304,7 @@ class ExchangeWorld:
         Спин-орбита сдвигает уровень (atom31f.measure spin>0, §34 сходимость 99.5% при ρ→∞). matrix-free O(N)."""
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
         rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
-        sr = rh[:, 0, None, None] * Af.SX + rh[:, 1, None, None] * Af.SY + rh[:, 2, None, None] * Af.SZ   # σ·r̂
+        sr = rh[:, 0, None, None] * SX + rh[:, 1, None, None] * SY + rh[:, 2, None, None] * SZ   # σ·r̂
         nb = 30; rb = np.linspace(0, r.max(), nb + 1); ib = np.clip(np.digitize(r, rb) - 1, 0, nb - 1)   # U'(r): гладкий радиальный профиль поля
         rc = 0.5 * (rb[:-1] + rb[1:])
         Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)])
@@ -335,7 +335,7 @@ class ExchangeWorld:
         Источник — минимальные события (diff(ptr)==0); прибор — шаровые слои shell_channels + гармоническая инверсия level_hinv.
         pauli≠0 → спин σ·∇U (2-компонентный спинор). Поле V=self.UL (каноническое счётное) или внешнее U."""
         from goldlab.instruments import hinv as Hv
-        from goldlab.instruments.atom31f import _fixed_point
+        from goldlab.instruments.hinv import _fixed_point
         n = self.n; t = self.t; r = self.r; X = self.X; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
         V = self.UL if U is None else U
         # matrix-free O(N): таблица Бесселя wg(τ²) (как World._acc), propagator по требованию — без N²-матрицы G (большой мир атома)
@@ -358,7 +358,7 @@ class ExchangeWorld:
         eye2 = np.eye(2)
         if pauli:
             rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
-            sr = rh[:, 0, None, None] * Af.SX + rh[:, 1, None, None] * Af.SY + rh[:, 2, None, None] * Af.SZ
+            sr = rh[:, 0, None, None] * SX + rh[:, 1, None, None] * SY + rh[:, 2, None, None] * SZ
             nb = 30; rb = np.linspace(0, r.max(), nb + 1); ib = np.clip(np.digitize(r, rb) - 1, 0, nb - 1); rc = 0.5 * (rb[:-1] + rb[1:])
             Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)]); gok = ~np.isnan(Vb); Vb = np.interp(rc, rc[gok], Vb[gok])
             dUdr = np.interp(r, rc, np.gradient(Vb, rc))

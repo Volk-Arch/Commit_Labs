@@ -7,7 +7,7 @@ import os, sys, math, time
 import numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
 from goldlab.world import rules31 as R
-from goldlab.instruments import atom31f as Af
+from goldlab.instruments import contref as Af
 
 T0 = time.time(); g_ = lambda k, d: float(os.environ.get(k, d))
 rho = g_('RHO', 1.0); RR = g_('RR', 11.0); HH = g_('HH', 20.0); alpha = g_('ALPHA', 0.6); pauli = g_('PAULI', 0.0)
