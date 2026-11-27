@@ -106,7 +106,7 @@ class H(BaseHTTPRequestHandler):
                 w = u.path.split('/')[-1]
                 if w == 'catalog': return self.send(dict(catalog=PL.catalog(), presets=list(PL.PRESETS), numbers=_numbers()))
                 if w == 'world': return self.send(PL.world_view(q.get('mode', '2+1'), float(q.get('H', 7)), float(q.get('rho', 2)), int(q.get('cap', 60000))))
-                if w == 'world_show': return self.send(PL.world_show(float(q.get('H', 20)), float(q.get('rho', 1))))   # большой мир дёшево: формула+срез (§780/G6)
+                if w == 'world_show': return self.send(PL.world_show(float(q.get('H', 20)), float(q.get('rho', 1)), int(q.get('cap', 0)), float(q.get('tcut', 0))))   # большой мир дёшево: формула+срез в момент tcut (§780/G6)
                 if w == 'cone': return self.send(PL.light_cone([float(v) for v in q['pt'].split(',')], float(q.get('H', 7)), float(q.get('rho', 2))))
                 if w == 'preset': return self.send(PL.preset(q['name']) if q['name'] in PL.PRESETS else (PL.dust() if q['name'] == 'пыль' else PL.cluster(int(q.get('n', 60)))))
                 if w == 'rscan': return self.send(PL.r_scan())
