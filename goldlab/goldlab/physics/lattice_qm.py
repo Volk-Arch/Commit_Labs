@@ -33,13 +33,14 @@ SX = np.array([[0, 1], [1, 0]], complex); SY = np.array([[0, -1j], [1j, 0]]); SZ
 
 SX = np.array([[0, 1], [1, 0]], complex); SY = np.array([[0, -1j], [1j, 0]]); SZ = np.array([[1, 0], [0, -1]], complex)
 
-def dirac_pauli(Ng, m, kap, Es, idx, k=10, tol=1e-9, abar=1.0):
+def dirac_pauli(Ng, m, kap, Es, idx, k=10, tol=1e-9, abar=1.0, ncv=None):
     """полный Дирак без складывания: малая компонента исключена точно — (E − m − V)φ = σ·p [1/(E + m − V)] σ·p φ (форма Паули, энергия внутри).
     λ_i(E) почти линейна (dλ/dE ~ κ²): спектр K(E) при трёх E — квадратичная интерполяция и самосогласование E = λ_i(E) для каждого уровня i из idx.
     Моря нет: исключение малой компоненты и есть «знак спектра» для связанных уровней.
-    abar — шаг решётки (физический): p=kgrid/ā, G=coulomb/ā (G≈1/r); ā=1 — прежние единицы. Refinement ā→0 при фиксированных m,κ —
-    инфраструктура §824/§835. Осторожно (§835): наивное расщепление lev[5]−lev[3] НЕ сходится к Дираку при ā→0 — уровень 2p½ смешан
-    с 2s½ (контактный сдвиг s-состояния, 2s/2p½ вырождены в Дираке), нужна идентификация мультиплетов Γ6/Γ8, не индексация."""
+    abar — шаг решётки (физический): p=kgrid/ā, G=coulomb/ā (G≈1/r); ā=1 — прежние единицы. Refinement ā→0 при фиксированных m,κ (§824/§835).
+    ncv — число векторов Ланцоша (больше → чище вырожденные мультиплеты; §836 ncv=50 разрешил Γ6/Γ8). ИДЕНТИФИКАЦИЯ (§836): порядок
+    1s½(Γ6×2), 2s½(Γ6×2, контакт |φ(0)|² велик), 2p½(Γ6×2, p-узел |φ(0)|² мал), 2p3/2(Γ8×4); тонкое расщепление = E(2p3/2)−E(2p½),
+    НЕ lev[5]−lev[3] (то 2p½−2s½, §835 баг). s/p-характер = |φ_large(0)|² у ядра."""
     G = coulomb(Ng) / abar; P = kgrid(Ng) / abar; V = -kap * G
     sp = np.stack([np.stack([P[..., 2], P[..., 0] - 1j * P[..., 1]], -1), np.stack([P[..., 0] + 1j * P[..., 1], -P[..., 2]], -1)], -2)   # σ·p, 2×2
     def K(E):
@@ -47,12 +48,34 @@ def dirac_pauli(Ng, m, kap, Es, idx, k=10, tol=1e-9, abar=1.0):
         def mv(v):
             f = np.fft.fftn(v.reshape(2, Ng, Ng, Ng), axes=(1, 2, 3)); f = np.einsum('xyzij,jxyz->ixyz', sp, f); g = np.fft.ifftn(f, axes=(1, 2, 3)) * w
             f = np.fft.fftn(g, axes=(1, 2, 3)); f = np.einsum('xyzij,jxyz->ixyz', sp, f); return (np.fft.ifftn(f, axes=(1, 2, 3)) + (V + m) * v.reshape(2, Ng, Ng, Ng)).ravel()
-        return np.sort(eigsh(LinearOperator((2 * Ng ** 3,) * 2, matvec=mv, dtype=complex), k=k, which='SA', return_eigenvectors=False, tol=tol).real)
+        return np.sort(eigsh(LinearOperator((2 * Ng ** 3,) * 2, matvec=mv, dtype=complex), k=k, which='SA', return_eigenvectors=False, tol=tol, ncv=ncv).real)
     L = np.array([K(E) for E in Es]); out = []
     for i in idx:
         c = np.polyfit(Es, L[:, i], 2); r = np.roots(c - np.array([0, 1, 0])); r = r[np.isreal(r)].real
         out.append(float(r[np.argmin(np.abs(r - L[1, i]))]))
     return out
+
+def dirac_2p_split(Ng, m, kap, abar=1.0, ncv=50, tol=1e-9):
+    """[решатель] Тонкое расщепление 2p3/2−2p½ с ИДЕНТИФИКАЦИЕЙ мультиплетов (§836, исправляет баг §835).
+    p-состояния отделяются от s по |φ_large(0)|² у ядра (s_char: s~1e-3…1e-2, p~1e-8; порог 1e-5): среди p-уровней
+    2p½ — первая двойка Γ6, 2p3/2 — первый квартет Γ8 (порядок 1s½, 2s½, 2p½, 2p3/2). Самосогласованные энергии
+    dirac_pauli для идентифицированных индексов. НАИВНОЕ lev[5]−lev[3] = 2p½−2s½ (контактный сдвиг s-состояния,
+    2s/2p½ вырождены в Дираке, §835) — НЕ использовать. Возвращает (расщепление, E2p½−m, E2p3/2−m)."""
+    G = coulomb(Ng) / abar; P = kgrid(Ng) / abar; V = -kap * G
+    sp = np.stack([np.stack([P[..., 2], P[..., 0] - 1j * P[..., 1]], -1), np.stack([P[..., 0] + 1j * P[..., 1], -P[..., 2]], -1)], -2)
+    r1 = dirac_ref(1, 0.5, m, kap); r2 = dirac_ref(2, 0.5, m, kap); r3 = dirac_ref(2, 1.5, m, kap)
+    E = 0.5 * (r2 + r3); w = 1.0 / (E + m - V)
+    def mv(v):
+        f = np.fft.fftn(v.reshape(2, Ng, Ng, Ng), axes=(1, 2, 3)); f = np.einsum('xyzij,jxyz->ixyz', sp, f); g = np.fft.ifftn(f, axes=(1, 2, 3)) * w
+        f = np.fft.fftn(g, axes=(1, 2, 3)); f = np.einsum('xyzij,jxyz->ixyz', sp, f); return (np.fft.ifftn(f, axes=(1, 2, 3)) + (V + m) * v.reshape(2, Ng, Ng, Ng)).ravel()
+    val, vec = eigsh(LinearOperator((2 * Ng ** 3,) * 2, matvec=mv, dtype=complex), k=12, which='SA', return_eigenvectors=True, tol=1e-10, ncv=ncv)
+    o = np.argsort(val); vec = vec[:, o]
+    vr = vec.reshape(2, Ng, Ng, Ng, 12); schar = np.abs(vr[0, 0, 0, 0, :]) ** 2 + np.abs(vr[1, 0, 0, 0, :]) ** 2
+    p_idx = [i for i in range(12) if schar[i] < 1e-5]
+    i2ph, i2p32 = p_idx[0], p_idx[2]
+    u = m * kap * kap; Es = [r1 - 0.02 * u, E, r3 + 0.02 * u]
+    lev = dirac_pauli(Ng, m, kap, Es, [i2ph, i2p32], k=12, tol=tol, abar=abar, ncv=ncv)
+    return float(lev[1] - lev[0]), float(lev[0] - m), float(lev[1] - m)
 
 def dirac_pauli_B(Ng, m, kap, Bz, Es, idx, k=10, tol=1e-10, q=1.0):
     """[решатель] то же, что dirac_pauli, в однородном магнитном поле B вдоль z: π = p − qA, A = (B/2)(−y, x, 0) (симметричная калибровка, ядро — узел 0);
