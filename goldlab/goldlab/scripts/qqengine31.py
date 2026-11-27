@@ -30,3 +30,12 @@ print('qqengine31 кросс-чек: одиночная μ=%.2f B_μ=%.4f; B_п�
     mu, Bmu, ratio, time.time() - T0), flush=True)
 print('qqengine31 итог: цветной парный марш связывает q-q̄ (B=%.4f>0), B_пары/B_μ=%.3f≈1 — глюонный обмен на канонической P×P-лестнице (pair_color), не новый марш; абсолют B — сходимость по R (как струна §795)   %.0f с' % (
     B, ratio, time.time() - T0), flush=True)
+# ОДИН АТОМ — ДВА ПРИБОРА (§776/§804): ТОЧНАЯ энергия связи резольвентой из порядка (антицепь-окно, instruments/resolvent).
+# Связь — энергия, не частота (§771/§772): pencil марша имеет предел разрешения ~π/H (лёгкие моды не разрешает, B гуляет);
+# резольвента читает собственное значение локализованного состояния от порога (§775) — робастно, сходимость по R дешёвая (~R³, не N³ марша).
+from goldlab.world.slice import slice_build
+from goldlab.instruments import resolvent
+W = slice_build(1.0, 12.0, 9.0, 3.0, cache=None, dist=False, full=True)
+Bres, _, _ = resolvent.binding(W, mu, CF * alpha_s)
+print('qqengine31 резольвента (энергия связи, R=9): B=%.4f против аналитики %.4f (отн %.3f) — робастное чтение лёгкой цветной связи без предела pencil   %.0f с' % (
+    Bres, Banal, Bres / Banal, time.time() - T0), flush=True)

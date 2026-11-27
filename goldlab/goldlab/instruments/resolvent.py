@@ -121,3 +121,50 @@ def binding(W, m, coupling, U=None, nlev=8):
     e, r, _ = levels(W, m, U=U, nlev=nlev)
     shift = 4 * np.pi * coupling * gC_mean(float(W['Kres']), float(W['R']))
     return shift - e[0], e, r
+
+
+def baryon_binding(W, mq, alpha_s, K=5, CFqq=2.0 / 3, nlev=4):
+    """БАРИОН 3q цветной синглет — стационарное чтение энергии в модах антицепи (§804, C3).
+    3 кварка в пространственных модах резольвенты (ИЗ ПОРЯДКА), парный цветной кулон V=−CFqq·α_s/r
+    (qq-пара в цветовом синглете CFqq=2/3, не 4/3 как q-q̄), регуляция короткого расстояния зерном кристалла g.
+    КВ в базисе K низших мод: цветной синглет ε_{abc} антисимметричен → пространство симметрично (нижняя мода),
+    H=Σ√(k²+m²)+Σ_{i<j}V_ij, диагонализация → E3; B=3mq−E3 (порог 3 свободных кварка). Кристалл-нативно:
+    НЕ марш P³ (OOM на мире R≥8, Бор радиус qq~7.5) и НЕ pencil (предел π/H §771) — энергия локализованного
+    состояния; вершина выведенная (gluon_vtx), моды из антицепи, регуляция зерном g (не названный вход).
+    Возвращает (B, уровни−порог). Спин (протон/Δ) — уточнение; здесь пространственный синглет."""
+    Vb, k = _band(W)
+    sel = np.argsort(k)[:K]
+    Vb = np.ascontiguousarray(Vb[:, sel]); k = k[sel]; nA = Vb.shape[0]
+    XA = W['XA'][:, 1:]
+    r = np.linalg.norm(XA[:, None, :] - XA[None, :, :], axis=-1)
+    g = float(W['g'])
+    Vpot = -CFqq * alpha_s / np.sqrt(r * r + (0.5 * g) ** 2)
+    Bbd = np.zeros((K, K, nA))
+    for b in range(K):
+        for d in range(K):
+            Bbd[b, d] = Vpot @ (Vb[:, b] * Vb[:, d])
+    ERI = np.zeros((K, K, K, K))
+    for a in range(K):
+        for c in range(K):
+            Aac = Vb[:, a] * Vb[:, c]
+            for b in range(K):
+                for d in range(K):
+                    ERI[a, b, c, d] = Aac @ Bbd[b, d]
+    T = np.sqrt(k * k + mq * mq)
+    H = np.zeros((K ** 3, K ** 3))
+    for a in range(K):
+        for b in range(K):
+            for c in range(K):
+                row = a * K * K + b * K + c
+                H[row, row] += T[a] + T[b] + T[c]
+                for a2 in range(K):
+                    for b2 in range(K):
+                        H[a2 * K * K + b2 * K + c, row] += ERI[a2, b2, a, b]   # V12
+                for a2 in range(K):
+                    for c2 in range(K):
+                        H[a2 * K * K + b * K + c2, row] += ERI[a2, c2, a, c]   # V13
+                for b2 in range(K):
+                    for c2 in range(K):
+                        H[a * K * K + b2 * K + c2, row] += ERI[b2, c2, b, c]   # V23
+    ev = np.linalg.eigvalsh(H)
+    return 3 * mq - ev[0], ev[:nlev] - 3 * mq
