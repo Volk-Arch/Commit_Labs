@@ -64,7 +64,10 @@ def modes(rho, h, R, T, X=None, full=False, dist=True):
         else:
             Pm = rel_rows(X, slp, A).T.astype(np.float32); Q += (Pm @ Pm.T).astype(np.float64); del Pm
         tzp = -th[slp][rh[slp] < R]
-    rs = Q.sum(1); Dm = 1 / np.sqrt(rs)
+    rs = Q.sum(1); keep = rs > 1e-12
+    if not keep.all():                                                  # изолированные события антицепи (нет связей со слоем) — вне базиса (иначе 1/√0 → nan, §818)
+        Q = Q[np.ix_(keep, keep)]; A = A[keep]; nA = len(A); rs = rs[keep]
+    Dm = 1 / np.sqrt(rs)
     Qraw = Q.copy() if os.environ.get('KEEPQ', '0') == '1' else None
     Q *= Dm[:, None]; Q *= Dm[None, :]
     from scipy.linalg import eigh as _eigh
