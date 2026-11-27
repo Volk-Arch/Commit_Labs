@@ -57,13 +57,13 @@ def fermion_force(U, eta, L, m, phi):
             psi_fwd[..., :, None] * chi.conj()[..., None, :] - chi_fwd[..., :, None] * psi.conj()[..., None, :])
         W = U[mu] @ coef
         Fa = -0.5 * (W - _dag(W))                                 # F = −ah(U·C_U): компонента вдоль iTa = dS/dε_a
-        Fa -= np.trace(Fa, axis1=-2, axis2=-1)[..., None, None] / 3
+        Fa -= (np.trace(Fa, axis1=-2, axis2=-1)[..., None, None] / 3) * np.eye(3)   # след × I: вычитается только диагональ; скалярный trace/3 на все 9 элементов даёт спурный член ∝ J (ненулевой на real-генераторах λ1/λ4/λ6)
         F[mu] = Fa
     return F, chi
 
 
 def gauge_force(U, beta, L):
-    """глюонная сила (скобки Вильсона): F_μ = −(β/3)·антиэрмитова бесследовая часть staple."""
+    """глюонная сила (скобки Вильсона): F_μ = +(β/6)·антиэрмитова бесследовая часть (U_μ·staple) — градиент экстенсивного S_g=βΣ(1−⅓ReTrP). Сверено конечной разностью."""
     F = np.zeros_like(U)
     for mu in range(4):
         A = np.zeros_like(U[0])
@@ -72,8 +72,8 @@ def gauge_force(U, beta, L):
             A += np.roll(U[nu], -1, axis=mu) @ _dag(np.roll(U[mu], -1, axis=nu)) @ _dag(U[nu])
             A += _dag(np.roll(np.roll(U[nu], -1, axis=mu), 1, axis=nu)) @ _dag(np.roll(U[mu], 1, axis=nu)) @ np.roll(U[nu], 1, axis=nu)
         W = U[mu] @ A
-        Fa = 0.5 * (W - _dag(W)); Fa -= np.trace(Fa, axis1=-2, axis2=-1)[..., None, None] / 3
-        F[mu] = -(beta / 3) * Fa
+        Fa = 0.5 * (W - _dag(W)); Fa -= (np.trace(Fa, axis1=-2, axis2=-1)[..., None, None] / 3) * np.eye(3)
+        F[mu] = (beta / 6) * Fa
     return F
 
 
@@ -82,7 +82,7 @@ def action(U, eta, L, m, phi, beta):
     for mu in range(4):
         for nu in range(mu + 1, 4):
             P = U[mu] @ np.roll(U[nu], -1, axis=mu) @ _dag(np.roll(U[mu], -1, axis=nu)) @ _dag(U[nu])
-            Sg += beta * (1 - np.trace(P, axis1=-2, axis2=-1).real / 3).mean()
+            Sg += beta * (1 - np.trace(P, axis1=-2, axis2=-1).real / 3).sum()   # экстенсивно (S=βΣ, конвенция ym.py); .mean() давал интенсивный S_g и рассогласование с силой
     chi, _ = cg(A_op(U, eta, L, m), phi.ravel(), rtol=1e-8, maxiter=2000)
     Spf = float(np.vdot(phi.ravel(), chi).real)
     return Sg + Spf, Sg, Spf
@@ -95,11 +95,11 @@ def hmc_trajectory(U, eta, L, m, beta, nstep=10, dt=0.02, seed=0):
     S0, _, _ = action(U, eta, L, m, phi, beta)
     Uu = U.copy()
     P = rng.normal(size=U.shape) + 1j * rng.normal(size=U.shape)
-    P = 0.5 * (P - _dag(P)); P -= np.trace(P, axis1=-2, axis2=-1)[..., None, None] / 3
+    P = 0.5 * (P - _dag(P)); P -= (np.trace(P, axis1=-2, axis2=-1)[..., None, None] / 3) * np.eye(3)   # su(3): след × I, иначе P не бесследовый и exp(dt·P) уводит U из SU(3)
     K0 = 0.5 * float(np.sum(np.abs(P) ** 2))
     def force(Ux):
         Fg = gauge_force(Ux, beta, L); Ff, _ = fermion_force(Ux, eta, L, m, phi)
-        return Fg + Ff                                  # F = dS/dU
+        return 2 * (Fg + Ff)                            # Ṗ=−2F: метрика su(3) δS=2ReTr(F†·δU·U†) при K=½Σ|P|²; F=Σ(dS/dε_a)iT_a (сверено: dH~dt²)
     F = force(Uu)
     for s in range(nstep):
         P -= 0.5 * dt * F                                 # dP/dt = −dS/dU

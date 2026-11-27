@@ -26,9 +26,9 @@ for t in range(ntraj):
     U, acc, dH = H.hmc_trajectory(U, eta, L, m, beta, nstep=10, dt=0.02, seed=100 + t)
     accs.append(acc); dHs.append(dH)
     if t >= 5: Ps.append(ym_plaquette(U))
-acc_rate = np.mean(accs); Pd = np.mean(Ps)
+acc_rate = np.mean(accs); Pd = np.mean(Ps); Pd_err = np.std(Ps) / np.sqrt(max(len(Ps), 1))
 cond = H.condensate(U, eta, L, m, nnoise=6)
-print('sea_hmc31 HMC %d траекторий: принятие=%.2f, ⟨ΔH⟩=%.3f±%.3f (сохранение H); динамический плакет=%.4f против квенченного %.4f (Δ=%.4f — море меняет ансамбль)   %.0f с' % (
-    ntraj, acc_rate, np.mean(dHs), np.std(dHs), Pd, Pq, Pd - Pq, time.time() - T0), flush=True)
+print('sea_hmc31 HMC %d траекторий: принятие=%.2f, ⟨ΔH⟩=%.3f±%.3f (сохранение H); динамический плакет=%.4f±%.4f против квенченного %.4f (Δ=%.4f±%.4f — море меняет ансамбль, значимость %.1fσ)   %.0f с' % (
+    ntraj, acc_rate, np.mean(dHs), np.std(dHs), Pd, Pd_err, Pq, Pd - Pq, Pd_err, (Pd - Pq) / max(Pd_err, 1e-9), time.time() - T0), flush=True)
 print('sea_hmc31 конденсат ⟨ψ̄ψ⟩=%.4f (киральное нарушение, море); итог: фермионный детерминант в ансамбле ✓ — динамическое море меняет глюонный ансамбль (плакет Δ=%.4f), конденсат ≠ 0; полная динамика моря в движке   %.0f с' % (
     cond, Pd - Pq, time.time() - T0), flush=True)

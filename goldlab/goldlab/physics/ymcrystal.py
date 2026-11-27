@@ -6,7 +6,18 @@
   цвета графа конфликтов (две связи одного ромба не обновляются вместе); контроль Σtr(U·A)=4Σtr U_□ + калибровочная инвариантность.
 Поле Uu[e]∈SU(3) на связи e (early[e]≺late[e]). Запуск ядра: python -m goldlab.physics.ymcrystal."""
 import numpy as np
+from numba import njit
 from goldlab.physics.ym import _cm_link, _dag, ym_reunit
+
+
+@njit(cache=True)
+def _scatter_add(A, tgt, v):
+    """быстрый scatter-accumulate A[tgt[k]] += v[k] (замена медленного np.add.at, §795): последовательно, без гонок."""
+    for k in range(tgt.shape[0]):
+        t = tgt[k]
+        for i in range(3):
+            for j in range(3):
+                A[t, i, j] += v[k, i, j]
 
 
 def crystal_graph(X, rho):
@@ -56,7 +67,7 @@ def _staples_pat(Uu, pats, ntgt):
         elif p == 1: v = _dag(Uu[b]) @ _dag(Uu[d]) @ Uu[a]
         elif p == 2: v = _dag(Uu[b]) @ _dag(Uu[a]) @ Uu[d]
         else:        v = Uu[d] @ _dag(Uu[b]) @ _dag(Uu[a])
-        np.add.at(A, tgt, v)
+        _scatter_add(A, tgt, v)   # numba scatter вместо np.add.at (§795, быстро на больших ромбах)
     return A
 
 
@@ -102,3 +113,87 @@ def beta_from_geometry(rhos=0.24):
     s = U.stats(rhos); conv = (U.X_UNIT / s['a4']) ** 2
     ai = s['y2'] * conv / 4
     return 1.5 * ai / math.pi, ai, s['ratio']
+
+
+def sea_metropolis(g, beta, m, nup=400, seed=3, kick=0.3, nsweep=60):
+    """ДИНАМИЧЕСКОЕ МОРЕ на кристалле точным det-Metropolis (§786/§787, переиспользуемый модуль). Ансамбль SU(3)-связей
+    весится фермионным det M[U] (fermion_M): предложение связи expm(kick·ah)∈SU(3) (ah бесследовый антиэрмитов, след×I §787)
+    принимается с min(1, exp(−ΔS_g)·detM_new/detM_old). БЕЗ фермионной силы и без проблемы перекрытия (в отличие от
+    перевзвешивания ESS→1). Рабочий метод малого/среднего мира; очень большие миры — HMC (sea_hmc, сила исправлена §787).
+    Возвращает (Uu, diag): динамический ансамбль + плакет квенч/динам/сдвиг/принятие."""
+    from scipy.linalg import expm
+    rng = np.random.default_rng(seed); I3 = np.eye(3)
+    U = heatbath(g, beta, nsweep=nsweep, seed=0)
+    Pq = float(plaquette(U, g['D']).mean())
+    def Sg(Uu): return beta * float(np.sum(1 - plaquette(Uu, g['D'])))
+    def ld(Uu): return float(np.linalg.slogdet(fermion_M(g, Uu, m))[1])
+    cur_sg = Sg(U); cur_ld = ld(U); acc = 0; Ps = []
+    for it in range(nup):
+        e = int(rng.integers(g['E']))
+        km = rng.normal(size=(3, 3)) + 1j * rng.normal(size=(3, 3))
+        ah = 0.5 * (km - km.conj().T); ah -= (np.trace(ah) / 3) * I3   # след×I: бесследовый su(3), expm∈SU(3) (§787)
+        Un = U.copy(); Un[e] = expm(kick * ah) @ U[e]
+        nsg = Sg(Un); nld = ld(Un)
+        if np.log(rng.random()) < -(nsg - cur_sg) + (nld - cur_ld):
+            U = Un; cur_sg = nsg; cur_ld = nld; acc += 1
+        if it >= nup // 4 and it % 10 == 0: Ps.append(float(plaquette(U, g['D']).mean()))
+    Pd = float(np.mean(Ps)) if Ps else float(plaquette(U, g['D']).mean())
+    return U, dict(Pq=Pq, Pd=Pd, dP=Pd - Pq, acc=acc / nup)
+
+
+def static_potential(g, Uu, X, nline_min_frac=0.6, npair=20000, seed=2):
+    """СТАТИЧЕСКИЙ ПОТЕНЦИАЛ V(R) на кристалле с ЗАСЕЛЁННЫМИ цветовыми источниками (§790, перенос метода ym31 §18).
+    Две времениподобные линии Вильсона (причинные цепи вверх от статических источников) на пространственном разносе R;
+    коррелятор ⟨TrL1·TrL2*⟩/9 ~ exp(−V(R)·T), V_eff=−ln⟨коррелятор⟩/T. Источники заселяются в мир: нужен ЦИЛИНДР
+    (постоянное сечение) — ромб сужается кверху, длинные линии только у оси. Конфайнмент при МАЛЫХ β (у кристалла
+    ромбов ~1000/событие — своя нормировка связи; β=2 ещё ⟨P⟩≈0.98, тренд V(R) при β≈0.5). Точность σ — multihit/
+    multilevel (§25: 200%→23%), здесь тренд. Возвращает (R_mid, V_eff, N_пар, n_источников)."""
+    n = g['n']; t = X[:, 0]; Hspan = t.max() - t.min()
+    out = [[] for _ in range(n)]
+    for e, (a, b) in enumerate(zip(g['early'], g['late'])): out[a].append((b, e))
+    def up_line(a):
+        cur = a; W = np.eye(3, dtype=complex); base = X[a, 1:]; steps = 0
+        while out[cur] and steps < n:
+            d, e = max(out[cur], key=lambda be: t[be[0]] - 0.3 * np.linalg.norm(X[be[0], 1:] - base))
+            W = W @ Uu[e]; cur = d; steps += 1
+        return np.trace(W), t[cur] - t[a]
+    tmin = t.min(); bottom = np.flatnonzero(t < tmin + 1.0)
+    lines = []; heights = []; pos = []
+    for a in bottom:
+        tr, h = up_line(int(a))
+        if h > Hspan * nline_min_frac:
+            lines.append(tr); heights.append(h); pos.append(X[a, 1:])
+    lines = np.array(lines); pos = np.array(pos)
+    if len(lines) < 10: return np.zeros(0), np.zeros(0), np.zeros(0), 0
+    T = float(np.mean(heights)); rng = np.random.default_rng(seed)
+    Rs = []; corr = []
+    for _ in range(npair):
+        i, j = rng.integers(len(lines), size=2)
+        if i == j: continue
+        Rs.append(np.linalg.norm(pos[i] - pos[j])); corr.append((lines[i] * lines[j].conj()).real / 9)
+    Rs = np.array(Rs); corr = np.array(corr)
+    Rmid = []; V = []; N = []
+    for lo, hi in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 6), (6, 9)]:
+        sel = (Rs >= lo) & (Rs < hi)
+        if sel.sum() >= 20:
+            mc = float(corr[sel].mean())
+            Rmid.append(0.5 * (lo + hi)); V.append(-np.log(max(abs(mc), 1e-6)) / T); N.append(int(sel.sum()))
+    return np.array(Rmid), np.array(V), np.array(N), len(lines)
+
+
+def multihit_links(g, Uu, beta, nhit=10, seed=0):
+    """MULTIHIT на кристалле (§790, перенос ym_multihit §25/Паризи—Петронцио—Рапуано): каждая связь заменена средним
+    по своему условному распределению (скобки из остальных связей ФИКСИрованы), nhit шагов _cm_link от текущего,
+    среднее. Для времениподобных линий на разносе R≥2 (не общие связи) ⟨W⟩ не меняется, шум падает — позволяет читать
+    струну на умеренном мире без огромного heatbath. Возвращает усреднённые связи (не унитарные — прибор чтения)."""
+    from goldlab.physics.ym import _cm_link
+    if nhit <= 0: return Uu.copy()
+    rng = np.random.default_rng(seed); E = g['E']
+    A = np.zeros((E, 3, 3), complex)
+    for c in range(g['ncol']):
+        tgt_c, pats = g['byc'][c]
+        A[tgt_c] = _staples_pat(Uu, pats, len(tgt_c))
+    Uu2 = Uu.copy(); S = np.zeros_like(Uu)
+    for _ in range(nhit):
+        Uu2 = _cm_link(Uu2, A, beta, rng); S += Uu2
+    return S / nhit

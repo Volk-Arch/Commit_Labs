@@ -623,6 +623,12 @@ def has_color(sort):
     Цвет — свойство сорта (цветовые биты), не ручка опыта: опыт кладёт сорт, движок применяет цвет сам."""
     return sort in ('u', 'c', 't', 'd', 's', 'b')
 
+def gluon_vtx(m, alpha_s, CF=4.0 / 3):
+    """ЕДИНАЯ глюонная вершина (§802): цветной обмен = C_F·α_s·m² (замена EM me·mp·α). Один механизм цвета для
+    всех опытов (pair/helium/lithium): вершина одна, марши разные по числу частиц. Цвет по сорту (has_color),
+    не отдельные _color методы — единый подход (§761 single_by_sort)."""
+    return CF * alpha_s * m * m
+
 def launch(run):
     """Запуск юзкейса (§761): мир из regions по параметрам run → единый движок ExchangeWorld (галочки физики).
     Опыт = юзкейс: задаёт параметры мира и частицы, импортирует приборы; физику не конфигурирует вручную."""
@@ -829,14 +835,46 @@ class ExchangeWorld:
         if has_color(sort):
             return self.single_color(m, raw=raw)
         return self.single(m, coupled, ref=ref, raw=raw, pauli=spin_of(sort))
-    def ym_field(self, beta=None, nsweep=80, seed=7):
+    def ym_field(self, beta=None, nsweep=80, seed=7, sea=False, m=0.1, nup=400):
         """ДИНАМИЧЕСКОЕ YM-поле на связях кристалла из САМОДЕЙСТВИЯ (§753, physics/ymcrystal): тепловая баня по причинным ромбам,
-        β из геометрии (§746) если не задан. Поле живёт по своим уравнениям (действие Вильсона), не фиксированный фон — для марша."""
+        β из геометрии (§746) если не задан. Поле живёт по своим уравнениям (действие Вильсона), не фиксированный фон — для марша.
+        sea=True (§787, C3→G4): ансамбль весится фермионным det M[U] (море, det-Metropolis ymcrystal.sea_metropolis) —
+        полная КХД = самодействие + динамические кварки; diag (плакет квенч/динам/сдвиг/принятие) в self._sea_diag."""
         from goldlab.physics import ymcrystal as YC
         g = YC.crystal_graph(self.X, self.rho)
         if beta is None: beta, _, _ = YC.beta_from_geometry()
-        Uu = YC.heatbath(g, beta, nsweep, seed)
+        if sea:
+            Uu, self._sea_diag = YC.sea_metropolis(g, beta, m, nup=nup, seed=seed, nsweep=nsweep)
+        else:
+            Uu = YC.heatbath(g, beta, nsweep, seed); self._sea_diag = None
         return Uu, g, beta
+    def static_potential(self, beta=0.2, nsweep=10, nconf=3, nhit=0, seed0=7):
+        """СТАТИЧЕСКИЙ ПОТЕНЦИАЛ V(R) / СТРУНА на кристалле (§790–795, C3) — метод движка: заселённые цветовые источники
+        + времениподобные линии Вильсона (причинные цепи вверх), коррелятор ⟨TrL1·TrL2*⟩/9 по разносу R → V(R), Корнелл A+σR−e/R.
+        Build-then-read (§778): nconf конфигураций ym_field (стоимость) → усреднение чтения V(R), jackknife-ошибка σ.
+        Конфайнящий режим β≈0.2 (⟨P⟩≈0.67); β=0.5 — слабая связь, струна мала (§793). Мир-цилиндр (постоянное сечение) для источников.
+        numba-scatter баня (§795). Возвращает dict(R, V, Verr, N, sigma, sigma_err, e, rise, nsrc, plaquette)."""
+        from goldlab.physics import ymcrystal as YC
+        Vs = []; Ns = []; Rmid = None; nsrc = 0; P = 0.0
+        for c in range(nconf):
+            Uu, g, b = self.ym_field(beta=beta, nsweep=nsweep, seed=seed0 + c)
+            P += float(YC.plaquette(Uu, g['D']).mean())
+            Uu_mh = YC.multihit_links(g, Uu, b, nhit=nhit) if nhit > 0 else Uu
+            Rm, Vc, Nc, nsrc = YC.static_potential(g, Uu_mh, self.X, seed=2 + c)
+            if Rmid is None: Rmid = Rm
+            Vs.append(Vc); Ns.append(Nc)
+        V = np.mean(Vs, axis=0); N = np.sum(Ns, axis=0); P /= nconf
+        Verr = np.std(Vs, axis=0) / np.sqrt(nconf) if nconf > 1 else np.zeros_like(V)
+        sig = float('nan'); elus = float('nan'); sig_err = float('nan')
+        if len(Rmid) >= 3:
+            Amat = np.stack([np.ones_like(Rmid), Rmid, -1.0 / Rmid], 1)
+            w = 1.0 / np.maximum(Verr, 1e-4) if nconf > 1 else np.ones_like(V)
+            cc = np.linalg.lstsq(Amat * w[:, None], V * w, rcond=None)[0]; sig = float(cc[1]); elus = float(cc[2])
+            if nconf > 1:
+                sj = [float(np.linalg.lstsq(Amat * w[:, None], np.mean([Vs[k] for k in range(nconf) if k != i], axis=0) * w, rcond=None)[0][1]) for i in range(nconf)]
+                sig_err = float(np.sqrt((nconf - 1) * np.var(sj)))
+        rise = float(V[-1] - V[0]) if len(V) >= 2 else float('nan')
+        return dict(R=Rmid, V=V, Verr=Verr, N=N, sigma=sig, sigma_err=sig_err, e=elus, rise=rise, nsrc=nsrc, plaquette=P)
     def single_color(self, m, h6=None, kc=0.05, raw=False, Ulink=None, eidx=None):
         """ЦВЕТНОЙ МАРШ (§752, G4/C3) — механизм color31.build_W на движке: цветная фаза на связях = неабелев обобщение
         ЭМ-фазы e^{−iŪΔT}. Поле из закрутки нормалей кристалла (nonab, 6 тонких → so(6)≅su(4), цветной блок 4):
@@ -942,9 +980,32 @@ class ExchangeWorld:
         Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
         if raw: return Y, dtb
         return self.read(Y, dtb, ref or (m1 + m2), 'пара mf %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
-    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False):
+    def pair_color(self, mq, alpha_s=0.4, CF=4.0 / 3, raw=False, ref=None):
+        """ЦВЕТНОЙ ПАРНЫЙ МАРШ (§797, G4/C3) — кварконий q-q̄: глюонный обмен = цветной Кулон −C_F·α_s/r.
+        Обобщение pair_mf (§766): та же P×P-лестница обмена на связях, вершина ЦВЕТНАЯ (C_F·α_s вместо EM α),
+        цветной синглет q-q̄. Связь цветного Кулона B=(C_F·α_s)²·μ/2, μ=mq/2; струна (конфайнмент) — статический
+        потенциал static_potential (§790–795) отдельно. НЕ новый марш — цветная вершина на каноническом pair_mf
+        (vtx·al = C_F·α_s·mq² заменяет EM me·mp·α). Прежний кварконий на СРЕЗЕ — mol31s (§6, K⁻²+K⁻⁴); здесь МАРШ."""
+        vtx = gluon_vtx(mq, alpha_s, CF) / self.al                   # ЕДИНАЯ глюонная вершина (§802): vtx·al = C_F·α_s·mq²
+        wp0 = self.pair_mf(mq, mq, False)                            # свободная пара: ref=None → широкое окно (порог/разрез, не полюс §718)
+        wp1 = self.pair_mf(mq, mq, True, ref=wp0, vtx=vtx)           # связана цветным обменом, окно от свободного порога
+        return wp0, wp1                                              # B = wp0 − wp1 (как two_body_wc §45)
+    def pair_by_sort(self, sort1, sort2, m1=None, m2=None, alpha_s=0.4, ref=None):
+        """ПАРА ПО СОРТУ (§802, единый цвет): опыт кладёт сорта, движок САМ применяет цвет — оба кварка → глюонный
+        обмен (единая вершина gluon_vtx), иначе EM-пара. Единый механизм цвета по сорту (паттерн single_by_sort §761),
+        не отдельные _color методы. Возвращает (wp0, wp1), B=wp0−wp1."""
+        from goldlab.world import particle
+        if m1 is None: m1 = particle.crystal_mass(sort1)
+        if m2 is None: m2 = particle.crystal_mass(sort2)
+        if has_color(sort1) and has_color(sort2):
+            return self.pair_color(m1, alpha_s=alpha_s, ref=ref)     # цветной обмен (единая вершина)
+        wp0 = self.pair_mf(m1, m2, False)
+        wp1 = self.pair_mf(m1, m2, True, ref=wp0)
+        return wp0, wp1
+    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None):
         """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN=(I−G·diag(BN))⁻¹·G), e–e обмен на связях (−).
-        Основная мода = наименьшая |ω| ниже порога 2me (§724). ee=False → 2 независимых H-подобных."""
+        Основная мода = наименьшая |ω| ниже порога 2me (§724). ee=False → 2 независимых H-подобных.
+        vtx_ee — переопределение вершины обмена (цвет §801: helium_color задаёт глюонную +C_F·α_s); None → EM (−me²·al)."""
         import scipy.linalg as sl
         import time
         from goldlab.instruments import hinv as Hv
@@ -953,7 +1014,7 @@ class ExchangeWorld:
         BN = -2 * me * Z * self.UL / rho
         _ts = time.time(); GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True); _tsolve = time.time() - _ts
         G1 = GN; G2T = GN.T.copy(); Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
-        coeff_ee = -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2; _tm = time.time()
+        coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2; _tm = time.time()
         for b0 in range(0, n, blk):
             b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else np.zeros((b1 - b0, n), complex)
             for x1 in range(b0, b1):
@@ -975,10 +1036,26 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def lithium(self, me, Z=3.0, ee=True, htime=False):
+    def helium_color(self, mq, alpha_s=0.4, Zc=2.0, CF=4.0 / 3, blk=256, htime=False):
+        """ЦВЕТНОЙ ГЕЛИЙ (§801, G4/C3) — многокварковый: 2 кварка + цветной источник Zc, глюонный обмен (цветной
+        синглет, притяжение +C_F·α_s). Обобщение helium (§724): та же фаза из счёта (одетый GN) + обмен на связях,
+        вершина ЦВЕТНАЯ (vtx_ee=+LS·16π·C_F·α_s·mq²·0.5·c/rho² вместо EM −me²·al). НЕ новый марш — цветная вершина
+        на helium. Основная мода ниже порога 2mq. Кварконий (2 тела) — pair_color §797; здесь 3 тела (2q+источник)."""
+        vtx_ee = self.LS * 16 * np.pi * gluon_vtx(mq, alpha_s, CF) * 0.5 * self.c / self.rho**2   # ЕДИНАЯ вершина (§802)
+        return self.helium(mq, Z=Zc, ee=True, blk=blk, htime=htime, vtx_ee=vtx_ee)
+    def helium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=2.0, blk=256, htime=False):
+        """ГЕЛИЙ ПО СОРТУ (§802, единый цвет): опыт кладёт сорт, движок САМ применяет цвет — кварк → глюонный обмен
+        (helium_color, единая вершина gluon_vtx), иначе EM-гелий. Единый механизм цвета по сорту (single_by_sort §761)."""
+        from goldlab.world import particle
+        if me is None: me = particle.crystal_mass(sort)
+        if has_color(sort):
+            return self.helium_color(me, alpha_s=alpha_s, Zc=Zc, blk=blk, htime=htime)
+        return self.helium(me, Z=Zc, ee=True, blk=blk, htime=htime)
+    def lithium(self, me, Z=3.0, ee=True, htime=False, vtx_ee=None):
         """ЛИТИЙ 4 тела (§732): 3 электрона + ядро Z, e–N фаза из счёта (одетый GN), e–e обмен попарно (−).
         Марш P³ (амплитуда psi[x1,x2,x3], O(n⁴)) — малый мир; оптимальная иерархия/полоса — далее (§726).
-        ee=False → 3 независимых H-подобных. Основная мода ниже порога 3me."""
+        ee=False → 3 независимых H-подобных. Основная мода ниже порога 3me.
+        vtx_ee — переопределение вершины обмена (цвет §803: lithium_color задаёт глюонную +C_F·α_s); None → EM (−me²·al)."""
         import scipy.linalg as sl
         import time
         from goldlab.instruments import hinv as Hv
@@ -987,7 +1064,7 @@ class ExchangeWorld:
         BN = -2 * me * Z * self.UL / rho
         GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True)
         G1 = GN; G2 = GN; G3 = GN
-        Vm = np.zeros((n, n, n), complex); coeff_ee = -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2
+        Vm = np.zeros((n, n, n), complex); coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2
         nsh = 5; Rmax = 5.0; dtb = 0.5; nb = int(t.max() / dtb) + 1; sh = np.linspace(0, Rmax, nsh + 1)
         Y = np.zeros((nsh, nb), complex); Cnt = np.zeros((nsh, nb)); _tm = time.time()
         for x1 in range(n):
@@ -998,8 +1075,8 @@ class ExchangeWorld:
             Vm[x1, :, :] = G2[:, band] @ S @ G3[:, band].T                       # электроны 2,3 распространяют источник
             if ee:
                 lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]
-                for y1 in lk_:                                                   # e–e обмен 1–2 и 1–3 (на связях x1)
-                    Vm[x1, :, :] += coeff_ee * (G2[:, band] @ np.outer(psi[y1, band], w2) @ G3[:, band].T + G2[:, band] @ np.outer(w2, psi[y1, band]) @ G3[:, band].T)
+                if len(lk_):                                                     # e–e обмен 1–2 и 1–3 (§803, G2): структура КАК helium ee — пропагатор ОТ соседа y1 (G[:,lk_]@psi[lk_,:]), зритель — 3-й электрон; прежняя (sb,wu)-аппроксимация (пропагатор от band) давала неверный знак (EM притягивал). Векторизован, без gate t<0.45 (иначе расцеплен с модой)
+                    Vm[x1, :, :] += coeff_ee * (G2[:, lk_] @ psi[lk_, :] + psi[:, lk_] @ G3[:, lk_].T)
             bb = psi[np.ix_(band, band)]; rm = (r[x1] + r[band][:, None] + r[band][None, :]) / 3   # 2D каналы: средний радиус × время центра
             tc = (t[x1] + t[band][:, None] + t[band][None, :]) / 3
             bsh = np.digitize(rm, sh) - 1; kb = np.minimum((tc / dtb).astype(int), nb - 1); ok = (bsh >= 0) & (bsh < nsh)
@@ -1016,3 +1093,19 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
+    def lithium_color(self, mq, alpha_s=0.4, Zc=3.0, CF=4.0 / 3, htime=False):
+        """ЦВЕТНОЙ ЛИТИЙ (§803, G4/C3) — многокварковый: 3 кварка + цветной источник Zc, глюонный обмен (цветной
+        синглет, притяжение +C_F·α_s). Обобщение lithium (§732): та же фаза из счёта (одетый GN) + попарный обмен
+        на связях, вершина ЦВЕТНАЯ (vtx_ee=+LS·16π·C_F·α_s·mq²·0.5·c/rho² вместо EM −me²·al). НЕ новый марш — цветная
+        вершина на lithium. Основная мода ниже порога 3mq. Кварконий (2 тела) — pair_color §797; цветной гелий
+        (2q+источник) — helium_color §801; здесь 4 тела (3q+источник). Марш P³ O(n⁴) — малый мир (H=8 R=2.5)."""
+        vtx_ee = self.LS * 16 * np.pi * gluon_vtx(mq, alpha_s, CF) * 0.5 * self.c / self.rho**2   # ЕДИНАЯ вершина (§802)
+        return self.lithium(mq, Z=Zc, ee=True, htime=htime, vtx_ee=vtx_ee)
+    def lithium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=3.0, htime=False):
+        """ЛИТИЙ ПО СОРТУ (§803, единый цвет): опыт кладёт сорт, движок САМ применяет цвет — кварк → глюонный обмен
+        (lithium_color, единая вершина gluon_vtx), иначе EM-литий. Единый механизм цвета по сорту (single_by_sort §761)."""
+        from goldlab.world import particle
+        if me is None: me = particle.crystal_mass(sort)
+        if has_color(sort):
+            return self.lithium_color(me, alpha_s=alpha_s, Zc=Zc, htime=htime)
+        return self.lithium(me, Z=Zc, ee=True, htime=htime)
