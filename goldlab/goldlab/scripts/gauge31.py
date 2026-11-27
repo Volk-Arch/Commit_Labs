@@ -1,5 +1,6 @@
 """G1 калибровочный тест БЕЗ СРЕЗОВ (§704): частота связанного состояния — из ВРЕМЕННОГО СИГНАЛА отклика пропагатора у ядра
 (мировая линия, не пространственный срез), гармоническая инверсия. Канон (вершина из счёта), вставка при E, неподвижная точка ω(E)=E.
+G14: марш на едином движке ExchangeWorld.run (порт World.run, numba _sweep O(N·deg), бит-в-бит phi diff=0); источник гладкий exp(−al·M·r).
 Критерий без подгонок (§48, тождество Уорда): постоянный сдвиг δU обязан сдвинуть уровень РОВНО на δU (dE/dδU=1).
 Рабочая конфигурация §49/§705/§706 — БЕЗ тахионной сердцевины (m²_eff(0)=m²+2EU−U²>0): m=0.618, α=0.3, a=1.2, R=11 H=60.
 Замер (§706, H=60, N≈335 тыс.): E0=0.60560 (НИЖЕ M=0.618 — связанное состояние читается верно), dE/dδU=0.985(+0.05)/1.047(−0.05) ≈ 1
@@ -22,11 +23,11 @@ al = float(_os.environ.get('AL', '0.3')); a = float(_os.environ.get('AA', '1.2')
 Hc = float(_os.environ.get('HC', '60')); RR = float(_os.environ.get('RR', '11'))
 Af.AL = al
 X = Af.make_world(rho, Hc, RR); r = np.linalg.norm(X[:, 1:], axis=1); t = X[:, 0]; n = len(X)
-W = R.World(X, rho, M, Hc, RR)
+ew = R.ExchangeWorld(X, rho, al, field=False)   # G14: единый движок (порт World.run → ExchangeWorld.run, канон вставки numba _sweep)
 U0 = -al / np.sqrt(r * r + a * a)
 core = r < 1.0; dtb = 0.5; ed = np.arange(1.0, Hc - 1.0, dtb); kb = np.digitize(t, ed) - 1
 def omega(E, U):
-    phi = W.run(-(2 * E * U - U * U))                  # канон-марш, вершина из счёта; источник at.src()
+    phi = ew.run(M, -(2 * E * U - U * U))              # канон-марш на движке, вершина из счёта; гладкий источник exp(−al·M·r)
     ok = core & (kb >= 0) & (kb < len(ed) - 1)
     Y = np.bincount(kb[ok], phi[ok].real, minlength=len(ed) - 1) + 1j * np.bincount(kb[ok], phi[ok].imag, minlength=len(ed) - 1)
     cnt = np.bincount(kb[ok], minlength=len(ed) - 1); Y = Y / np.maximum(cnt, 1)

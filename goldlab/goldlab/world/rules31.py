@@ -765,6 +765,21 @@ class ExchangeWorld:
             src[x] += Bm[x] @ phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi[:, 0], r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f спин' % m, *((0.6, 0.999) if ref else (0.7, 2.0)))
+    def run(self, m, b, f=None):
+        """КАНОН-МАРШ СО ВСТАВКОЙ (порт World.run на единый движок, G14): numba _sweep O(N·deg),
+        Bm=b/ρ·eye (вставка при энергии, вершина из счёта), источник f — по умолчанию гладкий пинок
+        exp(−al·m·r) при t<0.45 (как Af.Atom.src). Возвращает сырой отклик phi на событиях (для прибора).
+        Тот же механизм, что level, но без неподвижной точки/чтения — gauge31 читает сигнал у ядра сам."""
+        from scipy.special import j1
+        n = self.n; t = self.t; r = self.r; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
+        umax = (t.max() - t.min()) ** 2 + 1; du = umax / 200000; ug = np.arange(200001) * du; tau = np.sqrt(ug) + 1e-9
+        wg = -m * j1(m * tau) / (4 * np.pi * tau)
+        lw = np.full(ptr[-1], c)
+        if f is None:
+            f = np.zeros((n, 2), complex); f[t < 0.45, 0] = np.exp(-self.al * m * r[t < 0.45])
+        f = np.ascontiguousarray(f, dtype=np.complex128)
+        Bm = np.ascontiguousarray(b[:, None, None] * np.eye(2)[None] / rho, dtype=np.complex128)
+        return _sweep(self.X, ptr, lk, lw, ug, wg, du, f, Bm)[:, 0]
     def level(self, m, pauli=0.0, U=None, E0=None, nsh=6, R=None, H=None):
         """КАНОН атома из порядка (§33–39, порт atomorder31/World.level_order на единый движок, §738):
         самосогласованная вставка при энергии E: b=−(2EU−U²)/ρ (векторная связь), неподвижная точка ω(E)=E (_fixed_point).
