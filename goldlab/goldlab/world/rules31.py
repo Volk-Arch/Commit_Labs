@@ -329,13 +329,11 @@ class ExchangeWorld:
             src[x] += Bm[x] @ phi[x]
         if raw: return phi
         Y, dtb = self.chan(phi[:, 0], r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f спин' % m, *((0.6, 0.999) if ref else (0.7, 2.0)))
-    def _single_spin_dense(self, m, coupled, ref, U, raw, pauli):
-        """СПИН НА СЧЁТНОМ/ИЗОГНУТОМ ПОРЯДКЕ (§735 закрыт, §837): 2-компонентный спинорный марш с временно́й G=Gm(m)
-        (dense, count-order), вставка Bm=B·eye + pauli·i·U'(r)·(σ·r̂) — канонический член Паули σ·∇U (как _single_spin §735,
-        но пропагатор Gm вместо matrix-free Джонстона; поле — вставка B=−2mV/ρ, механизм счётного порядка). Спин-орбита
-        сдвигает уровень. O(N²) dense. Замена NotImplementedError §735."""
-        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho
-        G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
+    def _spinor_Bm(self, V, B, pauli):
+        """REUSABLE одно-частичная спинорная вставка (§838): Bm = B·eye + pauli·i·U'(r)·(σ·r̂) — канонический член Паули
+        σ·∇U (§36/§735). B — скалярная вставка (−2mV/ρ счётного порядка или 0 для фазового механизма), V — поле для
+        радиального градиента U'(r) (бинный гладкий профиль). Возвращает (n,2,2). Общий для single/helium/lithium/pair."""
+        r = self.r; X = self.X
         rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
         sr = rh[:, 0, None, None] * SX + rh[:, 1, None, None] * SY + rh[:, 2, None, None] * SZ   # σ·r̂
         nb = 30; rb = np.linspace(0, r.max(), nb + 1); ib = np.clip(np.digitize(r, rb) - 1, 0, nb - 1)
@@ -343,8 +341,26 @@ class ExchangeWorld:
         Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)])
         gok = ~np.isnan(Vb); Vb = np.interp(rc, rc[gok], Vb[gok])
         dUdr = np.interp(r, rc, np.gradient(Vb, rc))
-        eye2 = np.eye(2, dtype=complex)
-        Bm = B[:, None, None] * eye2[None] + pauli * 1j * dUdr[:, None, None] * sr
+        return B[:, None, None] * np.eye(2, dtype=complex)[None] + pauli * 1j * dUdr[:, None, None] * sr
+    def _dress_spinor(self, G, Bm):
+        """REUSABLE спинорный одетый пропагатор (§838): GN_s = (I − G·Bm)⁻¹·G, блочный (n,2,n,2) — обобщение
+        GN=(I−G·BN)⁻¹·G на спинорную вставку Bm (n,2,2). G нижнетреугольный (причинный), диагональные блоки eye2
+        (G[x,x]=0) → блочная 2n×2n нижнетреугольная система, BLAS solve_triangular (как скалярный GN). Каждая частица
+        одевается своим Bm (спин-орбита). Общий для multi-particle марша (helium/lithium/pair): GN_s[x,sx,y,sy]."""
+        import scipy.linalg as sl
+        n = G.shape[0]; eye2 = np.eye(2, dtype=complex)
+        GB = np.einsum('xy,ysa->xysa', G, Bm)                                   # G[x,y]·Bm[y,s,a]
+        M = np.eye(2 * n, dtype=complex) - GB.transpose(0, 2, 1, 3).reshape(2 * n, 2 * n)
+        RHS = (G[:, :, None, None] * eye2[None, None, :, :]).transpose(0, 2, 1, 3).reshape(2 * n, 2 * n)
+        return sl.solve_triangular(M, RHS, lower=True).reshape(n, 2, n, 2)
+    def _single_spin_dense(self, m, coupled, ref, U, raw, pauli):
+        """СПИН НА СЧЁТНОМ/ИЗОГНУТОМ ПОРЯДКЕ (§735 закрыт, §837): 2-компонентный спинорный марш с временно́й G=Gm(m)
+        (dense, count-order), вставка Bm=B·eye + pauli·i·U'(r)·(σ·r̂) — канонический член Паули σ·∇U (как _single_spin §735,
+        но пропагатор Gm вместо matrix-free Джонстона; поле — вставка B=−2mV/ρ, механизм счётного порядка). Спин-орбита
+        сдвигает уровень. O(N²) dense. Замена NotImplementedError §735."""
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho
+        G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
+        Bm = self._spinor_Bm(V, B, pauli)
         src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45
         kick = np.where(src_t, np.exp(-al * m * r), 0)
         src = np.zeros((n, 2), complex); src[src_t, 0] = kick[src_t]   # спинор вверх
@@ -665,6 +681,54 @@ class ExchangeWorld:
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); target = 2 * me
         ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
         tag = 'гелий 2e+ядро%s' % (' +e–e' if ee else ' без e–e')
+        if ok.any():
+            idx = np.nonzero(ok)[0]; j = idx[np.argmin(np.abs(om[idx]))]
+            print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
+            return abs(om[j])
+        print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
+    def helium_spin(self, me, Z=2.0, ee=True, pauli=1.0, blk=128, ref=None, htime=False, vtx_ee=None, U=None):
+        """СПИНОВЫЙ ГЕЛИЙ (§838, многокварковый спин G13) — 2 электрона + ядро Z, КАЖДЫЙ электрон 2-спинор.
+        Reusable-ядро: _spinor_Bm (одно-частичная вставка Bm=B·eye+pauli·i·U'·σ·r̂) + _dress_spinor (спинорный одетый
+        пропагатор GN_s=(I−G·Bm)⁻¹·G, блочный). Марш P×P со спинорными индексами Vm[x1,x2,s1,s2]: e–N одевание обоих
+        электронов через GN_s, e–e обмен на связях связывает спины. Основная мода ниже порога 2me; спин-орбита
+        расщепляет синглет/триплет (S=0→сдвиг 0, S=1→расщепление). pauli=0 → скалярный helium (проверка).
+        Ядро reusable для lithium_spin/pair_spin (тот же _spinor_Bm/_dress_spinor). vtx_ee/U — как helium."""
+        import time
+        from goldlab.instruments import hinv as Hv
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        Cb, L, TAU = self._dense_order(); G = self._Gm_from(me, Cb, L, TAU); del Cb, TAU
+        V = self.UL if U is None else U; BN = -2 * me * Z * V / rho
+        Bm = self._spinor_Bm(V, BN, pauli)
+        _ts = time.time(); GN_s = self._dress_spinor(G, Bm); _tsolve = time.time() - _ts
+        G1_s = GN_s   # GN_s[x,sx,y,sy]: амплитуда частицы y,sy → x,sx (причинный, нижнетреугольный)
+        Vm = np.zeros((n, 2, n, 2), complex)   # layout (x1,s1,x2,s2) — смежный для BLAS matmul
+        vals = []; dists = []; tims = []
+        coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2; _tm = time.time()
+        for b0 in range(0, n, blk):
+            b1 = min(n, b0 + blk)
+            if b0 > 0:
+                Pblk = (G1_s[b0:b1, :, :b0, :].reshape((b1 - b0) * 2, b0 * 2) @ Vm[:b0].reshape(b0 * 2, n * 2)).reshape(b1 - b0, 2, n, 2).transpose(0, 2, 1, 3)
+            else:
+                Pblk = np.zeros((b1 - b0, n, 2, 2), complex)
+            for x1 in range(b0, b1):
+                if x1 > b0:
+                    psi = Pblk[x1 - b0] + (G1_s[x1, :, b0:x1, :].reshape(2, (x1 - b0) * 2) @ Vm[b0:x1].reshape((x1 - b0) * 2, n * 2)).reshape(2, n, 2).transpose(1, 0, 2)
+                else:
+                    psi = Pblk[x1 - b0]   # (x2,s1,s2)
+                band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), complex)
+                if t[x1] < 0.45: S += np.exp(-al * me * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0)
+                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]
+                src2 = np.einsum('b,xsb->xs', S, G1_s[:, :, band, 0], optimize=True)   # электрон 2 из источника (спин вверх sy=0), одет: GN_s[x2,s2,band,0]
+                Vm[x1, 0, :, :] = src2   # электрон 1 спинор вверх s1=0 (источник); s1=1 — из e–e обмена
+                if ee: Vm[x1] += coeff_ee * np.einsum('lsa,xtla->sxt', psi[lk_], G1_s[:, :, lk_, :], optimize=True)   # (s1,x2,s2)
+                vals.append(psi[band, 0, :].sum(axis=1)); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+        _tmarch = time.time() - _tm
+        if htime: print('      [тайминг] dress spinor=%.2f с, марш P×P×spin=%.2f с (N=%d)' % (_tsolve, _tmarch, n), flush=True)
+        Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
+        k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); target = 2 * me
+        ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
+        tag = 'гелий спин 2e+ядро%s pauli=%.2f' % (' +e–e' if ee else ' без e–e', pauli)
         if ok.any():
             idx = np.nonzero(ok)[0]; j = idx[np.argmin(np.abs(om[idx]))]
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
