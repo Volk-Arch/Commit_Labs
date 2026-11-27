@@ -192,3 +192,46 @@ def atom_fci(W, m, alpha, Z, N, nb=10, nroots=2, wall=5.0, wallw=1.0):
     m0 = gC_mean(float(W['Kres']), float(W['R']))
     shift = 4 * np.pi * alpha * m0 * (N * Z - N * (N - 1) / 2)
     return shift - (Es[0] - N * m), Es - N * m
+
+
+def green4(W):
+    """K⁻⁴ — бигармоническая резольвента (конфайнмент, §6 K⁻⁴=(−Δ)⁻²): (V/k⁴)@Vᵀ в полосе, нулевая мода убрана."""
+    Vb, k = _band(W); nz = k > 0.05
+    return (Vb[:, nz] / k[nz] ** 4) @ Vb[:, nz].T
+
+
+def h2_binding(W, m, alpha, Rsep, nb=10, nroots=2, wall=5.0, wallw=1.0):
+    """МОЛЕКУЛА H₂ — 2 ядра + 2 электрона, точное чтение FCI резольвентой (§807, G25, порт slice4 H2).
+    Второе ядро — событие антицепи на пространственном разносе ~Rsep от центра (ic); поле 2 центров
+    Ue=−4πα·ρ_s·(G1[:,ic]+G1[:,b]), e–e тем же K⁻², отталкивание ядер Vnn=4πα·ρ_s·G1[ic,b].
+    FCI 2e (Sz2=0, синглет/триплет). Возвращает (E(H₂)−2E(H) синглет, триплет) — энергия диссоциации
+    (отрицательная = связана); E(H) — тот же прибор, одно ядро. Кристалл-нативно (моды/Green из порядка)."""
+    from goldlab.physics import fci as FC
+    Vb, k = _band(W)
+    G1 = green(W); rho_s = float(W['rho_s']); ic = int(W['ic'])
+    d = np.linalg.norm(W['XA'][:, 1:] - W['XA'][ic, 1:], axis=1)
+    cand = np.nonzero((d > 0.5) & (W['rhA'] < float(W['R']) - wallw))[0]
+    b = int(cand[np.argmin(np.abs(d[cand] - Rsep))])
+    E_ = np.sqrt(k ** 2 + m * m); wl = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0)
+    Ue = wl - 4 * np.pi * alpha * rho_s * (G1[:, ic] + G1[:, b])
+    ev, EVb = np.linalg.eigh(Vb.T @ (Ue[:, None] * Vb) + np.diag(E_))
+    Orb = Vb @ EVb[:, :nb]
+    R_ = np.einsum('xi,xj->ijx', Orb, Orb).reshape(nb * nb, -1)
+    eri = (R_ @ (4 * np.pi * alpha * rho_s * G1) @ R_.T).reshape(nb, nb, nb, nb)
+    w2 = FC.fci(ev[:nb], eri, 2, Sz2=0, nroots=nroots)[0]
+    Vnn = 4 * np.pi * alpha * rho_s * G1[ic, b]
+    UH = wl - 4 * np.pi * alpha * rho_s * G1[:, ic]
+    eH = np.linalg.eigvalsh(Vb.T @ (UH[:, None] * Vb) + np.diag(E_))[0]
+    return w2[0] + Vnn - 2 * eH, w2[1] + Vnn - 2 * eH, float(d[b])
+
+
+def qq_binding(W, mq, alpha_s, sigma, nb=8, wall=5.0, wallw=1.0):
+    """КВАРКОНИЙ q-q̄ — Корнелл одним оператором порядка (§807, G25, порт slice4 QQ): кулон K⁻² (C_F·α_s)
+    + конфайнмент K⁻⁴ (σ), кинетика 2√(k²+mq²). U=−4π·ρ_s·((4α_s/3)·G1[:,ic]+2σ·G2[:,ic])+стенка.
+    Возвращает уровни M−2mq (статический кварконий; марш pair_color — динамический механизм, qqengine31)."""
+    Vb, k = _band(W)
+    G1 = green(W); G2 = green4(W); rho_s = float(W['rho_s']); ic = int(W['ic'])
+    E_ = 2 * np.sqrt(k ** 2 + mq * mq)
+    U = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0) - 4 * np.pi * rho_s * ((4 * alpha_s / 3) * G1[:, ic] + 2 * sigma * G2[:, ic])
+    ev = np.linalg.eigvalsh(Vb.T @ (U[:, None] * Vb) + np.diag(E_))
+    return ev[:nb] - 2 * mq
