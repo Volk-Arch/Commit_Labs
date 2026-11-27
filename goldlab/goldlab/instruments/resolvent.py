@@ -114,6 +114,20 @@ def levels(W, m, U=None, wall=5.0, wallw=1.0, nlev=8):
     return ev[:nlev] - m, (EV ** 2 * rA[:, None]).sum(0), EV
 
 
+def _field_grad(W, coupling, U=None, smooth=False, a_core=0.5, nb=60):
+    """Радиальное поле и его градиент на событиях окна: (rA, U, dUdr). smooth — аналитическое U=−α/√(r²+a²) (без бинного
+    градиента, изолирует механизм от осцилляций count-поля §768); иначе count-поле (U=None→field) с бинным радиальным градиентом."""
+    xA = W['XA'][:, 1:] - W['xc'][1:]; rA = np.linalg.norm(xA, axis=1)
+    if smooth:
+        U = -coupling / np.sqrt(rA ** 2 + a_core ** 2); dUdr = coupling * rA / (rA ** 2 + a_core ** 2) ** 1.5
+    else:
+        if U is None: U = field(W, coupling)
+        rb = np.linspace(1e-6, rA.max(), nb + 1); ib = np.clip(np.digitize(rA, rb) - 1, 0, nb - 1); rc = 0.5 * (rb[:-1] + rb[1:])
+        Ub = np.array([U[ib == j].mean() if (ib == j).any() else np.nan for j in range(nb)])
+        gok = ~np.isnan(Ub); Ub = np.interp(rc, rc[gok], Ub[gok]); dUdr = np.interp(rA, rc, np.gradient(Ub, rc))
+    return rA, U, dUdr
+
+
 def spin_orbit(W, m, coupling, U=None, wall=5.0, wallw=1.0, nb=60, smooth=False, a_core=0.5):
     """СПИН-СДВИГ СТАЦИОНАРНО, 2-й порядок Паули (§818/G13, «кирпич спина» §38): поправка члена Паули σ·∇U во втором
     порядке — ΔE = Σ_j ⟨0|U'(r)·r̂_j·G'(E₀)·U'(r)·r̂_j|0⟩, G' — приведённая резольвента (собственные моды без состояния 0,
@@ -124,14 +138,8 @@ def spin_orbit(W, m, coupling, U=None, wall=5.0, wallw=1.0, nb=60, smooth=False,
     count-поле (U=None, экранированное ~90% Λ) даёт физическое кристаллическое ~0.006 как марш single(pauli).
     Знак — конвенция (ΔE<0 = уровень ниже = сильнее связан = марш |ω| выше); спин-орбита 2p½/2p3/2 — расщепление по j."""
     Vb, k = _band(W)
-    xA = W['XA'][:, 1:] - W['xc'][1:]; rA = np.linalg.norm(xA, axis=1)
-    if smooth:
-        U = -coupling / np.sqrt(rA ** 2 + a_core ** 2); dUdr = coupling * rA / (rA ** 2 + a_core ** 2) ** 1.5
-    else:
-        if U is None: U = field(W, coupling)
-        rb = np.linspace(1e-6, rA.max(), nb + 1); ib = np.clip(np.digitize(rA, rb) - 1, 0, nb - 1); rc = 0.5 * (rb[:-1] + rb[1:])
-        Ub = np.array([U[ib == j].mean() if (ib == j).any() else np.nan for j in range(nb)])
-        gok = ~np.isnan(Ub); Ub = np.interp(rc, rc[gok], Ub[gok]); dUdr = np.interp(rA, rc, np.gradient(Ub, rc))
+    rA, U, dUdr = _field_grad(W, coupling, U, smooth, a_core, nb)
+    xA = W['XA'][:, 1:] - W['xc'][1:]
     Uw = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0) + U
     Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
     ev, EVm = np.linalg.eigh(Hb); EV = Vb @ EVm; E0 = ev[0]; psi0 = EV[:, 0]
@@ -141,6 +149,33 @@ def spin_orbit(W, m, coupling, U=None, wall=5.0, wallw=1.0, nb=60, smooth=False,
         Mn = EV[:, mask].T @ (dUdr * rh[:, j] * psi0)
         dE += float(np.sum(np.abs(Mn) ** 2 / denom))
     return dE, float(E0 - m)
+
+
+def p_split(W, m, coupling, U=None, wall=5.0, wallw=1.0, nb=60, smooth=False, a_core=0.5, deg_tol=2e-3):
+    """2p j-РАСЩЕПЛЕНИЕ СТАЦИОНАРНО, ведущий спин-орбитальный член (§652/§820, G13): H_SO=(1/2m²)(U'/r)·L·S.
+    p-многообразие = первый 3-кратный квазивырожденный кластер выше основного с p-характером (малая плотность у ядра, ψ∝r);
+    вырождение триплета на иррегулярном порядке = статистическая изотропия кристалла (симметрия сохраняется).
+    ⟨L·S⟩=+½ (j=3/2), −1 (j=½) → расщепление E(2p3/2)−E(2p½) = (3/4m²)⟨U'/r⟩_2p > 0. Угловая алгебра SU(2) универсальна;
+    радиальное ⟨U'/r⟩ — из модов резольвенты (иррегулярный порядок, без оператора импульса §653). Возвращает (split, E_2p−m, ⟨r⟩_2p).
+    КОНЕЧНЫЙ МИР: протяжённый 2p (⟨r⟩~5a₀, a₀=1/(mα)) требует R≫5a₀ — на R≤12 пережат коробкой (⟨r⟩~R/2), абсолют сходится
+    ~1/R³ к Дираку mα⁴/32 лишь при R~18–20 (непосильно); ЗНАК и СТРУКТУРА (j=3/2 выше j=½) робастны уже на малом мире.
+    Канонический точный читатель тонкой структуры — no-pair dirac_full_crystal31 (равномерная решётка счёта); это — иррегулярный путь."""
+    Vb, k = _band(W)
+    rA, U, dUdr = _field_grad(W, coupling, U, smooth, a_core, nb)
+    Uw = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0) + U
+    Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
+    ev, EVm = np.linalg.eigh(Hb); EV = Vb @ EVm
+    ip = None
+    for i in range(1, len(ev) - 2):
+        if ev[i + 2] - ev[i] < deg_tol:
+            core = sum((EV[:, j] ** 2)[rA < 0.5].sum() for j in (i, i + 1, i + 2)) / 3
+            if core < 0.02: ip = i; break
+    if ip is None: return float('nan'), float('nan'), float('nan')
+    Upr = dUdr / np.maximum(rA, 1e-9)
+    vals = [(EV[:, j] ** 2 * Upr).sum() for j in (ip, ip + 1, ip + 2)]
+    split = 3.0 / (4 * m * m) * float(np.mean(vals))
+    r2p = float(np.mean([(EV[:, j] ** 2 * rA).sum() for j in (ip, ip + 1, ip + 2)]))
+    return split, float(ev[ip] - m), r2p
 
 
 def binding(W, m, coupling, U=None, nlev=8):
