@@ -168,3 +168,27 @@ def baryon_binding(W, mq, alpha_s, K=5, CFqq=2.0 / 3, nlev=4):
                         H[a * K * K + b2 * K + c2, row] += ERI[b2, c2, b, c]   # V23
     ev = np.linalg.eigvalsh(H)
     return 3 * mq - ev[0], ev[:nlev] - 3 * mq
+
+
+def atom_fci(W, m, alpha, Z, N, nb=10, nroots=2, wall=5.0, wallw=1.0):
+    """МНОГОЭЛЕКТРОННЫЙ АТОМ — точное чтение энергии FCI в модах антицепи (§805, G5b перенос FCI из slice4 MANY).
+    N электронов + ядро Z: орбитали из H=diag(√(k²+m²))+Vᵀ(Z·field+стенка)V (резольвента из порядка),
+    e–e отталкивание ТЕМ ЖЕ Green K⁻² (eri=R_@(4πα·ρ_s·G1)@R_.T — кристалл-нативно, не названное 1/r),
+    полная КВ в детерминантах со спином (physics/fci.fci, Sz2=N%2). НЕ марш P×P/P³ (механизм) и НЕ pencil
+    (предел π/H) — стационарная энергия локализованного состояния, робастно. Связь от порога нулевой моды (§775):
+    B = 4πα·m0·(N·Z − N(N−1)/2) − (E−N·m) (ядерный сдвиг N·Z на электрон, e–e нуль-средний −N(N−1)/2 на пару;
+    при N=1,Z=1 сводится к binding). Возвращает (B, уровни−N·m). He: Z=2,N=2; Li: Z=3,N=3."""
+    from goldlab.physics import fci as FC
+    from goldlab.instruments.slice import gC_mean
+    Vb, k = _band(W)
+    G1 = green(W); rho_s = float(W['rho_s'])
+    E_ = np.sqrt(k ** 2 + m * m)
+    Uw = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0) + Z * field(W, alpha)
+    ev, EVb = np.linalg.eigh(Vb.T @ (Uw[:, None] * Vb) + np.diag(E_))
+    Orb = Vb @ EVb[:, :nb]
+    R_ = np.einsum('xi,xj->ijx', Orb, Orb).reshape(nb * nb, -1)
+    eri = (R_ @ (4 * np.pi * alpha * rho_s * G1) @ R_.T).reshape(nb, nb, nb, nb)
+    Es = FC.fci(ev[:nb], eri, N, Sz2=N % 2, nroots=nroots)[0] if N > 1 else ev[:nroots]
+    m0 = gC_mean(float(W['Kres']), float(W['R']))
+    shift = 4 * np.pi * alpha * m0 * (N * Z - N * (N - 1) / 2)
+    return shift - (Es[0] - N * m), Es - N * m
