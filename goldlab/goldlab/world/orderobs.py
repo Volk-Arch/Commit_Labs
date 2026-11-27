@@ -116,6 +116,25 @@ def radar_dist(X, chain, clk):
     p = np.where(ok, clk[np.maximum(P, 0).astype(int)], np.nan); q = np.where(ok, clk[np.maximum(Q, 0).astype(int)], np.nan)
     return (p + q) / 2, (q - p) / 2, ok
 
+def cos_theta_order(X, chain, clk, pairs, rho=1.0, tab=None):
+    """КИРПИЧ СПИНА (§38, dirac-doc): cos угла ПРИ ЯДРЕ между сравнимыми парами (j≺i) ИЗ ПОРЯДКА — радар (T,D) по цепи
+    ядра с часами из счёта + τ² интервала из счёта: cos θ = (D_i²+D_j²−(T_i−T_j)²+τ²_ji)/(2D_iD_j) (закон косинусов +
+    интервал σ²=ΔT²−|Δr|²). Замена координатного r̂_x·r̂_y для спин-орбиты (вес 2-го порядка dU_x·dU_y·cos θ_xy на парах).
+    Корреляция с истинным ~0.949 (§38); точность ограничена грубостью радара (тик ядра) и шумом счёта интервала, есть
+    систематический сдвиг ~0.1 (калибровка для количественного спина — открыто). nan если радар/интервал недоступны.
+    pairs — массив (i,j), j≺i (сравнимы); возвращает массив cos θ по парам."""
+    T, D, ok = radar_dist(X, chain, clk)
+    if tab is None:
+        import os
+        tab = np.load(os.path.join(os.path.dirname(__file__), 'data', 'nv_table_gold31.npy'))
+    out = np.full(len(pairs), np.nan)
+    for k, (i, j) in enumerate(pairs):
+        if not (ok[i] and ok[j]) or D[i] <= 0 or D[j] <= 0: continue
+        tau = _tau_count(X, j, i, rho, tab)
+        if tau <= 0: continue
+        out[k] = (D[i] ** 2 + D[j] ** 2 - (T[i] - T[j]) ** 2 + tau ** 2) / (2 * D[i] * D[j])
+    return out
+
 def anchor_frame(X, chains, Rs):
     """стоянки цепей из порядка: расстояние d_ij — радар цепи i по событиям цепи j (медиана); кадр: цепь 0 в нуле, 1 на оси x, 2 в плоскости xy, 3 сверху.
     Выбор осей — калибровка (поворот), не данные."""
