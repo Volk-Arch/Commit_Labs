@@ -5,7 +5,7 @@ import numpy as np
 def ym_cold(L):
     return np.broadcast_to(np.eye(3, dtype=complex), (4, L, L, L, L, 3, 3)).copy()
 
-def _dag(A): return np.conj(np.swapaxes(A, -1, -2))
+def _dag(A, xp=np): return xp.conj(xp.swapaxes(A, -1, -2))
 
 def ym_staples(U, mu):
     """сумма скобок A_μ(x): Re tr(U_μ(x) A) — локальное действие связи."""
@@ -18,47 +18,49 @@ def ym_staples(U, mu):
         A += _dag(Un_b) @ _dag(Um_b) @ Un_bb
     return A
 
-def _kp_sample(a, rng):
+def _kp_sample(a, rng, xp=np):
     """Кеннеди — Пендлтон: x₀ с плотностью √(1 − x₀²) e^{a x₀} (векторно, отбор по маске).
     При a→0 плотность → √(1 − x₀²) (равномерно на сфере): KP-отбор при малом a не принимает никогда (d ~ 1/a) —
     для a < 1e-8 точный отбор полукруга (разница с истинным распределением O(a) < 1e-8). Нужно на графе кристалла,
-    где скобка — сумма многих ромбов и может сокращаться до нуля (§746)."""
-    x0 = np.empty_like(a); todo = np.ones(a.shape, bool)
+    где скобка — сумма многих ромбов и может сокращаться до нуля (§746). xp=numpy/cupy (§846); rng — соответствующий Generator."""
+    x0 = xp.empty_like(a); todo = xp.ones(a.shape, bool)
     small = a < 1e-8
     if small.any():
-        idx = np.flatnonzero(small)
+        idx = xp.flatnonzero(small)
         while len(idx):
-            x = rng.uniform(-1, 1, len(idx)); acc = rng.random(len(idx)) < np.sqrt(np.maximum(1 - x * x, 0))
+            x = rng.uniform(-1, 1, len(idx)); acc = rng.random(len(idx)) < xp.sqrt(xp.maximum(1 - x * x, 0))
             x0[idx[acc]] = x[acc]; idx = idx[~acc]
         todo[small] = False
     while todo.any():
-        n = todo.sum(); r1, r2, r3, r4 = rng.random((4, n)); aa = a[todo]
-        d = -(np.log(r1) + np.cos(2 * np.pi * r2) ** 2 * np.log(r3)) / aa
-        ok = r4 ** 2 <= 1 - d / 2; idx = np.flatnonzero(todo)
+        n = int(todo.sum()); r1, r2, r3, r4 = rng.random((4, n)); aa = a[todo]
+        d = -(xp.log(r1) + xp.cos(2 * xp.pi * r2) ** 2 * xp.log(r3)) / aa
+        ok = r4 ** 2 <= 1 - d / 2; idx = xp.flatnonzero(todo)
         x0[idx[ok]] = 1 - d[ok]; todo[idx[ok]] = False
     return x0
 
-def _su2_random(x0, rng):
-    n = x0.shape; v = rng.normal(size=n + (3,)); v /= np.linalg.norm(v, axis=-1, keepdims=True); r = np.sqrt(np.maximum(1 - x0 ** 2, 0))[..., None] * v
+def _su2_random(x0, rng, xp=np):
+    n = x0.shape; v = rng.standard_normal(size=n + (3,)); v /= xp.linalg.norm(v, axis=-1, keepdims=True); r = xp.sqrt(xp.maximum(1 - x0 ** 2, 0))[..., None] * v
     return x0, r
 
-def _cm_link(Uu, A, beta, rng):
-    """одно обновление связей Uu (n×3×3) тепловой ванной Кабиббо — Маринари при заданных скобках A (три подгруппы SU(2), Кеннеди — Пендлтон)."""
+def _cm_link(Uu, A, beta, rng, xp=np):
+    """одно обновление связей Uu (n×3×3) тепловой ванной Кабиббо — Маринари при заданных скобках A (три подгруппы SU(2), Кеннеди — Пендлтон).
+    xp=numpy/cupy (§846), dtype наследуется от Uu (complex128/complex64); rng — соответствующий Generator."""
+    dt = Uu.dtype
     for (i, j) in ((0, 1), (0, 2), (1, 2)):
         Wm = Uu @ A; w11, w12, w21, w22 = Wm[:, i, i], Wm[:, i, j], Wm[:, j, i], Wm[:, j, j]
         a0 = 0.5 * (w11 + w22).real; a3 = 0.5 * (w11 - w22).imag; a2 = 0.5 * (w12 - w21).real; a1 = 0.5 * (w12 + w21).imag
-        k = np.sqrt(a0 ** 2 + a1 ** 2 + a2 ** 2 + a3 ** 2)
-        tiny = k < 1e-12; k = np.maximum(k, 1e-12)
-        V = np.stack([a0, a1, a2, a3], -1) / k[:, None]                                     # V = v0 + i v·σ
+        k = xp.sqrt(a0 ** 2 + a1 ** 2 + a2 ** 2 + a3 ** 2)
+        tiny = k < 1e-12; k = xp.maximum(k, 1e-12)
+        V = xp.stack([a0, a1, a2, a3], -1) / k[:, None]                                     # V = v0 + i v·σ
         V[tiny] = [1.0, 0.0, 0.0, 0.0]                                                      # скоба 0: распределение равномерно, V — единичный (иначе R=0 и связь вырождается)
-        x0 = _kp_sample(2 * beta / 3 * k, rng); x0, xv = _su2_random(x0, rng)
-        X = np.concatenate([x0[:, None], xv], -1)                                          # X = R V ⇒ R = X V†
+        x0 = _kp_sample(2 * beta / 3 * k, rng, xp); x0, xv = _su2_random(x0, rng, xp)
+        X = xp.concatenate([x0[:, None], xv], -1)                                          # X = R V ⇒ R = X V†
         x0_, x1, x2, x3 = X.T; v0, v1, v2, v3 = V.T                                        # кватернионное умножение X ∘ V†  (V† = v0 − i v·σ)
         r0 = x0_ * v0 + x1 * v1 + x2 * v2 + x3 * v3
         r1 = -x0_ * v1 + x1 * v0 - (x2 * v3 - x3 * v2); r2 = -x0_ * v2 + x2 * v0 - (x3 * v1 - x1 * v3); r3 = -x0_ * v3 + x3 * v0 - (x1 * v2 - x2 * v1)
-        R2 = np.empty((len(r0), 2, 2), complex)
+        R2 = xp.empty((len(r0), 2, 2), dt)
         R2[:, 0, 0] = r0 + 1j * r3; R2[:, 0, 1] = r2 + 1j * r1; R2[:, 1, 0] = -r2 + 1j * r1; R2[:, 1, 1] = r0 - 1j * r3
-        R3 = np.broadcast_to(np.eye(3, dtype=complex), (len(r0), 3, 3)).copy(); R3[:, i, i] = R2[:, 0, 0]; R3[:, i, j] = R2[:, 0, 1]; R3[:, j, i] = R2[:, 1, 0]; R3[:, j, j] = R2[:, 1, 1]
+        R3 = xp.broadcast_to(xp.eye(3, dtype=dt), (len(r0), 3, 3)).copy(); R3[:, i, i] = R2[:, 0, 0]; R3[:, i, j] = R2[:, 0, 1]; R3[:, j, i] = R2[:, 1, 0]; R3[:, j, j] = R2[:, 1, 1]
         Uu = R3 @ Uu
     return Uu
 
@@ -131,9 +133,9 @@ def ym_multilevel(U, beta, rng, Rs, n_inner=40, stride=2, t_axis=3, nape=12, alp
             W3[R, n] = vb / ns; Wq[R, n] = vq / ns
     return W3, Wq
 
-def ym_reunit(U):
-    Q, Rr = np.linalg.qr(U); d = np.diagonal(Rr, axis1=-2, axis2=-1); Q = Q * (d / np.abs(d))[..., None, :]
-    det = np.linalg.det(Q); return Q / det[..., None, None] ** (1 / 3)
+def ym_reunit(U, xp=np):
+    Q, Rr = xp.linalg.qr(U); d = xp.diagonal(Rr, axis1=-2, axis2=-1); Q = Q * (d / xp.abs(d))[..., None, :]
+    det = xp.linalg.det(Q); return Q / det[..., None, None] ** (1 / 3)
 
 def ym_plaquette(U):
     s = 0.0; c = 0

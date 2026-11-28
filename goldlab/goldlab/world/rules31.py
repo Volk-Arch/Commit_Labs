@@ -504,31 +504,33 @@ class ExchangeWorld:
         if has_color(sort):
             return self.single_color(m, raw=raw)
         return self.single(m, coupled, ref=ref, raw=raw, pauli=spin_of(sort))
-    def ym_field(self, beta=None, nsweep=80, seed=7, sea=False, m=0.1, nup=400):
+    def ym_field(self, beta=None, nsweep=80, seed=7, sea=False, m=0.1, nup=400, backend='cpu', dtype=None):
         """ДИНАМИЧЕСКОЕ YM-поле на связях кристалла из САМОДЕЙСТВИЯ (§753, physics/ymcrystal): тепловая баня по причинным ромбам,
         β из геометрии (§746) если не задан. Поле живёт по своим уравнениям (действие Вильсона), не фиксированный фон — для марша.
         sea=True (§787, C3→G4): ансамбль весится фермионным det M[U] (море, det-Metropolis ymcrystal.sea_metropolis) —
-        полная КХД = самодействие + динамические кварки; diag (плакет квенч/динам/сдвиг/принятие) в self._sea_diag."""
+        полная КХД = самодействие + динамические кварки; diag (плакет квенч/динам/сдвиг/принятие) в self._sea_diag.
+        backend='cpu'|'gpu' + dtype (§846): GPU cupy complex64 / CPU complex128/64 (heatbath/море)."""
         from goldlab.physics import ymcrystal as YC
         g = YC.crystal_graph(self.X, self.rho)
         if beta is None: beta, _, _ = YC.beta_from_geometry()
         if sea:
-            Uu, self._sea_diag = YC.sea_metropolis(g, beta, m, nup=nup, seed=seed, nsweep=nsweep)
+            Uu, self._sea_diag = YC.sea_metropolis(g, beta, m, nup=nup, seed=seed, nsweep=nsweep, backend=backend, dtype=dtype)
         else:
-            Uu = YC.heatbath(g, beta, nsweep, seed); self._sea_diag = None
+            Uu = YC.heatbath(g, beta, nsweep, seed, backend=backend, dtype=dtype); self._sea_diag = None
         return Uu, g, beta
-    def static_potential(self, beta=0.2, nsweep=10, nconf=3, nhit=0, seed0=7):
+    def static_potential(self, beta=0.2, nsweep=10, nconf=3, nhit=0, seed0=7, backend='cpu', dtype=None):
         """СТАТИЧЕСКИЙ ПОТЕНЦИАЛ V(R) / СТРУНА на кристалле (§790–795, C3) — метод движка: заселённые цветовые источники
         + времениподобные линии Вильсона (причинные цепи вверх), коррелятор ⟨TrL1·TrL2*⟩/9 по разносу R → V(R), Корнелл A+σR−e/R.
         Build-then-read (§778): nconf конфигураций ym_field (стоимость) → усреднение чтения V(R), jackknife-ошибка σ.
         Конфайнящий режим β≈0.2 (⟨P⟩≈0.67); β=0.5 — слабая связь, струна мала (§793). Мир-цилиндр (постоянное сечение) для источников.
         numba-scatter баня (§795). Возвращает dict(R, V, Verr, N, sigma, sigma_err, e, rise, nsrc, plaquette)."""
         from goldlab.physics import ymcrystal as YC
+        xp, _ = YC._ym_backend(backend, dtype)
         Vs = []; Ns = []; Rmid = None; nsrc = 0; P = 0.0
         for c in range(nconf):
-            Uu, g, b = self.ym_field(beta=beta, nsweep=nsweep, seed=seed0 + c)
-            P += float(YC.plaquette(Uu, g['D']).mean())
-            Uu_mh = YC.multihit_links(g, Uu, b, nhit=nhit) if nhit > 0 else Uu
+            Uu, g, b = self.ym_field(beta=beta, nsweep=nsweep, seed=seed0 + c, backend=backend, dtype=dtype)
+            P += float(YC.plaquette(Uu, g['D'], xp).mean())
+            Uu_mh = YC.multihit_links(g, Uu, b, nhit=nhit, xp=xp) if nhit > 0 else Uu
             Rm, Vc, Nc, nsrc = YC.static_potential(g, Uu_mh, self.X, seed=2 + c)
             if Rmid is None: Rmid = Rm
             Vs.append(Vc); Ns.append(Nc)
