@@ -609,12 +609,17 @@ single count-order ✓ §837. Спинор здесь знает только р
 | `lithium_spin` (§841) | ✓ cpu/gpu | 3 электрона-спинора P³, FP32 N=594 ~13.4 ГБ в GPU |
 | `pair_spin` (§842) | ✓ cpu/gpu | 2 спинора P×P без ядра, спин-обмен ss |
 | `single(pauli≠0)` (§837/§843) | ✓ cpu/gpu | `_single_spin_dense`, счётный порядок |
-| скалярные `single/helium/lithium/pair/h2/level` | ✗ CPU | numpy/scipy/numba, backend не проведён |
+| скалярные `single/helium/lithium/pair` (§844) | ✓ cpu/gpu | dense-G путь, общий `_march_backend` |
+| `h2/helium_color/lithium_color/*_by_sort` (§844) | ✓ cpu/gpu | делегируют helium/lithium с backend |
+| `level` (канон атома) | ✗ CPU | numba `_sweep` (вставка-при-E) |
 | `pair_mf/_single_mf` (matrix-free) | ✗ CPU | numba `_grow_row/_prop_apply/_sweep` |
-| цвет/КХД `*_color/ym_field/sea` | ✗ CPU | скалярный марш + numba/HMC |
+| КХД `ym_field/sea` | ✗ CPU | numba/HMC |
 
-GPU-обёртка проведена в **спинорные** марши (общее reusable-ядро). Скалярные/цветные/КХД — пока CPU; обёртка
-backend-agnostic, перенос возможен тем же паттерном (инженерия, не сделано).
+GPU-обёртка проведена в **спинорные и скалярные атомные/цветные** марши (§839/§844, общее reusable-ядро).
+Реестр heengine31/liengine31 гоняет BACKEND=gpu (~14×: 40 с/17 с вместо 557 с/247 с, числа бит-в-бит).
+Остаток: matrix-free `pair_mf`/`_single_mf` и КХД `ym_field`/море (numba CPU — нужны GPU-ядра), `level` (numba _sweep).
+**Заметка:** несколько больших маршей в одном процессе фрагментируют VRAM — реестр гоняет каждый опыт отдельным
+subprocess (свежая память); для батч-прогонов в одном процессе освобождать/перезапускать.
 
 ### Как переключать
 

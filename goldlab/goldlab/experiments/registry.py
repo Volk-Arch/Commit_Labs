@@ -826,7 +826,7 @@ def exp_qqengine31(p, region=None):
     params=[], presets={'как в документе': {}}, ref='track31-doc §801/§797/§724; rules31.helium_color', cost='~560 с (цилиндр H=12 R=5, 3 марша)')
 def exp_heengine31(p, region=None):
     import re
-    out = _run_script(_S('heengine31.py'), {'PYTHONIOENCODING': 'utf-8'}); nums = []
+    out = _run_script(_S('heengine31.py'), {'PYTHONIOENCODING': 'utf-8', 'BACKEND': 'gpu'}); nums = []
     m = re.search(r'EM без e–e ω=[0-9.]+ B=([0-9.]+); EM с e–e ω=[0-9.]+ B=([0-9.]+) \(e–e сдвиг ([0-9.]+)\)', out)
     if m:
         nums.append(num('B0', 'EM гелий без e–e (2 независимых H-подобных, база)', float(m.group(1)), 0.26, 0.1, fmt='{:.4f}'))
@@ -844,7 +844,7 @@ def exp_heengine31(p, region=None):
     params=[], presets={'как в документе': {}}, ref='track31-doc §803/§801/§797/§732; rules31.lithium_color', cost='~250 с (H=8 R=2.5, 3 марша P³)')
 def exp_liengine31(p, region=None):
     import re
-    out = _run_script(_S('liengine31.py'), {'PYTHONIOENCODING': 'utf-8'}); nums = []
+    out = _run_script(_S('liengine31.py'), {'PYTHONIOENCODING': 'utf-8', 'BACKEND': 'gpu'}); nums = []
     m = re.search(r'EM без e–e ω=[0-9.]+ B=([0-9.]+); EM с e–e ω=[0-9.]+ B=([0-9.]+) \(e–e сдвиг ([+-]?[0-9.]+)\)', out)
     if m:
         nums.append(num('B0', 'EM литий без e–e (3 независимых H-подобных, база)', float(m.group(1)), 1.9255, 0.3, fmt='{:.4f}'))

@@ -484,11 +484,14 @@ class ExchangeWorld:
         Плоский координатный мир → matrix-free O(N)-марш _single_mf (пропагатор по требованию, §733/734); изогнутый path-order / счётный TAU → временная G."""
         if not self._path_order and not self.TAU_COUNT: return self._single_mf(m, coupled, ref, U, raw, pauli)
         if pauli: return self._single_spin_dense(m, coupled, ref, U, raw, pauli, backend, dtype)   # §735 закрыт (§837): спинорный dense-G марш; backend §843
+        xp, solve_tri, dt = _march_backend(backend, dtype)   # §844: скалярный dense-G марш на общем backend
         n = self.n; t = self.t; r = self.r; al = self.al; rho = self.rho
-        G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
+        V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
+        G = xp.asarray(self.Gm(m), dtype=dt); B = xp.asarray(B, dtype=dt)
         src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45   # изогнутый diamond: источник в центре (t≈h), не в нижнем tip (§731)
-        src = np.where(src_t, np.exp(-al * m * r), 0).astype(complex); phi = np.zeros(n, complex)
+        src = xp.asarray(np.where(src_t, np.exp(-al * m * r), 0), dtype=dt); phi = xp.zeros(n, dtype=dt)
         for x in range(n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
+        if backend == 'gpu': phi = xp.asnumpy(phi)
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def single_by_sort(self, sort, m=None, coupled=None, ref=None, raw=False):
@@ -593,22 +596,28 @@ class ExchangeWorld:
             q = np.einsum('za,zab,zb->z', psi[S].conj(), Fn, psi[S]).imag
             out.append(((P * X[S, 1]).sum() / P.sum(), q.sum() / P.sum()))
         return np.array(out)
-    def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False):
+    def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False, backend='cpu', dtype=None):
+        """P×P-пара (свободная/обмен на связях). backend='cpu'|'gpu' (§844, общий _march_backend): GPU cupy complex64
+        resident Vm, CPU complex128/64. matrix-free вариант — pair_mf (§766, numba, не хранит G)."""
+        xp, solve_tri, dt = _march_backend(backend, dtype)
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         vtx = m1 * m2 if vtx is None else vtx
         Cb, L, TAU = self._dense_order(); G1 = self._Gm_from(m1, Cb, L, TAU); G2T = self._Gm_from(m2, Cb, L, TAU).T.copy(); del Cb, TAU   # временные G/L для BLAS-марша (§734)
-        Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
+        G1 = xp.asarray(G1, dtype=dt); G2T = xp.asarray(G2T, dtype=dt)
+        Vm = xp.zeros((n, n), dtype=dt); vals = []; dists = []; tims = []
         for b0 in range(0, n, blk):
-            b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else np.zeros((b1 - b0, n), complex)
+            b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else xp.zeros((b1 - b0, n), dtype=dt)
             for x1 in range(b0, b1):
                 psi = Pblk[x1 - b0] + (G1[x1, b0:x1] @ Vm[b0:x1, :] if x1 > b0 else 0)
                 band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
-                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), complex)
+                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), dt)
                 if t[x1] < 0.45: S += np.exp(-al * m1 * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * m2 * r[band]), 0)
-                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]; Vm[x1, :] = S @ G2T[band, :]
+                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]; Vm[x1, :] = xp.asarray(S) @ G2T[band, :]
                 if coupled: Vm[x1, :] += (LS * 16 * np.pi * vtx * al * 0.5 * c / rho**2 * psi[lk_]) @ G2T[lk_, :]
                 vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
-        Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
+        vals_cat = xp.concatenate(vals)
+        if backend == 'gpu': vals_cat = xp.asnumpy(vals_cat)
+        Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
         if raw: return Y, dtb
         return self.read(Y, dtb, ref or (m1 + m2), 'пара %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False):
@@ -745,33 +754,37 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None, U=None):
+    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None, U=None, backend='cpu', dtype=None):
         """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN=(I−G·diag(BN))⁻¹·G), e–e обмен на связях (−).
         Основная мода = наименьшая |ω| ниже порога 2me (§724). ee=False → 2 независимых H-подобных.
         vtx_ee — переопределение вершины обмена (цвет §801: helium_color задаёт глюонную +C_F·α_s); None → EM (−me²·al).
-        U — переопределение поля ядра (H₂ §808: 2-центровое поле); None → self.UL (одно ядро)."""
-        import scipy.linalg as sl
+        U — переопределение поля ядра (H₂ §808: 2-центровое поле); None → self.UL (одно ядро).
+        backend='cpu'|'gpu' (§844, общий _march_backend): GPU cupy complex64 resident Vm (~28×), CPU complex128/64."""
         import time
         from goldlab.instruments import hinv as Hv
+        xp, solve_tri, dt = _march_backend(backend, dtype)
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         Cb, L, TAU = self._dense_order(); G = self._Gm_from(me, Cb, L, TAU); del Cb, TAU   # временные G/L для BLAS (§734)
         BN = -2 * me * Z * (self.UL if U is None else U) / rho
-        _ts = time.time(); GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True); _tsolve = time.time() - _ts
-        G1 = GN; G2T = GN.T.copy(); Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
+        G = xp.asarray(G, dtype=dt); BN = xp.asarray(BN, dtype=dt)
+        _ts = time.time(); GN = solve_tri(xp.eye(n, dtype=dt) - G * BN[None, :], G, lower=True); _tsolve = time.time() - _ts
+        G1 = GN; G2T = GN.T.copy(); Vm = xp.zeros((n, n), dtype=dt); vals = []; dists = []; tims = []
         coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2; _tm = time.time()
         for b0 in range(0, n, blk):
-            b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else np.zeros((b1 - b0, n), complex)
+            b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else xp.zeros((b1 - b0, n), dtype=dt)
             for x1 in range(b0, b1):
                 psi = Pblk[x1 - b0] + (G1[x1, b0:x1] @ Vm[b0:x1, :] if x1 > b0 else 0)
                 band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
-                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), complex)
+                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), dt)
                 if t[x1] < 0.45: S += np.exp(-al * me * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0)
-                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]; Vm[x1, :] = S @ G2T[band, :]
+                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]; Vm[x1, :] = xp.asarray(S) @ G2T[band, :]
                 if ee: Vm[x1, :] += (coeff_ee * psi[lk_]) @ G2T[lk_, :]
                 vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
         _tmarch = time.time() - _tm
-        if htime: print('      [тайминг] solve e–N=%.2f с, марш P×P=%.2f с (N=%d)' % (_tsolve, _tmarch, n), flush=True)
-        Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
+        if htime: print('      [тайминг %s %s] solve e–N=%.2f с, марш P×P=%.2f с (N=%d)' % (backend, dt.__name__, _tsolve, _tmarch, n), flush=True)
+        vals_cat = xp.concatenate(vals)
+        if backend == 'gpu': vals_cat = xp.asnumpy(vals_cat)
+        Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); target = 2 * me
         ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
         tag = 'гелий 2e+ядро%s' % (' +e–e' if ee else ' без e–e')
@@ -850,22 +863,22 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def helium_color(self, mq, alpha_s=0.4, Zc=2.0, CF=4.0 / 3, blk=256, htime=False):
+    def helium_color(self, mq, alpha_s=0.4, Zc=2.0, CF=4.0 / 3, blk=256, htime=False, backend='cpu', dtype=None):
         """ЦВЕТНОЙ ГЕЛИЙ (§801, G4/C3) — многокварковый: 2 кварка + цветной источник Zc, глюонный обмен (цветной
         синглет, притяжение +C_F·α_s). Обобщение helium (§724): та же фаза из счёта (одетый GN) + обмен на связях,
         вершина ЦВЕТНАЯ (vtx_ee=+LS·16π·C_F·α_s·mq²·0.5·c/rho² вместо EM −me²·al). НЕ новый марш — цветная вершина
         на helium. Основная мода ниже порога 2mq. Кварконий (2 тела) — pair_color §797; здесь 3 тела (2q+источник)."""
         vtx_ee = self.LS * 16 * np.pi * gluon_vtx(mq, alpha_s, CF) * 0.5 * self.c / self.rho**2   # ЕДИНАЯ вершина (§802)
-        return self.helium(mq, Z=Zc, ee=True, blk=blk, htime=htime, vtx_ee=vtx_ee)
-    def helium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=2.0, blk=256, htime=False):
+        return self.helium(mq, Z=Zc, ee=True, blk=blk, htime=htime, vtx_ee=vtx_ee, backend=backend, dtype=dtype)
+    def helium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=2.0, blk=256, htime=False, backend='cpu', dtype=None):
         """ГЕЛИЙ ПО СОРТУ (§802, единый цвет): опыт кладёт сорт, движок САМ применяет цвет — кварк → глюонный обмен
         (helium_color, единая вершина gluon_vtx), иначе EM-гелий. Единый механизм цвета по сорту (single_by_sort §761)."""
         from goldlab.world import particle
         if me is None: me = particle.crystal_mass(sort)
         if has_color(sort):
-            return self.helium_color(me, alpha_s=alpha_s, Zc=Zc, blk=blk, htime=htime)
-        return self.helium(me, Z=Zc, ee=True, blk=blk, htime=htime)
-    def h2(self, me, Rsep, ee=True, blk=256, htime=False, r_n=1.0):
+            return self.helium_color(me, alpha_s=alpha_s, Zc=Zc, blk=blk, htime=htime, backend=backend, dtype=dtype)
+        return self.helium(me, Z=Zc, ee=True, blk=blk, htime=htime, backend=backend, dtype=dtype)
+    def h2(self, me, Rsep, ee=True, blk=256, htime=False, r_n=1.0, backend='cpu', dtype=None):
         """МОЛЕКУЛА H₂ — 2 ядра + 2 электрона, марш P×P (§808, G25). Второе ядро — трубка |x−x2|<r_n,
         x2=(Rsep,0,0) на разносе Rsep; поле 2 центров UL_h2=UL+UL2 (count_field из порядка, каждый заряд единица,
         та же трубковая сумма §724). Марш helium с 2-центровым полем (Z=1 на ядро, e–e обмен −). Основная мода
@@ -876,21 +889,23 @@ class ExchangeWorld:
         T = np.ptp(self.X[:, 0]); rho_bar = self.n / (np.pi * 4 / 3 * (self.r.max() ** 3) * T)
         g2 = np.zeros(self.n); g2[nuc2] = rho_bar * T / max(len(nuc2), 1)   # единица заряда/время, как nucleus
         UL2 = self._count_field_at(g2, nuc2, self.LAMG)
-        return self.helium(me, Z=1.0, ee=ee, blk=blk, htime=htime, U=self.UL + UL2)
-    def lithium(self, me, Z=3.0, ee=True, htime=False, vtx_ee=None):
+        return self.helium(me, Z=1.0, ee=ee, blk=blk, htime=htime, U=self.UL + UL2, backend=backend, dtype=dtype)
+    def lithium(self, me, Z=3.0, ee=True, htime=False, vtx_ee=None, backend='cpu', dtype=None):
         """ЛИТИЙ 4 тела (§732): 3 электрона + ядро Z, e–N фаза из счёта (одетый GN), e–e обмен попарно (−).
         Марш P³ (амплитуда psi[x1,x2,x3], O(n⁴)) — малый мир; оптимальная иерархия/полоса — далее (§726).
         ee=False → 3 независимых H-подобных. Основная мода ниже порога 3me.
-        vtx_ee — переопределение вершины обмена (цвет §803: lithium_color задаёт глюонную +C_F·α_s); None → EM (−me²·al)."""
-        import scipy.linalg as sl
+        vtx_ee — переопределение вершины обмена (цвет §803: lithium_color задаёт глюонную +C_F·α_s); None → EM (−me²·al).
+        backend='cpu'|'gpu' (§844, общий _march_backend): GPU cupy complex64 resident Vm, CPU complex128/64."""
         import time
         from goldlab.instruments import hinv as Hv
+        xp, solve_tri, dt = _march_backend(backend, dtype)
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         Cb, L, TAU = self._dense_order(); G = self._Gm_from(me, Cb, L, TAU); del Cb, TAU   # временные G/L для BLAS (§734)
         BN = -2 * me * Z * self.UL / rho
-        GN = sl.solve_triangular(np.eye(n) - G * BN[None, :], G, lower=True)
+        G = xp.asarray(G, dtype=dt); BN = xp.asarray(BN, dtype=dt)
+        GN = solve_tri(xp.eye(n, dtype=dt) - G * BN[None, :], G, lower=True)
         G1 = GN; G2 = GN; G3 = GN
-        Vm = np.zeros((n, n, n), complex); coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2
+        Vm = xp.zeros((n, n, n), dtype=dt); coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2
         nsh = 5; Rmax = 5.0; dtb = 0.5; nb = int(t.max() / dtb) + 1; sh = np.linspace(0, Rmax, nsh + 1)
         Y = np.zeros((nsh, nb), complex); Cnt = np.zeros((nsh, nb)); _tm = time.time()
         for x1 in range(n):
@@ -898,17 +913,19 @@ class ExchangeWorld:
             band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
             w2 = np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0) if t[x1] < 0.45 else np.zeros(len(band))
             S = np.exp(-al * me * r[x1]) * np.outer(w2, w2) if t[x1] < 0.45 else np.zeros((len(band), len(band)))
-            Vm[x1, :, :] = G2[:, band] @ S @ G3[:, band].T                       # электроны 2,3 распространяют источник
+            Vm[x1, :, :] = G2[:, band] @ xp.asarray(S, dtype=dt) @ G3[:, band].T   # электроны 2,3 распространяют источник
             if ee:
                 lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]
                 if len(lk_):                                                     # e–e обмен 1–2 и 1–3 (§803, G2): структура КАК helium ee — пропагатор ОТ соседа y1 (G[:,lk_]@psi[lk_,:]), зритель — 3-й электрон; прежняя (sb,wu)-аппроксимация (пропагатор от band) давала неверный знак (EM притягивал). Векторизован, без gate t<0.45 (иначе расцеплен с модой)
                     Vm[x1, :, :] += coeff_ee * (G2[:, lk_] @ psi[lk_, :] + psi[:, lk_] @ G3[:, lk_].T)
-            bb = psi[np.ix_(band, band)]; rm = (r[x1] + r[band][:, None] + r[band][None, :]) / 3   # 2D каналы: средний радиус × время центра
+            bb = psi[np.ix_(band, band)]
+            if backend == 'gpu': bb = xp.asnumpy(bb)
+            rm = (r[x1] + r[band][:, None] + r[band][None, :]) / 3   # 2D каналы: средний радиус × время центра
             tc = (t[x1] + t[band][:, None] + t[band][None, :]) / 3
             bsh = np.digitize(rm, sh) - 1; kb = np.minimum((tc / dtb).astype(int), nb - 1); ok = (bsh >= 0) & (bsh < nsh)
             np.add.at(Y, (bsh[ok], kb[ok]), bb[ok]); np.add.at(Cnt, (bsh[ok], kb[ok]), 1)
         _tmarch = time.time() - _tm
-        if htime: print('      [тайминг] литий марш P³=%.2f с (N=%d)' % (_tmarch, n), flush=True)
+        if htime: print('      [тайминг %s %s] литий марш P³=%.2f с (N=%d)' % (backend, dt.__name__, _tmarch, n), flush=True)
         Yv = Y / np.maximum(Cnt, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None]
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Yv[:, k0:-1], dtb, 10); target = 3 * me
         print('      литий все моды: %s' % ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga)), flush=True)
@@ -919,22 +936,22 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def lithium_color(self, mq, alpha_s=0.4, Zc=3.0, CF=4.0 / 3, htime=False):
+    def lithium_color(self, mq, alpha_s=0.4, Zc=3.0, CF=4.0 / 3, htime=False, backend='cpu', dtype=None):
         """ЦВЕТНОЙ ЛИТИЙ (§803, G4/C3) — многокварковый: 3 кварка + цветной источник Zc, глюонный обмен (цветной
         синглет, притяжение +C_F·α_s). Обобщение lithium (§732): та же фаза из счёта (одетый GN) + попарный обмен
         на связях, вершина ЦВЕТНАЯ (vtx_ee=+LS·16π·C_F·α_s·mq²·0.5·c/rho² вместо EM −me²·al). НЕ новый марш — цветная
         вершина на lithium. Основная мода ниже порога 3mq. Кварконий (2 тела) — pair_color §797; цветной гелий
         (2q+источник) — helium_color §801; здесь 4 тела (3q+источник). Марш P³ O(n⁴) — малый мир (H=8 R=2.5)."""
         vtx_ee = self.LS * 16 * np.pi * gluon_vtx(mq, alpha_s, CF) * 0.5 * self.c / self.rho**2   # ЕДИНАЯ вершина (§802)
-        return self.lithium(mq, Z=Zc, ee=True, htime=htime, vtx_ee=vtx_ee)
-    def lithium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=3.0, htime=False):
+        return self.lithium(mq, Z=Zc, ee=True, htime=htime, vtx_ee=vtx_ee, backend=backend, dtype=dtype)
+    def lithium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=3.0, htime=False, backend='cpu', dtype=None):
         """ЛИТИЙ ПО СОРТУ (§803, единый цвет): опыт кладёт сорт, движок САМ применяет цвет — кварк → глюонный обмен
         (lithium_color, единая вершина gluon_vtx), иначе EM-литий. Единый механизм цвета по сорту (single_by_sort §761)."""
         from goldlab.world import particle
         if me is None: me = particle.crystal_mass(sort)
         if has_color(sort):
-            return self.lithium_color(me, alpha_s=alpha_s, Zc=Zc, htime=htime)
-        return self.lithium(me, Z=Zc, ee=True, htime=htime)
+            return self.lithium_color(me, alpha_s=alpha_s, Zc=Zc, htime=htime, backend=backend, dtype=dtype)
+        return self.lithium(me, Z=Zc, ee=True, htime=htime, backend=backend, dtype=dtype)
     def lithium_spin(self, me, Z=3.0, ee=True, pauli=1.0, ref=None, htime=False, vtx_ee=None, U=None, backend='cpu', dtype=None):
         """СПИНОВЫЙ ЛИТИЙ (§841, многокварковый спин G13) — 3 электрона + ядро Z, КАЖДЫЙ 2-спинор, марш P³.
         Reusable-ядро helium_spin (§838/§839): _spinor_Bm + _dress_spinor (GN_s=(I−G·Bm)⁻¹·G блочный), e–N одевание
