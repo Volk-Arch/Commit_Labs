@@ -164,6 +164,27 @@ def _grow_row(X, x1, wg, du, ptr, lk, lw):
         row[lk[e]] += lw[e]
     return row
 
+def _wtab_xp(u, wg, du, xp):
+    """вес Бесселя по таблице интервала (векторно, xp=numpy/cupy, §847): w=u/du интерполяция, u≤0→0, хвост→wg[-1]."""
+    f = u / du; i = xp.floor(f).astype(xp.int64); im = xp.clip(i, 0, len(wg) - 2)
+    w = wg[im] + (f - im) * (wg[im + 1] - wg[im])
+    w = xp.where(i >= len(wg) - 1, wg[-1], w)
+    return xp.where(u > 0, w, 0.0)
+
+def _grow_row_xp(X, x1, wg, du, ptr, lk, lw, xp):
+    """GPU/векторный аналог _grow_row (§847): строка G[x1,:] по таблице интервала + связи, O(N) без N²-матрицы."""
+    dt = X[x1, 0] - X[:, 0]; dx2 = ((X[x1, 1:] - X[:, 1:]) ** 2).sum(1); u = dt * dt - dx2
+    row = xp.where((dt > 0) & (u > 0), _wtab_xp(u, wg, du, xp), 0.0).astype(wg.dtype)
+    e = xp.arange(ptr[x1], ptr[x1 + 1]); row[lk[e]] += lw[e]
+    return row
+
+def _prop_apply_xp(X, sup, source, wg, du, Asp, xp):
+    """GPU/векторный аналог _prop_apply (§847): out(x)=Σ_{y∈sup} w(τ²)·source[y] + связи (Asp sparse @ source)."""
+    dt = X[:, 0, None] - X[sup, 0][None, :]
+    dx2 = ((X[:, 1:][:, :, None] - X[sup, 1:].T[None, :, :]) ** 2).sum(1); u = dt * dt - dx2   # (n,ns)
+    w = xp.where((dt > 0) & (u > 0), _wtab_xp(u, wg, du, xp), 0.0).astype(wg.dtype)
+    return w @ source[sup] + Asp @ source
+
 # ---------------- ЕДИНЫЙ ОБМЕННЫЙ ДВИЖОК (§727, унификация G4/A7): плотный порядок + пропагатор + марш 1..N частиц ----------------
 from scipy.special import j1
 from dataclasses import dataclass
@@ -622,12 +643,15 @@ class ExchangeWorld:
         Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
         if raw: return Y, dtb
         return self.read(Y, dtb, ref or (m1 + m2), 'пара %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
-    def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False):
+    def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False, backend='cpu', dtype=None):
         """MATRIX-FREE пара (§766): пропагаторы G1/G2 НЕ хранятся — функция интервала, по таблице на лету
         (_grow_row строка G1 O(N) × Vm через BLAS; _prop_apply применение G2 к источнику по носителю). Память: Vm N²
         + соседи/таблицы O(N), без G1/G2/Cb/TAU (~5 N² → ~1 N²) — больший мир не OOM. Время N³ — кубическая природа
-        обмена (BLAS); для малого N плотный pair быстрее, pair_mf — ради памяти/большего мира. Сверка с pair (rel 8e-8)."""
+        обмена (BLAS); для малого N плотный pair быстрее, pair_mf — ради памяти/большего мира. Сверка с pair (rel 8e-8).
+        backend='cpu'|'gpu' (§847): CPU numba _grow_row/_prop_apply; GPU cupy complex64 Vm resident + векторные
+        _grow_row_xp/_prop_apply_xp (связи — cupyx sparse CSR) — memory-bound row@Vm на GPU, больший мир без OOM."""
         from scipy.special import j1
+        xp, _, dt = _march_backend(backend, dtype); gpu = backend == 'gpu'
         n = self.n; t = self.t; r = self.r; X = np.ascontiguousarray(self.X); al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         vtx = m1 * m2 if vtx is None else vtx
         umax = (t.max() - t.min()) ** 2 + 1; du = umax / 200000
@@ -639,35 +663,58 @@ class ExchangeWorld:
             for e in range(self.ptr[x], self.ptr[x + 1]):
                 y = self.lk[e]; nbr[x].append(y); nbr[y].append(x)
         nbr = [np.array(sorted(set(v)), dtype=np.int64) for v in nbr]
-        Vm = np.zeros((n, n), complex); vals = []; dists = []; tims = []
+        if gpu:
+            Xg = xp.asarray(X, dtype=xp.float32); wg1g = xp.asarray(wg1, dtype=dt); wg2g = xp.asarray(wg2, dtype=dt)   # координаты вещественные (интервал u real)
+            lk_g = xp.asarray(self.lk); lw_g = xp.asarray(lw, dtype=dt)
+            from cupyx.scipy.sparse import csr_matrix
+            Asp = csr_matrix((lw_g, lk_g, xp.asarray(self.ptr)), shape=(n, n))   # связи: Asp@source = Σ lw·source[lk]
+            Vm = xp.zeros((n, n), dtype=dt)
+        else:
+            Vm = np.zeros((n, n), complex)
+        vals = []; dists = []; tims = []
         coeff = LS * 16 * np.pi * vtx * al * 0.5 * c / rho**2
         for x1 in range(n):
-            psi = _grow_row(X, x1, wg1, du, self.ptr, self.lk, lw) @ Vm   # строка G1 на лету O(N) × Vm через BLAS
-            band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
-            r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), complex)
-            if t[x1] < 0.45: S += np.exp(-al * m1 * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * m2 * r[band]), 0)
-            source = np.zeros(n, complex); source[band] = S
-            if coupled:
-                lk_ = nbr[x1]; source[lk_] += coeff * psi[lk_]
-                sup = np.union1d(band, lk_).astype(np.int64)
+            if gpu:
+                psi = _grow_row_xp(Xg, x1, wg1g, du, self.ptr, lk_g, lw_g, xp) @ Vm   # строка G1 на GPU × Vm resident
             else:
-                sup = band.astype(np.int64)
-            Vm[x1, :] = _prop_apply(X, sup, source, wg2, du, self.ptr, self.lk, lw)
+                psi = _grow_row(X, x1, wg1, du, self.ptr, self.lk, lw) @ Vm   # строка G1 на лету O(N) × Vm через BLAS
+            band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+            r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), dt)
+            if t[x1] < 0.45: S += np.exp(-al * m1 * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * m2 * r[band]), 0)
+            if gpu:
+                source = xp.zeros(n, dtype=dt); source[band] = xp.asarray(S)
+                if coupled:
+                    lk_ = nbr[x1]; source[lk_] += coeff * psi[lk_]
+                    sup = np.union1d(band, lk_).astype(np.int64)
+                else:
+                    sup = band.astype(np.int64)
+                Vm[x1, :] = _prop_apply_xp(Xg, sup, source, wg2g, du, Asp, xp)
+            else:
+                source = np.zeros(n, complex); source[band] = S
+                if coupled:
+                    lk_ = nbr[x1]; source[lk_] += coeff * psi[lk_]
+                    sup = np.union1d(band, lk_).astype(np.int64)
+                else:
+                    sup = band.astype(np.int64)
+                Vm[x1, :] = _prop_apply(X, sup, source, wg2, du, self.ptr, self.lk, lw)
             vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
-        Y, dtb = self.chan(np.concatenate(vals), np.concatenate(dists), np.concatenate(tims))
+        vals_cat = xp.concatenate(vals)
+        if gpu: vals_cat = xp.asnumpy(vals_cat)
+        Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
         if raw: return Y, dtb
         return self.read(Y, dtb, ref or (m1 + m2), 'пара mf %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
-    def pair_color(self, mq, alpha_s=0.4, CF=4.0 / 3, raw=False, ref=None):
+    def pair_color(self, mq, alpha_s=0.4, CF=4.0 / 3, raw=False, ref=None, backend='cpu', dtype=None):
         """ЦВЕТНОЙ ПАРНЫЙ МАРШ (§797, G4/C3) — кварконий q-q̄: глюонный обмен = цветной Кулон −C_F·α_s/r.
         Обобщение pair_mf (§766): та же P×P-лестница обмена на связях, вершина ЦВЕТНАЯ (C_F·α_s вместо EM α),
         цветной синглет q-q̄. Связь цветного Кулона B=(C_F·α_s)²·μ/2, μ=mq/2; струна (конфайнмент) — статический
         потенциал static_potential (§790–795) отдельно. НЕ новый марш — цветная вершина на каноническом pair_mf
-        (vtx·al = C_F·α_s·mq² заменяет EM me·mp·α). Прежний кварконий на СРЕЗЕ — mol31s (§6, K⁻²+K⁻⁴); здесь МАРШ."""
+        (vtx·al = C_F·α_s·mq² заменяет EM me·mp·α). Прежний кварконий на СРЕЗЕ — mol31s (§6, K⁻²+K⁻⁴); здесь МАРШ.
+        backend='cpu'|'gpu' (§847, pair_mf): GPU выгоден на большом мире (memory-bound), малый N — CPU."""
         vtx = gluon_vtx(mq, alpha_s, CF) / self.al                   # ЕДИНАЯ глюонная вершина (§802): vtx·al = C_F·α_s·mq²
-        wp0 = self.pair_mf(mq, mq, False)                            # свободная пара: ref=None → широкое окно (порог/разрез, не полюс §718)
-        wp1 = self.pair_mf(mq, mq, True, ref=wp0, vtx=vtx)           # связана цветным обменом, окно от свободного порога
+        wp0 = self.pair_mf(mq, mq, False, backend=backend, dtype=dtype)   # свободная пара: ref=None → широкое окно (порог/разрез, не полюс §718)
+        wp1 = self.pair_mf(mq, mq, True, ref=wp0, vtx=vtx, backend=backend, dtype=dtype)   # связана цветным обменом, окно от свободного порога
         return wp0, wp1                                              # B = wp0 − wp1 (как two_body_wc §45)
-    def pair_by_sort(self, sort1, sort2, m1=None, m2=None, alpha_s=0.4, ref=None):
+    def pair_by_sort(self, sort1, sort2, m1=None, m2=None, alpha_s=0.4, ref=None, backend='cpu', dtype=None):
         """ПАРА ПО СОРТУ (§802, единый цвет): опыт кладёт сорта, движок САМ применяет цвет — оба кварка → глюонный
         обмен (единая вершина gluon_vtx), иначе EM-пара. Единый механизм цвета по сорту (паттерн single_by_sort §761),
         не отдельные _color методы. Возвращает (wp0, wp1), B=wp0−wp1."""
@@ -675,9 +722,9 @@ class ExchangeWorld:
         if m1 is None: m1 = particle.crystal_mass(sort1)
         if m2 is None: m2 = particle.crystal_mass(sort2)
         if has_color(sort1) and has_color(sort2):
-            return self.pair_color(m1, alpha_s=alpha_s, ref=ref)     # цветной обмен (единая вершина)
-        wp0 = self.pair_mf(m1, m2, False)
-        wp1 = self.pair_mf(m1, m2, True, ref=wp0)
+            return self.pair_color(m1, alpha_s=alpha_s, ref=ref, backend=backend, dtype=dtype)   # цветной обмен (единая вершина)
+        wp0 = self.pair_mf(m1, m2, False, backend=backend, dtype=dtype)
+        wp1 = self.pair_mf(m1, m2, True, ref=wp0, backend=backend, dtype=dtype)
         return wp0, wp1
     def pair_spin(self, m1, m2, coupled=True, pauli=0.0, blk=128, ref=None, vtx=None, htime=False, backend='cpu', dtype=None, spin_proj=None, source='triplet+', ss=-1.0, U=None):
         """СПИНОВАЯ ПАРА (§842, многокварковый спин G13) — 2 частицы КАЖДЫЙ 2-спинор, P×P БЕЗ ядра (свободная пара/
