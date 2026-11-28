@@ -666,6 +666,83 @@ class ExchangeWorld:
         wp0 = self.pair_mf(m1, m2, False)
         wp1 = self.pair_mf(m1, m2, True, ref=wp0)
         return wp0, wp1
+    def pair_spin(self, m1, m2, coupled=True, pauli=0.0, blk=128, ref=None, vtx=None, htime=False, backend='cpu', dtype=None, spin_proj=None, source='triplet+', ss=-1.0, U=None):
+        """СПИНОВАЯ ПАРА (§842, многокварковый спин G13) — 2 частицы КАЖДЫЙ 2-спинор, P×P БЕЗ ядра (свободная пара/
+        кварконий). Спин связывает ОБМЕН: фермионная антисимметрия direct−swap (ss=−1) даёт синглет S=0 ниже триплета
+        S=1 (как H₂ §807/FCI δσ+детерминанты). Reusable-ядро: свободные спинорные пропагаторы G1_s/G2_s (scalar×eye,
+        спин-орбита опционально pauli через _dress_spinor), Vm[x1,s1,x2,s2], источник singlet/triplet (§840).
+        Обменная вершина coeff·(direct + ss·swap): direct=psi[l,s1,s2]·G2[x2,l], swap=psi[l,s2,s1]·G2[x2,l] (перестановка
+        спинов). ss=−1 (фермион): синглет coeff 2× триплета → синглет ниже (связаннее). spin_proj='all' → каналы
+        {up,singlet,triplet0,+,-}. backend='cpu'|'gpu' (§839). pauli=0 без спин-орбиты (спин-обмен чистый)."""
+        import time
+        from goldlab.instruments import hinv as Hv
+        xp, solve_tri, dt = _march_backend(backend, dtype)
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        vtx = m1 * m2 if vtx is None else vtx
+        Cb, L, TAU = self._dense_order(); G1 = self._Gm_from(m1, Cb, L, TAU); G2 = self._Gm_from(m2, Cb, L, TAU); del Cb, TAU
+        G1 = xp.asarray(G1, dtype=dt); G2 = xp.asarray(G2, dtype=dt); eye2 = xp.eye(2, dtype=dt)
+        if pauli:
+            V = self.UL if U is None else U
+            G1_s = self._dress_spinor(G1, xp.asarray(self._spinor_Bm(V, np.zeros(n), pauli), dtype=dt), xp, solve_tri)
+            G2_s = self._dress_spinor(G2, xp.asarray(self._spinor_Bm(V, np.zeros(n), pauli), dtype=dt), xp, solve_tri)
+        else:
+            G1_s = xp.einsum('xy,ab->xayb', G1, eye2); G2_s = xp.einsum('xy,ab->xayb', G2, eye2)   # свободные спин-диагональ
+        Vm = xp.zeros((n, 2, n, 2), dtype=dt); vals = []; dists = []; tims = []
+        coeff = LS * 16 * np.pi * vtx * al * 0.5 * c / rho**2; _tm = time.time()
+        for b0 in range(0, n, blk):
+            b1 = min(n, b0 + blk)
+            if b0 > 0:
+                Pblk = (G1_s[b0:b1, :, :b0, :].reshape((b1 - b0) * 2, b0 * 2) @ Vm[:b0].reshape(b0 * 2, n * 2)).reshape(b1 - b0, 2, n, 2).transpose(0, 2, 1, 3)
+            else:
+                Pblk = xp.zeros((b1 - b0, n, 2, 2), dtype=dt)
+            for x1 in range(b0, b1):
+                if x1 > b0:
+                    psi = Pblk[x1 - b0] + (G1_s[x1, :, b0:x1, :].reshape(2, (x1 - b0) * 2) @ Vm[b0:x1].reshape((x1 - b0) * 2, n * 2)).reshape(2, n, 2).transpose(1, 0, 2)
+                else:
+                    psi = Pblk[x1 - b0]   # (x2,s1,s2)
+                band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), dt)
+                if t[x1] < 0.45: S += np.exp(-al * m1 * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * m2 * r[band]), 0)
+                S = xp.asarray(S)
+                if source == 'singlet':
+                    Vm[x1, 0, :, :] = xp.einsum('b,xsb->xs', S, G2_s[:, :, band, 1], optimize=True)
+                    Vm[x1, 1, :, :] = -xp.einsum('b,xsb->xs', S, G2_s[:, :, band, 0], optimize=True)
+                else:
+                    Vm[x1, 0, :, :] = xp.einsum('b,xsb->xs', S, G2_s[:, :, band, 0], optimize=True)
+                if coupled:
+                    lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]
+                    if len(lk_):
+                        if pauli:
+                            direct = xp.einsum('lsa,xsla->sxt', psi[lk_], G2_s[:, :, lk_, :], optimize=True)
+                            swap = xp.einsum('las,xsla->sxt', psi[lk_], G2_s[:, :, lk_, :], optimize=True)
+                        else:
+                            direct = xp.einsum('lsz,xl->sxz', psi[lk_], G2[:, lk_], optimize=True)
+                            swap = xp.einsum('lzs,xl->sxz', psi[lk_], G2[:, lk_], optimize=True)
+                        Vm[x1] += coeff * (direct + ss * swap)   # ss=−1 фермионная антисимметрия: синглет ниже триплета
+                vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+        _tmarch = time.time() - _tm
+        if htime: print('      [тайминг %s %s] пара марш P×P×spin=%.2f с (N=%d)' % (backend, dt.__name__, _tmarch, n), flush=True)
+        vals_cat = xp.concatenate(vals)
+        if backend == 'gpu': vals_cat = xp.asnumpy(vals_cat)
+        dists_cat = np.concatenate(dists); tims_cat = np.concatenate(tims); target = m1 + m2
+        def _modes(v):
+            Y, dtb = self.chan(v, dists_cat, tims_cat); k0 = int(1.5 / dtb)
+            return Hv.pencil(Y[:, k0:-1], dtb, 10)
+        if spin_proj == 'all':
+            s2 = np.sqrt(2.0)
+            chans = {'up': vals_cat[:, 0, :].sum(axis=1),
+                     'singlet': (vals_cat[:, 0, 1] - vals_cat[:, 1, 0]) / s2,
+                     'triplet0': (vals_cat[:, 0, 1] + vals_cat[:, 1, 0]) / s2,
+                     'triplet+': vals_cat[:, 0, 0], 'triplet-': vals_cat[:, 1, 1]}
+            return {name: _modes(v) for name, v in chans.items()}
+        om, ga, w = _modes(vals_cat[:, 0, :].sum(axis=1))
+        ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
+        tag = 'пара спин %.3f+%.3f%s ss=%.1f' % (m1, m2, ' +обмен' if coupled else '', ss)
+        if ok.any():
+            idx = np.nonzero(ok)[0]; j = idx[np.argmin(np.abs(om[idx]))]
+            print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
+            return abs(om[j])
+        print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
     def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None, U=None):
         """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN=(I−G·diag(BN))⁻¹·G), e–e обмен на связях (−).
         Основная мода = наименьшая |ω| ниже порога 2me (§724). ee=False → 2 независимых H-подобных.
