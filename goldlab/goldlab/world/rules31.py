@@ -882,6 +882,7 @@ class ExchangeWorld:
         _ts = time.time(); GN_s = self._dress_spinor(G, Bm, xp, solve_tri); _tsolve = time.time() - _ts
         G1_s = GN_s   # GN_s[x,sx,y,sy]: амплитуда частицы y,sy → x,sx (причинный, нижнетреугольный)
         Vm = xp.zeros((n, 2, n, 2), dtype=dt)   # layout (x1,s1,x2,s2) — смежный для BLAS matmul; GPU резидентно в VRAM
+        Psi_full = xp.zeros((n, 2, n, 2), dtype=dt) if spin_proj == 'antisym' else None   # §849: распространённая psi[x1,x2] для антисимметризации
         vals = []; dists = []; tims = []
         coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2; _tm = time.time()
         for b0 in range(0, n, blk):
@@ -906,6 +907,7 @@ class ExchangeWorld:
                     Vm[x1, 0, :, :] = xp.einsum('b,xsb->xs', xp.asarray(S), G1_s[:, :, band, 0], optimize=True)   # GN_s[x2,s2,band,0]
                 if ee: Vm[x1] += coeff_ee * xp.einsum('lsa,xtla->sxt', psi[lk_], G1_s[:, :, lk_, :], optimize=True)   # (s1,x2,s2)
                 vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))   # (nb,2,2) полная спин-матрица (§840 проекция)
+                if Psi_full is not None: Psi_full[x1, :, band, :] = psi[band]   # §849: Psi[x1,s1,x2=band,s2] = psi[band] (nb,2,2)
         _tmarch = time.time() - _tm
         if htime: print('      [тайминг %s %s] dress spinor=%.2f с, марш P×P×spin=%.2f с (N=%d)' % (backend, dt.__name__, _tsolve, _tmarch, n), flush=True)
         vals_cat = xp.concatenate(vals)
@@ -921,6 +923,22 @@ class ExchangeWorld:
                      'triplet0': (vals_cat[:, 0, 1] + vals_cat[:, 1, 0]) / s2,
                      'triplet+': vals_cat[:, 0, 0], 'triplet-': vals_cat[:, 1, 1]}
             return {name: _modes(v) for name, v in chans.items()}
+        if spin_proj == 'antisym':   # §849: ПОЛНАЯ антисимметризация распространённой psi: A=Psi[x1,x2]−Psi[x2,x1] (оба порядка, отложенное чтение)
+            A = Psi_full - Psi_full.transpose(2, 3, 0, 1)   # A[x1,s1,x2,s2] = Psi[x1,s1,x2,s2] − Psi[x2,s2,x1,s1]
+            if xp is not np: A = xp.asnumpy(A)
+            s2 = np.sqrt(2.0); va = {k: [] for k in ('singlet', 'triplet0', 'triplet+', 'triplet-')}; da = []; ta = []
+            for x1 in range(n):
+                band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+                Ab = A[x1][:, band, :]   # numpy (s1,nb,s2)
+                va['singlet'].append((Ab[0, :, 1] - Ab[1, :, 0]) / s2)
+                va['triplet0'].append((Ab[0, :, 1] + Ab[1, :, 0]) / s2)
+                va['triplet+'].append(Ab[0, :, 0]); va['triplet-'].append(Ab[1, :, 1])
+                da.append(np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1)); ta.append(0.5 * (t[x1] + t[band]))
+            da = np.concatenate(da); ta = np.concatenate(ta)
+            def _modes_a(v):
+                Y, dtb = self.chan(np.concatenate(v), da, ta); k0 = int(1.5 / dtb)
+                return Hv.pencil(Y[:, k0:-1], dtb, 10)
+            return {k: _modes_a(v) for k, v in va.items()}
         om, ga, w = _modes(vals_cat[:, 0, :].sum(axis=1))   # канал «электрон1 вверх» (как §838/839)
         ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
         tag = 'гелий спин 2e+ядро%s pauli=%.2f' % (' +e–e' if ee else ' без e–e', pauli)
