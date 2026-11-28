@@ -856,6 +856,62 @@ class ExchangeWorld:
         if has_color(sort):
             return self.lithium_color(me, alpha_s=alpha_s, Zc=Zc, htime=htime)
         return self.lithium(me, Z=Zc, ee=True, htime=htime)
+    def lithium_spin(self, me, Z=3.0, ee=True, pauli=1.0, ref=None, htime=False, vtx_ee=None, U=None, backend='cpu', dtype=None):
+        """СПИНОВЫЙ ЛИТИЙ (§841, многокварковый спин G13) — 3 электрона + ядро Z, КАЖДЫЙ 2-спинор, марш P³.
+        Reusable-ядро helium_spin (§838/§839): _spinor_Bm + _dress_spinor (GN_s=(I−G·Bm)⁻¹·G блочный), e–N одевание
+        всех трёх через GN_s, e–e обмен 1–2/1–3 на связях (структура КАК скалярный lithium §803 + спинорные индексы).
+        Амплитуда Vm[x1,s1,x2,s2,x3,s3] (8n³ complex; complex64 N=594 ~13.4 ГБ влезает в GPU 16 ГБ / CPU 32 ГБ — FP32
+        снимает стену 27 ГБ complex128). Источник все спины вверх (s1=s2=s3=0); чтение канал «все вверх». pauli=0 →
+        ТОЧНО скалярный lithium (проверка); pauli=1 → спин-орбита сдвигает моды. backend='cpu'|'gpu' (§839)."""
+        import time
+        from goldlab.instruments import hinv as Hv
+        xp, solve_tri, dt = _march_backend(backend, dtype)
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        Cb, L, TAU = self._dense_order(); G = self._Gm_from(me, Cb, L, TAU); del Cb, TAU
+        V = self.UL if U is None else U; BN = -2 * me * Z * V / rho
+        G = xp.asarray(G, dtype=dt); Bm = xp.asarray(self._spinor_Bm(V, BN, pauli), dtype=dt)
+        _ts = time.time(); GN_s = self._dress_spinor(G, Bm, xp, solve_tri); _tsolve = time.time() - _ts
+        G1_s = G2_s = G3_s = GN_s   # (n,2,n,2) одетый спинорный пропагатор (все электроны одинаковы)
+        Vm = xp.zeros((n, 2, n, 2, n, 2), dtype=dt)   # (x1,s1,x2,s2,x3,s3) 8n³; GPU резидентно в VRAM
+        coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho**2
+        nsh = 5; Rmax = 5.0; dtb = 0.5; nb = int(t.max() / dtb) + 1; sh = np.linspace(0, Rmax, nsh + 1)
+        Y = np.zeros((nsh, nb), complex); Cnt = np.zeros((nsh, nb)); _tm = time.time()
+        for x1 in range(n):
+            # psi[x2,s1,s2,x3,s3] = G1_s[x1,s1,y,sy]·Vm[y,sy,x2,s2,x3,s3] (электрон 1 распространяет Vm)
+            if x1 > 0:
+                psi = (G1_s[x1, :, :x1, :].reshape(2, 2 * x1) @ Vm[:x1].reshape(2 * x1, 4 * n * n)).reshape(2, n, 2, n, 2).transpose(1, 0, 2, 3, 4)
+            else:
+                psi = xp.zeros((n, 2, 2, n, 2), dtype=dt)
+            band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+            w2 = np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0) if t[x1] < 0.45 else np.zeros(len(band))
+            S = np.exp(-al * me * r[x1]) * np.outer(w2, w2) if t[x1] < 0.45 else np.zeros((len(band), len(band)))
+            S = xp.asarray(S, dtype=dt)
+            # источник электроны 2,3 спин вверх (s2=s3=0), электрон 1 вверх (s1=0): GN_s[x,0,band,0]
+            G2up = G2_s[:, 0, :, 0]; G3up = G3_s[:, 0, :, 0]   # (n,n) спин-диагональ вверх-вниз
+            Vm[x1, 0, :, 0, :, 0] = G2up[:, band] @ S @ G3up[:, band].T
+            if ee:
+                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]
+                if len(lk_):
+                    # обмен 1–2: GN_s[x2,s2,l,a]·psi[l,s1,a,x3,s3] (электрон 2 от соседа, электрон 3 зритель)
+                    Vm[x1] += coeff_ee * xp.einsum('XSLA,LTAYZ->TXSYZ', G2_s[:, :, lk_, :], psi[lk_], optimize=True)
+                    # обмен 1–3: GN_s[x3,s3,l,a]·psi[x2,s1,s2,l,a] (электрон 3 от соседа, электрон 2 зритель)
+                    Vm[x1] += coeff_ee * xp.einsum('YZLA,XTSLA->TXSYZ', G3_s[:, :, lk_, :], psi[:, :, :, lk_, :], optimize=True)
+            bb = psi[band, 0, 0, :, :][:, band, 0]   # канал «все спины вверх» (x2,x3 в band)
+            if backend == 'gpu': bb = xp.asnumpy(bb)
+            rm = (r[x1] + r[band][:, None] + r[band][None, :]) / 3; tc = (t[x1] + t[band][:, None] + t[band][None, :]) / 3
+            bsh = np.digitize(rm, sh) - 1; kb = np.minimum((tc / dtb).astype(int), nb - 1); ok = (bsh >= 0) & (bsh < nsh)
+            np.add.at(Y, (bsh[ok], kb[ok]), bb[ok]); np.add.at(Cnt, (bsh[ok], kb[ok]), 1)
+        _tmarch = time.time() - _tm
+        if htime: print('      [тайминг %s %s] dress spinor=%.2f с, литий марш P³×spin=%.2f с (N=%d)' % (backend, dt.__name__, _tsolve, _tmarch, n), flush=True)
+        Yv = Y / np.maximum(Cnt, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None]
+        k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Yv[:, k0:-1], dtb, 10); target = 3 * me
+        ok = (np.abs(om) > 0.2 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
+        tag = 'литий спин 3e+ядро%s pauli=%.2f' % (' +e–e' if ee else ' без e–e', pauli)
+        if ok.any():
+            idx = np.nonzero(ok)[0]; j = idx[np.argmin(np.abs(om[idx]))]
+            print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
+            return abs(om[j])
+        print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
 
 
 # ---------------- ГЕОМЕТРИЯ ПОРЯДКА (§812, G14): вынесена в orderobs, re-export для совместимости (frame_symmetry31) ----------------
