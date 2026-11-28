@@ -237,14 +237,18 @@ def baryon_binding(W, mq, alpha_s, K=5, CFqq=2.0 / 3, nlev=4):
     return 3 * mq - ev[0], ev[:nlev] - 3 * mq
 
 
-def atom_fci(W, m, alpha, Z, N, nb=10, nroots=2, wall=5.0, wallw=1.0):
+def atom_fci(W, m, alpha, Z, N, nb=10, nroots=2, wall=5.0, wallw=1.0, hierarchy=False, ncore=2):
     """МНОГОЭЛЕКТРОННЫЙ АТОМ — точное чтение энергии FCI в модах антицепи (§805, G5b перенос FCI из slice4 MANY).
     N электронов + ядро Z: орбитали из H=diag(√(k²+m²))+Vᵀ(Z·field+стенка)V (резольвента из порядка),
     e–e отталкивание ТЕМ ЖЕ Green K⁻² (eri=R_@(4πα·ρ_s·G1)@R_.T — кристалл-нативно, не названное 1/r),
     полная КВ в детерминантах со спином (physics/fci.fci, Sz2=N%2). НЕ марш P×P/P³ (механизм) и НЕ pencil
     (предел π/H) — стационарная энергия локализованного состояния, робастно. Связь от порога нулевой моды (§775):
     B = 4πα·m0·(N·Z − N(N−1)/2) − (E−N·m) (ядерный сдвиг N·Z на электрон, e–e нуль-средний −N(N−1)/2 на пару;
-    при N=1,Z=1 сводится к binding). Возвращает (B, уровни−N·m). He: Z=2,N=2; Li: Z=3,N=3."""
+    при N=1,Z=1 сводится к binding). Возвращает (B, уровни−N·m). He: Z=2,N=2; Li: Z=3,N=3.
+    hierarchy=True (§852): ЗАМОРОЖЕННЫЙ ОСТОВ ncore электронов (ncore//2 дважды занятых орбиталей, 1s²) как фон,
+    валентные N−ncore в Хартри−обмен поле остова (кристалл-нативный eri, без расходимости 1/dist); чистые собственные
+    состояния резольвенты (не маршевый пакет). Li ncore=2: B=2.348 vs полный FCI 2.382 (Δ−1.4% — корреляция остов-валентный).
+    Полный FCI (hierarchy=False) остаётся для сверки. Параметр эксперимента: оба режима доступны."""
     from goldlab.physics import fci as FC
     from goldlab.instruments.slice import gC_mean
     Vb, k = _band(W)
@@ -255,7 +259,22 @@ def atom_fci(W, m, alpha, Z, N, nb=10, nroots=2, wall=5.0, wallw=1.0):
     Orb = Vb @ EVb[:, :nb]
     R_ = np.einsum('xi,xj->ijx', Orb, Orb).reshape(nb * nb, -1)
     eri = (R_ @ (4 * np.pi * alpha * rho_s * G1) @ R_.T).reshape(nb, nb, nb, nb)
-    Es = FC.fci(ev[:nb], eri, N, Sz2=N % 2, nroots=nroots)[0] if N > 1 else ev[:nroots]
+    if hierarchy:   # §852: ЗАМОРОЖЕННЫЙ ОСТОВ — nc дважды занятых орбиталей (1s²) фон, валентные в Хартри−обмен поле остова
+        nc = ncore // 2; core = range(nc); Nval = N - ncore; nv = nb - nc
+        E_core = 2 * sum(ev[c] for c in core) + sum(2 * eri[c, c, d, d] - eri[c, d, d, c] for c in core for d in core)
+        hv = np.diag(ev[nc:nb]).astype(complex if np.iscomplexobj(eri) else float)   # валентный h = кинетика+ядро + поле остова
+        for i in range(nv):
+            for j in range(nv):
+                hv[i, j] += sum(2 * eri[nc + i, nc + j, c, c] - eri[nc + i, c, c, nc + j] for c in core)   # Хартри−обмен остова (кристалл-нативный eri)
+        if Nval <= 0:
+            E_val = 0.0
+        elif Nval == 1:
+            E_val = float(np.linalg.eigh(0.5 * (hv + hv.conj().T))[0][0])   # 1 валентный — чистое собственное состояние
+        else:
+            E_val = FC.fci(hv, eri[nc:nb, nc:nb, nc:nb, nc:nb], Nval, Sz2=Nval % 2, nroots=1)[0][0]
+        Es = np.array([E_core + E_val])
+    else:
+        Es = FC.fci(ev[:nb], eri, N, Sz2=N % 2, nroots=nroots)[0] if N > 1 else ev[:nroots]
     m0 = gC_mean(float(W['Kres']), float(W['R']))
     shift = 4 * np.pi * alpha * m0 * (N * Z - N * (N - 1) / 2)
     return shift - (Es[0] - N * m), Es - N * m

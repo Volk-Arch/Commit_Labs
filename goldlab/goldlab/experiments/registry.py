@@ -328,6 +328,8 @@ def exp_lithium31(p, region=None):
         W = slice_build(1.0, 12.0, 9.0, 3.0, cache=None, dist=False, full=True)
         Bfci, _ = resolvent.atom_fci(W, 1.0, 0.8, 3, 3)
         nums.append(num('Bfci', 'связь лития ТОЧНЫМ FCI резольвенты (3e, нес экранированный Кулон Z·α, e–e тем же K⁻²; марш выше — экранированное count-поле)', Bfci, 2.38, 0.15, fmt='{:.4f}'))
+        Bhier, _ = resolvent.atom_fci(W, 1.0, 0.8, 3, 3, hierarchy=True, ncore=2)   # §852: замороженный остов 1s² + валентный 2s
+        nums.append(num('Bhier', 'иерархия остов 1s²+валентный 2s (§852, hierarchy=True): чистые орбитали резольвенты + Хартри−обмен остова кристалл-нативно; сходится к полному FCI ~1.4%', Bhier, 2.35, 0.15, fmt='{:.4f}'))
     except Exception:
         pass
     return {'numbers': nums, 'series': [], 'notes': [
