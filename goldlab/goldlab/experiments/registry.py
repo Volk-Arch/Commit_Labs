@@ -2862,6 +2862,23 @@ def exp_spinhelium31(p, region=None):
         'BACKEND cpu|gpu (§839): GPU cupy complex64 resident Vm — марш 18 с (28× CPU complex128 518 с), dress 0.9 с, точность БИТ-В-БИТ (pauli0=0.83797/pauli1=0.83393/сдвиг −0.00404 совпадают с CPU complex128); CPU complex64 211 с (2.45×), complex128 518 с (эталон). Марш memory-bound (перечитывание Vm), рычаг GPU — пропускная способность VRAM + FP32, не numba. Реестр гоняет BACKEND=gpu (~1 мин).',
         'REUSABLE-ядро (§838/§839): _spinor_Bm (одно-частичная спинорная вставка B·eye+pauli·i·U\'·σ·r̂) + _dress_spinor (спинорный одетый пропагатор, backend xp=numpy/cupy) + _march_backend — общие для single/helium/lithium/pair. _single_spin_dense (§837) тоже на _spinor_Bm. Баги §838 исправлены: транспонирование причинного GN (GN[band,x2]≠GN[x2,band]), layout Vm (x1,s1,x2,s2)+BLAS matmul, чтение канал «электрон1 спин вверх» (когерентная сумма гасила синглет). lithium/pair — тем же reusable-ядром далее.']}
 
+@experiment(id='spinproj31', block='Лаборатория: мир из 50 строк', title='СИНГЛЕТ/ТРИПЛЕТ ПРОЕКЦИЯ — много-фермионная спиновая структура (§840, G13): синглет S=0 подавляет спин-орбиту против триплета S=1 (сдвиг −0.0015 против −0.0040, ~2.8×); синглетная основная = скалярный гелий',
+    what='ExchangeWorld.helium_spin(spin_proj=\'all\', source=...): проекция 2-спинорной амплитуды psi[s1,s2] на синглет S=0 (↑↓−↓↑)/√2 и триплет S=1 (↑↑, (↑↓+↓↑)/√2, ↓↓). source=\'singlet\' готовит S=0 (основная 1s², L=0 → L·S≈0); source=\'triplet+\' (↑↑) — S=1. '
+         'ЗАМЕР (H=12 R=5 N=6857 me=0.5 Z=2 α=0.8): синглетная основная pauli0=0.83797 ТОЧНО скалярный гелий, pauli1=0.83652 сдвиг −0.00145; триплет pauli0=0.83797 pauli1=0.83393 сдвиг −0.00404. Синглет S=0 сдвигается в ~2.8× СЛАБЕЕ триплета S=1 — S=0 подавляет спин-орбиту (L·S≈0 при L=0). Остаток синглета ≠0 — конечный мир / примесь L>0. pauli=0 источник triplet+ населён чисто (спин сохранён), pauli=1 спин-орбита перемешивает спины (синглет/триплет− из ↑↑).',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §840; world/rules31.ExchangeWorld.helium_spin(spin_proj,source); G13 синглет/триплет', cost='~2 мин (GPU complex64, 4 марша) / ~35 мин (CPU complex128), N=6857')
+def exp_spinproj31(p, region=None):
+    import re
+    out = _run_script(_S('spinproj31.py'), {'HH': '12', 'RR': '5', 'MM': '0.5', 'BACKEND': 'gpu'}); nums = []
+    m = re.search(r'singlet_e0=([0-9.]+) singlet_shift=([+-]?[0-9.]+) triplet_e0=([0-9.]+) triplet_shift=([+-]?[0-9.]+)', out)
+    if m:
+        e0s, ess, e0t, est = (float(m.group(i)) for i in range(1, 5))
+        nums.append(num('e0s', 'синглетная основная мода pauli=0 = скалярный гелий (S=0 1s², проверка)', e0s, 0.838, 0.01, fmt='{:.4f}'))
+        nums.append(num('ess', 'спин-орбитальный сдвиг СИНГЛЕТА S=0 (подавлен, L·S≈0 при L=0)', ess, -0.0015, 0.002, fmt='{:+.4f}'))
+        nums.append(num('est', 'спин-орбитальный сдвиг ТРИПЛЕТА S=1 (сильнее синглета ~2.8×)', est, -0.004, 0.003, fmt='{:+.4f}'))
+    return {'numbers': nums, 'series': [], 'notes': [
+        'СИНГЛЕТ/ТРИПЛЕТ ПРОЕКЦИЯ (§840, G13): helium_spin(spin_proj=\'all\') читает спиновые каналы проекцией psi[s1,s2] на синглет (↑↓−↓↑)/√2 / триплет (↑↓+↓↑)/√2, ↑↑, ↓↓. source=\'singlet\' готовит S=0 (основная 1s² L=0), source=\'triplet+\' — S=1 (↑↑). Синглетная основная = скалярный гелий ТОЧНО (0.83797); спин-орбита сдвигает синглет −0.00145 против триплета −0.00404 (~2.8× слабее) — S=0 подавляет L·S. Остаток синглета ≠0 — конечный мир / примесь L>0 (не строгий 0).',
+        'СПИН-СТРУКТУРА: pauli=0 источник triplet+ населён чисто (↑↑, спин сохранён — синглет/триплет0/− пустые); pauli=1 спин-орбита перемешивает спины (синглет 0.650 / триплет− 0.687 из ↑↑). Регрессия up-канала бит-в-бит §838/839 (0.83797/0.83393). BACKEND=gpu complex64 (~2 мин, 4 марша), точность бит-в-бит. Реестр гоняет GPU.']}
+
 
 # ======================= ЯРУСЫ: витрина (с честной меткой) и рабочие (только под пункты плана) =======================
 @experiment(id='retard11_31', block='Трек 3+1: перенос', title='Запаздывание в 1+1: поле из порядка (½ за событие источника в прошлом конусе, с током) даёт силу ровно ±½ при любом движении источника — в 1+1 поле действует мгновенно точно',
@@ -3207,7 +3224,7 @@ WORK = {
     'Рабочие: тяготение и срез': ['gamma31', 'clock31', 'clockshow31', 'slicelaw31', 'star31', 'slicerule31', 'tt31'],
     'Рабочие: смешивание': ['crossmix_31', 'sortdepth_31', 'tbmvac_31', 'mutau_31', 'ckmsplit_31'],
     'Рабочие: перенос решётки на кристалл (G)': ['levels_crystal31', 'li_crystal31', 'li_ci_crystal31', 'dirac_full_crystal31', 'spinorbit31', 'spinorder31'],
-    'Рабочие: спин и статистика (C4/G13)': ['spinstat31', 'helicity31', 'dirachelicity31', 'spinorfree31', 'spinhelium31'],
+    'Рабочие: спин и статистика (C4/G13)': ['spinstat31', 'helicity31', 'dirachelicity31', 'spinorfree31', 'spinhelium31', 'spinproj31'],
 }
 for _b, _l in SHOWCASE.items():
     for _k, _h, _why in _l: REG[_k]['block'] = _b; REG[_k]['honesty'] = _h; REG[_k]['showcase'] = _why

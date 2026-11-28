@@ -701,14 +701,19 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def helium_spin(self, me, Z=2.0, ee=True, pauli=1.0, blk=128, ref=None, htime=False, vtx_ee=None, U=None, backend='cpu', dtype=None):
+    def helium_spin(self, me, Z=2.0, ee=True, pauli=1.0, blk=128, ref=None, htime=False, vtx_ee=None, U=None, backend='cpu', dtype=None, spin_proj=None, source='triplet+'):
         """СПИНОВЫЙ ГЕЛИЙ (§838/§839, многокварковый спин G13) — 2 электрона + ядро Z, КАЖДЫЙ электрон 2-спинор.
         Reusable-ядро: _spinor_Bm (одно-частичная вставка Bm=B·eye+pauli·i·U'·σ·r̂) + _dress_spinor (спинорный одетый
         пропагатор GN_s=(I−G·Bm)⁻¹·G, блочный). Марш P×P со спинорными индексами Vm[x1,s1,x2,s2]: e–N одевание обоих
         электронов через GN_s, e–e обмен на связях связывает спины. Основная мода ниже порога 2me; спин-орбита
         расщепляет синглет/триплет (S=0→сдвиг 0, S=1→расщепление). pauli=0 → скалярный helium (проверка).
         backend='cpu'|'gpu' (§839): GPU cupy resident Vm + complex64 (memory-bound марш, пропускная способность VRAM);
-        CPU numpy complex128 (точно) / complex64 (большие миры). dtype override. Ядро reusable для lithium_spin/pair_spin."""
+        CPU numpy complex128 (точно) / complex64 (большие миры). dtype override. Ядро reusable для lithium_spin/pair_spin.
+        spin_proj (§840): None → основная мода канала «электрон1 вверх» (float, как §838/839); 'all' → dict спиновых
+        каналов {up, singlet(S=0), triplet0/+/- (S=1)} → (om,ga,w) моды каждого (проекция 2-спинорной амплитуды psi[s1,s2]
+        на синглет (↑↓−↓↑)/√2 / триплет (↑↓+↓↑)/√2, ↑↑, ↓↓ — много-фермионная спиновая структура, S=0→спин-орбита 0).
+        source (§840): 'triplet+' (default §838, оба спина вверх ↑↑) | 'singlet' ((↑↓−↓↑)/√2 — основная 1s² S=0,
+        спин-орбита L·S=0 при L=0 → сдвиг ≈0). Синглетный источник готовит S=0 для чистой проверки S=0→спин-орбита 0."""
         import time
         from goldlab.instruments import hinv as Hv
         xp, solve_tri, dt = _march_backend(backend, dtype)
@@ -736,16 +741,29 @@ class ExchangeWorld:
                 r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), dt)
                 if t[x1] < 0.45: S += np.exp(-al * me * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0)
                 lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]
-                src2 = xp.einsum('b,xsb->xs', xp.asarray(S), G1_s[:, :, band, 0], optimize=True)   # электрон 2 из источника (спин вверх sy=0), одет: GN_s[x2,s2,band,0]
-                Vm[x1, 0, :, :] = src2   # электрон 1 спинор вверх s1=0 (источник); s1=1 — из e–e обмена
+                if source == 'singlet':   # §840: синглетный источник (↑↓−↓↑)/√2 — e1 вверх/e2 вниз (+) и e1 вниз/e2 вверх (−)
+                    Vm[x1, 0, :, :] = xp.einsum('b,xsb->xs', xp.asarray(S), G1_s[:, :, band, 1], optimize=True)    # e1↑ e2↓
+                    Vm[x1, 1, :, :] = -xp.einsum('b,xsb->xs', xp.asarray(S), G1_s[:, :, band, 0], optimize=True)   # e1↓ e2↑ (−)
+                else:   # triplet+ (default §838): e1 вверх s1=0, e2 вверх sy=0; s1=1 — из e–e обмена
+                    Vm[x1, 0, :, :] = xp.einsum('b,xsb->xs', xp.asarray(S), G1_s[:, :, band, 0], optimize=True)   # GN_s[x2,s2,band,0]
                 if ee: Vm[x1] += coeff_ee * xp.einsum('lsa,xtla->sxt', psi[lk_], G1_s[:, :, lk_, :], optimize=True)   # (s1,x2,s2)
-                vals.append(psi[band, 0, :].sum(axis=1)); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+                vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))   # (nb,2,2) полная спин-матрица (§840 проекция)
         _tmarch = time.time() - _tm
         if htime: print('      [тайминг %s %s] dress spinor=%.2f с, марш P×P×spin=%.2f с (N=%d)' % (backend, dt.__name__, _tsolve, _tmarch, n), flush=True)
         vals_cat = xp.concatenate(vals)
         if backend == 'gpu': vals_cat = xp.asnumpy(vals_cat)   # синхронизация с CPU только на выходе марша
-        Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
-        k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); target = 2 * me
+        dists_cat = np.concatenate(dists); tims_cat = np.concatenate(tims); target = 2 * me
+        def _modes(v):
+            Y, dtb = self.chan(v, dists_cat, tims_cat); k0 = int(1.5 / dtb)
+            return Hv.pencil(Y[:, k0:-1], dtb, 10)
+        if spin_proj == 'all':   # §840: спиновые каналы — синглет S=0 / триплет S=1 (проекция psi[s1,s2])
+            s2 = np.sqrt(2.0)
+            chans = {'up': vals_cat[:, 0, :].sum(axis=1),
+                     'singlet': (vals_cat[:, 0, 1] - vals_cat[:, 1, 0]) / s2,
+                     'triplet0': (vals_cat[:, 0, 1] + vals_cat[:, 1, 0]) / s2,
+                     'triplet+': vals_cat[:, 0, 0], 'triplet-': vals_cat[:, 1, 1]}
+            return {name: _modes(v) for name, v in chans.items()}
+        om, ga, w = _modes(vals_cat[:, 0, :].sum(axis=1))   # канал «электрон1 вверх» (как §838/839)
         ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
         tag = 'гелий спин 2e+ядро%s pauli=%.2f' % (' +e–e' if ee else ' без e–e', pauli)
         if ok.any():
