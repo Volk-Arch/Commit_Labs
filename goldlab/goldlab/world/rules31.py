@@ -368,20 +368,22 @@ class ExchangeWorld:
         M = xp.eye(2 * n, dtype=dt) - GB.transpose(0, 2, 1, 3).reshape(2 * n, 2 * n)
         RHS = (G[:, :, None, None] * eye2[None, None, :, :]).transpose(0, 2, 1, 3).reshape(2 * n, 2 * n)
         return solve_tri(M, RHS, lower=True).reshape(n, 2, n, 2)
-    def _single_spin_dense(self, m, coupled, ref, U, raw, pauli):
-        """СПИН НА СЧЁТНОМ/ИЗОГНУТОМ ПОРЯДКЕ (§735 закрыт, §837): 2-компонентный спинорный марш с временно́й G=Gm(m)
-        (dense, count-order), вставка Bm=B·eye + pauli·i·U'(r)·(σ·r̂) — канонический член Паули σ·∇U (как _single_spin §735,
-        но пропагатор Gm вместо matrix-free Джонстона; поле — вставка B=−2mV/ρ, механизм счётного порядка). Спин-орбита
-        сдвигает уровень. O(N²) dense. Замена NotImplementedError §735."""
+    def _single_spin_dense(self, m, coupled, ref, U, raw, pauli, backend='cpu', dtype=None):
+        """СПИН НА СЧЁТНОМ/ИЗОГНУТОМ ПОРЯДКЕ (§735 закрыт, §837; backend §843): 2-компонентный спинорный марш с временно́й
+        G=Gm(m) (dense, count-order), вставка Bm=B·eye + pauli·i·U'(r)·(σ·r̂) — канонический член Паули σ·∇U (как _single_spin
+        §735, но пропагатор Gm вместо matrix-free Джонстона; поле — вставка B=−2mV/ρ, механизм счётного порядка). Спин-орбита
+        сдвигает уровень. O(N²) dense. backend='cpu'|'gpu' (§839 _march_backend, общий с helium/lithium/pair). Замена NotImplementedError §735."""
+        xp, solve_tri, dt = _march_backend(backend, dtype)
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho
-        G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
-        Bm = self._spinor_Bm(V, B, pauli)
+        V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
+        G = xp.asarray(self.Gm(m), dtype=dt); Bm = xp.asarray(self._spinor_Bm(V, B, pauli), dtype=dt)
         src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45
         kick = np.where(src_t, np.exp(-al * m * r), 0)
-        src = np.zeros((n, 2), complex); src[src_t, 0] = kick[src_t]   # спинор вверх
-        phi = np.zeros((n, 2), complex)
+        src = xp.zeros((n, 2), dtype=dt); src[src_t, 0] = xp.asarray(kick[src_t], dtype=dt)   # спинор вверх
+        phi = xp.zeros((n, 2), dtype=dt)
         for x in range(n):
             phi[x] = G[x, :x] @ src[:x]; src[x] += Bm[x] @ phi[x]
+        if backend == 'gpu': phi = xp.asnumpy(phi)
         if raw: return phi
         Y, dtb = self.chan(phi[:, 0], r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f спин (счётный)' % m, *((0.6, 0.999) if ref else (0.7, 2.0)))
     def spinor_free(self, m, p0, x0=None, sigma=2.0, hel=+1, strip=0.0):
@@ -475,13 +477,13 @@ class ExchangeWorld:
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); ok = (np.abs(om) > lo * target) & (np.abs(om) < hi * target) & (np.abs(ga) < 0.3)
         if verbose: print('      %s моды: ' % tag + ' '.join('%+.3f/%+.2f/%.2g' % (o, g, a_) for o, g, a_ in zip(om, ga, w)), flush=True)
         return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else np.nan
-    def single(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0):
+    def single(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0, backend='cpu', dtype=None):
         """1 частица массы m в поле V (self.UL ядра или внешнее U). B=−2mV/ρ — фаза на шагах (механизм G1).
         raw=True → амплитуда phi на событиях (для плотности |phi|², самосогласованность F §729). U override — для unified F.
         pauli≠0 → спин-орбита σ·∇U (канон Паули §36, §735), 2-компонентный спинор.
         Плоский координатный мир → matrix-free O(N)-марш _single_mf (пропагатор по требованию, §733/734); изогнутый path-order / счётный TAU → временная G."""
         if not self._path_order and not self.TAU_COUNT: return self._single_mf(m, coupled, ref, U, raw, pauli)
-        if pauli: return self._single_spin_dense(m, coupled, ref, U, raw, pauli)   # §735 закрыт (§837): спинорный dense-G марш
+        if pauli: return self._single_spin_dense(m, coupled, ref, U, raw, pauli, backend, dtype)   # §735 закрыт (§837): спинорный dense-G марш; backend §843
         n = self.n; t = self.t; r = self.r; al = self.al; rho = self.rho
         G = self.Gm(m); V = self.UL if U is None else U; B = -2 * m * V / rho if coupled else np.zeros(n)
         src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45   # изогнутый diamond: источник в центре (t≈h), не в нижнем tip (§731)
