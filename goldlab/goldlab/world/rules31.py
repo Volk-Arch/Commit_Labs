@@ -11,11 +11,28 @@
 import math, numpy as np, numba
 SX = np.array([[0, 1], [1, 0]], complex); SY = np.array([[0, -1j], [1j, 0]]); SZ = np.array([[1, 0], [0, -1]], complex)   # Паули (вынесено из atom31f §813)
 
-def _march_backend(backend='cpu', dtype=None):
-    """REUSABLE backend марша (§839): возвращает (xp, solve_triangular, dtype) — xp=numpy (CPU) или cupy (GPU).
-    GPU только complex64 по умолчанию (FP64 на consumer GPU ~30× медленнее FP32, бенчмарк §839); CPU complex128
-    по умолчанию (точная сверка), complex64 для больших миров (rel err марша 4e-7, энергии до 1e-3 — безопасен).
+def _resolve_backend(backend=None, fast='gpu'):
+    """ЕДИНЫЙ переключатель (§848): backend=None → env GOLDLAB_BACKEND (default 'auto'); 'auto' → fast (быстрый путь
+    метода: марши/море 'gpu', стохастическая баня/струна 'cpu'); 'gpu'/'cpu' — явное переопределение всех. GPU→cpu
+    fallback если cupy не установлен. Один env на все опыты; дефолт 'auto' = быстрый способ per-method."""
+    import os
+    if backend is None:
+        backend = os.environ.get('GOLDLAB_BACKEND', 'auto')
+    if backend == 'auto':
+        backend = fast
+    if backend == 'gpu':
+        try:
+            import cupy  # noqa: F401
+        except ImportError:
+            backend = 'cpu'
+    return backend
+
+def _march_backend(backend=None, dtype=None, fast='gpu'):
+    """REUSABLE backend марша (§839/§848): возвращает (xp, solve_triangular, dtype) — xp=numpy (CPU) или cupy (GPU).
+    backend=None/auto → единый переключатель GOLDLAB_BACKEND (auto=быстрый путь fast, §848). GPU complex64 по умолчанию
+    (FP64 на consumer GPU ~30× медленнее FP32); CPU complex128 (точная сверка) / complex64 для больших миров (rel err 4e-7).
     Марш memory-bound (перечитывание Vm), рычаг GPU — пропускная способность памяти + FP32, не numba (§839)."""
+    backend = _resolve_backend(backend, fast)
     if backend == 'gpu':
         import cupy as xp
         from cupyx.scipy.linalg import solve_triangular
@@ -389,7 +406,7 @@ class ExchangeWorld:
         M = xp.eye(2 * n, dtype=dt) - GB.transpose(0, 2, 1, 3).reshape(2 * n, 2 * n)
         RHS = (G[:, :, None, None] * eye2[None, None, :, :]).transpose(0, 2, 1, 3).reshape(2 * n, 2 * n)
         return solve_tri(M, RHS, lower=True).reshape(n, 2, n, 2)
-    def _single_spin_dense(self, m, coupled, ref, U, raw, pauli, backend='cpu', dtype=None):
+    def _single_spin_dense(self, m, coupled, ref, U, raw, pauli, backend=None, dtype=None):
         """СПИН НА СЧЁТНОМ/ИЗОГНУТОМ ПОРЯДКЕ (§735 закрыт, §837; backend §843): 2-компонентный спинорный марш с временно́й
         G=Gm(m) (dense, count-order), вставка Bm=B·eye + pauli·i·U'(r)·(σ·r̂) — канонический член Паули σ·∇U (как _single_spin
         §735, но пропагатор Gm вместо matrix-free Джонстона; поле — вставка B=−2mV/ρ, механизм счётного порядка). Спин-орбита
@@ -404,7 +421,7 @@ class ExchangeWorld:
         phi = xp.zeros((n, 2), dtype=dt)
         for x in range(n):
             phi[x] = G[x, :x] @ src[:x]; src[x] += Bm[x] @ phi[x]
-        if backend == 'gpu': phi = xp.asnumpy(phi)
+        if xp is not np: phi = xp.asnumpy(phi)
         if raw: return phi
         Y, dtb = self.chan(phi[:, 0], r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f спин (счётный)' % m, *((0.6, 0.999) if ref else (0.7, 2.0)))
     def spinor_free(self, m, p0, x0=None, sigma=2.0, hel=+1, strip=0.0):
@@ -498,7 +515,7 @@ class ExchangeWorld:
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); ok = (np.abs(om) > lo * target) & (np.abs(om) < hi * target) & (np.abs(ga) < 0.3)
         if verbose: print('      %s моды: ' % tag + ' '.join('%+.3f/%+.2f/%.2g' % (o, g, a_) for o, g, a_ in zip(om, ga, w)), flush=True)
         return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else np.nan
-    def single(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0, backend='cpu', dtype=None):
+    def single(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0, backend=None, dtype=None):
         """1 частица массы m в поле V (self.UL ядра или внешнее U). B=−2mV/ρ — фаза на шагах (механизм G1).
         raw=True → амплитуда phi на событиях (для плотности |phi|², самосогласованность F §729). U override — для unified F.
         pauli≠0 → спин-орбита σ·∇U (канон Паули §36, §735), 2-компонентный спинор.
@@ -512,7 +529,7 @@ class ExchangeWorld:
         src_t = np.abs(t - t.max() / 2) < 0.45 if self._path_order else t < 0.45   # изогнутый diamond: источник в центре (t≈h), не в нижнем tip (§731)
         src = xp.asarray(np.where(src_t, np.exp(-al * m * r), 0), dtype=dt); phi = xp.zeros(n, dtype=dt)
         for x in range(n): phi[x] = G[x, :x] @ src[:x]; src[x] += B[x] * phi[x]
-        if backend == 'gpu': phi = xp.asnumpy(phi)
+        if xp is not np: phi = xp.asnumpy(phi)
         if raw: return phi
         Y, dtb = self.chan(phi, r, t); return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
     def single_by_sort(self, sort, m=None, coupled=None, ref=None, raw=False):
@@ -525,7 +542,7 @@ class ExchangeWorld:
         if has_color(sort):
             return self.single_color(m, raw=raw)
         return self.single(m, coupled, ref=ref, raw=raw, pauli=spin_of(sort))
-    def ym_field(self, beta=None, nsweep=80, seed=7, sea=False, m=0.1, nup=400, backend='cpu', dtype=None):
+    def ym_field(self, beta=None, nsweep=80, seed=7, sea=False, m=0.1, nup=400, backend=None, dtype=None):
         """ДИНАМИЧЕСКОЕ YM-поле на связях кристалла из САМОДЕЙСТВИЯ (§753, physics/ymcrystal): тепловая баня по причинным ромбам,
         β из геометрии (§746) если не задан. Поле живёт по своим уравнениям (действие Вильсона), не фиксированный фон — для марша.
         sea=True (§787, C3→G4): ансамбль весится фермионным det M[U] (море, det-Metropolis ymcrystal.sea_metropolis) —
@@ -539,14 +556,14 @@ class ExchangeWorld:
         else:
             Uu = YC.heatbath(g, beta, nsweep, seed, backend=backend, dtype=dtype); self._sea_diag = None
         return Uu, g, beta
-    def static_potential(self, beta=0.2, nsweep=10, nconf=3, nhit=0, seed0=7, backend='cpu', dtype=None):
+    def static_potential(self, beta=0.2, nsweep=10, nconf=3, nhit=0, seed0=7, backend=None, dtype=None):
         """СТАТИЧЕСКИЙ ПОТЕНЦИАЛ V(R) / СТРУНА на кристалле (§790–795, C3) — метод движка: заселённые цветовые источники
         + времениподобные линии Вильсона (причинные цепи вверх), коррелятор ⟨TrL1·TrL2*⟩/9 по разносу R → V(R), Корнелл A+σR−e/R.
         Build-then-read (§778): nconf конфигураций ym_field (стоимость) → усреднение чтения V(R), jackknife-ошибка σ.
         Конфайнящий режим β≈0.2 (⟨P⟩≈0.67); β=0.5 — слабая связь, струна мала (§793). Мир-цилиндр (постоянное сечение) для источников.
         numba-scatter баня (§795). Возвращает dict(R, V, Verr, N, sigma, sigma_err, e, rise, nsrc, plaquette)."""
         from goldlab.physics import ymcrystal as YC
-        xp, _ = YC._ym_backend(backend, dtype)
+        xp, _ = YC._ym_backend(backend, dtype, fast='cpu')   # струна: баня-доминирована, быстрый путь CPU (§846/§848)
         Vs = []; Ns = []; Rmid = None; nsrc = 0; P = 0.0
         for c in range(nconf):
             Uu, g, b = self.ym_field(beta=beta, nsweep=nsweep, seed=seed0 + c, backend=backend, dtype=dtype)
@@ -619,7 +636,7 @@ class ExchangeWorld:
             q = np.einsum('za,zab,zb->z', psi[S].conj(), Fn, psi[S]).imag
             out.append(((P * X[S, 1]).sum() / P.sum(), q.sum() / P.sum()))
         return np.array(out)
-    def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False, backend='cpu', dtype=None):
+    def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False, backend=None, dtype=None):
         """P×P-пара (свободная/обмен на связях). backend='cpu'|'gpu' (§844, общий _march_backend): GPU cupy complex64
         resident Vm, CPU complex128/64. matrix-free вариант — pair_mf (§766, numba, не хранит G)."""
         xp, solve_tri, dt = _march_backend(backend, dtype)
@@ -639,11 +656,11 @@ class ExchangeWorld:
                 if coupled: Vm[x1, :] += (LS * 16 * np.pi * vtx * al * 0.5 * c / rho**2 * psi[lk_]) @ G2T[lk_, :]
                 vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
         vals_cat = xp.concatenate(vals)
-        if backend == 'gpu': vals_cat = xp.asnumpy(vals_cat)
+        if xp is not np: vals_cat = xp.asnumpy(vals_cat)
         Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
         if raw: return Y, dtb
         return self.read(Y, dtb, ref or (m1 + m2), 'пара %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
-    def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False, backend='cpu', dtype=None):
+    def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False, backend=None, dtype=None):
         """MATRIX-FREE пара (§766): пропагаторы G1/G2 НЕ хранятся — функция интервала, по таблице на лету
         (_grow_row строка G1 O(N) × Vm через BLAS; _prop_apply применение G2 к источнику по носителю). Память: Vm N²
         + соседи/таблицы O(N), без G1/G2/Cb/TAU (~5 N² → ~1 N²) — больший мир не OOM. Время N³ — кубическая природа
@@ -651,7 +668,7 @@ class ExchangeWorld:
         backend='cpu'|'gpu' (§847): CPU numba _grow_row/_prop_apply; GPU cupy complex64 Vm resident + векторные
         _grow_row_xp/_prop_apply_xp (связи — cupyx sparse CSR) — memory-bound row@Vm на GPU, больший мир без OOM."""
         from scipy.special import j1
-        xp, _, dt = _march_backend(backend, dtype); gpu = backend == 'gpu'
+        xp, _, dt = _march_backend(backend, dtype); gpu = xp is not np
         n = self.n; t = self.t; r = self.r; X = np.ascontiguousarray(self.X); al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         vtx = m1 * m2 if vtx is None else vtx
         umax = (t.max() - t.min()) ** 2 + 1; du = umax / 200000
@@ -703,7 +720,7 @@ class ExchangeWorld:
         Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
         if raw: return Y, dtb
         return self.read(Y, dtb, ref or (m1 + m2), 'пара mf %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
-    def pair_color(self, mq, alpha_s=0.4, CF=4.0 / 3, raw=False, ref=None, backend='cpu', dtype=None):
+    def pair_color(self, mq, alpha_s=0.4, CF=4.0 / 3, raw=False, ref=None, backend=None, dtype=None):
         """ЦВЕТНОЙ ПАРНЫЙ МАРШ (§797, G4/C3) — кварконий q-q̄: глюонный обмен = цветной Кулон −C_F·α_s/r.
         Обобщение pair_mf (§766): та же P×P-лестница обмена на связях, вершина ЦВЕТНАЯ (C_F·α_s вместо EM α),
         цветной синглет q-q̄. Связь цветного Кулона B=(C_F·α_s)²·μ/2, μ=mq/2; струна (конфайнмент) — статический
@@ -714,7 +731,7 @@ class ExchangeWorld:
         wp0 = self.pair_mf(mq, mq, False, backend=backend, dtype=dtype)   # свободная пара: ref=None → широкое окно (порог/разрез, не полюс §718)
         wp1 = self.pair_mf(mq, mq, True, ref=wp0, vtx=vtx, backend=backend, dtype=dtype)   # связана цветным обменом, окно от свободного порога
         return wp0, wp1                                              # B = wp0 − wp1 (как two_body_wc §45)
-    def pair_by_sort(self, sort1, sort2, m1=None, m2=None, alpha_s=0.4, ref=None, backend='cpu', dtype=None):
+    def pair_by_sort(self, sort1, sort2, m1=None, m2=None, alpha_s=0.4, ref=None, backend=None, dtype=None):
         """ПАРА ПО СОРТУ (§802, единый цвет): опыт кладёт сорта, движок САМ применяет цвет — оба кварка → глюонный
         обмен (единая вершина gluon_vtx), иначе EM-пара. Единый механизм цвета по сорту (паттерн single_by_sort §761),
         не отдельные _color методы. Возвращает (wp0, wp1), B=wp0−wp1."""
@@ -726,7 +743,7 @@ class ExchangeWorld:
         wp0 = self.pair_mf(m1, m2, False, backend=backend, dtype=dtype)
         wp1 = self.pair_mf(m1, m2, True, ref=wp0, backend=backend, dtype=dtype)
         return wp0, wp1
-    def pair_spin(self, m1, m2, coupled=True, pauli=0.0, blk=128, ref=None, vtx=None, htime=False, backend='cpu', dtype=None, spin_proj=None, source='triplet+', ss=-1.0, U=None):
+    def pair_spin(self, m1, m2, coupled=True, pauli=0.0, blk=128, ref=None, vtx=None, htime=False, backend=None, dtype=None, spin_proj=None, source='triplet+', ss=-1.0, U=None):
         """СПИНОВАЯ ПАРА (§842, многокварковый спин G13) — 2 частицы КАЖДЫЙ 2-спинор, P×P БЕЗ ядра (свободная пара/
         кварконий). Спин связывает ОБМЕН: фермионная антисимметрия direct−swap (ss=−1) даёт синглет S=0 ниже триплета
         S=1 (как H₂ §807/FCI δσ+детерминанты). Reusable-ядро: свободные спинорные пропагаторы G1_s/G2_s (scalar×eye,
@@ -783,7 +800,7 @@ class ExchangeWorld:
         _tmarch = time.time() - _tm
         if htime: print('      [тайминг %s %s] пара марш P×P×spin=%.2f с (N=%d)' % (backend, dt.__name__, _tmarch, n), flush=True)
         vals_cat = xp.concatenate(vals)
-        if backend == 'gpu': vals_cat = xp.asnumpy(vals_cat)
+        if xp is not np: vals_cat = xp.asnumpy(vals_cat)
         dists_cat = np.concatenate(dists); tims_cat = np.concatenate(tims); target = m1 + m2
         def _modes(v):
             Y, dtb = self.chan(v, dists_cat, tims_cat); k0 = int(1.5 / dtb)
@@ -803,7 +820,7 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None, U=None, backend='cpu', dtype=None):
+    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None, U=None, backend=None, dtype=None):
         """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN=(I−G·diag(BN))⁻¹·G), e–e обмен на связях (−).
         Основная мода = наименьшая |ω| ниже порога 2me (§724). ee=False → 2 независимых H-подобных.
         vtx_ee — переопределение вершины обмена (цвет §801: helium_color задаёт глюонную +C_F·α_s); None → EM (−me²·al).
@@ -832,7 +849,7 @@ class ExchangeWorld:
         _tmarch = time.time() - _tm
         if htime: print('      [тайминг %s %s] solve e–N=%.2f с, марш P×P=%.2f с (N=%d)' % (backend, dt.__name__, _tsolve, _tmarch, n), flush=True)
         vals_cat = xp.concatenate(vals)
-        if backend == 'gpu': vals_cat = xp.asnumpy(vals_cat)
+        if xp is not np: vals_cat = xp.asnumpy(vals_cat)
         Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); target = 2 * me
         ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
@@ -842,7 +859,7 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def helium_spin(self, me, Z=2.0, ee=True, pauli=1.0, blk=128, ref=None, htime=False, vtx_ee=None, U=None, backend='cpu', dtype=None, spin_proj=None, source='triplet+'):
+    def helium_spin(self, me, Z=2.0, ee=True, pauli=1.0, blk=128, ref=None, htime=False, vtx_ee=None, U=None, backend=None, dtype=None, spin_proj=None, source='triplet+'):
         """СПИНОВЫЙ ГЕЛИЙ (§838/§839, многокварковый спин G13) — 2 электрона + ядро Z, КАЖДЫЙ электрон 2-спинор.
         Reusable-ядро: _spinor_Bm (одно-частичная вставка Bm=B·eye+pauli·i·U'·σ·r̂) + _dress_spinor (спинорный одетый
         пропагатор GN_s=(I−G·Bm)⁻¹·G, блочный). Марш P×P со спинорными индексами Vm[x1,s1,x2,s2]: e–N одевание обоих
@@ -892,7 +909,7 @@ class ExchangeWorld:
         _tmarch = time.time() - _tm
         if htime: print('      [тайминг %s %s] dress spinor=%.2f с, марш P×P×spin=%.2f с (N=%d)' % (backend, dt.__name__, _tsolve, _tmarch, n), flush=True)
         vals_cat = xp.concatenate(vals)
-        if backend == 'gpu': vals_cat = xp.asnumpy(vals_cat)   # синхронизация с CPU только на выходе марша
+        if xp is not np: vals_cat = xp.asnumpy(vals_cat)   # синхронизация с CPU только на выходе марша
         dists_cat = np.concatenate(dists); tims_cat = np.concatenate(tims); target = 2 * me
         def _modes(v):
             Y, dtb = self.chan(v, dists_cat, tims_cat); k0 = int(1.5 / dtb)
@@ -912,14 +929,14 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def helium_color(self, mq, alpha_s=0.4, Zc=2.0, CF=4.0 / 3, blk=256, htime=False, backend='cpu', dtype=None):
+    def helium_color(self, mq, alpha_s=0.4, Zc=2.0, CF=4.0 / 3, blk=256, htime=False, backend=None, dtype=None):
         """ЦВЕТНОЙ ГЕЛИЙ (§801, G4/C3) — многокварковый: 2 кварка + цветной источник Zc, глюонный обмен (цветной
         синглет, притяжение +C_F·α_s). Обобщение helium (§724): та же фаза из счёта (одетый GN) + обмен на связях,
         вершина ЦВЕТНАЯ (vtx_ee=+LS·16π·C_F·α_s·mq²·0.5·c/rho² вместо EM −me²·al). НЕ новый марш — цветная вершина
         на helium. Основная мода ниже порога 2mq. Кварконий (2 тела) — pair_color §797; здесь 3 тела (2q+источник)."""
         vtx_ee = self.LS * 16 * np.pi * gluon_vtx(mq, alpha_s, CF) * 0.5 * self.c / self.rho**2   # ЕДИНАЯ вершина (§802)
         return self.helium(mq, Z=Zc, ee=True, blk=blk, htime=htime, vtx_ee=vtx_ee, backend=backend, dtype=dtype)
-    def helium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=2.0, blk=256, htime=False, backend='cpu', dtype=None):
+    def helium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=2.0, blk=256, htime=False, backend=None, dtype=None):
         """ГЕЛИЙ ПО СОРТУ (§802, единый цвет): опыт кладёт сорт, движок САМ применяет цвет — кварк → глюонный обмен
         (helium_color, единая вершина gluon_vtx), иначе EM-гелий. Единый механизм цвета по сорту (single_by_sort §761)."""
         from goldlab.world import particle
@@ -927,7 +944,7 @@ class ExchangeWorld:
         if has_color(sort):
             return self.helium_color(me, alpha_s=alpha_s, Zc=Zc, blk=blk, htime=htime, backend=backend, dtype=dtype)
         return self.helium(me, Z=Zc, ee=True, blk=blk, htime=htime, backend=backend, dtype=dtype)
-    def h2(self, me, Rsep, ee=True, blk=256, htime=False, r_n=1.0, backend='cpu', dtype=None):
+    def h2(self, me, Rsep, ee=True, blk=256, htime=False, r_n=1.0, backend=None, dtype=None):
         """МОЛЕКУЛА H₂ — 2 ядра + 2 электрона, марш P×P (§808, G25). Второе ядро — трубка |x−x2|<r_n,
         x2=(Rsep,0,0) на разносе Rsep; поле 2 центров UL_h2=UL+UL2 (count_field из порядка, каждый заряд единица,
         та же трубковая сумма §724). Марш helium с 2-центровым полем (Z=1 на ядро, e–e обмен −). Основная мода
@@ -939,7 +956,7 @@ class ExchangeWorld:
         g2 = np.zeros(self.n); g2[nuc2] = rho_bar * T / max(len(nuc2), 1)   # единица заряда/время, как nucleus
         UL2 = self._count_field_at(g2, nuc2, self.LAMG)
         return self.helium(me, Z=1.0, ee=ee, blk=blk, htime=htime, U=self.UL + UL2, backend=backend, dtype=dtype)
-    def lithium(self, me, Z=3.0, ee=True, htime=False, vtx_ee=None, backend='cpu', dtype=None):
+    def lithium(self, me, Z=3.0, ee=True, htime=False, vtx_ee=None, backend=None, dtype=None):
         """ЛИТИЙ 4 тела (§732): 3 электрона + ядро Z, e–N фаза из счёта (одетый GN), e–e обмен попарно (−).
         Марш P³ (амплитуда psi[x1,x2,x3], O(n⁴)) — малый мир; оптимальная иерархия/полоса — далее (§726).
         ee=False → 3 независимых H-подобных. Основная мода ниже порога 3me.
@@ -968,7 +985,7 @@ class ExchangeWorld:
                 if len(lk_):                                                     # e–e обмен 1–2 и 1–3 (§803, G2): структура КАК helium ee — пропагатор ОТ соседа y1 (G[:,lk_]@psi[lk_,:]), зритель — 3-й электрон; прежняя (sb,wu)-аппроксимация (пропагатор от band) давала неверный знак (EM притягивал). Векторизован, без gate t<0.45 (иначе расцеплен с модой)
                     Vm[x1, :, :] += coeff_ee * (G2[:, lk_] @ psi[lk_, :] + psi[:, lk_] @ G3[:, lk_].T)
             bb = psi[np.ix_(band, band)]
-            if backend == 'gpu': bb = xp.asnumpy(bb)
+            if xp is not np: bb = xp.asnumpy(bb)
             rm = (r[x1] + r[band][:, None] + r[band][None, :]) / 3   # 2D каналы: средний радиус × время центра
             tc = (t[x1] + t[band][:, None] + t[band][None, :]) / 3
             bsh = np.digitize(rm, sh) - 1; kb = np.minimum((tc / dtb).astype(int), nb - 1); ok = (bsh >= 0) & (bsh < nsh)
@@ -985,7 +1002,7 @@ class ExchangeWorld:
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
-    def lithium_color(self, mq, alpha_s=0.4, Zc=3.0, CF=4.0 / 3, htime=False, backend='cpu', dtype=None):
+    def lithium_color(self, mq, alpha_s=0.4, Zc=3.0, CF=4.0 / 3, htime=False, backend=None, dtype=None):
         """ЦВЕТНОЙ ЛИТИЙ (§803, G4/C3) — многокварковый: 3 кварка + цветной источник Zc, глюонный обмен (цветной
         синглет, притяжение +C_F·α_s). Обобщение lithium (§732): та же фаза из счёта (одетый GN) + попарный обмен
         на связях, вершина ЦВЕТНАЯ (vtx_ee=+LS·16π·C_F·α_s·mq²·0.5·c/rho² вместо EM −me²·al). НЕ новый марш — цветная
@@ -993,7 +1010,7 @@ class ExchangeWorld:
         (2q+источник) — helium_color §801; здесь 4 тела (3q+источник). Марш P³ O(n⁴) — малый мир (H=8 R=2.5)."""
         vtx_ee = self.LS * 16 * np.pi * gluon_vtx(mq, alpha_s, CF) * 0.5 * self.c / self.rho**2   # ЕДИНАЯ вершина (§802)
         return self.lithium(mq, Z=Zc, ee=True, htime=htime, vtx_ee=vtx_ee, backend=backend, dtype=dtype)
-    def lithium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=3.0, htime=False, backend='cpu', dtype=None):
+    def lithium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=3.0, htime=False, backend=None, dtype=None):
         """ЛИТИЙ ПО СОРТУ (§803, единый цвет): опыт кладёт сорт, движок САМ применяет цвет — кварк → глюонный обмен
         (lithium_color, единая вершина gluon_vtx), иначе EM-литий. Единый механизм цвета по сорту (single_by_sort §761)."""
         from goldlab.world import particle
@@ -1001,7 +1018,7 @@ class ExchangeWorld:
         if has_color(sort):
             return self.lithium_color(me, alpha_s=alpha_s, Zc=Zc, htime=htime, backend=backend, dtype=dtype)
         return self.lithium(me, Z=Zc, ee=True, htime=htime, backend=backend, dtype=dtype)
-    def lithium_spin(self, me, Z=3.0, ee=True, pauli=1.0, ref=None, htime=False, vtx_ee=None, U=None, backend='cpu', dtype=None):
+    def lithium_spin(self, me, Z=3.0, ee=True, pauli=1.0, ref=None, htime=False, vtx_ee=None, U=None, backend=None, dtype=None):
         """СПИНОВЫЙ ЛИТИЙ (§841, многокварковый спин G13) — 3 электрона + ядро Z, КАЖДЫЙ 2-спинор, марш P³.
         Reusable-ядро helium_spin (§838/§839): _spinor_Bm + _dress_spinor (GN_s=(I−G·Bm)⁻¹·G блочный), e–N одевание
         всех трёх через GN_s, e–e обмен 1–2/1–3 на связях (структура КАК скалярный lithium §803 + спинорные индексы).
@@ -1042,7 +1059,7 @@ class ExchangeWorld:
                     # обмен 1–3: GN_s[x3,s3,l,a]·psi[x2,s1,s2,l,a] (электрон 3 от соседа, электрон 2 зритель)
                     Vm[x1] += coeff_ee * xp.einsum('YZLA,XTSLA->TXSYZ', G3_s[:, :, lk_, :], psi[:, :, :, lk_, :], optimize=True)
             bb = psi[band, 0, 0, :, :][:, band, 0]   # канал «все спины вверх» (x2,x3 в band)
-            if backend == 'gpu': bb = xp.asnumpy(bb)
+            if xp is not np: bb = xp.asnumpy(bb)
             rm = (r[x1] + r[band][:, None] + r[band][None, :]) / 3; tc = (t[x1] + t[band][:, None] + t[band][None, :]) / 3
             bsh = np.digitize(rm, sh) - 1; kb = np.minimum((tc / dtb).astype(int), nb - 1); ok = (bsh >= 0) & (bsh < nsh)
             np.add.at(Y, (bsh[ok], kb[ok]), bb[ok]); np.add.at(Cnt, (bsh[ok], kb[ok]), 1)

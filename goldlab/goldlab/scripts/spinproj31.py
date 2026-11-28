@@ -12,7 +12,7 @@ import numpy as np
 from goldlab.world import regions as Wd, rules31 as R
 HH = float(_os.environ.get('HH', '12')); RR = float(_os.environ.get('RR', '5'))
 MM = float(_os.environ.get('MM', '0.5')); RHO = float(_os.environ.get('RHO', '1')); AL = float(_os.environ.get('ALPHA', '0.8'))
-BACKEND = _os.environ.get('BACKEND', 'cpu'); DTYPE = _os.environ.get('DTYPE', '')
+BACKEND = _os.environ.get('GOLDLAB_BACKEND') or _os.environ.get('BACKEND') or 'auto'; DTYPE = _os.environ.get('DTYPE', '')   # §848 единый переключатель
 dtype = np.complex64 if DTYPE == '32' else (np.complex128 if DTYPE == '64' else None)
 def ground(om, ga, target):
     ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)

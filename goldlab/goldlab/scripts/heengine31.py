@@ -12,7 +12,7 @@ from goldlab.world import rules31 as R31
 T0 = time.time()
 mq = float(_os.environ.get('MQ', '1.0')); alpha_s = float(_os.environ.get('ALPHA_S', '0.4'))
 H = float(_os.environ.get('HH', '12')); RR = float(_os.environ.get('RR', '5')); rho = float(_os.environ.get('RHO', '1'))
-BACKEND = _os.environ.get('BACKEND', 'cpu'); DTYPE = _os.environ.get('DTYPE', '')   # §844: GPU complex64 ~28×
+BACKEND = _os.environ.get('GOLDLAB_BACKEND') or _os.environ.get('BACKEND') or 'auto'; DTYPE = _os.environ.get('DTYPE', '')   # §848 единый переключатель (auto=GPU марш)
 dtype = np.complex64 if DTYPE == '32' else (np.complex128 if DTYPE == '64' else None)
 run = R31.Run(rho=rho, al=0.8, H=H, R=RR, LS=1.0, Dl=0.4, LAMG=0.75, m=mq, sort='u', field=True)
 ew = R31.launch(run)

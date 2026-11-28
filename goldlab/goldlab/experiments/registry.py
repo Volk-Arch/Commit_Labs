@@ -826,7 +826,7 @@ def exp_qqengine31(p, region=None):
     params=[], presets={'как в документе': {}}, ref='track31-doc §801/§797/§724; rules31.helium_color', cost='~560 с (цилиндр H=12 R=5, 3 марша)')
 def exp_heengine31(p, region=None):
     import re
-    out = _run_script(_S('heengine31.py'), {'PYTHONIOENCODING': 'utf-8', 'BACKEND': 'gpu'}); nums = []
+    out = _run_script(_S('heengine31.py'), {'PYTHONIOENCODING': 'utf-8'}); nums = []
     m = re.search(r'EM без e–e ω=[0-9.]+ B=([0-9.]+); EM с e–e ω=[0-9.]+ B=([0-9.]+) \(e–e сдвиг ([0-9.]+)\)', out)
     if m:
         nums.append(num('B0', 'EM гелий без e–e (2 независимых H-подобных, база)', float(m.group(1)), 0.26, 0.1, fmt='{:.4f}'))
@@ -844,7 +844,7 @@ def exp_heengine31(p, region=None):
     params=[], presets={'как в документе': {}}, ref='track31-doc §803/§801/§797/§732; rules31.lithium_color', cost='~250 с (H=8 R=2.5, 3 марша P³)')
 def exp_liengine31(p, region=None):
     import re
-    out = _run_script(_S('liengine31.py'), {'PYTHONIOENCODING': 'utf-8', 'BACKEND': 'gpu'}); nums = []
+    out = _run_script(_S('liengine31.py'), {'PYTHONIOENCODING': 'utf-8'}); nums = []
     m = re.search(r'EM без e–e ω=[0-9.]+ B=([0-9.]+); EM с e–e ω=[0-9.]+ B=([0-9.]+) \(e–e сдвиг ([+-]?[0-9.]+)\)', out)
     if m:
         nums.append(num('B0', 'EM литий без e–e (3 независимых H-подобных, база)', float(m.group(1)), 1.9255, 0.3, fmt='{:.4f}'))
@@ -2851,7 +2851,7 @@ def exp_spinorfree31(p, region=None):
     params=[], presets={'как в документе': {}}, ref='track31-doc §838/§839; world/rules31.ExchangeWorld.helium_spin/_spinor_Bm/_dress_spinor/_march_backend; G13 §735', cost='~1 мин (GPU complex64) / ~19 мин (CPU complex128), N=6857')
 def exp_spinhelium31(p, region=None):
     import re
-    out = _run_script(_S('spinhelium31.py'), {'HH': '12', 'RR': '5', 'MM': '0.5', 'BACKEND': 'gpu'}); nums = []
+    out = _run_script(_S('spinhelium31.py'), {'HH': '12', 'RR': '5', 'MM': '0.5'}); nums = []
     m = re.search(r'pauli0=([0-9.]+) pauli1=([0-9.]+) spin_shift=([+-]?[0-9.]+)', out)
     if m:
         e0, e1, sh = (float(m.group(i)) for i in range(1, 4))
@@ -2868,7 +2868,7 @@ def exp_spinhelium31(p, region=None):
     params=[], presets={'как в документе': {}}, ref='track31-doc §840; world/rules31.ExchangeWorld.helium_spin(spin_proj,source); G13 синглет/триплет', cost='~2 мин (GPU complex64, 4 марша) / ~35 мин (CPU complex128), N=6857')
 def exp_spinproj31(p, region=None):
     import re
-    out = _run_script(_S('spinproj31.py'), {'HH': '12', 'RR': '5', 'MM': '0.5', 'BACKEND': 'gpu'}); nums = []
+    out = _run_script(_S('spinproj31.py'), {'HH': '12', 'RR': '5', 'MM': '0.5'}); nums = []
     m = re.search(r'singlet_e0=([0-9.]+) singlet_shift=([+-]?[0-9.]+) triplet_e0=([0-9.]+) triplet_shift=([+-]?[0-9.]+)', out)
     if m:
         e0s, ess, e0t, est = (float(m.group(i)) for i in range(1, 5))
@@ -2885,7 +2885,7 @@ def exp_spinproj31(p, region=None):
     params=[], presets={'как в документе': {}}, ref='track31-doc §841; world/rules31.ExchangeWorld.lithium_spin/_spinor_Bm/_dress_spinor/_march_backend; G13 перенос P³', cost='~30 с (GPU complex64, 2 марша) / ~3 мин (CPU complex128), N=594')
 def exp_spinlithium31(p, region=None):
     import re
-    out = _run_script(_S('spinlithium31.py'), {'HH': '8', 'RR': '2.5', 'MM': '1', 'EE': '1', 'BACKEND': 'gpu'}); nums = []
+    out = _run_script(_S('spinlithium31.py'), {'HH': '8', 'RR': '2.5', 'MM': '1', 'EE': '1'}); nums = []
     m = re.search(r'pauli0=([0-9.]+) pauli1=([0-9.]+) spin_shift=([+-]?[0-9.]+)', out)
     if m:
         e0, e1, sh = (float(m.group(i)) for i in range(1, 4))
@@ -2901,7 +2901,7 @@ def exp_spinlithium31(p, region=None):
     params=[], presets={'как в документе': {}}, ref='track31-doc §842; world/rules31.ExchangeWorld.pair_spin; G13 спин-обмен пары; H₂ §807/FCI', cost='~1 мин (GPU complex64, 4 марша) / ~17 мин (CPU complex128), N=6857')
 def exp_spinpair31(p, region=None):
     import re
-    out = _run_script(_S('spinpair31.py'), {'HH': '12', 'RR': '5', 'MM': '0.5', 'BACKEND': 'gpu'}); nums = []
+    out = _run_script(_S('spinpair31.py'), {'HH': '12', 'RR': '5', 'MM': '0.5'}); nums = []
     m = re.search(r'singlet=([0-9.]+) triplet=([0-9.]+) J=([+-]?[0-9.]+) ctrl_singlet=([0-9.]+) ctrl_triplet=([0-9.]+) J0=([+-]?[0-9.]+)', out)
     if m:
         es, et, J, es0, et0, J0 = (float(m.group(i)) for i in range(1, 7))

@@ -77,16 +77,17 @@ def _staples_pat(Uu, pats, ntgt, xp=np):
     return (Ar + 1j * Ai) if gpu else A
 
 
-def _ym_backend(backend='cpu', dtype=None):
-    """backend КХД (§846): (xp, dtype) — общий с маршем rules31._march_backend (GPU complex64 / CPU complex128)."""
+def _ym_backend(backend=None, dtype=None, fast='gpu'):
+    """backend КХД (§846/§848): (xp, dtype) — общий с маршем rules31._march_backend + единый переключатель GOLDLAB_BACKEND.
+    fast — быстрый путь метода: море 'gpu' (плотный slogdet), баня/струна 'cpu' (стохастические мелкие ops, GPU медленнее §846)."""
     from goldlab.world.rules31 import _march_backend
-    xp, _, dt = _march_backend(backend, dtype)
+    xp, _, dt = _march_backend(backend, dtype, fast)
     return xp, dt
 
-def heatbath(g, beta, nsweep=80, seed=7, backend='cpu', dtype=None):
+def heatbath(g, beta, nsweep=80, seed=7, backend=None, dtype=None):
     """динамическое поле Uu[e]∈SU(3) из самодействия (тепловая баня по цветам конфликтов). β=0 → случайные связи.
-    backend='cpu'|'gpu' + dtype (§846): GPU cupy complex64, CPU complex128/64; rng — соответствующий Generator."""
-    xp, dt = _ym_backend(backend, dtype)
+    backend (§846/§848): auto=CPU (быстрый путь бани, GPU 28× медленнее §846); явно 'gpu' — принудительно. rng — Generator."""
+    xp, dt = _ym_backend(backend, dtype, fast='cpu')
     E = g['E']; rng = xp.random.default_rng(seed)
     Uu = xp.broadcast_to(xp.eye(3, dtype=dt), (E, 3, 3)).copy()
     if beta == 0 or g['ncol'] == 0:
@@ -129,7 +130,7 @@ def beta_from_geometry(rhos=0.24):
     return 1.5 * ai / math.pi, ai, s['ratio']
 
 
-def sea_metropolis(g, beta, m, nup=400, seed=3, kick=0.3, nsweep=60, backend='cpu', dtype=None):
+def sea_metropolis(g, beta, m, nup=400, seed=3, kick=0.3, nsweep=60, backend=None, dtype=None):
     """ДИНАМИЧЕСКОЕ МОРЕ на кристалле точным det-Metropolis (§786/§787, переиспользуемый модуль). Ансамбль SU(3)-связей
     весится фермионным det M[U] (fermion_M): предложение связи expm(kick·ah)∈SU(3) (ah бесследовый антиэрмитов, след×I §787)
     принимается с min(1, exp(−ΔS_g)·detM_new/detM_old). БЕЗ фермионной силы и без проблемы перекрытия (в отличие от
