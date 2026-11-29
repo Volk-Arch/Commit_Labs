@@ -26,9 +26,10 @@ beta_geom = 1.5 * ai_thin / math.pi
 print('ymgeom31 β из геометрии (ρ*=%g): ⟨x′²⟩=%.4f ⟨y′²⟩=%.4f отношение=%.4f (α_тонк/α_толст, §97); ā₄=%.4f кристалл.ед. = π√2 ℓ_P ⇒ α⁻¹_тонк=%.2f α⁻¹_толст=%.2f ⇒ β_SU(3)=%.2f (не HAND 5.7)   %.0f с' % (
     RHOS, s['x2'], s['y2'], s['ratio'], s['a4'], ai_thin, ai_thick, beta_geom, time.time() - T0), flush=True)
 from goldlab.physics import sm_running as SM
-a_step = SM.run(SM.A0, 0, math.log(SM.MP / SM.MZ), SM.bSM, SM.BSM)
-print('ymgeom31 сверка с бегом СМ (M_Z→M_P, опыт при M_Z): α₃⁻¹ на шаге=%.2f против геометрии тени %.2f (расхождение %.0f%% — §97 ◐, число зависит от ρ/формы окна); β=5.7 ↔ α⁻¹=%.2f — укрупнённый масштаб чтения, не шаг кристалла' % (
-    a_step[2], ai_thin, 100 * abs(a_step[2] - ai_thin) / a_step[2], 5.7 * math.pi / 1.5), flush=True)
+a_sm = SM.run(SM.A0, 0, math.log(SM.MP / SM.MZ), SM.bSM, SM.BSM)[2]
+MR, Mst, xst = SM.ps_chain(SM.PS_SETS['D'])   # бег С ПОЛЯМИ КРИСТАЛЛА (Пати–Салам вариант D, §873), не только СМ
+print('ymgeom31 сверка с бегом с полями кристалла PS-D (§873, шаг КК M=%.2e, M_R=%.2e): α₄⁻¹ на шаге=%.2f против геометрии тени %.2f (согласие %.1f%%); бег только СМ дал бы %.2f (~%.0f%% — артефакт без полей ломки PS, §872/§873); β=5.7 ↔ α⁻¹=%.2f — укрупнённый масштаб чтения, не шаг кристалла' % (
+    Mst, MR, xst[0], ai_thin, 100 * abs(xst[0] - ai_thin) / xst[0], a_sm, 100 * abs(a_sm - ai_thin) / ai_thin, 5.7 * math.pi / 1.5), flush=True)
 
 # ---------- 2. граф кристалла и причинные ромбы ----------
 rho = float(_os.environ.get('RHO', '1')); H = float(_os.environ.get('HH', '4')); RR = float(_os.environ.get('RR', '2'))
