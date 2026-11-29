@@ -286,12 +286,11 @@ def green4(W):
     return (Vb[:, nz] / k[nz] ** 4) @ Vb[:, nz].T
 
 
-def h2_binding(W, m, alpha, Rsep, nb=10, nroots=2, wall=5.0, wallw=1.0):
-    """МОЛЕКУЛА H₂ — 2 ядра + 2 электрона, точное чтение FCI резольвентой (§807, G25, порт slice4 H2).
-    Второе ядро — событие антицепи на пространственном разносе ~Rsep от центра (ic); поле 2 центров
-    Ue=−4πα·ρ_s·(G1[:,ic]+G1[:,b]), e–e тем же K⁻², отталкивание ядер Vnn=4πα·ρ_s·G1[ic,b].
-    FCI 2e (Sz2=0, синглет/триплет). Возвращает (E(H₂)−2E(H) синглет, триплет) — энергия диссоциации
-    (отрицательная = связана); E(H) — тот же прибор, одно ядро. Кристалл-нативно (моды/Green из порядка)."""
+def h2_states(W, m, alpha, Rsep, nb=8, nroots=2, wall=5.0, wallw=1.0):
+    """МОЛЕКУЛА H₂ — ВОЛНОВАЯ ФУНКЦИЯ для показа (§869, G28): та же FCI, что h2_binding (ОДИН расчёт на прибор+показ),
+    но отдаёт орбитали/CI-вектор/детерминанты + состояния атомов H у каждого ядра — из них строятся плотности/связь/корреляция
+    (h2show_crystal31). Второе ядро — событие антицепи на пространственном разносе ~Rsep от центра (локализация, не поле).
+    Энергии — h2_binding поверх этого. Кристалл-нативно (моды/Green из порядка)."""
     from goldlab.physics import fci as FC
     Vb, k = _band(W)
     G1 = green(W); rho_s = float(W['rho_s']); ic = int(W['ic'])
@@ -299,16 +298,30 @@ def h2_binding(W, m, alpha, Rsep, nb=10, nroots=2, wall=5.0, wallw=1.0):
     cand = np.nonzero((d > 0.5) & (W['rhA'] < float(W['R']) - wallw))[0]
     b = int(cand[np.argmin(np.abs(d[cand] - Rsep))])
     E_ = np.sqrt(k ** 2 + m * m); wl = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0)
+    def atom(j):
+        Uj = wl - 4 * np.pi * alpha * rho_s * G1[:, j]
+        evj, EVj = np.linalg.eigh(Vb.T @ (Uj[:, None] * Vb) + np.diag(E_))
+        return float(evj[0]), Vb @ EVj[:, 0]
+    eA, oA = atom(ic); eB, oB = atom(b)
     Ue = wl - 4 * np.pi * alpha * rho_s * (G1[:, ic] + G1[:, b])
     ev, EVb = np.linalg.eigh(Vb.T @ (Ue[:, None] * Vb) + np.diag(E_))
     Orb = Vb @ EVb[:, :nb]
     R_ = np.einsum('xi,xj->ijx', Orb, Orb).reshape(nb * nb, -1)
     eri = (R_ @ (4 * np.pi * alpha * rho_s * G1) @ R_.T).reshape(nb, nb, nb, nb)
-    w2 = FC.fci(ev[:nb], eri, 2, Sz2=0, nroots=nroots)[0]
+    w2, c2, dets = FC.fci(ev[:nb], eri, 2, Sz2=0, nroots=nroots)
     Vnn = 4 * np.pi * alpha * rho_s * G1[ic, b]
-    UH = wl - 4 * np.pi * alpha * rho_s * G1[:, ic]
-    eH = np.linalg.eigvalsh(Vb.T @ (UH[:, None] * Vb) + np.diag(E_))[0]
-    return w2[0] + Vnn - 2 * eH, w2[1] + Vnn - 2 * eH, float(d[b])
+    return dict(ic=ic, b=b, Rsep=float(d[b]), ev=ev, Orb=Orb, eri=eri, w2=w2, c2=c2, dets=dets,
+                Vnn=float(Vnn), eA=eA, oA=oA, eB=eB, oB=oB)
+
+
+def h2_binding(W, m, alpha, Rsep, nb=10, nroots=2, wall=5.0, wallw=1.0):
+    """МОЛЕКУЛА H₂ — 2 ядра + 2 электрона, точное чтение FCI резольвентой (§807, G25, порт slice4 H2).
+    Второе ядро — событие антицепи на пространственном разносе ~Rsep от центра (ic); поле 2 центров
+    Ue=−4πα·ρ_s·(G1[:,ic]+G1[:,b]), e–e тем же K⁻², отталкивание ядер Vnn=4πα·ρ_s·G1[ic,b].
+    FCI 2e (Sz2=0, синглет/триплет). Возвращает (E(H₂)−2E(H) синглет, триплет, R) — энергия диссоциации
+    (отрицательная = связана); E(H) — тот же прибор, одно ядро. Расчёт — h2_states (один на прибор+показ §869)."""
+    s = h2_states(W, m, alpha, Rsep, nb=nb, nroots=nroots, wall=wall, wallw=wallw)
+    return s['w2'][0] + s['Vnn'] - 2 * s['eA'], s['w2'][1] + s['Vnn'] - 2 * s['eA'], s['Rsep']
 
 
 def qq_binding(W, mq, alpha_s, sigma, nb=8, wall=5.0, wallw=1.0):
