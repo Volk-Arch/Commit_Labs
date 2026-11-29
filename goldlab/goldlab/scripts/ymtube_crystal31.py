@@ -77,5 +77,13 @@ peak = tube[3:6, 0:2].mean(); far = tube[3:6, 4:6].mean()
 print('ymtube_crystal31 итог: E² у оси (между источниками)=%+.4f вдали=%+.4f (сосредоточение %+.4f); трубка из динамики кристалла, методика ymtube31 (сглаж+усреднение источников)   %.0f с' % (
     peak, far, peak - far, time.time() - T0), flush=True)
 if _os.environ.get('VOLSAVE'):
-    np.savez_compressed(_os.environ['VOLSAVE'], tube=tube, ubins=ubins, vbins=vbins, Ract=Ract, beta=beta, nconf=nconf)
+    # 3D-объём для просмотрщика (§877): профиль (u вдоль оси, v поперёк) вращаем вокруг оси (азимутальная симметрия)
+    from scipy.interpolate import RegularGridInterpolator
+    Ng = 40
+    uc = 0.5 * (ubins[:-1] + ubins[1:]); vc = 0.5 * (vbins[:-1] + vbins[1:])
+    interp = RegularGridInterpolator((uc, vc), tube, bounds_error=False, fill_value=0.0)
+    axg = np.linspace(ubins[0], ubins[-1], Ng); pg = np.linspace(-vbins[-1], vbins[-1], Ng)
+    U, Y, Z = np.meshgrid(axg, pg, pg, indexing='ij')
+    vol3 = np.maximum(interp(np.stack([U, np.sqrt(Y ** 2 + Z ** 2)], axis=-1)), 0).astype(np.float32)
+    np.savez_compressed(_os.environ['VOLSAVE'], tube=tube, vol3=vol3, Ng=Ng, ubins=ubins, vbins=vbins, Ract=Ract, beta=beta, nconf=nconf)
     print('   карта сохранена: %s' % _os.environ['VOLSAVE'], flush=True)

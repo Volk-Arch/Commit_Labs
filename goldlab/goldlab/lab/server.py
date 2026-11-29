@@ -51,7 +51,7 @@ def lab_meta():
     return dict(ow, numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=[], conditions=[], instruments=[], sizes=[], grid=[48],
                 durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
 
-SHOWS = ['twoslit31', 'observer31', 'hom31', 'atom3d_crystal31', 'h2show_crystal31', 'scatshow31', 'clockshow31', 'ymtube31', 'pairs31']
+SHOWS = ['twoslit31', 'observer31', 'hom31', 'atom3d_crystal31', 'h2show_crystal31', 'scatshow31', 'clockshow31', 'ymtube_crystal31', 'pairs31']
 # 3D-показы (SHOWS): справочные опыты возвращены в реестр (уборка J5, §625) с честными метками (решётка счёта / внешняя КХД).
 # Атом/H₂ — кристалл-показы на приборе-резольвенте (§869); решёточные оригиналы atom3d31/h2show31 архивированы §870 (G5).
 # Метаданные — из реестра; объёмы — из последнего сохранённого прогона (runs/).
