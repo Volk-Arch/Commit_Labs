@@ -1,9 +1,11 @@
-"""МАСШТАБ КОНФАЙНМЕНТА ИЗ ВЫВЕДЕННОЙ СВЯЗИ — бег RG вниз и экспоненциальная чувствительность (§872, трубка YM / A4).
-Вывод Λ_КХД из связи кристалла: α₃⁻¹ на шаге (геометрия тени, §97/§746) бежит ВНИЗ (КХД 2 петли, пороги nf=6→5→4→3)
-до ИР-полюса α⁻¹=0 = Λ. Контроль: опыт α_s(M_Z)=0.118 бежит вниз → Λ≈0.4 ГэВ; опыт M_Z→M_P вверх → α₃⁻¹ на шаге (§747).
-СУТЬ: Λ ~ μ·exp(−2π·α⁻¹/b₀) — размерная трансмутация, связь входит в ЭКСПОНЕНТУ. Недобор связи ~15% (геометрия 45.1 против
-бега 52.9) даёт ~2 порядка ошибки Λ (кристалл Λ≈33 ГэВ против 0.39). Масштаб струны/трубки НЕ выводится, пока связь не точна:
-для Λ в пределах ×2 нужна точность связи δα⁻¹≈b₀·ln2/2π≈0.8 (~1.5%), не ~15%. Запуск: python ym_lambda31.py [RHOS=0.24]."""
+"""АБСОЛЮТНАЯ СВЯЗЬ ИЗ ГЕОМЕТРИИ — СОГЛАСОВАНА с бегом с ПОЛЯМИ КРИСТАЛЛА (§873, разрешение §872; трубка YM / A4).
+Связь тени α₄⁻¹=⟨y′²⟩/(4ℓ_P²) (тонк=цвет SU(4)) и α_L=R⁻¹=⟨x′²⟩/(4ℓ_P²) (толст) при ρ*=0.24 (вариант D, фиксирован нейтрино/sin²θ_W §113).
+Бег от опыта при M_Z ВВЕРХ с полями кристалла — Пати–Салам вариант D ('(10,1,3)','(10,3,1)'), самосогласованный шаг КК M=M_P/(2√α₄⁻¹)
+(sm_running.ps_chain) — даёт на шаге α₄⁻¹=44.84, α_L=R⁻¹=35.56: СОГЛАСИЕ с геометрией 0.6%/0.7%.
+Бег ВНИЗ геометрии (PS-D → СМ → КХД, пороги nf 5→4→3): α_s(M_Z)=0.114 (3.1% к опыту 0.118), Λ_КХД=0.328 ГэВ (×0.84 к 0.392).
+РАЗРЕШЕНИЕ §872: «расхождение ~15%» и «Λ ×84» были артефактом бега ТОЛЬКО СМ (без полей ломки PS; SU(4)-связь бежали как SU(3)).
+С полями кристалла связь согласна, масштаб струны/трубки выводим (Λ ×0.84, ~16% — экспоненциальное усиление остатка 0.6% связи).
+Запуск: python ym_lambda31.py [RHOS=0.24]."""
 import os as _os, sys as _sys, math, time
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.abspath(_os.path.join(_HERE, '..', '..'))
 _sys.path[:0] = [_HERE, _ROOT]
@@ -15,39 +17,30 @@ from goldlab.instruments import unit as U
 T0 = time.time()
 RHOS = float(_os.environ.get('RHOS', '0.24'))
 s = U.stats(RHOS); conv = (U.X_UNIT / s['a4']) ** 2
-ai3_step = s['y2'] * conv / 4                                   # выведенная α₃⁻¹ на шаге (геометрия тени)
-up = SM.run(SM.A0, 0, math.log(SM.MP / SM.MZ), SM.bSM, SM.BSM)  # контроль вверх: опыт M_Z→M_P (§747)
-ai_step_exp = float(up[2]); gap = 100 * abs(ai_step_exp - ai3_step) / ai_step_exp
-print('ym_lambda31 связь на шаге: геометрия α₃⁻¹=%.2f, бег опыта M_Z→M_P α₃⁻¹=%.2f (расхождение %.1f%%); опыт при M_Z α_s=%.4f   %.0f с'
-      % (ai3_step, ai_step_exp, gap, 1 / SM.A0[2], time.time() - T0), flush=True)
+ai4 = s['y2'] * conv / 4; aiL = s['x2'] * conv / 4                 # тонк=цвет SU(4), толст=α_L=α_R
+MR, Mst, xst = SM.ps_chain(SM.PS_SETS['D'])                        # бег с полями кристалла, самосогласованный шаг КК
+m4 = 100 * abs(ai4 - xst[0]) / xst[0]; mL = 100 * abs(aiL - xst[1]) / xst[1]
+print('ym_lambda31 связь из геометрии (ρ*=%.2f, вариант D): α₄⁻¹(тонк)=%.2f α_L=R⁻¹(толст)=%.2f   %.0f с' % (RHOS, ai4, aiL, time.time() - T0), flush=True)
+print('ym_lambda31 бег с полями кристалла PS-D (шаг КК M=%.2e ГэВ, M_R=%.2e): α₄⁻¹=%.2f α_L=R⁻¹=%.2f; согласие геометрия/бег %.1f%% / %.1f%%   %.0f с'
+      % (Mst, MR, xst[0], xst[1], m4, mL, time.time() - T0), flush=True)
 
+# бег ВНИЗ геометрии: PS-D шаг→M_R, совпадение PS→СМ, СМ M_R→M_Z, КХД до ИР-полюса
+bPS, BPS = SM.coeffs(SM.PS_GROUPS, SM.PS_FERMIONS, SM.ps_scalars(SM.PS_SETS['D']))
+xMR = SM.run(np.array([ai4, aiL, aiL]), math.log(Mst / SM.MZ), math.log(MR / SM.MZ), bPS, BPS)
+a1MR = 0.6 * xMR[2] + 0.4 * xMR[0]
+aMZ = SM.run(np.array([a1MR, xMR[1], xMR[0]]), math.log(MR / SM.MZ), 0, SM.bSM, SM.BSM)
+asMZ = 1 / aMZ[2]; das = 100 * abs(asMZ - 0.118) / 0.118
 def qcd_sol(mu0, mu1, ai0, nf):
     b0 = 11 - 2 * nf / 3.0; b1 = 102 - 38 * nf / 3.0
-    b = np.array([-b0]); B = np.array([[-b1]])
-    f = lambda t, ai: -(b + B @ (1 / ai) / (4 * math.pi)) / (2 * math.pi)
+    f = lambda t, ai: -(np.array([-b0]) + np.array([[-b1]]) @ (1 / ai) / (4 * math.pi)) / (2 * math.pi)
     return solve_ivp(f, (math.log(mu0), math.log(mu1)), [ai0], rtol=1e-11, atol=1e-13, dense_output=True, max_step=0.05)
-
-def ai_at(sol, mu): return float(sol.sol(math.log(mu))[0])
-
-def lambda_from(ai_MZ):
-    mb, mc = 4.18, 1.27; ai = ai_MZ
-    for mu_a, mu_b, nf in [(SM.MZ, mb, 5), (mb, mc, 4), (mc, 0.03, 3)]:
-        sol = qcd_sol(mu_a, mu_b, ai, nf); lo = ai_at(sol, mu_b)
-        if lo <= 0: return brentq(lambda m: ai_at(sol, m), mu_b, mu_a, xtol=1e-6)
-        ai = lo
-    return float('nan')
-
-Lam_exp = lambda_from(SM.A0[2])
-mu_step = SM.MP / (math.pi * math.sqrt(2))                    # шаг ā₄=π√2·ℓ_P ⇒ обрезка 1/ā₄
-sol = qcd_sol(mu_step, SM.MZ, ai3_step, 6); ai_MZ = ai_at(sol, SM.MZ)
-if ai_MZ <= 0:
-    Lam_cr = brentq(lambda m: ai_at(sol, m), SM.MZ, mu_step, xtol=1e-6); pole_above_MZ = True
-else:
-    Lam_cr = lambda_from(ai_MZ); pole_above_MZ = False
-ratio = Lam_cr / Lam_exp
-b0_step = 7.0; dlnL_dai = 2 * math.pi / b0_step               # |dlnΛ/dα⁻¹| на шаге (1 петля)
-prec_factor2 = b0_step * math.log(2) / (2 * math.pi)          # δα⁻¹ для Λ в пределах ×2
-print('ym_lambda31 Λ_КХД (ИР-полюс α⁻¹=0, пороги nf 6→5→4→3): опыт α_s(M_Z)=0.118 → Λ=%.3f ГэВ; связь кристалла (шаг=1/ā₄) → Λ=%.2f ГэВ (×%.0f к опыту%s)   %.0f с'
-      % (Lam_exp, Lam_cr, ratio, ', полюс выше M_Z' if pole_above_MZ else '', time.time() - T0), flush=True)
-print('ym_lambda31 чувствительность: |dlnΛ/dα₃⁻¹|=2π/b₀=%.2f на единицу связи; расхождение %.1f%% (Δα⁻¹=%.2f) → Λ ×%.0f; для Λ в пределах ×2 нужна точность связи δα₃⁻¹≈%.2f (~%.1f%%), не %.0f%% — масштаб струны/трубки заблокирован точностью связи (§97 → A4)   %.0f с'
-      % (dlnL_dai, gap, ai_step_exp - ai3_step, ratio, prec_factor2, 100 * prec_factor2 / ai_step_exp, gap, time.time() - T0), flush=True)
+ai = aMZ[2]; Lam = float('nan')
+for ma, mb, nf in [(SM.MZ, 4.18, 5), (4.18, 1.27, 4), (1.27, 0.03, 3)]:
+    sol = qcd_sol(ma, mb, ai, nf); lo = float(sol.sol(math.log(mb))[0])
+    if lo <= 0: Lam = brentq(lambda m: float(sol.sol(math.log(m))[0]), mb, ma, xtol=1e-6); break
+    ai = lo
+Lam_exp = 0.392; ratio = Lam / Lam_exp
+print('ym_lambda31 бег ВНИЗ геометрии (PS-D→СМ→КХД): α_s(M_Z)=%.4f (опыт 0.1180, расх %.1f%%); Λ_КХД=%.3f ГэВ (опыт %.3f, ×%.2f)   %.0f с'
+      % (asMZ, das, Lam, Lam_exp, ratio, time.time() - T0), flush=True)
+print('ym_lambda31 итог: ~15%% расхождение §747/§872 и Λ×84 — артефакт бега ТОЛЬКО СМ (без полей ломки PS, SU(4)-связь как SU(3)); с полями кристалла (вариант D) связь согласна %.1f%%, Λ×%.2f не ×84 — масштаб струны/трубки выводим (~%.0f%% = экспоненциальное усиление остатка связи)   %.0f с'
+      % (m4, ratio, 100 * abs(ratio - 1), time.time() - T0), flush=True)
