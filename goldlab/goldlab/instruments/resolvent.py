@@ -198,7 +198,16 @@ def baryon_binding(W, mq, alpha_s, K=5, CFqq=2.0 / 3, nlev=4):
     H=Σ√(k²+m²)+Σ_{i<j}V_ij, диагонализация → E3; B=3mq−E3 (порог 3 свободных кварка). Кристалл-нативно:
     НЕ марш P³ (OOM на мире R≥8, Бор радиус qq~7.5) и НЕ pencil (предел π/H §771) — энергия локализованного
     состояния; вершина выведенная (gluon_vtx), моды из антицепи, регуляция зерном g (не названный вход).
-    Возвращает (B, уровни−порог). Спин (протон/Δ) — уточнение; здесь пространственный синглет."""
+    Возвращает (B, уровни−порог). Спин (протон/Δ) — baryon_spin_split поверх той же волновой функции."""
+    H, _ = _baryon_H(W, mq, alpha_s, K, CFqq)
+    ev = np.linalg.eigvalsh(H)
+    return 3 * mq - ev[0], ev[:nlev] - 3 * mq
+
+
+def _baryon_H(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
+    """ОБЩЕЕ построение H бариона 3q (переиспользуется baryon_binding и baryon_spin_split, без дубля).
+    КВ в базисе K низших пространственных мод антицепи: H=Σ√(k²+m²)+Σ_{i<j}V_ij, V=−CFqq·α_s/√(r²+(g/2)²)
+    (цветной кулон qq-синглет, регуляция зерном g). Возвращает (H, Vb) — H в базисе K³, Vb моды (nA,K)."""
     Vb, k = _band(W)
     sel = np.argsort(k)[:K]
     Vb = np.ascontiguousarray(Vb[:, sel]); k = k[sel]; nA = Vb.shape[0]
@@ -233,8 +242,29 @@ def baryon_binding(W, mq, alpha_s, K=5, CFqq=2.0 / 3, nlev=4):
                 for b2 in range(K):
                     for c2 in range(K):
                         H[a * K * K + b2 * K + c2, row] += ERI[b2, c2, b, c]   # V23
-    ev = np.linalg.eigvalsh(H)
-    return 3 * mq - ev[0], ev[:nlev] - 3 * mq
+    return H, Vb
+
+
+def baryon_spin_split(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
+    """СПИН-СПИН РАСЩЕПЛЕНИЕ N/Δ БАРИОНА — цветной магнитный контакт (поперечный глюон, §65/A6) поверх ТОЙ ЖЕ
+    волновой функции baryon_binding (переиспользует _baryon_H, не новый решатель). Спин-спиновый член Брейта—Ферми
+    H_ss=Σ_{i<j}(8π/3)·CFqq·α_s/mq²·S_i·S_j·δ³(r_ij) (цветной фактор qq-синглет CFqq=2/3 → 16π/9 как §65).
+    Спиновая алгебра ТОЧНА: ⟨Σ_{i<j}S_i·S_j⟩=(S_tot(S_tot+1)−3·3/4)/2 = −3/4 (N, S=½) / +3/4 (Δ, S=3/2) → разность 3/2.
+    Контактная плотность ⟨δ³(r₁₂)⟩ ИЗ волновой функции кристалла: основное состояние c_{abc} (пространство симметрично,
+    цвет антисимметричен), P₁₂=Σ_{x,c}|Σ_{ab}c_{abc}φ_a(x)φ_b(x)|² — вероятность кварков 1,2 на одном событии;
+    ⟨δ³⟩=P₁₂·rho_s (rho_s — плотность антицепи, перевод дискретной плотности в физическую, как в поле/ERI; зерновая
+    регуляция короткого расстояния — та же, что у кулона baryon_binding). Пространственная волновая функция симметрична →
+    ⟨δ³⟩ одинакова для всех трёх пар. Возвращает (M_Δ−M_N, ⟨δ³⟩, B): знак Δ тяжелее, величина в единицах mq.
+    НЕ спин-орбита (spin_orbit/p_split — другое взаимодействие); марш бариона OOM (§804), поэтому стационарная резольвента."""
+    H, Vb = _baryon_H(W, mq, alpha_s, K, CFqq)
+    ev, EV = np.linalg.eigh(H)
+    c = EV[:, 0].reshape(K, K, K)
+    Txc = np.einsum('xa,xb,abc->xc', Vb, Vb, c, optimize=True)
+    P12 = float(np.sum(np.abs(Txc) ** 2))
+    contact = P12 * float(W['rho_s'])
+    coef = (8 * math.pi / 3) * CFqq * alpha_s / (mq * mq)
+    split = coef * contact * 1.5
+    return split, contact, 3 * mq - ev[0]
 
 
 def atom_fci(W, m, alpha, Z, N, nb=10, nroots=2, wall=5.0, wallw=1.0, hierarchy=False, ncore=2):
