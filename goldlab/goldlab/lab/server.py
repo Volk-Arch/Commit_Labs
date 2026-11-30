@@ -152,11 +152,18 @@ class H(BaseHTTPRequestHandler):
                                                      alpha=float(body.get('alpha', 0.8)), alpha_s=float(body.get('alpha_s', 0.4)),
                                                      mw=float(body.get('mw', 1.0)), omega=float(body.get('omega', 0.6)),
                                                      kappa=float(body.get('kappa', 0.0))))
+                if w == 'blackhole':
+                    from goldlab.lab import blackhole as BH
+                    return self.send(BH.simulate_blackhole(
+                        M=float(body.get('M', 1.5)), n_photons=int(body.get('n_photons', 7)),
+                        b_min=float(body.get('b_min', 2.0)), b_max=float(body.get('b_max', 11.0)),
+                        r_drop=float(body.get('r_drop', 11.0)), L_drop=float(body.get('L_drop', 2.2)),
+                        hawking=bool(body.get('hawking', True))))
                 if w == 'universe':                                              # единый мир: сессия = конфигурация, операции над одним кристаллом
                     from goldlab.lab import universe as UN
                     op = body.get('op', 'new')
                     if op == 'new':
-                        kw = {k: body[k] for k in ('items', 'n', 'R', 'sort', 'T', 'frames', 'growth', 'fidelity', 'alpha', 'sigma', 'kappa', 'Bz', 'rho', 'decays', 'vertices', 'on_crystal', 'lam', 'box') if k in body}
+                        kw = {k: body[k] for k in ('items', 'n', 'R', 'sort', 'T', 'frames', 'growth', 'fidelity', 'alpha', 'sigma', 'kappa', 'Bz', 'rho', 'decays', 'vertices', 'on_crystal', 'lam', 'box', 'infinite', 'boundary') if k in body}
                         wid = UN.new_world(body.get('seed', 'пыль'), **kw); return self.send(dict(world=wid, cfg=UN.get_world(wid).cfg))
                     wd = UN.get_world(body.get('world'))
                     if wd is None: return self.send({'error': 'нет такой сессии мира — создай заново'}, 400)
@@ -164,7 +171,7 @@ class H(BaseHTTPRequestHandler):
                     if op == 'grow': wd.grow(body.get('rate', 0)); return self.send(dict(cfg=wd.cfg))
                     if op == 'add': wd.add(body.get('items', [])); return self.send(dict(cfg=wd.cfg))
                     if op == 'collide': wd.collide(body.get('a', 'e'), body.get('b', 'e'), bool(body.get('anti_b', True)), float(body.get('E', 5000))); return self.send(dict(cfg=wd.cfg))
-                    if op == 'set': wd.set(**{k: body[k] for k in ('T', 'frames', 'fidelity', 'alpha', 'sigma', 'kappa', 'growth', 'Bz', 'rho', 'decays', 'vertices', 'on_crystal', 'lam', 'box') if k in body}); return self.send(dict(cfg=wd.cfg))
+                    if op == 'set': wd.set(**{k: body[k] for k in ('T', 'frames', 'fidelity', 'alpha', 'sigma', 'kappa', 'growth', 'Bz', 'rho', 'decays', 'vertices', 'on_crystal', 'lam', 'box', 'infinite', 'boundary') if k in body}); return self.send(dict(cfg=wd.cfg))
                     if op == 'run': return self.send(wd.run())
                     if op == 'step': return self.send(wd.step())
                     return self.send({'error': 'нет такой операции'}, 400)

@@ -194,10 +194,11 @@ class Sim:
     """Движок вещества на кристалле с СОСТОЯНИЕМ (для интерактивной пошаговой эволюции Вселенной).
     Та же физика, что simulate (силы-счёт, вершины аннигиляция/пары/распады, цепочки кристалла); simulate — пакетная обёртка.
     step() — один кадр (sub подшагов); add(items) — добавить частицы в текущий момент; состояние (B, t, events) живёт между шагами."""
-    def __init__(self, items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, growth=0.0):
+    def __init__(self, items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, growth=0.0, boundary='open', max_trail=0):
         self.rng = np.random.default_rng(seed); self.B = []; self.pid = 0
         self.alpha = alpha; self.sigma = sigma; self.kappa = kappa; self.lam = lam; self.Bz = Bz; self.rho = rho
-        self.decays = decays; self.box = box; self.on_crystal = on_crystal; self.vertices = vertices; self.growth = growth   # рост окна с веществом: box(t)=box·(1+growth·t)
+        self.decays = decays; self.box = box; self.on_crystal = on_crystal; self.vertices = vertices; self.growth = growth
+        self.boundary = boundary; self.max_trail = int(max_trail)   # boundary: 'open'|'torus'|'reflect'; max_trail>0 → O(1) память бесконечной Вселенной (§910)
         self.dtf = T / frames; self.sub = 12; self.dt = self.dtf / self.sub; self.t = 0.0; self.events = []; self.shift = None
         self.me = CAT['e']['mass']; self.t_mu = life
         for it in items: self._add(it)
@@ -297,7 +298,19 @@ class Sim:
                             pm = math.sqrt(max((Ek + mq) ** 2 - mq * mq, 0)); self.emit(q, b.x, _boost(u * pm, Ek + mq, bet), anti=(b.anti != bool(flip)) if q not in ('γ', 'π0') else False)
                         self.events.append(dict(t=round(t, 3), x=np.round(b.x, 3).tolist(), kind='распад', text=f'{b.label()} → ' + ' '.join(('анти-' if (b.anti != bool(f)) and q not in ('γ',) else '') + q for q, f in prods)))
             for b in B:
-                if b.alive and np.abs(b.x).max() > box * 1.6: b.alive = False; b.died = t
+                if not b.alive: continue
+                if self.boundary == 'torus':
+                    L = box
+                    for ax in range(3):
+                        if b.x[ax] > L: b.x[ax] -= 2 * L; b.ev[ax + 1] = b.x[ax]
+                        elif b.x[ax] < -L: b.x[ax] += 2 * L; b.ev[ax + 1] = b.x[ax]
+                elif self.boundary == 'reflect':
+                    L = box
+                    for ax in range(3):
+                        if b.x[ax] > L: b.x[ax] = L; b.p[ax] = -abs(b.p[ax])
+                        elif b.x[ax] < -L: b.x[ax] = -L; b.p[ax] = abs(b.p[ax])
+                elif np.abs(b.x).max() > box * 1.6:
+                    b.alive = False; b.died = t
         if self.on_crystal:
             for b in B:
                 if b.alive and b.m > 0: _snap(b, self.t, rho, self.shift)
@@ -305,6 +318,11 @@ class Sim:
         else:
             for b in B:
                 if b.alive: b.trail.append([round(self.t, 3), *np.round(b.x, 3).tolist()])
+        if self.max_trail > 0:
+            for b in B:
+                if len(b.trail) > self.max_trail: del b.trail[:-self.max_trail]
+            if len(self.events) > 200: del self.events[:-200]
+            if len(self.B) > 256: self.B = [b for b in self.B if b.alive or (self.t - (b.died or 0.0)) < 2.0]
 
 def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0, Bz=0.0, rho=1.0, decays=True, life=30.0, box=30.0, seed=0, on_crystal=True, vertices=True, progress=None, growth=0.0):
     """items: [{sort, x:[3], v:[3], anti, colour}] → кадры (места частиц), цепочки на кристалле, события вершин. Пакетная обёртка Sim."""
@@ -321,7 +339,10 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
 
 PRESETS = {
     'протон из трёх кварков': [dict(sort='u', colour='r', x=[1.5, 0, 0]), dict(sort='u', colour='g', x=[-0.75, 1.3, 0]), dict(sort='d', colour='b', x=[-0.75, -1.3, 0])],
+    'отталкивание кварков R+R+R (не синглет!)': [dict(sort='u', colour='r', x=[1.2, 0, 0]), dict(sort='u', colour='r', x=[-0.6, 1.0, 0]), dict(sort='d', colour='r', x=[-0.6, -1.0, 0])],
     'нейтрон из трёх кварков': [dict(sort='u', colour='r', x=[1.5, 0, 0]), dict(sort='d', colour='g', x=[-0.75, 1.3, 0]), dict(sort='d', colour='b', x=[-0.75, -1.3, 0])],
+    'бета-распад нейтрона (слабое: n → p e⁻ ν̄)': [dict(sort='n', x=[0, 0, 0], v=[0.08, 0, 0])],
+    'гравитация: орбита двух тел (κ > 0)': [dict(sort='Fe', x=[-2.2, 0, 0], v=[0, 0.22, 0]), dict(sort='Fe', x=[2.2, 0, 0], v=[0, -0.22, 0])],
     'мезон: кварк и антикварк на нити': [dict(sort='u', colour='r', x=[-2, 0, 0], v=[0, 0.3, 0]), dict(sort='u', colour='r', anti=True, x=[2, 0, 0], v=[0, -0.3, 0])],
     'атом водорода': [dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[4, 0, 0], v=[0, 0.33, 0])],
     'захват e⁻ + p⁺ → атом H + γ': [dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[-1.6, 0.1, 0], v=[0.35, 0, 0])],
@@ -416,16 +437,39 @@ def _sqrt_s(a, b, E):
 
 FERMIONS = ['e', 'μ', 'τ', 'ν1', 'ν2', 'ν3', 'u', 'd', 's', 'c', 'b', 't']
 def channels(a, anti_b, b, E):
-    """каналы из битов: частица + своя античастица → f f̄ через свет (вес N_c·Q², вершина счёта); иначе — упругое рассеяние (заряды) или струна (цвет)."""
+    """каналы из битов: частица + своя античастица → f f̄ через γ/Z-бозон (Брейт–Вигнер у Z=91.2 ГэВ, вес N_c·Q² или Z-связи);
+    p+p (БАК) при √s ≥ 125 ГэВ открывает H → γγ/bb̄ и при √s ≥ 345 ГэВ — t t̄."""
     rs = _sqrt_s(a, b, E); out = []
     if a == b and anti_b and a in FERMIONS:
+        # Z-резонанс (LEP, M_Z=91.19 ГэВ, Γ_Z=2.495 ГэВ): добавляет нейтрино N_ν=3 и усиливает b/d/s!
+        mz, gz = 91187.6, 2495.2
+        z_res = (rs * rs) ** 2 / ((rs * rs - mz * mz) ** 2 + (mz * gz) ** 2)
+        z_on = z_res > 0.25
         for f in FERMIONS:
             c = CAT[f]
-            if 2 * c['mass'] < rs and c['Q'] != 0:
-                beta = math.sqrt(1 - 4 * c['mass'] ** 2 / rs ** 2); w = (3 if c['colour'] else 1) * c['Q'] ** 2 * beta * (3 - beta * beta) / 2
-                out.append(dict(final=f'{f} {f}̄', f=f, w=w, how='через свет: заряд² × цвет'))
+            if 2 * c['mass'] < rs:
+                beta = math.sqrt(1 - 4 * c['mass'] ** 2 / rs ** 2)
+                if c['Q'] != 0:
+                    w = (3 if c['colour'] else 1) * c['Q'] ** 2 * beta * (3 - beta * beta) / 2
+                    if z_on:
+                        # Z-бозонные ширины (g_V^2+g_A^2 из слабых битов T3, Q при sin^2θ_W=0.231)
+                        t3 = 0.5 if f in ('u', 'c', 't') else (-0.5)
+                        gv = t3 - 2 * c['Q'] * 0.231; ga = t3
+                        w += 0.35 * z_res * (3 if c['colour'] else 1) * (gv * gv + ga * ga) * beta
+                    out.append(dict(final=f'{f} {f}̄', f=f, w=w, how='Z-резонанс (91.2 ГэВ) + γ' if z_on else 'через свет: заряд² × цвет'))
+                elif z_on and f.startswith('ν'):
+                    w = 0.35 * z_res * 0.5   # T3=+1/2, Q=0 → N_ν=3 поколения (невидимая ширина LEP!)
+                    out.append(dict(final=f'{f} {f}̄ (невидим.)', f=f, w=w, how='распад Z → νν̄ (LEP: N_ν=3)'))
         out.append(dict(final='γ γ', f='γ', w=0.5 * CAT[a]['Q'] ** 2 if CAT[a]['Q'] else 0.0, how='два света (биты в сумме — ноль)'))
-    elif CAT[a]['colour'] or CAT[b]['colour'] or CAT[a]['kind'] == 'составная' and CAT[b]['kind'] == 'составная':
+    elif a == 'p' and b == 'p' and not anti_b:
+        # БАК (pp-столкновения): реальные каналы открытия H(125 ГэВ) и t t̄!
+        out.append(dict(final='струи адронов (КХД)', f='струна', w=1.0, how='жёсткое рассеяние кварков/глюонов + разрыв струны'))
+        if rs >= 126000.0:
+            out.append(dict(final='H(125.0) → γ γ (БАК!)', f='H_gg', w=0.35, how='слияние глюонов → бозон Хиггса 125.0 ГэВ (§906) → 2 фотона'))
+            out.append(dict(final='H(125.0) → b b̄', f='b', w=0.45, how='бозон Хиггса → пара b-кварков'))
+        if rs >= 346000.0:
+            out.append(dict(final='t t̄ (БАК: топ-пара!)', f='t', w=0.40, how='рождение пары топ-кварков (m_t=172.6 ГэВ) → b W⁺ b̄ W⁻'))
+    elif CAT[a]['colour'] or CAT[b]['colour'] or (CAT[a]['kind'] == 'составная' and CAT[b]['kind'] == 'составная'):
         out.append(dict(final='струна цвета рвётся парами (адроны)', f='струна', w=1.0, how='нить σ·r рвётся целыми парами'))
     if CAT[a]['Q'] and CAT[b]['Q']: out.append(dict(final='упругое рассеяние', f='упр', w=0.4, how='поле — счёт заряда (Резерфорд)'))
     s = sum(c['w'] for c in out) or 1.0
@@ -459,8 +503,9 @@ def collide(a='e', b='e', anti_b=True, E=5000.0, n=40, Bz=0.6, seed=0):
                         w = sgn * u + 0.22 * rng.normal(size=3); w /= np.linalg.norm(w); items.append(dict(sort='π' if k % 3 else 'π0', x=(0.3 * w).tolist(), v=((0.55 + 0.4 * rng.random()) * w).tolist(), anti=bool(k % 2)))
             else:
                 items += [dict(sort=c['f'], x=(0.3 * u).tolist(), v=(v * u).tolist()), dict(sort=c['f'], x=(-0.3 * u).tolist(), v=(-v * u).tolist(), anti=True)]
-        elif c['f'] == 'γ':
-            items += [dict(sort='γ', x=[0, 0, 0], v=u.tolist()), dict(sort='γ', x=[0, 0, 0], v=(-u).tolist())]
+        elif c['f'] == 'γ' or c['f'] == 'H_gg':
+            items += [dict(sort='γ', x=[0, 0, 0], v=u.tolist(), E=62500.0 if c['f'] == 'H_gg' else 1000.0),
+                      dict(sort='γ', x=[0, 0, 0], v=(-u).tolist(), E=62500.0 if c['f'] == 'H_gg' else 1000.0)]
         elif c['f'] == 'струна':
             npair = min(48, max(2, int(3 * math.log(max(rs, 2000) / 1000)) * 2)); ax = u                     # число пар растёт как ln s (длина струны в быстроте)
             for k in range(npair):

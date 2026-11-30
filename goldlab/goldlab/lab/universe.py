@@ -22,7 +22,7 @@ class World:
         self.cfg = dict(seed='пыль', items=[], n=120, R=6.0, sort='n', growth=0.0,
                         T=40.0, frames=60, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0,
                         Bz=0.0, decays=True, vertices=True, fidelity='темп', box=30.0,
-                        on_crystal=True, rho=4.0)
+                        on_crystal=True, rho=4.0, infinite=False, boundary='open')
         self.cfg.update(kw)
         self.sim = None; self._frames = None; self._times = None      # состояние живой эволюции (Sim) для частиц
         self.populate(seed)
@@ -59,14 +59,19 @@ class World:
     # ---- живая пошаговая эволюция частиц (состояние Sim между шагами) ----
     def _start_sim(self):
         c = self.cfg; items = c['items'] or PL.dust(n=int(c['n']), R=c['R'], sort=c['sort'])
+        inf = bool(c.get('infinite', False))
+        bnd = c.get('boundary', 'torus' if inf else 'open')
         self.sim = PL.Sim(items, T=c['T'], frames=int(c['frames']), alpha=c['alpha'], sigma=c['sigma'], kappa=c['kappa'],
-                          lam=c['lam'], Bz=c['Bz'], rho=c['rho'], decays=c['decays'], box=c['box'], on_crystal=c['on_crystal'], vertices=c['vertices'], growth=c['growth'])
+                          lam=c['lam'], Bz=c['Bz'], rho=c['rho'], decays=c['decays'], box=c['box'], on_crystal=c['on_crystal'],
+                          vertices=c['vertices'], growth=c['growth'], boundary=bnd, max_trail=(50 if inf else 0))
         self._frames = [self.sim.snapshot()]; self._times = [0.0]
     def step(self):
-        """эволюция на один кадр (dt); между шагами можно добавлять/сталкивать. Только частицы (пыль/кварки/своё)."""
+        """эволюция на один кадр (dt); при infinite=True кольцевой буфер O(1) памяти — мир живёт бесконечно (§910)."""
         if self.cfg['seed'] not in ('пыль', 'кварки', 'своё'): raise ValueError('пошаговая эволюция — для вещества-частиц (пыль/кварки/своё); атомы/окно считаются целиком')
         if self.sim is None: self._start_sim()
         self.sim.step(); self._frames.append(self.sim.snapshot()); self._times.append(float(self.sim.t))
+        if self.cfg.get('infinite') and len(self._frames) > 90:
+            del self._frames[:-90]; del self._times[:-90]
         return self._live_result()
     def _live_result(self):
         return dict(kind='particles', bodies=self.sim.bodies_out(), frames=self._frames, events=self.sim.events, times=self._times,
