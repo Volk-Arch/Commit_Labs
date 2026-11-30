@@ -91,8 +91,10 @@ def _sddmm(A, B, rows, cols, xp):
     if nnz_ == 0:
         return xp.empty(0, dtype=A.dtype)
     if xp is not np and A.dtype == xp.complex64:
+        A_c = xp.ascontiguousarray(A)
+        B_c = B if B.flags.c_contiguous else xp.ascontiguousarray(B)
         out = xp.empty(nnz_, xp.complex64)
-        _get_cuda_kernels()['sddmm'](((nnz_ + 7) // 8,), (256,), (A, B, rows, cols, out, nnz_, int(A.shape[1])))
+        _get_cuda_kernels()['sddmm'](((nnz_ + 7) // 8,), (256,), (A_c, B_c, rows, cols, out, nnz_, int(A_c.shape[1])))
         return out
     return (A[rows] * B[cols]).sum(1)
 
@@ -124,7 +126,8 @@ def _tucker_add_and_round(terms, rmax, xp):
     return Cn, Q1 @ V1, Q2 @ V2, Q3 @ V3
 
 
-def _pair_sparse_core(X, t, r, G1, G2, Ls, al, rho, c, LS, Dl, m1, m2, coupled, vtx, mw, src_mode, xp, dt, gpu):
+def _pair_sparse_core(X, t, r, G1, G2, Ls, al, rho, c, LS, Dl, m1, m2, coupled, vtx, mw, src_mode, xp, dt, gpu,
+                      coeff_override=None):
     """Ядро разрежённого марша на связях без плотной Vm: возвращает (vals_cat, dists_cat, tims_cat)."""
     n = len(X); mu = m1 * m2 / (m1 + m2)
     early = np.nonzero(t < 0.45)[0]
@@ -134,7 +137,7 @@ def _pair_sparse_core(X, t, r, G1, G2, Ls, al, rho, c, LS, Dl, m1, m2, coupled, 
     nnz = len(p_rows)
     indptr = np.zeros(n + 1, np.int32); np.add.at(indptr[1:], p_rows, 1); np.cumsum(indptr, out=indptr)
 
-    is_early = (t[p_rows] < 0.45) & (t[p_cols] < 0.45)
+    is_early = (t[p_rows] < 0.45) & (t[p_cols] < 0.45) & (np.abs(t[p_rows] - t[p_cols]) < Dl / 2)
     S_init = np.zeros(nnz, np.complex64 if dt == xp.complex64 else np.complex128)
     if is_early.any():
         re_r, re_c = p_rows[is_early], p_cols[is_early]
@@ -145,12 +148,14 @@ def _pair_sparse_core(X, t, r, G1, G2, Ls, al, rho, c, LS, Dl, m1, m2, coupled, 
     Q_data = xp.asarray(S_init, dtype=dt)
     indices_x = xp.asarray(p_cols, xp.int32); indptr_x = xp.asarray(indptr, xp.int32)
     is_lk = Ls[p_rows, p_cols]
-    coeff = LS * 16 * np.pi * vtx * al * 0.5 * c / rho ** 2
+    coeff = (LS * 16 * np.pi * vtx * al * 0.5 * c / rho ** 2) if coeff_override is None else coeff_override
     if mw is not None:
         lk_w = np.exp(-mw * np.linalg.norm(X[p_cols, 1:] - X[p_rows, 1:], axis=1)).astype(np.float32)
 
     if gpu:
         from cupyx.scipy.sparse import csr_matrix
+        G1 = xp.ascontiguousarray(G1)
+        G2 = xp.ascontiguousarray(G2)
     else:
         from scipy.sparse import csr_matrix
 

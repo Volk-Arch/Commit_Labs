@@ -134,7 +134,7 @@ class ManyMixin:
         else:
             G1_s = xp.einsum('xy,ab->xayb', G1, eye2); G2_s = xp.einsum('xy,ab->xayb', G2, eye2)
         Vm = xp.zeros((n, 2, n, 2), dtype=dt); vals = []; dists = []; tims = []
-        coeff = LS * 16 * np.pi * vtx * al * 0.5 * c / rho ** 2; _tm = time.time()
+        coeff = self._exchange_coeff(vtx); _tm = time.time()
         for b0 in range(0, n, blk):
             b1 = min(n, b0 + blk)
             if b0 > 0:
@@ -187,33 +187,42 @@ class ManyMixin:
         if ok.any():
             idx = np.nonzero(ok)[0]; j = idx[np.argmin(np.abs(om[idx]))]
             print('      %s основная мода: ω=%+.3f γ=%+.2f (все: %s)' % (tag, om[j], ga[j], ' '.join('%+.3f/%+.2f' % (o, g_) for o, g_ in zip(om, ga))), flush=True)
+            return abs(om[j])
+        print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
 
-    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None, U=None, backend=None, dtype=None):
-        """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN), e–e обмен на связях (−)."""
+    def helium(self, me, Z=2.0, ee=True, blk=256, ref=None, htime=False, vtx_ee=None, U=None, backend=None, dtype=None, sparse=True):
+        """2 электрона + ядро Z: e–N фаза из счёта (одетый пропагатор GN), e–e обмен на связях (−).
+        На GPU по умолчанию использует точный разрежённый марш `_pair_sparse_core` (§904, без плотной Vm)."""
         from goldlab.instruments import hinv as Hv
-        xp, solve_tri, dt = march_backend(backend, dtype)
+        xp, solve_tri, dt = march_backend(backend, dtype); gpu = xp is not np
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
-        Cb, L, TAU = self._dense_order(); G = self._Gm_from(me, Cb, L, TAU); del Cb, TAU
+        Cb, L, TAU = self._dense_order_fast(); G = self._Gm_from(me, Cb, L, TAU); Ls = L | L.T; del Cb, L, TAU
         BN = -2 * me * Z * (self.UL if U is None else U) / rho
         G = xp.asarray(G, dtype=dt); BN = xp.asarray(BN, dtype=dt)
         _ts = time.time(); GN = solve_tri(xp.eye(n, dtype=dt) - G * BN[None, :], G, lower=True); _tsolve = time.time() - _ts
-        G1 = GN; G2T = GN.T.copy(); Vm = xp.zeros((n, n), dtype=dt); vals = []; dists = []; tims = []
-        coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho ** 2; _tm = time.time()
-        for b0 in range(0, n, blk):
-            b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else xp.zeros((b1 - b0, n), dtype=dt)
-            for x1 in range(b0, b1):
-                psi = Pblk[x1 - b0] + (G1[x1, b0:x1] @ Vm[b0:x1, :] if x1 > b0 else 0)
-                band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
-                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), dt)
-                if t[x1] < 0.45: S += np.exp(-al * me * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0)
-                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]; Vm[x1, :] = xp.asarray(S) @ G2T[band, :]
-                if ee: Vm[x1, :] += (coeff_ee * psi[lk_]) @ G2T[lk_, :]
-                vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+        coeff_ee = vtx_ee if vtx_ee is not None else self._exchange_coeff(me * me, sign=-1.0); _tm = time.time()
+        if sparse and gpu and (not self._path_order):
+            from goldlab.world.engine.fast import _pair_sparse_core
+            vals_cat, dists_cat, tims_cat = _pair_sparse_core(
+                X, t, r, GN, GN, Ls, al, rho, c, LS, Dl, me, me, ee, me * me, None, 'local', xp, dt, gpu, coeff_override=coeff_ee)
+        else:
+            G1 = GN; G2T = GN.T.copy(); Vm = xp.zeros((n, n), dtype=dt); vals = []; dists = []; tims = []
+            for b0 in range(0, n, blk):
+                b1 = min(n, b0 + blk); Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else xp.zeros((b1 - b0, n), dtype=dt)
+                for x1 in range(b0, b1):
+                    psi = Pblk[x1 - b0] + (G1[x1, b0:x1] @ Vm[b0:x1, :] if x1 > b0 else 0)
+                    band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+                    r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1); S = np.zeros(len(band), dt)
+                    if t[x1] < 0.45: S += np.exp(-al * me * r[x1]) * np.where(t[band] < 0.45, np.exp(-al * me * r[band]), 0)
+                    lk_ = np.nonzero(Ls[x1])[0]; Vm[x1, :] = xp.asarray(S) @ G2T[band, :]
+                    if ee: Vm[x1, :] += (coeff_ee * psi[lk_]) @ G2T[lk_, :]
+                    vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+            vals_cat = xp.concatenate(vals)
+            if gpu: vals_cat = xp.asnumpy(vals_cat)
+            dists_cat = np.concatenate(dists); tims_cat = np.concatenate(tims)
         _tmarch = time.time() - _tm
         if htime: print('      [тайминг %s %s] solve e–N=%.2f с, марш P×P=%.2f с (N=%d)' % (backend, dt.__name__, _tsolve, _tmarch, n), flush=True)
-        vals_cat = xp.concatenate(vals)
-        if xp is not np: vals_cat = xp.asnumpy(vals_cat)
-        Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
+        Y, dtb = self.chan(vals_cat, dists_cat, tims_cat)
         k0 = int(1.5 / dtb); om, ga, w = Hv.pencil(Y[:, k0:-1], dtb, 10); target = 2 * me
         ok = (np.abs(om) > 0.5 * target) & (np.abs(om) < 0.999 * target) & (np.abs(ga) < 0.5)
         tag = 'гелий 2e+ядро%s' % (' +e–e' if ee else ' без e–e')
@@ -245,7 +254,7 @@ class ManyMixin:
         Vm = xp.zeros((n, 2, n, 2), dtype=dt)
         Psi_full = xp.zeros((n, 2, n, 2), dtype=dt) if spin_proj == 'antisym' else None
         vals = []; dists = []; tims = []
-        coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho ** 2; _tm = time.time()
+        coeff_ee = vtx_ee if vtx_ee is not None else self._exchange_coeff(me * me, sign=-1.0); _tm = time.time()
         for b0 in range(0, n, blk):
             b1 = min(n, b0 + blk)
             if b0 > 0:
@@ -320,7 +329,7 @@ class ManyMixin:
         G = xp.asarray(G, dtype=dt); BN = xp.asarray(BN, dtype=dt)
         GN = solve_tri(xp.eye(n, dtype=dt) - G * BN[None, :], G, lower=True)
         G1 = GN; G2 = GN; G3 = GN
-        Vm = xp.zeros((n, n, n), dtype=dt); coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho ** 2
+        Vm = xp.zeros((n, n, n), dtype=dt); coeff_ee = vtx_ee if vtx_ee is not None else self._exchange_coeff(me * me, sign=-1.0)
         nsh = 5; Rmax = 5.0; dtb = 0.5; nb = int(t.max() / dtb) + 1; sh = np.linspace(0, Rmax, nsh + 1)
         Y = np.zeros((nsh, nb), complex); Cnt = np.zeros((nsh, nb)); _tm = time.time()
         for x1 in range(n):
@@ -363,7 +372,7 @@ class ManyMixin:
         _ts = time.time(); GN_s = self._dress_spinor(G, Bm, xp, solve_tri); _tsolve = time.time() - _ts
         G1_s = G2_s = G3_s = GN_s
         Vm = xp.zeros((n, 2, n, 2, n, 2), dtype=dt)
-        coeff_ee = vtx_ee if vtx_ee is not None else -LS * 16 * np.pi * me * me * al * 0.5 * c / rho ** 2
+        coeff_ee = vtx_ee if vtx_ee is not None else self._exchange_coeff(me * me, sign=-1.0)
         nsh = 5; Rmax = 5.0; dtb = 0.5; nb = int(t.max() / dtb) + 1; sh = np.linspace(0, Rmax, nsh + 1)
         Y = np.zeros((nsh, nb), complex); Cnt = np.zeros((nsh, nb)); _tm = time.time()
         for x1 in range(n):

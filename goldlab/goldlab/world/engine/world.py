@@ -105,6 +105,10 @@ class ExchangeWorld(SingleMixin, ManyMixin, GaugeMixin, FastMixin):
         kg = np.ascontiguousarray(lam * j1(lam * tau) / tau)
         return _count_sweep(np.ascontiguousarray(self.X), nuc, gn, kg, du, al, rho)
 
+    def _exchange_coeff(self, vtx, sign=1.0):
+        """ЕДИНЫЙ коэффициент обменной вершины на связях (§727/§904): sign·LS·8π·c·α·vtx / ρ²."""
+        return sign * self.LS * 16 * np.pi * vtx * self.al * 0.5 * self.c / (self.rho ** 2)
+
     def chan(self, vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
         """Тонкий делегат прибора биннинга (эволюция ⊥ чтение → instruments.hinv.bin_shells)."""
         from goldlab.instruments import hinv as Hv

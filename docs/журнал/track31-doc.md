@@ -16649,3 +16649,21 @@ R=9 **ТОЧНО воспроизводит §775** (B=0.1885, ⟨r⟩=2.93, ρ_
    - В `lab/server.py` `/api/scenes` возвращает `[]`, если устаревшего `work/scenes.json` нет; все **8 3D-показов `SHOWS`** на вкладке «Сцены» работают на кристалле (`twoslit_crystal31`, `observer_crystal31`, `hom_crystal31`, `atom3d_crystal31`, `h2show_crystal31`, `scatshow_crystal31`, `ymtube_crystal31`, `pairs31`).
    - Проверена вся интерактивная мини-вселенная (`lab/universe.py:World`): пошаговый `step()`, `collide('e','e', anti_b=True)`, `seed='атомы'` (36 кадров), `lab_meta()`, `shows_json()`. В `studio.html` обновлена подпись `Lab11 / resolvent`.
    - **Весь Этап 3 (G23, G28, G21, G24) закрыт целиком.**
+
+
+---
+
+## §904. АУДИТ И ПОЛИРОВКА ЕДИНОГО ДВИЖКА `world/engine/` — G12 ЗАКРЫТ, УПОМИНАНИЕ ЭТАПА 3 УБРАНО ИЗ ПЛАНА (30 нояб.) [✓ 4 сектора движка (EM/спин/цвет/слабое/гравитация/пакет/Такер) 13/13 ok / ✓ `helium31` 49.4→28.6 с]
+
+Проведён полный архитектурный аудит всех 6 модулей `goldlab/goldlab/world/engine/` (`kernels`, `single`, `many`, `gauge`, `fast`, `world`):
+
+1. **Перевод `ExchangeWorld.helium` (и `h2`/`helium_color`) на разрежённый марш `_pair_sparse_core` без плотной $V_m$:**
+   - При сверке пойман и устранён тонкий баг: `cupyx.scipy.linalg.solve_triangular` возвращает **Fortran-contiguous** матрицу `GN` — передача её в CUDA-ядро `_sddmm` без `ascontiguousarray` читала нулевой верхний треугольник вместо нижнего. Добавлена гарантия `C-contiguous` в `_pair_sparse_core` и `_sddmm`, а также точный фильтр полосы `|t_r - t_c| < Dl/2` на раннем источнике.
+   - Итог: **`helium31` ускорился с 49.4 с до 28.6 с** при **бит-в-бит** совпадении всех чисел (`B0=0.3523 ok, Bhe=0.3429 ok, shift=0.0094 ok, Bfci=1.1551 ok`).
+2. **Устранено внутреннее дублирование кода в движке:**
+   - Вынесен единый `SingleMixin._pauli_term(V, pauli)` (убрано 3 копии расчёта $i U'(r)(\boldsymbol{\sigma}\cdot\hat{\mathbf{r}})$ в `_single_spin`, `_spinor_Bm` и `level`).
+   - Вынесен единый `ExchangeWorld._exchange_coeff(vtx, sign)` (убрано 8 повторов формулы `LS·16π·vtx·α·0.5·c/ρ²` в `many.py` и `gauge.py`).
+   - Исправлен пропущенный `return abs(om[j])` в `ManyMixin.pair_spin` (не-`all` ветвь).
+3. **План и регрессия:**
+   - В `docs/00-ПЛАН.md` убраны закрытый **G12** и упоминание закрытого **Этапа 3** — в плане осталась только реальная открытая работа (**G15** в Этапе 2 и исследовательский фронт Этапа 4).
+   - Проверенная регрессия всех секторов движка: `helium31` (28.6 с, 4/4 ok), `weakengine31` (7.8 с, 2/2 ok), `pairdisp31` (17.0 с, 4/4 ok), `gatom31` (8.6 с, 3/3 ok).

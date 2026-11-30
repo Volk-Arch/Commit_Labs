@@ -111,7 +111,7 @@ class GaugeMixin:
 
     def helium_color(self, mq, alpha_s=0.4, Zc=2.0, CF=4.0 / 3, blk=256, htime=False, backend=None, dtype=None):
         """ЦВЕТНОЙ ГЕЛИЙ (§801, G4/C3) — 2 кварка + цветной источник Zc."""
-        vtx_ee = self.LS * 16 * np.pi * gluon_vtx(mq, alpha_s, CF) * 0.5 * self.c / self.rho ** 2
+        vtx_ee = self._exchange_coeff(gluon_vtx(mq, alpha_s, CF) / self.al)
         return self.helium(mq, Z=Zc, ee=True, blk=blk, htime=htime, vtx_ee=vtx_ee, backend=backend, dtype=dtype)
 
     def helium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=2.0, blk=256, htime=False, backend=None, dtype=None):
@@ -124,7 +124,7 @@ class GaugeMixin:
 
     def lithium_color(self, mq, alpha_s=0.4, Zc=3.0, CF=4.0 / 3, htime=False, backend=None, dtype=None):
         """ЦВЕТНОЙ ЛИТИЙ (§803, G4/C3) — 3 кварка + цветной источник Zc."""
-        vtx_ee = self.LS * 16 * np.pi * gluon_vtx(mq, alpha_s, CF) * 0.5 * self.c / self.rho ** 2
+        vtx_ee = self._exchange_coeff(gluon_vtx(mq, alpha_s, CF) / self.al)
         return self.lithium(mq, Z=Zc, ee=True, htime=htime, vtx_ee=vtx_ee, backend=backend, dtype=dtype)
 
     def lithium_by_sort(self, sort, me=None, alpha_s=0.4, Zc=3.0, htime=False, backend=None, dtype=None):

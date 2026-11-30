@@ -42,17 +42,22 @@ class SingleMixin:
         Y, dtb = self.chan(phi, r, t)
         return self.read(Y, dtb, ref or m, 'одна μ=%.3f%s' % (m, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
 
-    def _single_spin(self, m, coupled, ref, V, raw, pauli):
-        """СПИН НА ДВИЖКЕ (§735): канонический член Паули σ·∇U поверх фазового поля, matrix-free O(N)."""
-        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; c = self.c; ptr = self.ptr; lk = self.lk
+    def _pauli_term(self, V, pauli, nb=30):
+        """ЕДИНЫЙ радиальный член Паули pauli·i·U'(r)·(σ·r̂) (n, 2, 2) — один источник для _single_spin, _spinor_Bm и level."""
+        r = self.r; X = self.X
         rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
         sr = rh[:, 0, None, None] * SX + rh[:, 1, None, None] * SY + rh[:, 2, None, None] * SZ
-        nb = 30; rb = np.linspace(0, r.max(), nb + 1); ib = np.clip(np.digitize(r, rb) - 1, 0, nb - 1)
+        rb = np.linspace(0, r.max(), nb + 1); ib = np.clip(np.digitize(r, rb) - 1, 0, nb - 1)
         rc = 0.5 * (rb[:-1] + rb[1:])
         Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)])
         gok = ~np.isnan(Vb); Vb = np.interp(rc, rc[gok], Vb[gok])
         dUdr = np.interp(r, rc, np.gradient(Vb, rc))
-        Bm = pauli * 1j * dUdr[:, None, None] * sr
+        return pauli * 1j * dUdr[:, None, None] * sr
+
+    def _single_spin(self, m, coupled, ref, V, raw, pauli):
+        """СПИН НА ДВИЖКЕ (§735): канонический член Паули σ·∇U поверх фазового поля, matrix-free O(N)."""
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; c = self.c; ptr = self.ptr; lk = self.lk
+        Bm = self._pauli_term(V, pauli)
         kick = np.where(t < 0.45, np.exp(-al * m * r), 0)
         src = np.zeros((n, 2), complex); src[t < 0.45, 0] = kick[t < 0.45]
         phi = np.zeros((n, 2), complex)
@@ -73,18 +78,9 @@ class SingleMixin:
         Y, dtb = self.chan(phi[:, 0], r, t)
         return self.read(Y, dtb, ref or m, 'одна μ=%.3f спин' % m, *((0.6, 0.999) if ref else (0.7, 2.0)))
 
-
     def _spinor_Bm(self, V, B, pauli):
         """REUSABLE одно-частичная спинорная вставка (§838): Bm = B·eye + pauli·i·U'(r)·(σ·r̂). Возвращает (n,2,2)."""
-        r = self.r; X = self.X
-        rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
-        sr = rh[:, 0, None, None] * SX + rh[:, 1, None, None] * SY + rh[:, 2, None, None] * SZ
-        nb = 30; rb = np.linspace(0, r.max(), nb + 1); ib = np.clip(np.digitize(r, rb) - 1, 0, nb - 1)
-        rc = 0.5 * (rb[:-1] + rb[1:])
-        Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)])
-        gok = ~np.isnan(Vb); Vb = np.interp(rc, rc[gok], Vb[gok])
-        dUdr = np.interp(r, rc, np.gradient(Vb, rc))
-        return B[:, None, None] * np.eye(2, dtype=complex)[None] + pauli * 1j * dUdr[:, None, None] * sr
+        return B[:, None, None] * np.eye(2, dtype=complex)[None] + self._pauli_term(V, pauli)
 
     def _dress_spinor(self, G, Bm, xp=None, solve_tri=None):
         """REUSABLE спинорный одетый пропагатор (§838/§839): GN_s = (I − G·Bm)⁻¹·G, блочный (n,2,n,2)."""
@@ -180,23 +176,13 @@ class SingleMixin:
         def _b_of(E):
             if Nrate is not None: return (1.0 / (Nrate * Nrate) - 1.0) * E * E / rho
             return -(2 * E * V - V * V) / rho
-        if pauli:
-            rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
-            sr = rh[:, 0, None, None] * SX + rh[:, 1, None, None] * SY + rh[:, 2, None, None] * SZ
-            nb = 30; rb = np.linspace(0, r.max(), nb + 1); ib = np.clip(np.digitize(r, rb) - 1, 0, nb - 1); rc = 0.5 * (rb[:-1] + rb[1:])
-            Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)]); gok = ~np.isnan(Vb); Vb = np.interp(rc, rc[gok], Vb[gok])
-            dUdr = np.interp(r, rc, np.gradient(Vb, rc))
-            def omega(E):
-                if not np.isfinite(E): return np.nan
-                b = _b_of(E)
-                Bm = np.ascontiguousarray(b[:, None, None] * eye2[None] + pauli * 1j * dUdr[:, None, None] * sr)
-                return read(_sweep(X, ptr, lk, lw, ug, wg, du, f2, Bm)[:, 0])
-        else:
-            def omega(E):
-                if not np.isfinite(E): return np.nan
-                b = _b_of(E)
-                Bm = np.ascontiguousarray(b[:, None, None] * eye2[None])
-                return read(_sweep(X, ptr, lk, lw, ug, wg, du, f2, Bm)[:, 0])
+        pauli_m = self._pauli_term(V, pauli) if pauli else None
+        def omega(E):
+            if not np.isfinite(E): return np.nan
+            b = _b_of(E)
+            Bm = b[:, None, None] * eye2[None]
+            if pauli_m is not None: Bm = Bm + pauli_m
+            return read(_sweep(X, ptr, lk, lw, ug, wg, du, f2, np.ascontiguousarray(Bm))[:, 0])
         return _fixed_point(omega, E0 or 0.85 * m, tol=3e-4, it=6)
 
     def single(self, m, coupled, ref=None, U=None, raw=False, pauli=0.0, backend=None, dtype=None):
