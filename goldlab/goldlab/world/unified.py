@@ -182,9 +182,11 @@ class UnifiedF:
 # ---------- единый F на ЧИСТОМ движке (§729, шаг 3 унификации G4) ----------
 class CleanF:
     """Единый оператор F на ЧИСТОМ движке обмена (§729): вещество — марш пропагатора+обмен `rules31.ExchangeWorld`
-    (канон порядка), НЕ моды среза Lab31. Геометрия из вещества (bent path-order) — следующий подшаг; пока плоский мир
-    (цилиндр) для сверки решателя вещества. levels(m,U) — связанная частота марша (E−m=ω−m), читатель. Внешний mean-field
+    (канон порядка), НЕ моды среза Lab31. levels(m,U) — связанная частота марша (E−m=ω−m), читатель. Внешний mean-field
     цикл stationary убран (§758): темп/геометрия читается со счёта операторно (grow_world_crystal), не внешний цикл.
+    Цикл перестройки stationary_bent убран ТЕМ ЖЕ правилом (§896): плотность→срез→вещество — тот же забракованный §626
+    mean-field, а форма среза в нём задана законом (Шварцшильд), не выведена из ядра. solve_bent — разовая постройка
+    изогнутого мира на движке (path-order §730), без петли. Гравитация кристалла — темп N=1+Φ из счёта (§467/§634).
     Один движок ExchangeWorld, один читатель hinv, одно поле count_field (§727–728)."""
     def __init__(self, rho=1.0, al=0.8, H=12.0, R=5.0, TAU_COUNT=False, LS=1.0):
         from goldlab.world import rules31 as R31
@@ -221,24 +223,3 @@ class CleanF:
         self.ew = R31.ExchangeWorld(X, self.rho, self.al, TAU_COUNT=True)   # path-order (§527), счётный интервал
         self.bent_tab = tab
         return self.ew
-    def stationary_bent(self, source, m, iters=3, mix=0.5, nbins=48, verbose=False):
-        """ПОЛНАЯ изогнутая stationary (§731, движок закончен): геометрия из вещества на ИЗГНУТОМ порядке (bent path-order)
-        ПЕРЕСТРАИВАЕТСЯ на каждой итерации. Вещество на изогнутом порядке (гравитация в path-order/интервале), плотность |phi|²
-        → source → solve_bent (события+порядок заново) → вещество… неподвижная точка F. Аналог UnifiedF.stationary, но на чистом
-        движке ExchangeWorld (не моды среза). Дорого: world_on_cut минуты на мир (Optic) — оптимизация потом (§726 stream/разреженность)."""
-        self.solve_bent(source, verbose=verbose)
-        r_grid = np.linspace(1e-6, self.H + 8, nbins + 1); r_mid = 0.5 * (r_grid[1:] + r_grid[:-1])
-        shell_vol = 4 * np.pi / 3 * (r_grid[1:] ** 3 - r_grid[:-1] ** 3)
-        hist = []; prev_rho = None
-        for it in range(iters):
-            phi = self.ew.single(m, False, raw=True)                                   # вещество на изогнутом порядке (гравитация в path-order)
-            w = self.ew.single(m, False)
-            dens = np.abs(phi) ** 2; dens /= max(dens.sum(), 1e-30)
-            bi = np.clip(np.digitize(self.ew.r, r_grid) - 1, 0, nbins - 1)
-            rho_r = np.bincount(bi, weights=dens, minlength=nbins) * m / np.maximum(shell_vol, 1e-12)
-            if prev_rho is not None: rho_r = (1 - mix) * prev_rho + mix * rho_r
-            prev_rho = rho_r
-            hist.append(float(w - m))
-            if verbose: print('  CleanF bent stationary it=%d: E−m=%.5f N=%d' % (it, w - m, self.ew.n), flush=True)
-            if it < iters - 1: self.solve_bent({'rho_r': rho_r, 'r': r_mid}, verbose=verbose)   # геометрия из вещества заново
-        return hist
