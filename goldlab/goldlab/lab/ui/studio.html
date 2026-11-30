@@ -141,6 +141,8 @@ svg text{fill:var(--ink2);font-size:11px}
           <button class="b" data-pr="атом водорода">атом H</button>
           <button class="b" data-pr="гелий: ядро и два электрона">гелий He</button>
           <button class="b" data-pr="молекула H₂ (два протона + 2e)">молекула H₂</button>
+          <button class="b" data-pr="захват e⁻ + p⁺ → атом H + γ">e⁻+p⁺ → H+γ</button>
+          <button class="b" data-pr="живая композиция: атомы H/He/H₂ + e⁻p⁺">живая композиция</button>
           <button class="b" data-pr="позитроний → два света">e⁻e⁺ → γγ</button>
         </div>
         <div class="row" style="margin-top:8px"><select id="u-preset" style="flex:1"></select><button class="b" id="u-load">Положить</button></div>
@@ -339,7 +341,7 @@ function pcolor(sort, colour, cat){
   if (colour && QCOL[colour]) return QCOL[colour];
   const c = CAT[sort] || {}; if (sort === 'γ') return '#e8c02c'; if (sort === 'g') return '#c06cd6';
   if (c.kind === 'лептон') return sort.startsWith('ν') ? '#9aa0a6' : ({e:'#3a7bd5', 'μ':'#6a4fd0', 'τ':'#9b3fb8'})[sort] || '#3a7bd5';
-  if (c.kind === 'тёмное') return '#697587'; if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'ядро') return ({dH:'#c48a5a', He:'#b07d1a', Li:'#a0662c', C:'#6b5b45', O:'#c0503a', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
+  if (c.kind === 'тёмное') return '#697587'; if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'атом') return ({H_atom:'#3a7bd5', He_atom:'#c49a2c', H2_mol:'#2f9c95'})[sort] || '#3a7bd5'; if (c.kind === 'ядро') return ({dH:'#c48a5a', He:'#b07d1a', Li:'#a0662c', C:'#6b5b45', O:'#c0503a', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
 function pradius(sort){ const m = (CAT[sort] || {}).mass || 0; if (m === 0) return 0.13; return 0.16 + 0.07 * Math.log10(1 + m); }
 let CAT = {}, CATL = [];
 function slv(id, out, f){ const e = $(id); const o = $(out); if (!e || !o) return; const u = () => o.textContent = f ? f(+e.value) : e.value; e.addEventListener('input', u); u(); }
@@ -361,7 +363,7 @@ document.querySelectorAll('#u-modes button').forEach(b => b.onclick = () => uSet
 $('#u-h').addEventListener('input', () => { VU.grid.h = +$('#u-h').value; uDraw(); });
 function usync(){ const s = $('#u-seed').value; $('#u-n-row').hidden = s !== 'пыль'; $('#u-R-row').hidden = !(s === 'пыль' || s === 'пусто'); $('#u-parts-card').hidden = s !== 'своё'; }
 $('#u-seed').onchange = usync; usync();
-function uPalette(){ const groups = [['лептон','лептоны'],['кварк','кварки'],['бозон','бозоны'],['составная','адроны'],['ядро','ядра'],['тёмное','тёмный сектор']]; const el = $('#u-pal'); el.innerHTML = '';
+function uPalette(){ const groups = [['атом','выращенные квантовые объекты'],['лептон','лептоны'],['кварк','кварки'],['бозон','бозоны'],['составная','адроны'],['ядро','ядра'],['тёмное','тёмный сектор']]; const el = $('#u-pal'); el.innerHTML = '';
   for (const [k, title] of groups){ const h = document.createElement('div'); h.className = 'grp'; h.textContent = title; el.appendChild(h); const g = document.createElement('div'); g.className = 'pal'; el.appendChild(g);
     for (const c of CATL.filter(c => c.kind === k)){ const b = document.createElement('button'); b.className = c.name === UBRUSH ? 'on' : '';
       b.innerHTML = `<span class="nm"><i class="dot" style="background:${pcolor(c.name, c.colour && c.name !== 'g' ? $('#u-col').value : null)}"></i>${c.name}</span><span class="mm">${c.Q > 0 ? '+' : ''}${+c.Q.toFixed(2)} · ${fmtm(c.mass)}</span>`;
@@ -600,7 +602,19 @@ function uDraw(){
   } else {
     const t = UF * (URES.dt || 1); const by = Object.fromEntries((URES.bodies || []).map(b => [b.id, b]));
     for (const b of (URES.bodies || [])){ const tr = (b.trail || []).filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VU.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:b.m === 0 ? 1.2 : 1.8, a:.8}); }
-    for (const [id, x, y, z] of (f || [])){ const b = by[id]; if (b) VU.balls.push({p:[x,y,z], c:pcolor(b.sort, b.colour), r:pradius(b.sort), anti:b.anti, label:(f.length > 16 ? '' : b.label)}); }
+    for (const [id, x, y, z] of (f || [])){ const b = by[id]; if (!b) continue;
+      if (b.cloud && b.cloud.pts && b.cloud.pts.length){
+        const col = pcolor(b.sort, b.colour);
+        const lay = [[], [], []];
+        b.cloud.pts.forEach((p, i) => { const d = b.cloud.dens[i]; lay[d > 0.55 ? 2 : d > 0.25 ? 1 : 0].push([p[0]+x, p[1]+y, p[2]+z]); });
+        VU.points.push({pts:lay[0], c:col, s:1.4, a:.25}, {pts:lay[1], c:col, s:2.4, a:.55}, {pts:lay[2], c:col, s:3.8, a:.9});
+        VU.halos.push({p:[x,y,z], c:col, r:1.8, a:.1});
+        (b.cloud.nuclei || [[0,0,0]]).forEach(n => VU.balls.push({p:[n[0]+x, n[1]+y, n[2]+z], c:'#c4572a', r:0.2}));
+        VU.labels.push({p:[x,y,z+0.8], t:b.label, c:col});
+      } else {
+        VU.balls.push({p:[x,y,z], c:pcolor(b.sort, b.colour), r:pradius(b.sort), anti:b.anti, label:(f.length > 16 ? '' : b.label)});
+      }
+    }
     const ev = (URES.events || []).filter(e => e.t <= t);
     $('#u-ov').textContent = `Единый мир · вещество на кристалле · t = ${t.toFixed(1)}`;
     $('#u-ov2').textContent = ev.length ? ev[ev.length-1].text : `частиц ${(URES.bodies||[]).length} · вершин ${(URES.events||[]).length}`;

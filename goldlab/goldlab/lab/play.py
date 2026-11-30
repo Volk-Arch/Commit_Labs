@@ -34,6 +34,11 @@ def _cat():
         out[s] = dict(name=s, kind=d['kind'], Q=float(d['Q']), colour=False, mass=d['mass'] * MEV, src=d['src'], gen=0, bits='—', spin=1.0 if d['kind'] == 'бозон' else 0.5, life=LIFE.get(s))
     out['D'] = dict(name='D', kind='тёмное', Q=0.0, colour=False, mass=dark_mass() * MEV,
                     src='зерно кристалла; без индекса тени и вершин (§597)', gen=0, bits='—', spin=0.0, life=None)
+    # Выращенные квантовые составные объекты (A1 §909): живут в живом Sim вместе со свободными частицами и несут квантовое 3D-облако!
+    mp = out['p']['mass']; me = out['e']['mass']; mhe = out['He']['mass']
+    out['H_atom'] = dict(name='H_atom', kind='атом', Q=0.0, colour=False, mass=mp + me - 1.36e-5, src='выращен (resolvent K⁻²)', gen=0, bits='—', spin=0.5, life=None, cloud_kind='atom_H')
+    out['He_atom'] = dict(name='He_atom', kind='атом', Q=0.0, colour=False, mass=mhe + 2 * me - 7.9e-5, src='выращен (resolvent FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='helium')
+    out['H2_mol'] = dict(name='H2_mol', kind='атом', Q=0.0, colour=False, mass=2 * (mp + me) - 4.5e-6, src='выращена (resolvent FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='h2')
     for s in SORTS: out[s]['life'] = LIFE.get(s)
     return out
 
@@ -110,7 +115,11 @@ class Body:
         if self.m == 0: return self.p / max(np.linalg.norm(self.p), 1e-12)
         return self.p / math.sqrt(self.m ** 2 + self.p @ self.p)
     def energy(self): return math.sqrt(self.m ** 2 + self.p @ self.p)
-    def label(self): return ('анти-' if self.anti and self.sort not in ('γ', 'g', 'Z', 'H', 'π0') else '') + self.sort
+    def label(self):
+        if self.sort == 'H_atom': return 'атом H'
+        if self.sort == 'He_atom': return 'гелий He'
+        if self.sort == 'H2_mol': return 'молекула H₂'
+        return ('анти-' if self.anti and self.sort not in ('γ', 'g', 'Z', 'H', 'π0') else '') + self.sort
 
 def _boost(k, E0, bet):
     """импульс из системы центра (k, E0) в лабораторную (скорость системы bet)."""
@@ -166,6 +175,21 @@ def _snap(b, t, rho, rng_shift):
         dist = w[:, 0] ** 2 - (w[:, 1:] ** 2).sum(1)
     b.ev = Y[np.argmin(dist)]
 
+_QCLOUD_CACHE = {}
+def _grown_cloud_template(kind, cap=220):
+    """Кэшированное 3D-облако выращенного квантового объекта (H / He / H₂) из прибора resolvent (A1 §909)."""
+    if kind not in _QCLOUD_CACHE:
+        r = quantum_eval(mode=kind, alpha=0.8)
+        cl = r.get('cloud') or dict(pts=[], dens=[], nuclei=[])
+        pts = np.asarray(cl['pts'], float); dens = np.asarray(cl['dens'], float)
+        if len(pts) > cap:
+            idx = np.argsort(-dens)[:cap]; pts, dens = pts[idx], dens[idx]
+        # Компактный масштаб облака на 3D-сцене Вселенной
+        _QCLOUD_CACHE[kind] = dict(pts=np.round(pts * 0.35, 3).tolist(), dens=np.round(dens, 3).tolist(),
+                                   nuclei=np.round(np.asarray(cl.get('nuclei') or [[0, 0, 0]], float) * 0.35, 3).tolist())
+    return _QCLOUD_CACHE[kind]
+
+
 class Sim:
     """Движок вещества на кристалле с СОСТОЯНИЕМ (для интерактивной пошаговой эволюции Вселенной).
     Та же физика, что simulate (силы-счёт, вершины аннигиляция/пары/распады, цепочки кристалла); simulate — пакетная обёртка.
@@ -188,8 +212,15 @@ class Sim:
         b = Body(sort, x, (0, 0, 0), anti, colour, self.pid, self.t); b.p = np.array(p, float); self.pid += 1; self.B.append(b); return b
     def snapshot(self): return [[b.id, *np.round(b.x, 3).tolist()] for b in self.B if b.alive]
     def bodies_out(self):
-        return [dict(id=b.id, sort=b.sort, label=b.label(), anti=b.anti, colour=b.colour, m=b.m, q=b.q, born=round(b.born, 3), died=None if b.died is None else round(b.died, 3),
-                     trail=b.trail, stops=b.stops, steps=b.steps) for b in self.B]
+        out = []
+        for b in self.B:
+            d = dict(id=b.id, sort=b.sort, label=b.label(), anti=b.anti, colour=b.colour, m=b.m, q=b.q,
+                     born=round(b.born, 3), died=None if b.died is None else round(b.died, 3),
+                     trail=b.trail, stops=b.stops, steps=b.steps)
+            ck = CAT[b.sort].get('cloud_kind')
+            if ck: d['cloud'] = _grown_cloud_template(ck)
+            out.append(d)
+        return out
     def step(self):
         rng = self.rng; B = self.B; dt = self.dt; alpha = self.alpha; sigma = self.sigma; kappa = self.kappa; lam = self.lam; Bz = self.Bz
         me = self.me; t_mu = self.t_mu; box = self.box * (1 + self.growth * self.t); vertices = self.vertices; decays = self.decays; rho = self.rho   # окно растёт с веществом
@@ -221,6 +252,39 @@ class Sim:
                         self.emit('e', g_.x, pe * (0.9 * u + 0.44 * perp)); self.emit('e', g_.x, pe * (0.9 * u - 0.44 * perp), anti=True)
                         self.events.append(dict(t=round(t, 3), x=np.round(g_.x, 3).tolist(), kind='рождение пары', text=f'γ ({Eg:.2f} МэВ) у {c.label()} → e⁻ e⁺ (вершина, без моря)'))
                         break
+            # Живая рекомбинация e⁻ + p⁺ → H_atom + γ (радиационный захват A1/A5 §909)
+            if vertices and alpha > 0:
+                for e_ in [b for b in B if b.alive and b.sort == 'e' and not b.anti and (t - b.born) >= 0.4]:
+                    for p_ in [b for b in B if b.alive and b.sort == 'p' and not b.anti and (t - b.born) >= 0.4]:
+                        dist_ep = float(np.linalg.norm(e_.x - p_.x))
+                        if dist_ep < 1.1:
+                            vrel = float(np.linalg.norm(e_.vel() - p_.vel()))
+                            if vrel < 0.96:
+                                Ptot = e_.p + p_.p; xmid = (p_.m * p_.x + e_.m * e_.x) / (p_.m + e_.m)
+                                e_.alive = p_.alive = False; e_.died = p_.died = t
+                                u = rng.normal(size=3); u /= np.linalg.norm(u)
+                                Eg = max(0.05, 0.5 * e_.m * vrel * vrel + 0.0136)
+                                self.emit('H_atom', xmid, Ptot - u * Eg)
+                                self.emit('γ', xmid + 0.45 * u, u * Eg)
+                                self.events.append(dict(t=round(t, 3), x=np.round(xmid, 3).tolist(), kind='захват (рекомбинация)',
+                                                        text=f'e⁻ + p⁺ → атом H + γ (E_γ={Eg:.3f} МэВ, выращенное облако K⁻²)'))
+                                break
+            # Живая фотоионизация H_atom + γ → p⁺ + e⁻ (A1 §909)
+            if vertices:
+                for g_ in [b for b in B if b.alive and b.sort == 'γ' and (t - b.born) >= 0.8]:
+                    Eg = float(np.linalg.norm(g_.p))
+                    if Eg < 0.02: continue
+                    for h_ in [b for b in B if b.alive and b.sort == 'H_atom' and (t - b.born) >= 0.8]:
+                        if np.linalg.norm(h_.x - g_.x) < 0.85:
+                            Ptot = h_.p + g_.p; x0 = h_.x.copy()
+                            g_.alive = h_.alive = False; g_.died = h_.died = t
+                            u = rng.normal(size=3); u /= np.linalg.norm(u)
+                            pe = math.sqrt(max(2 * me * max(Eg - 0.0136, 0.005), 1e-6))
+                            self.emit('p', x0, Ptot - u * pe)
+                            self.emit('e', x0 + 0.75 * u, u * pe)
+                            self.events.append(dict(t=round(t, 3), x=np.round(x0, 3).tolist(), kind='фотоионизация',
+                                                    text=f'атом H + γ ({Eg:.2f} МэВ) → p⁺ + e⁻'))
+                            break
             if decays:
                 for b in [b for b in B if b.alive and b.sort in DECAY]:
                     tau_l = t_mu * (LIFE[b.sort] / LIFE['μ']) ** 0.25; g = b.energy() / max(b.m, 1e-9)
@@ -260,6 +324,13 @@ PRESETS = {
     'нейтрон из трёх кварков': [dict(sort='u', colour='r', x=[1.5, 0, 0]), dict(sort='d', colour='g', x=[-0.75, 1.3, 0]), dict(sort='d', colour='b', x=[-0.75, -1.3, 0])],
     'мезон: кварк и антикварк на нити': [dict(sort='u', colour='r', x=[-2, 0, 0], v=[0, 0.3, 0]), dict(sort='u', colour='r', anti=True, x=[2, 0, 0], v=[0, -0.3, 0])],
     'атом водорода': [dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[4, 0, 0], v=[0, 0.33, 0])],
+    'захват e⁻ + p⁺ → атом H + γ': [dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[-1.6, 0.1, 0], v=[0.35, 0, 0])],
+    'живая композиция: атомы H/He/H₂ + e⁻p⁺': [
+        dict(sort='H_atom', x=[-3.5, 1.5, 0], v=[0.06, 0, 0]),
+        dict(sort='He_atom', x=[3.5, 1.8, 0], v=[-0.05, -0.02, 0]),
+        dict(sort='H2_mol', x=[0, -3.2, 0], v=[0, 0.05, 0]),
+        dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[-1.4, 0.05, 0], v=[0.32, 0, 0]),
+    ],
     'гелий: ядро и два электрона': [dict(sort='He', x=[0, 0, 0]), dict(sort='e', x=[3, 0, 0], v=[0, 0.5, 0]), dict(sort='e', x=[-3, 0, 0], v=[0, -0.5, 0])],
     'молекула H₂ (два протона + 2e)': [dict(sort='p', x=[-1.4, 0, 0]), dict(sort='p', x=[1.4, 0, 0]), dict(sort='e', x=[0, 2.2, 0], v=[0.3, 0, 0]), dict(sort='e', x=[0, -2.2, 0], v=[-0.3, 0, 0])],
     'позитроний → два света': [dict(sort='e', x=[-1.2, 0, 0], v=[0, 0.25, 0]), dict(sort='e', anti=True, x=[1.2, 0, 0], v=[0, -0.25, 0])],

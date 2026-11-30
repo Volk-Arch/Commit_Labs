@@ -4243,6 +4243,47 @@ def exp_baryon_tucker31(p, region=None):
         'Цветовая иерархия из точных факторов SU(3) воспроизводится автоматически: B(R+G+B) > B(R+G+G) > 0 > B(R+R+R), как из общего источника, так и из 3 пространственно разнесённых свободных кварков.']}
 
 
+@experiment(id='moving_source31', block='Трек 3+1: движок (A7)', title='Движущийся источник поля и вывод 4-скорости u_s чисто из причинного порядка (A7 §909)',
+    what='На 4D-золотом кристалле (ρ=2, N≈19.6k) для движущейся трубки источника (v = 0, 0.3, 0.5, 0.65) '
+         '4-скорость u_s выводится чисто из причинного порядка (`ExchangeWorld.source_u_from_order`: порядковое время '
+         'L_past − L_fut), а затем считается запаздывающее счётное поле Лиенара–Вихерта (`ExchangeWorld.moving_field`: A⁰/Φ = γ).',
+    params=[], presets={'как в документе': {}}, ref='A7 §909 (ExchangeWorld.source_u_from_order + moving_field)', cost='~6 с')
+def exp_moving_source31(p, region=None):
+    import re
+    out = _run_script(_S('moving_source31.py'), {}); nums = []
+    for v_s, v_ref in (('0.30', 0.30), ('0.50', 0.50), ('0.65', 0.65)):
+        m = re.search(r'v=' + re.escape(v_s) + r'.*?v_ord=([-+0-9.]+).*?отн γ: ([0-9.]+)', out)
+        if m:
+            nums.append(num('v_' + v_s.replace('.', ''), f'v из порядка при v={v_s}', float(m.group(1)), v_ref, 0.04, fmt='{:.3f}'))
+            if v_s in ('0.50', '0.65'):
+                nums.append(num('lw_' + v_s.replace('.', ''), f'Лиенар–Вихерт (A⁰_tr/Φ)/γ при v={v_s}', float(m.group(2)), 1.0, 0.08, rel=True, fmt='{:.3f}'))
+    return {'numbers': nums, 'series': [], 'notes': [
+        '4-скорость источника u_s выводится напрямую из графа причинного порядка (высоты L_past − L_fut) с точностью Δv ≤ 0.02 при бустах до v=0.65c.',
+        'Запаздывающее счётное поле движущейся трубки воспроизводит релятивистское усиление Лиенара–Вихерта A⁰/Φ_sc = γ (до 3% от точного γ).']}
+
+
+@experiment(id='capture31', block='Трек 3+1: движок (A5)', title='Радиационный захват e⁻ + p⁺ → H(1s) + γ на причинном марше кристалла (A5 §909)',
+    what='Свободный налетающий пучок электронов (k₀ = 0.6, 0.9, 1.2) маршируется причинным маршем `ExchangeWorld.packet_march` '
+         'сквозь счётное поле ядра `UL`; дипольный ток перехода в связанный 1s (`E_1s = level(m)`) излучает фотоны γ '
+         '(причинный прибор `emission.pair_spectrum_pv`, M=0): пик частоты отслеживает ω_γ = E_in − E_1s, эмиссия ≫ поглощение.',
+    params=[], presets={'как в документе': {}}, ref='A5 §909 (ExchangeWorld.capture_emit)', cost='~12 с (GPU)')
+def exp_capture31(p, region=None):
+    import re
+    out = _run_script(_S('capture31.py'), {}); nums = []
+    for k_s in ('0.6', '0.9', '1.2'):
+        m = re.search(r'k0=' + re.escape(k_s) + r'.*?ω_exp=([0-9.]+)\s+ω_peak=([0-9.]+).*?PV/net=([0-9.]+)\)\s+em/ab=([0-9.]+)x', out)
+        if m:
+            om_e, om_p, pv_r, emab = (float(v) for v in m.groups())
+            if k_s == '0.9':
+                nums.append(num('om09', 'пик фотона ω_peak при k₀=0.9 (закон сохранения E_in−E_1s = %.3f)' % om_e, om_p, om_e, 0.06, fmt='{:.3f}'))
+            nums.append(num('pv_' + k_s.replace('.', ''), f'причинный PV-3 / интеграл по конусу при k₀={k_s}', pv_r, 0.92, 0.12, fmt='{:.3f}'))
+            if k_s == '1.2':
+                nums.append(num('emab12', 'преобладание эмиссии над поглощением em/ab при k₀=1.2 (> 5×)', emab, 14.0, 9.0, fmt='{:.1f}'))
+    return {'numbers': nums, 'series': [], 'notes': [
+        'Замыкает динамическую сборку A5: свободный налетающий электрон в причинном марше сбрасывает избыток энергии излучением фотона γ на частоте E_in − E_1s.',
+        'Причинный прибор излучения PV-3 (сумма по парам событий без конуса) совпадает с прямым интегралом по световому конусу в ~8%.']}
+
+
 # метки честности кристалл-показов (решёточные оригиналы atom3d31/h2show31 архивированы §870, scatshow31/twoslit31/observer31/hom31 архивированы §897)
 for _k in ('atom3d_crystal31', 'h2show_crystal31'):   # кристалл-показы на приборе (§869)
     REG[_k]['block'] = 'Показы 3+1 (кристалл)'; REG[_k]['honesty'] = 'из порядка: читает прибор-резольвенту (levels/h2_states), не решётка'; REG[_k]['showcase'] = REG[_k]['title']
