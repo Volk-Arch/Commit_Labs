@@ -304,7 +304,8 @@ def baryon_spin_split(W, mq, alpha_s, K=5, CFqq=2.0 / 3, mf_pot=False, backend=N
         # пара -> координаты (Vb @ c @ Vb.T), * Vpot, обратно (Vb.T @ p @ Vb). Память nA², не K⁴ → вся полоса K.
         # backend='gpu' → cupy float32 (матмулы ~15× быстрее CPU, точность контакта ~5e-7, §891); иначе numpy float64.
         Vb, T, Vpot = _baryon_eri(W, mq, alpha_s, K, CFqq, eri=False)
-        if backend == 'gpu':
+        from goldlab.world.compute import resolve_backend
+        if resolve_backend(backend, fast='cpu') == 'gpu':
             import cupy as cp
             Vbg = cp.asarray(Vb, dtype=cp.float32); Vpg = cp.asarray(Vpot, dtype=cp.float32); Tg = cp.asarray(T, dtype=cp.float32)
             def mv(cf):

@@ -89,11 +89,27 @@ def _incidence(X, A, slab):
     indices = np.empty(int(indptr[-1]), np.int32); _inc_fill(X, A, slab, indptr, indices)
     return csr_matrix((np.ones(len(indices), np.float32), indices, indptr), shape=(len(A), len(slab)))
 
+class Ordered(np.ndarray):
+    """события мира на срезе вместе с упакованным порядком: bits[j] — битовая маска всех i ≺ j.
+    Порядок привязан к этому массиву и его копиям того же порядка строк; выборки и перестановки его теряют."""
+    def __new__(cls, X, bits): o = np.asarray(X).view(cls); o.bits = bits; o.key = hash(np.asarray(X)[:, 0].tobytes()); return o
+    def __array_finalize__(self, obj): self.bits = getattr(obj, 'bits', None); self.key = getattr(obj, 'key', None); self.diamond = getattr(obj, 'diamond', False)
+    def ok(self): return self.bits is not None and len(self) == len(self.bits) and hash(np.asarray(self)[:, 0].tobytes()) == self.key
+    def sub(self, idx, chunk=2048):
+        """подмир: события idx (по возрастанию) вместе с их порядком — тот же порядок, только строки и столбцы idx."""
+        idx = np.sort(np.asarray(idx)); n, m = len(self), len(idx); B = np.zeros((m, (m + 7) // 8), np.uint8)
+        for a in range(0, m, chunk):
+            U = np.unpackbits(self.bits[idx[a:a + chunk]], axis=1, count=n, bitorder='little')[:, idx]; B[a:a + chunk] = np.packbits(U, axis=1, bitorder='little')
+        return Ordered(np.asarray(self)[idx], B)
+
+def rel_bits(bits, n, rows, cols):
+    """C[rows][:, cols] (a ≺ b) из упакованного порядка (перенесено из world/bent — общее представление порядка)."""
+    U = np.unpackbits(bits[cols], axis=1, count=n, bitorder='little').astype(bool); return U[:, rows].T
+
 def rel_rows(X, rows, cols=None, chunk=800):
     """C[rows][:, cols] (a ≺ b) по кускам — единый читатель отношения (плоский конус; изогнутый срез — путь по .bits)."""
-    if getattr(X, 'bits', None) is not None:                                   # мир с массой: порядок — путь по срезу (world.bent.Ordered, §527)
+    if getattr(X, 'bits', None) is not None:                                   # мир с упакованным порядком (Ordered, §527)
         if not X.ok(): raise ValueError('порядок мира не совпадает с массивом (выборка или перестановка событий)')
-        from goldlab.world.bent import rel_bits
         cols = np.arange(len(X)) if cols is None else np.asarray(cols); out = np.zeros((len(rows), len(cols)), bool)
         for b in range(0, len(cols), 4000): out[:, b:b + 4000] = rel_bits(X.bits, len(X), np.asarray(rows), cols[b:b + 4000])
         return out
@@ -132,6 +148,60 @@ def links_dense(X, block=1500):
     for s in range(0, n, block):
         B = C @ C[:, s:s + block]; li, lj = np.nonzero((C[:, s:s + block] > 0) & (B == 0)); I_.append(li); J_.append(lj + s)
     I, J = np.concatenate(I_), np.concatenate(J_); o = np.argsort(J, kind='stable'); return I[o], J[o]
+
+@numba.njit(parallel=True)
+def _links(X, uc, s0, h, cnt_only, ptr, out):
+    """Быстрый поиск связей покрытия y ⋖ x (пустой интервал) в 3+1 через пространственные ячейки по направлению."""
+    n = X.shape[0]; tot = np.zeros(n, np.int64); G = int(2.0 / h) + 1
+    for x in numba.prange(n):
+        cy = np.empty(x, np.int64); cu = np.empty(x); q = 0
+        for y in range(x):
+            dt = X[x, 0] - X[y, 0]
+            if dt <= 0: continue
+            dx = X[y, 1] - X[x, 1]; dy = X[y, 2] - X[x, 2]; dz = X[y, 3] - X[x, 3]; u = dt * dt - dx * dx - dy * dy - dz * dz
+            if u > 1e-12 and u < uc: cy[q] = y; cu[q] = u; q += 1
+        o = np.argsort(cu[:q]); cy = cy[:q][o]
+        head = np.full(G * G * G, -1, np.int64); nxt = np.full(q, -1, np.int64); cell = np.empty(q, np.int64); s = np.empty(q)
+        near = np.empty(q, np.int64); nn = 0; w = 0
+        for p in range(q):
+            y = cy[p]; dx = X[y, 1] - X[x, 1]; dy = X[y, 2] - X[x, 2]; dz = X[y, 3] - X[x, 3]; d = math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12
+            s[p] = d; a = min(G - 1, int((dx / d + 1) / h)); b = min(G - 1, int((dy / d + 1) / h)); c = min(G - 1, int((dz / d + 1) / h)); cell[p] = (a * G + b) * G + c
+            found = False
+            for r in range(nn):
+                k = near[r]; dtk = X[k, 0] - X[y, 0]
+                if dtk > 0 and dtk * dtk - (X[k, 1] - X[y, 1]) ** 2 - (X[k, 2] - X[y, 2]) ** 2 - (X[k, 3] - X[y, 3]) ** 2 > 1e-12: found = True; break
+            if not found:
+                for da in range(-2, 3):
+                    if found: break
+                    aa = a + da
+                    if aa < 0 or aa >= G: continue
+                    for db in range(-2, 3):
+                        if found: break
+                        bb = b + db
+                        if bb < 0 or bb >= G: continue
+                        for dc in range(-2, 3):
+                            cc = c + dc
+                            if cc < 0 or cc >= G: continue
+                            e = head[(aa * G + bb) * G + cc]
+                            while e >= 0:
+                                k = cy[e]; dtk = X[k, 0] - X[y, 0]
+                                if dtk > 0 and dtk * dtk - (X[k, 1] - X[y, 1]) ** 2 - (X[k, 2] - X[y, 2]) ** 2 - (X[k, 3] - X[y, 3]) ** 2 > 1e-12: found = True; break
+                                e = nxt[e]
+                            if found: break
+            if not found:
+                if not cnt_only: out[ptr[x] + w] = y
+                w += 1
+            if d < s0: near[nn] = y; nn += 1
+            else: nxt[p] = head[cell[p]]; head[cell[p]] = p
+        tot[x] = w
+    return tot
+
+def links(X, rho=1.0, vmax=4.0, s0=3.0, h=0.2):
+    """CSR связей 3+1: для каждого x — все y ⋖ x (ρV(y, x) < vmax = 4: на кристалле связей с бóльшим объёмом нет — сверено с плотным счётом).
+    Перенесено из world/rules31 в world/order (чистое отношение порядка; разрывает цикл rules31 ↔ ymcrystal)."""
+    X = np.ascontiguousarray(X, np.float64); n = len(X); uc = math.sqrt(24 * vmax / (math.pi * rho))
+    tot = _links(X, uc, s0, h, True, np.zeros(1, np.int64), np.zeros(1, np.int32))
+    ptr = np.zeros(n + 1, np.int64); ptr[1:] = np.cumsum(tot); out = np.empty(ptr[-1], np.int32); _links(X, uc, s0, h, False, ptr, out); return ptr, out
 
 def staircase11(X):
     """связи 1+1 как «лестница» минимумов (песочница): j — непосредственный последователь i. Возвращает список (i, j)."""

@@ -22,8 +22,8 @@ def _scatter_add(A, tgt, v):
 
 def crystal_graph(X, rho):
     """граф кристалла + причинные ромбы + цвета конфликтов + скобки (структура ymgeom31)."""
-    from goldlab.world import rules31 as R
-    n = len(X); ptr, lk = R.links(X, rho)
+    from goldlab.world.order import links
+    n = len(X); ptr, lk = links(X, rho)
     E = len(lk); late = np.repeat(np.arange(n), np.diff(ptr)); early = lk
     eidx = {(int(a), int(b)): e for e, (a, b) in enumerate(zip(early, late))}
     past = [set(lk[ptr[x]:ptr[x + 1]].tolist()) for x in range(n)]
@@ -78,10 +78,10 @@ def _staples_pat(Uu, pats, ntgt, xp=np):
 
 
 def _ym_backend(backend=None, dtype=None, fast='gpu'):
-    """backend КХД (§846/§848): (xp, dtype) — общий с маршем rules31._march_backend + единый переключатель GOLDLAB_BACKEND.
+    """backend КХД (§846/§848): (xp, dtype) — общий с маршем world.compute.march_backend + единый переключатель GOLDLAB_BACKEND.
     fast — быстрый путь метода: море 'gpu' (плотный slogdet), баня/струна 'cpu' (стохастические мелкие ops, GPU медленнее §846)."""
-    from goldlab.world.rules31 import _march_backend
-    xp, _, dt = _march_backend(backend, dtype, fast)
+    from goldlab.world.compute import march_backend
+    xp, _, dt = march_backend(backend, dtype, fast)
     return xp, dt
 
 def heatbath(g, beta, nsweep=80, seed=7, backend=None, dtype=None):

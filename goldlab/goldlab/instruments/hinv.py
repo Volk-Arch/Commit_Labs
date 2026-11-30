@@ -31,6 +31,14 @@ def bin_shells(vals, dist, tim, nsh=5, Rmax=5.0, dtb=0.5):
     return Y / np.maximum(C_, 1) * (4 / 3 * np.pi * (sh[1:]**3 - sh[:-1]**3))[:, None], dtb
 
 
+def read_mode(Y, dtb, target, tag='', lo=0.7, hi=2.0, verbose=True):
+    """Чтение ведущей моды из забиннированного сигнала Y (прибор гармонической инверсии; эволюция ⊥ чтение)."""
+    k0 = int(1.5 / dtb); om, ga, w = pencil(Y[:, k0:-1], dtb, 10)
+    ok = (np.abs(om) > lo * target) & (np.abs(om) < hi * target) & (np.abs(ga) < 0.3)
+    if verbose: print('      %s моды: ' % tag + ' '.join('%+.3f/%+.2f/%.2g' % (o, g, a_) for o, g, a_ in zip(om, ga, w)), flush=True)
+    return abs(om[np.nonzero(ok)[0][0]]) if ok.any() else np.nan
+
+
 # ---------------- неподвижная точка ω(E)=E (секущая, вынесено из atom31f §813/G27) ----------------
 def _fixed_point(omega, E0, tol=2e-4, it=6):
     w0 = omega(E0); E1 = w0; w1 = omega(E1)
