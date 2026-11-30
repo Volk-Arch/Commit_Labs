@@ -660,13 +660,15 @@ class ExchangeWorld:
         Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
         if raw: return Y, dtb
         return self.read(Y, dtb, ref or (m1 + m2), 'пара %.3f+%.3f%s' % (m1, m2, ' +поле' if coupled else ''), *((0.6, 0.999) if ref else (0.7, 2.0)))
-    def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False, backend=None, dtype=None):
+    def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False, backend=None, dtype=None, mw=None):
         """MATRIX-FREE пара (§766): пропагаторы G1/G2 НЕ хранятся — функция интервала, по таблице на лету
         (_grow_row строка G1 O(N) × Vm через BLAS; _prop_apply применение G2 к источнику по носителю). Память: Vm N²
         + соседи/таблицы O(N), без G1/G2/Cb/TAU (~5 N² → ~1 N²) — больший мир не OOM. Время N³ — кубическая природа
         обмена (BLAS); для малого N плотный pair быстрее, pair_mf — ради памяти/большего мира. Сверка с pair (rel 8e-8).
         backend='cpu'|'gpu' (§847): CPU numba _grow_row/_prop_apply; GPU cupy complex64 Vm resident + векторные
-        _grow_row_xp/_prop_apply_xp (связи — cupyx sparse CSR) — memory-bound row@Vm на GPU, больший мир без OOM."""
+        _grow_row_xp/_prop_apply_xp (связи — cupyx sparse CSR) — memory-bound row@Vm на GPU, больший мир без OOM.
+        mw≠None — МАССИВНЫЙ обменный бозон (W/Z, G15): обмен подавляется множителем Юкавы e^{−mw·r} (короткодействие ~1/mw),
+        статический предел массивного пропагатора; mw=None — прежний безмассовый обмен, обратная совместимость."""
         from scipy.special import j1
         xp, _, dt = _march_backend(backend, dtype); gpu = xp is not np
         n = self.n; t = self.t; r = self.r; X = np.ascontiguousarray(self.X); al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
@@ -701,16 +703,28 @@ class ExchangeWorld:
             if gpu:
                 source = xp.zeros(n, dtype=dt); source[band] = xp.asarray(S)
                 if coupled:
-                    lk_ = nbr[x1]; source[lk_] += coeff * psi[lk_]
-                    sup = np.union1d(band, lk_).astype(np.int64)
+                    if mw is None:
+                        lk_ = nbr[x1]; source[lk_] += coeff * psi[lk_]
+                        sup = np.union1d(band, lk_).astype(np.int64)
+                    else:                                    # массивный W/Z: Юкава-подавление e^{−mw·r}
+                        lk_ = nbr[x1]
+                        rlk = xp.linalg.norm(Xg[lk_, 1:] - Xg[x1, 1:], axis=1)
+                        source[lk_] += coeff * xp.exp(-mw * rlk) * psi[lk_]
+                        sup = np.union1d(band, lk_).astype(np.int64)
                 else:
                     sup = band.astype(np.int64)
                 Vm[x1, :] = _prop_apply_xp(Xg, sup, source, wg2g, du, Asp, xp)
             else:
                 source = np.zeros(n, complex); source[band] = S
                 if coupled:
-                    lk_ = nbr[x1]; source[lk_] += coeff * psi[lk_]
-                    sup = np.union1d(band, lk_).astype(np.int64)
+                    if mw is None:
+                        lk_ = nbr[x1]; source[lk_] += coeff * psi[lk_]
+                        sup = np.union1d(band, lk_).astype(np.int64)
+                    else:                                    # массивный W/Z: Юкава-подавление обмена e^{−mw·r} (короткодействие ~1/mw)
+                        lk_ = nbr[x1]
+                        rlk = np.linalg.norm(X[lk_, 1:] - X[x1, 1:], axis=1)
+                        source[lk_] += coeff * np.exp(-mw * rlk) * psi[lk_]
+                        sup = np.union1d(band, lk_).astype(np.int64)
                 else:
                     sup = band.astype(np.int64)
                 Vm[x1, :] = _prop_apply(X, sup, source, wg2, du, self.ptr, self.lk, lw)
@@ -731,6 +745,17 @@ class ExchangeWorld:
         wp0 = self.pair_mf(mq, mq, False, backend=backend, dtype=dtype)   # свободная пара: ref=None → широкое окно (порог/разрез, не полюс §718)
         wp1 = self.pair_mf(mq, mq, True, ref=wp0, vtx=vtx, backend=backend, dtype=dtype)   # связана цветным обменом, окно от свободного порога
         return wp0, wp1                                              # B = wp0 − wp1 (как two_body_wc §45)
+    def pair_weak(self, m, mw, gw, ref=None, backend=None, dtype=None):
+        """СЛАБЫЙ ПАРНЫЙ МАРШ — МАССИВНЫЙ W/Z ОБМЕН (G15): обобщение pair_mf (mw≠None), обмен подавлен множителем
+        Юкавы e^{−mw·r} — короткодействие ~1/mw (статический предел массивного пропагатора). Слабая вершина gw²·m²
+        (vtx·al = gw²·m², как цветная C_F·α_s·mq²). V−A (§443/§66): W несёт левый слабый изоспин — обмен идёт по левой
+        киральной половине (слабый заряд левого фермиона), правый W не чувствует; скалярный марш несёт векторную (зарядовую)
+        часть V−A, полная киральная структура — спинорный слой. НЕ новый марш — массивная вершина на каноническом pair_mf.
+        Возвращает (wp0, wp1), B=wp0−wp1; при большом mw связь мала (предел pencil §771)."""
+        vtx = gw * gw * m * m / self.al                            # слабая вершина: vtx·al = gw²·m²
+        wp0 = self.pair_mf(m, m, False, backend=backend, dtype=dtype)
+        wp1 = self.pair_mf(m, m, True, ref=wp0, vtx=vtx, mw=mw, backend=backend, dtype=dtype)
+        return wp0, wp1
     def pair_by_sort(self, sort1, sort2, m1=None, m2=None, alpha_s=0.4, ref=None, backend=None, dtype=None):
         """ПАРА ПО СОРТУ (§802, единый цвет): опыт кладёт сорта, движок САМ применяет цвет — оба кварка → глюонный
         обмен (единая вершина gluon_vtx), иначе EM-пара. Единый механизм цвета по сорту (паттерн single_by_sort §761),
