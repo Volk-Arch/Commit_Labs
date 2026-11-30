@@ -16634,3 +16634,18 @@ R=9 **ТОЧНО воспроизводит §775** (B=0.1885, ⟨r⟩=2.93, ρ_
    - `worldfile` (`registry.py`): **0.8 с** (`chain=1 ok`, `nA=3985 ok`, `1s=0.9974 ok`, `B=0.9974 ok`);
    - `lab/play.py:{atom,flight}`, `lab/grow.py:grow_world_crystal`, `world/unified.py:UnifiedF`, `scripts/unified31.py`.
 3. **Удаление `Lab31`:** класс `Lab31` полностью удалён из `goldlab/goldlab/world/lab.py` (в файле остался только 1+1 движок `Lab11`). Проверено по всей кодовой базе: 0 активных импортов/вызовов `Lab31`. **Пункт G28 закрыт и удалён из `docs/00-ПЛАН.md`.**
+
+
+---
+
+## §903. G21 + G24 ЗАКРЫТЫ — ВЕСЬ ЭТАП 3 ЗАКРЫТ ЦЕЛИКОМ: `lab/grow.py`/`grow31` ПЕРЕВЕДЕНЫ НА КРИСТАЛЛ (`resolvent` + `play.Sim`), `physics/engine31.py` И `lab/sandbox.py` УДАЛЕНЫ (30 нояб.) [✓ `grow31` 9/9 ok за 3.9 с / ✓ `engine31` и `sandbox` удалены (0 ссылок) / ✓ Вселенная + Коллайдер + Конструктор + 8 3D-показов проверены / ✓ Этап 3 закрыт целиком]
+
+1. **Перевод `lab/grow.py:grow_world` на кристалл (с полным сохранением всего функционала):**
+   - Вместо решёточной `GrowScene(SB.Scene)` ($80^3$, `engine31`) все 5 атомно-молекулярных объектов (`молекула H₂`, `водород`, `гелий`, `литий`, растянутая `молекула H₂`) выращиваются и унитарно эволюционируют на антицепи порядка (`instruments/resolvent.py`: поле $K^{-2}$, `levels`/`evolve`), барионы `uud`/`udd` — малая КВ, 7 кварков и 5 цветных связей — поток `lab/play.py:Sim`.
+   - Замер `E.run('grow31')`: **3.9 с** (вместо ~50 с), **9/9 чисел `ok`** (`objects=7, molecules=2, baryons=2, electrons=10, nuclei=7, quarks=7, links=5, frames=13, normerr=0.00e+00`).
+2. **Удаление решёточного слоя `engine31`/`sandbox`:**
+   - `git rm goldlab/goldlab/physics/engine31.py goldlab/goldlab/lab/sandbox.py`; убрана ветка `solver='archive'` в `lab/play.py`. По всей кодовой базе **0 активных импортов `engine31`/`sandbox`**.
+3. **Чистота студии и G24:**
+   - В `lab/server.py` `/api/scenes` возвращает `[]`, если устаревшего `work/scenes.json` нет; все **8 3D-показов `SHOWS`** на вкладке «Сцены» работают на кристалле (`twoslit_crystal31`, `observer_crystal31`, `hom_crystal31`, `atom3d_crystal31`, `h2show_crystal31`, `scatshow_crystal31`, `ymtube_crystal31`, `pairs31`).
+   - Проверена вся интерактивная мини-вселенная (`lab/universe.py:World`): пошаговый `step()`, `collide('e','e', anti_b=True)`, `seed='атомы'` (36 кадров), `lab_meta()`, `shows_json()`. В `studio.html` обновлена подпись `Lab11 / resolvent`.
+   - **Весь Этап 3 (G23, G28, G21, G24) закрыт целиком.**

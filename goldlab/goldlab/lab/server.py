@@ -118,6 +118,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/lab': return self.send(lab_meta())
             if u.path == '/api/scenes':
                 fn = os.path.join(store.ROOT, '..', 'work', 'scenes.json')
+                if not os.path.isfile(fn): return self.send([])
                 with open(fn, 'rb') as f: return self.send(f.read())
             if u.path == '/api/shows': return self.send(shows_json())
             if u.path == '/api/crystal': return self.send(crystal_json(float(q.get('L', 12)), float(q.get('rho', 1)), int(q.get('seed', 0))))

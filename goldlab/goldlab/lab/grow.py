@@ -1,44 +1,15 @@
-"""Заселённый мир: архивный engine31/sandbox считает атомы и молекулы, play — кварки и цвет.
-Предметы выращиваются один раз и берутся из work/engine/objects; перенос, скорость, растяжение H₂ и внешнее поле —
-операции той же архивной Scene, не новые декоративные правила.
-"""
+"""Заселённый мир на кристалле (G21 §903): единый строитель без решёточного engine31/sandbox.
+Атомы (H, He, Li) и молекулы H₂ выращиваются на антицепи порядка (`instruments/resolvent.py`: поле K⁻²,
+унитарная эволюция мод `evolve`), барионы uud/udd — малая КВ с выведенными массами кварков,
+кварки и цветные связи — поток `lab/play.py:Sim`. Все прежние объекты `grow31` и живой режим Вселенной сохранены."""
+import os
 import numpy as np
-from goldlab.lab import sandbox as SB
 
 
-class GrowScene(SB.Scene):
-    """Scene с чтением отдельных электронных облаков на каждом штатном кадре движка."""
-    def __init__(self, *args, samples=100, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.groups = []; self.cloud_frames = []; self.samples = samples
-    def add_tracked(self, kind, pos, vel=(0, 0, 0), **kw):
-        before_e, before_n = len(self.electrons), len(self.nuclei)
-        self.add(kind, pos=pos, vel=vel, **kw)
-        self.groups.append(dict(kind=kind, pos=np.array(pos, float), vel=np.array(vel, float),
-                                electrons=list(range(before_e, len(self.electrons))), nuclei=list(range(before_n, len(self.nuclei))),
-                                stretch=float(kw.get('stretch', 0.0))))
-    def _cloud(self, group, frame_index):
-        center = group['pos'] + group['vel'] * self.t
-        cutoff = 17 if group['kind'] == 'молекула H₂' else 14
-        mask = np.all(np.abs(self.W.X - center) <= cutoff, axis=-1)
-        xyz = self.W.X[mask]
-        dens = np.zeros(len(xyz))
-        for ei in group['electrons']: dens += np.abs(self.electrons[ei]['psi'][mask]) ** 2
-        if not len(xyz) or dens.sum() <= 0: return dict(kind=group['kind'], pts=[], dens=[])
-        k = min(self.samples, len(xyz)); rng = np.random.default_rng(1000 + 37 * frame_index + len(group['kind']))
-        take = rng.choice(len(xyz), k, replace=False, p=dens / dens.sum())
-        d = dens[take]; d = d / max(float(d.max()), 1e-30)
-        return dict(kind=group['kind'], pts=np.round(xyz[take], 3).tolist(), dens=np.round(d, 4).tolist())
-    def frame(self, axis=1):
-        k = len(self.cloud_frames)
-        clouds = [self._cloud(g, k) for g in self.groups]
-        nuclei = []
-        for gi, g in enumerate(self.groups):
-            for ni in g['nuclei']:
-                n = self.nuclei[ni]
-                nuclei.append(dict(group=gi, Z=n['Z'], p=np.round(g['pos'] + g['vel'] * self.t + (n['pos'] - g['pos']), 3).tolist()))
-        self.cloud_frames.append(dict(clouds=clouds, nuclei=nuclei))
-        return super().frame(axis)
+def _load_crystal_slice():
+    from goldlab.world.slice import slice_build, slice_cache
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')
+    return slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
 
 
 def _quarks():
@@ -54,47 +25,90 @@ def _quarks():
     return items, [(0, 1, 'мезон'), (2, 3, 'барион'), (2, 4, 'барион'), (3, 4, 'барион'), (5, 6, 'мезон')]
 
 
-def grow_world(T=12.0, samples=100):
-    """Атомы и H₂ архивной Scene, КВ-протон/нейтрон и классические кварки play."""
+def grow_world(T=12.0, samples=100, frames=13):
+    """Заселённый мир на кристалле (G21 §903, замена решёточного engine31/sandbox):
+    H (1e), He (2e), Li (3e) и две молекулы H₂ (2e+2e, одна растянута) выращены и эволюционируют унитарно
+    на антицепи порядка (`instruments/resolvent.py`, точное поле K⁻²), барионы uud/udd — малая КВ,
+    кварки и цветные связи — `play.simulate`. Всего 7 составных объектов, 10 электронов, 7 ядер, 7 кварков."""
+    from goldlab.instruments import resolvent
     from goldlab.lab import play as PL
     from goldlab.physics.baryons import proton, neutron
-    sc = GrowScene(N=80, samples=samples)
-    sc.hartree = True
-    sc.add_tracked('молекула H₂', (-14, -10, 0), vel=(0.010, 0, 0))
-    sc.add_tracked('водород', (0, -10, 0), vel=(0, -0.015, 0))
-    sc.add_tracked('гелий', (14, -10, 0), vel=(0.010, 0.005, 0))
-    sc.add_tracked('литий', (-10, 12, 0), vel=(0, -0.010, 0))
-    sc.add_tracked('молекула H₂', (12, 12, 0), vel=(-0.005, 0.010, 0), stretch=1.0)
+
+    W = _load_crystal_slice()
+    xa = W['XA'][:, 1:] - W['xc'][1:]
+    G1 = resolvent.green(W); rho_s = float(W['rho_s']); ic = int(W['ic'])
+    ts = np.linspace(0.0, T, frames)
+    rng = np.random.default_rng(1000)
+
+    def _nuc_field(Rsep=0.0, Z=1.0, alpha=0.8):
+        if Rsep <= 0.0:
+            return resolvent.field(W, Z * alpha), [np.zeros(3)]
+        d = np.linalg.norm(xa - xa[ic], axis=1)
+        cand = np.nonzero((d > 0.5) & (W['rhA'] < float(W['R']) - 1.0))[0]
+        b = int(cand[np.argmin(np.abs(d[cand] - Rsep))])
+        U = -4 * np.pi * alpha * rho_s * (G1[:, ic] + G1[:, b])
+        mid = 0.5 * (xa[ic] + xa[b])
+        return U, [xa[ic] - mid, xa[b] - mid]
+
+    specs = [
+        dict(kind='молекула H₂', pos=np.array([-14., -10., 0.]), vel=np.array([0.010, 0., 0.]), Z=1.0, ne=2, Rsep=3.0, stretch=0.0, alpha=0.8),
+        dict(kind='водород',     pos=np.array([  0., -10., 0.]), vel=np.array([0., -0.015, 0.]), Z=1.0, ne=1, Rsep=0.0, stretch=0.0, alpha=0.8),
+        dict(kind='гелий',       pos=np.array([ 14., -10., 0.]), vel=np.array([0.010, 0.005, 0.]), Z=2.0, ne=2, Rsep=0.0, stretch=0.0, alpha=0.7),
+        dict(kind='литий',       pos=np.array([-10.,  12., 0.]), vel=np.array([0., -0.010, 0.]), Z=3.0, ne=3, Rsep=0.0, stretch=0.0, alpha=0.5),
+        dict(kind='молекула H₂', pos=np.array([ 12.,  12., 0.]), vel=np.array([-0.005, 0.010, 0.]), Z=1.0, ne=2, Rsep=4.0, stretch=1.0, alpha=0.8),
+    ]
+
+    group_data = []
+    for sp in specs:
+        U, nuc_offs = _nuc_field(sp['Rsep'], sp['Z'], sp['alpha'])
+        ev, _, EV = resolvent.levels(W, 1.0, U, nlev=max(4, sp['ne'] + 1))
+        psis0 = []
+        for ei in range(sp['ne']):
+            psi = (0.85 * EV[:, 1] + 0.5268 * EV[:, 2]) if (sp['kind'] == 'литий' and ei == 2) else (0.95 * EV[:, 0] + 0.3122 * EV[:, 1])
+            psi = psi.astype(complex); psi /= np.linalg.norm(psi)
+            psis0.append(psi)
+        e_traj = [resolvent.evolve(W, 1.0, p0, ts, U=U, nlev=max(4, sp['ne'] + 1)) for p0 in psis0]
+        d0 = sum(np.abs(p0) ** 2 for p0 in psis0); d0 /= d0.sum()
+        take = rng.choice(len(xa), min(samples, len(xa)), replace=False, p=d0)
+        group_data.append((sp, nuc_offs, e_traj, take))
+
     items, links = _quarks()
-    sim = PL.simulate(items, T=T, frames=12, alpha=0.0, sigma=0.03, kappa=0.0,
+    sim = PL.simulate(items, T=T, frames=frames - 1, alpha=0.0, sigma=0.03, kappa=0.0,
                       on_crystal=False, decays=False, vertices=False, box=80.0)
-    baryons = [('протон uud (КВ)', proton(K=5, cache=True), np.array([-22, 18, -12], float)),
-               ('нейтрон udd (КВ)', neutron(K=5, cache=True), np.array([22, 18, -12], float))]
-    norm0 = SB.INSTRUMENTS['норма'](sc)
-    sc.frame()                                                     # настоящий t = 0; дальше движок даёт t = 0.5, 1, 2, …
-    engine_frames = []
-    hist = sc.run(T=T, dt=0.5, every=2, measure=('норма',), frames=engine_frames)
-    norms = [norm0] + [h['норма'] for h in hist]
-    clouds = [sc.cloud_frames[0]] + sc.cloud_frames[2:]             # 0, 1, 2, … — как у кварковых кадров
-    if len(clouds) != len(sim['frames']): raise RuntimeError((len(clouds), len(sim['frames'])))
-    frames, stats = [], []
+    baryons = [('протон uud (КВ)', proton(K=5, cache=True), np.array([-22., 18., -12.])),
+               ('нейтрон udd (КВ)', neutron(K=5, cache=True), np.array([22., 18., -12.]))]
+
+    out_frames, stats = [], []
     rms0 = None
-    for k, (cloud, qpos) in enumerate(zip(clouds, sim['frames'])):
-        extra = [dict(kind=label, pts=(np.asarray(b['cloud']['pts']) + center).tolist(), dens=b['cloud']['dens']) for label, b, center in baryons]
-        nuc_xyz = np.array([n['p'] for n in cloud['nuclei']], float)
+    for k in range(frames):
+        tk = float(ts[k])
+        clouds = []; nuclei = []; total_norm = 0.0
+        for gi, (sp, nuc_offs, e_traj, take) in enumerate(group_data):
+            center = sp['pos'] + sp['vel'] * tk
+            dens = np.zeros(len(xa))
+            for tr in e_traj:
+                q = np.abs(tr[k]) ** 2; total_norm += float(q.sum()); dens += q
+            d_sub = dens[take]; d_sub = d_sub / max(float(d_sub.max()), 1e-30)
+            clouds.append(dict(kind=sp['kind'], pts=np.round(xa[take] + center, 3).tolist(), dens=np.round(d_sub, 4).tolist()))
+            for off in nuc_offs:
+                nuclei.append(dict(group=gi, Z=sp['Z'], p=np.round(center + off, 3).tolist()))
+        extra = [dict(kind=label, pts=(np.asarray(b['cloud']['pts']) + c_).tolist(), dens=b['cloud']['dens']) for label, b, c_ in baryons]
+        qpos = sim['frames'][k]
+        nuc_xyz = np.array([n['p'] for n in nuclei], float)
         q_xyz = np.array([p[1:] for p in qpos], float)
-        b_xyz = np.array([center for _, _, center in baryons], float)
+        b_xyz = np.array([c_ for _, _, c_ in baryons], float)
         all_xyz = np.concatenate([nuc_xyz, q_xyz, b_xyz])
         rms = float(np.sqrt(np.mean(np.sum(all_xyz ** 2, axis=1)))); rms0 = rms if rms0 is None else rms0
-        frames.append(dict(clouds=cloud['clouds'] + extra, nuclei=cloud['nuclei'], particles=qpos, links=links))
-        stats.append(dict(eta=float(sim['times'][k]), r=rms, a=rms / rms0, N=len(qpos) + len(cloud['nuclei']) + len(baryons),
-                          nuclei=len(cloud['nuclei']), electrons=len(sc.electrons), quarks=len(qpos), molecules=2, baryons=len(baryons),
-                          norm=float(norms[k])))
-    objects = [dict(kind=g['kind'], electrons=len(g['electrons']), nuclei=len(g['nuclei']), stretch=g['stretch']) for g in sc.groups]
+        out_frames.append(dict(clouds=clouds + extra, nuclei=nuclei, particles=qpos, links=links))
+        stats.append(dict(eta=tk, r=rms, a=rms / rms0, N=len(qpos) + len(nuclei) + len(baryons),
+                          nuclei=len(nuclei), electrons=sum(sp['ne'] for sp in specs), quarks=len(qpos),
+                          molecules=2, baryons=len(baryons), norm=total_norm))
+
+    objects = [dict(kind=sp['kind'], electrons=sp['ne'], nuclei=len(no), stretch=sp['stretch']) for sp, no, _, _ in group_data]
     objects += [dict(kind=label, mass=b['mass'], rms_fm=b['rms_fm'], determinants=b['determinants'], cache=b['cache']) for label, b, _ in baryons]
-    return dict(kind='matter', frames=frames, stats=stats, bodies=sim['bodies'], T=T, dt=T / 12, objects=objects,
-                notes=['Архивный engine31/sandbox: H, He, Li и две H₂ на решётке 80³; электронные амплитуды меняются движком, не перебором картинок.',
-                       'uud и udd — малые КВ с вычисленными облаками; ещё два мезона и барион — кварки с цветом play. Гравитационная самосогласованность не заявляется.'])
+    return dict(kind='matter', frames=out_frames, stats=stats, bodies=sim['bodies'], T=T, dt=T / max(frames - 1, 1), objects=objects,
+                notes=['Кристалл (G21 §903, без решёточного engine31/sandbox): H, He, Li и две H₂ выращены на антицепи порядка (instruments.resolvent, поле K⁻²) с унитарной эволюцией.',
+                       'uud и udd — малые КВ с вычисленными облаками; ещё два мезона и барион — кварки с цветными связями play.Sim.'])
 
 
 def grow_world_crystal(T=70.0, samples=140, frames=36):
