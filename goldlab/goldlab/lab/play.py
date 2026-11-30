@@ -209,6 +209,58 @@ class Sim:
         self.B.append(b)
     def add(self, items):
         for it in items: self._add(it)
+    def kick(self, body_id, dv=(0.2, 0.0, 0.0)):
+        """Пнуть выбранную частицу в живой сцене с импульсом/добавкой скорости dv (доля c, §912)."""
+        dv = np.asarray(dv, float)
+        for b in self.B:
+            if b.alive and b.id == int(body_id):
+                if b.m == 0:
+                    d = b.p + dv * max(float(np.linalg.norm(b.p)), 1.0)
+                    b.p = d / max(float(np.linalg.norm(d)), 1e-9) * max(float(np.linalg.norm(b.p)), 1.0)
+                else:
+                    v_new = b.vel() + dv
+                    sp = float(np.linalg.norm(v_new))
+                    if sp > 0.98: v_new = v_new / sp * 0.98; sp = 0.98
+                    g = 1.0 / math.sqrt(max(1.0 - sp * sp, 1e-4))
+                    b.p = g * b.m * v_new
+                self.events.append(dict(t=round(self.t, 3), x=np.round(b.x, 3).tolist(), kind='пинок',
+                                        text=f'пинок {b.label()} Δv=({dv[0]:+.2f},{dv[1]:+.2f},{dv[2]:+.2f})'))
+                return True
+        return False
+    def impulse_radial(self, center=(0.0, 0.0, 0.0), strength=0.35):
+        """Ударная волна (strength>0 — взрыв, <0 — сжатие) из точки center по всем живым телам (§912)."""
+        c0 = np.asarray(center, float); cnt = 0
+        for b in self.B:
+            if not b.alive or b.m == 0: continue
+            d = b.x - c0; r = float(np.linalg.norm(d))
+            u = d / r if r > 1e-4 else self.rng.normal(size=3)
+            u = u / max(float(np.linalg.norm(u)), 1e-9)
+            dv = u * (float(strength) / (1.0 + 0.25 * r))
+            v_new = b.vel() + dv; sp = float(np.linalg.norm(v_new))
+            if sp > 0.96: v_new = v_new / sp * 0.96; sp = 0.96
+            g = 1.0 / math.sqrt(max(1.0 - sp * sp, 1e-4))
+            b.p = g * b.m * v_new; cnt += 1
+        kind = 'взрыв' if strength > 0 else 'сжатие'
+        self.events.append(dict(t=round(self.t, 3), x=np.round(c0, 3).tolist(), kind=kind,
+                                text=f'{kind} в ({c0[0]:.1f},{c0[1]:.1f},{c0[2]:.1f}), сила {strength:+.2f} ({cnt} тел)'))
+        return cnt
+    def scale_temp(self, factor=0.5):
+        """Охладить (factor<1) или нагреть (factor>1) все массивные частицы мира (§912)."""
+        f = float(factor); cnt = 0
+        for b in self.B:
+            if not b.alive or b.m == 0: continue
+            v_new = b.vel() * f; sp = float(np.linalg.norm(v_new))
+            if sp > 0.96: v_new = v_new / sp * 0.96; sp = 0.96
+            g = 1.0 / math.sqrt(max(1.0 - sp * sp, 1e-4))
+            b.p = g * b.m * v_new; cnt += 1
+        lbl = 'охлаждение' if f < 1 else 'нагрев'
+        self.events.append(dict(t=round(self.t, 3), x=[0, 0, 0], kind=lbl, text=f'{lbl} ×{f:.2f} ({cnt} тел)'))
+        return cnt
+    def remove_body(self, body_id):
+        for b in self.B:
+            if b.alive and b.id == int(body_id):
+                b.alive = False; b.died = self.t; return True
+        return False
     def emit(self, sort, x, p, anti=False, colour=None):
         b = Body(sort, x, (0, 0, 0), anti, colour, self.pid, self.t); b.p = np.array(p, float); self.pid += 1; self.B.append(b); return b
     def snapshot(self): return [[b.id, *np.round(b.x, 3).tolist()] for b in self.B if b.alive]

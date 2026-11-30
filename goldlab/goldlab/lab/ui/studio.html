@@ -101,7 +101,11 @@ svg text{fill:var(--ink2);font-size:11px}
     <h1>Лаборатория золотого мира <b>τ</b></h1>
     <p class="sub">Мир — две строки: событие есть, если его тень в окне; «раньше» — если разность в световом конусе. Частицы — биты событий, каждая — цепочка событий мира. Мир не хранится: куски строятся потоком там, где смотрим.</p>
   </div>
-  <div style="margin-left:auto"><button class="b" id="theme">тема</button></div>
+  <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
+    <span class="badge" id="dev-badge" title="Текущее вычислительное устройство">GPU/CPU…</span>
+    <select id="dev-sel" title="Переключатель вычислений GPU / CPU" style="font-size:12px;padding:4px 6px"><option value="auto">Авто (GPU)</option><option value="gpu">GPU (CUDA)</option><option value="cpu">CPU</option></select>
+    <button class="b" id="theme">тема</button>
+  </div>
 </header>
 <nav id="nav">
   <button data-t="uni" class="on">Вселенная</button>
@@ -167,8 +171,34 @@ svg text{fill:var(--ink2);font-size:11px}
         <div class="row"><button class="b" id="u-add" title="Вбросить в уже идущий мир">+ В мир</button><button class="b" id="u-collide" title="Вбросить встречные пучки e⁻e⁺">e⁻e⁺</button><button class="b" id="u-undo">↶</button><button class="b" id="u-clear">Очистить</button><span class="hint" id="u-nparts" style="margin-left:auto"></span></div>
       </div>
 
+      <div class="card" style="padding:10px 12px">
+        <div class="row" style="margin:0 0 6px;justify-content:space-between">
+          <b style="font-size:12.5px">Действие кликом на сцене</b>
+          <select id="u-tool" style="font-size:12px;padding:2px 6px">
+            <option value="place">✚ Положить частицу</option>
+            <option value="kick">⚡ Пнуть частицу (потяни)</option>
+            <option value="blast">💥 Взрыв / волна</option>
+            <option value="implode">🌀 Сжать к точке</option>
+            <option value="del">✕ Удалить частицу</option>
+          </select>
+        </div>
+        <div class="qchips" id="u-acts">
+          <button class="b" id="u-cool" title="Уменьшить скорости всех тел вдвое">❄ Охладить ×0.5</button>
+          <button class="b" id="u-heat" title="Разогреть частицы ×1.6">🔥 Нагреть ×1.6</button>
+          <button class="b" id="u-blast-c" title="Ударная волна из центра">💥 Взрыв</button>
+          <button class="b" id="u-implode-c" title="Сжать всё к центру">🌀 Сжать</button>
+          <button class="b" id="u-cam-reset" title="Вернуть камеру в центр (WASD / Q / E — летать внутри 3D)">🎥 Центр</button>
+        </div>
+        <div class="row" style="margin:6px 0 0;font-size:11.5px;color:var(--ink2)">
+          <span>Вид 3D:</span>
+          <label><input type="checkbox" id="u-vol" checked> сплошная среда (облака)</label>
+          <span style="margin-left:auto" title="Свободный полёт внутри 3D">WASD+QE полёт</span>
+        </div>
+      </div>
+
       <details class="card" open>
-        <summary style="cursor:pointer;font-weight:600;font-size:13px">Силы и закон движения</summary>
+        <summary style="cursor:pointer;font-weight:600;font-size:13px">Силы, размер мира и память</summary>
+        <label class="sl">размер мира (box) <span class="val" id="u-boxv">30</span><input type="range" id="u-box" min="8" max="80" step="2" value="30"></label>
         <label class="sl">заряды α <span class="val" id="u-av">1</span><input type="range" id="u-a" min="0" max="3" step="0.1" value="1"></label>
         <label class="sl">нить цвета σ (КХД) <span class="val" id="u-sv">0.2</span><input type="range" id="u-s" min="0" max="1" step="0.05" value="0.2"></label>
         <label class="sl">тяготение κ, ×10⁻⁵ <span class="val" id="u-kv">0</span><input type="range" id="u-k" min="0" max="20" step="0.05" value="0"></label>
@@ -269,6 +299,15 @@ svg text{fill:var(--ink2);font-size:11px}
 
     <div class="pane" id="p-world">
       <div class="card">
+        <h3>Калькулятор размера мира (GPU / CPU)</h3>
+        <p class="hint" style="margin:0 0 6px">Предрасчёт, какой объём кристалла влезет в доступную VRAM/RAM на выбранном устройстве.</p>
+        <label class="sl">высота мира H <span class="val" id="c-Hv">12</span><input type="range" id="c-H" min="6" max="32" step="2" value="12"></label>
+        <label class="sl">радиус мира R <span class="val" id="c-Rv">4</span><input type="range" id="c-R" min="2" max="12" step="0.5" value="4"></label>
+        <label class="sl">густота ρ <span class="val" id="c-rhov">1.5</span><input type="range" id="c-rho" min="0.5" max="4" step="0.5" value="1.5"></label>
+        <div id="c-est" class="verdict" style="font-weight:500;font-size:12px">считаю…</div>
+        <div class="row"><button class="b" id="c-fit" style="flex:1">Подогнать максимум под железо</button></div>
+      </div>
+      <div class="card">
         <h3>Большой мир без box (формула кристалла)</h3>
         <p class="hint" style="margin:0 0 8px">События считаются напрямую формулой окна без марша: режим <b>накопления</b> складывает всю историю в один 3D-объём (видны структуры, живущие сквозь время), режим <b>среза</b> показывает тонкий момент.</p>
         <div class="row"><button class="b go" id="u-big">Большой мир</button><button class="b" id="u-crystal">Кристалл 3+1 (конус)</button></div>
@@ -339,16 +378,47 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
 /* ---------- 3D без библиотек ---------- */
 const views = [];
 class View {
-  constructor(cv){ this.cv = cv; this.ctx = cv.getContext('2d'); this.yaw = -0.9; this.pitch = 0.45; this.dist = 26; this.tg = [0,0,0]; this.points = []; this.lines = []; this.balls = []; this.halos = []; this.labels = []; this.grid = null; this.onclick = null; views.push(this);
+  constructor(cv){ this.cv = cv; this.ctx = cv.getContext('2d'); this.yaw = -0.9; this.pitch = 0.45; this.dist = 26; this.tg = [0,0,0]; this.points = []; this.lines = []; this.balls = []; this.halos = []; this.labels = []; this.grid = null; this.onclick = null; this.onkick = null; this.volumetric = true; this.kickDrag = null; views.push(this);
     let drag = null, moved = 0;
     cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('mousedown', e => { drag = {x:e.clientX, y:e.clientY, b:e.button, sh:e.shiftKey}; moved = 0; cv.style.cursor = 'grabbing'; });
-    window.addEventListener('mouseup', e => { if (drag && moved < 4 && this.onclick && drag.b === 0) this.onclick(e); drag = null; cv.style.cursor = ''; });
-    window.addEventListener('mousemove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+    cv.addEventListener('mousedown', e => {
+      if (e.button === 0 && this.onkick && this.kickHit){
+        const hit = this.kickHit(e);
+        if (hit){ this.kickDrag = {id:hit.id, p:hit.p, sx0:hit.sx, sy0:hit.sy, sx:e.clientX, sy:e.clientY}; cv.style.cursor = 'crosshair'; this.draw(); return; }
+      }
+      drag = {x:e.clientX, y:e.clientY, b:e.button, sh:e.shiftKey}; moved = 0; cv.style.cursor = 'grabbing';
+    });
+    window.addEventListener('mouseup', e => {
+      if (this.kickDrag){
+        const kd = this.kickDrag; this.kickDrag = null; cv.style.cursor = '';
+        const B = this.basis(); const rc = cv.getBoundingClientRect();
+        const dx = (e.clientX - rc.left) - kd.sx0, dy = (e.clientY - rc.top) - kd.sy0;
+        const sc = 0.0045;
+        const dv = [dx * sc * B.r[0] - dy * sc * B.u[0], dx * sc * B.r[1] - dy * sc * B.u[1], dx * sc * B.r[2] - dy * sc * B.u[2]];
+        if (Math.hypot(dx, dy) > 6 && this.onkick) this.onkick(kd.id, dv);
+        this.draw(); return;
+      }
+      if (drag && moved < 4 && this.onclick && drag.b === 0) this.onclick(e); drag = null; cv.style.cursor = '';
+    });
+    window.addEventListener('mousemove', e => {
+      if (this.kickDrag){ this.kickDrag.sx = e.clientX; this.kickDrag.sy = e.clientY; this.draw(); return; }
+      if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
       if (drag.b === 2 || drag.sh){ const B = this.basis(); const k = this.dist / 700; for (let i = 0; i < 3; i++) this.tg[i] += (-dx * B.r[i] + dy * B.u[i]) * k; }
       else { this.yaw -= dx * 0.008; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + dy * 0.008)); }
       this.draw(); });
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.dist *= Math.exp(e.deltaY * 0.001); this.dist = Math.max(3, Math.min(200, this.dist)); this.draw(); }, {passive:false});
+    cv.addEventListener('wheel', e => { e.preventDefault(); this.dist *= Math.exp(e.deltaY * 0.001); this.dist = Math.max(0.8, Math.min(260, this.dist)); this.draw(); }, {passive:false});
+    window.addEventListener('keydown', e => {
+      if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      const k = e.key.toLowerCase(); if (!'wasdqe'.includes(k)) return;
+      const B = this.basis(); const sp = Math.max(0.25, this.dist * 0.06);
+      if (k === 'w') for (let i=0;i<3;i++) this.tg[i] += B.f[i] * sp;
+      if (k === 's') for (let i=0;i<3;i++) this.tg[i] -= B.f[i] * sp;
+      if (k === 'd') for (let i=0;i<3;i++) this.tg[i] += B.r[i] * sp;
+      if (k === 'a') for (let i=0;i<3;i++) this.tg[i] -= B.r[i] * sp;
+      if (k === 'e') this.tg[2] += sp;
+      if (k === 'q') this.tg[2] -= sp;
+      this.draw();
+    });
     let pinch = null;
     cv.addEventListener('touchstart', e => { if (e.touches.length === 1) drag = {x:e.touches[0].clientX, y:e.touches[0].clientY, b:0}; else if (e.touches.length === 2) pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); moved = 0; }, {passive:true});
     cv.addEventListener('touchmove', e => { if (e.touches.length === 2 && pinch){ const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); this.dist *= pinch / d; pinch = d; this.draw(); return; }
@@ -369,10 +439,27 @@ class View {
   nearest(e, pts){ const rc = this.cv.getBoundingClientRect(); const sx = e.clientX - rc.left, sy = e.clientY - rc.top; const B = this.basis(); let best = null, bd = 100;
     pts.forEach((p, i) => { const q = this.proj(p, B); if (!q) return; const d = Math.hypot(q[0]-sx, q[1]-sy); if (d < bd){ bd = d; best = i; } }); return bd < 10 ? best : null; }
   draw(){ const c = this.ctx; if (!this.W) return; c.clearRect(0, 0, this.W, this.H); const B = this.basis();
-    if (this.grid){ const g = this.grid; c.strokeStyle = css('--grid'); c.lineWidth = 1; c.beginPath();
+    if (this.grid){ const g = this.grid; c.strokeStyle = css('--grid'); c.lineWidth = 1; c.globalAlpha = this.volumetric ? 0.55 : 1; c.beginPath();
       for (let k = -g.n; k <= g.n; k++){ const a = this.proj([k*g.s, -g.n*g.s, g.h], B), b = this.proj([k*g.s, g.n*g.s, g.h], B), a2 = this.proj([-g.n*g.s, k*g.s, g.h], B), b2 = this.proj([g.n*g.s, k*g.s, g.h], B);
-        if (a && b){ c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } if (a2 && b2){ c.moveTo(a2[0], a2[1]); c.lineTo(b2[0], b2[1]); } } c.stroke(); }
-    for (const P of this.points){ c.fillStyle = P.c; c.globalAlpha = P.a ?? 0.8; const s = P.s || 2; for (const p of P.pts){ const q = this.proj(p, B); if (q) c.fillRect(q[0] - s/2, q[1] - s/2, s, s); } }
+        if (a && b){ c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } if (a2 && b2){ c.moveTo(a2[0], a2[1]); c.lineTo(b2[0], b2[1]); } } c.stroke(); c.globalAlpha = 1; }
+    const F_ = Math.min(this.W, this.H) * 1.1;
+    for (const P of this.points){
+      const s0 = P.s || 2, al0 = P.a ?? 0.8;
+      if (this.volumetric && P.pts.length <= 16000){
+        c.fillStyle = P.c;
+        for (const p of P.pts){ const q = this.proj(p, B); if (!q) continue;
+          const fade = Math.max(0.18, Math.min(1.0, 22 / (q[2] + 4)));
+          const rad = Math.max(s0 * 0.65, Math.min(22, (P.volR || s0 * 0.14) * F_ / Math.max(q[2], 1.2)));
+          c.globalAlpha = al0 * fade * 0.42;
+          c.beginPath(); c.arc(q[0], q[1], rad, 0, 7); c.fill();
+          c.globalAlpha = al0 * fade * 0.72;
+          c.beginPath(); c.arc(q[0], q[1], Math.max(1.2, rad * 0.42), 0, 7); c.fill();
+        }
+      } else {
+        c.fillStyle = P.c; c.globalAlpha = al0;
+        for (const p of P.pts){ const q = this.proj(p, B); if (q) c.fillRect(q[0] - s0/2, q[1] - s0/2, s0, s0); }
+      }
+    }
     c.globalAlpha = 1;
     for (const L of this.lines){ c.strokeStyle = L.c; c.lineWidth = L.w || 1.5; c.globalAlpha = L.a ?? 1; c.setLineDash(L.dash || []); c.beginPath(); let on = false;
       for (const p of L.pts){ const q = this.proj(p, B); if (!q){ on = false; continue; } if (!on){ c.moveTo(q[0], q[1]); on = true; } else c.lineTo(q[0], q[1]); } c.stroke(); }
@@ -390,6 +477,12 @@ class View {
       if (b.label && r > 3 && !b.dim){ c.fillStyle = css('--ink'); c.font = '11px sans-serif'; c.fillText(b.label, q[0] + r + 2, q[1] - r/2); } }
     c.globalAlpha = 1;
     for (const T of this.labels){ const q = this.proj(T.p, B); if (q){ c.fillStyle = T.c || css('--ink3'); c.font = '12px sans-serif'; c.fillText(T.t, q[0] + 4, q[1] - 4); } }
+    if (this.kickDrag){
+      const rc = this.cv.getBoundingClientRect();
+      const x1 = this.kickDrag.sx0, y1 = this.kickDrag.sy0, x2 = this.kickDrag.sx - rc.left, y2 = this.kickDrag.sy - rc.top;
+      c.strokeStyle = css('--gold'); c.lineWidth = 2.6; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      c.fillStyle = css('--gold'); c.beginPath(); c.arc(x2, y2, 4.5, 0, 7); c.fill();
+    }
   }
 }
 
@@ -467,7 +560,59 @@ document.querySelectorAll('#u-tpresets button').forEach(b => b.onclick = () => {
   $('#t-q').value = 'any'; $('#t-sp').value = 'any'; $('#t-col').value = 'any'; $('#t-ev').value = b.dataset.ev || '';
   $('#t-watch').click();
 });
-['#u-R','#u-growth','#u-T','#u-a','#u-k','#u-s','#u-b','#u-r','#u-h','#u-aa','#u-am','#u-qas','#u-qmw','#u-qom','#bh-M','#bh-n','#bh-L'].forEach((id, i) => slv(id, ['#u-Rv','#u-growthv','#u-Tv','#u-av','#u-kv','#u-sv','#u-bv','#u-rv','#u-hv','#u-aav','#u-amv','#u-qasv','#u-qmwv','#u-qomv','#bh-Mv','#bh-nv','#bh-Lv'][i]));
+['#u-R','#u-growth','#u-T','#u-a','#u-k','#u-s','#u-b','#u-r','#u-h','#u-aa','#u-am','#u-qas','#u-qmw','#u-qom','#bh-M','#bh-n','#bh-L','#u-box','#c-H','#c-R','#c-rho'].forEach((id, i) => slv(id, ['#u-Rv','#u-growthv','#u-Tv','#u-av','#u-kv','#u-sv','#u-bv','#u-rv','#u-hv','#u-aav','#u-amv','#u-qasv','#u-qmwv','#u-qomv','#bh-Mv','#bh-nv','#bh-Lv','#u-boxv','#c-Hv','#c-Rv','#c-rhov'][i]));
+$('#u-vol').onchange = () => { VU.volumetric = $('#u-vol').checked; uDraw(); };
+$('#u-cam-reset').onclick = () => { VU.tg = [0,0,0]; VU.dist = 26; VU.yaw = -0.9; VU.pitch = 0.55; uDraw(); };
+$('#u-box').onchange = async () => { if (UW) await api('/api/play/universe', {op:'set', world:UW, box:+$('#u-box').value}).catch(()=>{}); };
+/* ---------- GPU / CPU переключатель и калькулятор размера мира ---------- */
+let C_EST = null;
+async function refreshCompute(setMode){
+  const body = {H:+$('#c-H').value, R:+$('#c-R').value, rho:+$('#c-rho').value, box:+$('#u-box').value};
+  if (setMode) body.mode = setMode;
+  C_EST = await api('/api/compute', body);
+  const d = C_EST.device;
+  $('#dev-sel').value = d.mode;
+  $('#dev-badge').textContent = d.active === 'gpu' ? `GPU: ${d.gpu_name.replace(/NVIDIA GeForce /i,'')} (${d.vram_free_gb}/${d.vram_total_gb} ГБ)` : `CPU (${d.cpu_cores} ядер, ${d.ram_avail_gb}/${d.ram_total_gb} ГБ RAM)`;
+  const ok = b => b ? '✓ влезет' : '✗ мало памяти';
+  $('#c-est').innerHTML = `Устройство: <b>${C_EST.backend.toUpperCase()}</b> (свободно ${(C_EST.avail_mb/1024).toFixed(1)} ГБ) · цилиндр N ≈ <b>${C_EST.N_cyl.toLocaleString('ru')}</b><br>`+
+    `• 2 тела (pair_sparse): ${C_EST.mem_pair_mb} МБ — <b>${ok(C_EST.fits_pair)}</b><br>`+
+    `• 3 тела (Такер r=16): ${C_EST.mem_tucker_mb} МБ — <b>${ok(C_EST.fits_tucker)}</b><br>`+
+    `• 1 тело (O(N log N)): ${C_EST.mem_fast1_mb} МБ — <b>${ok(C_EST.fits_fast1)}</b><br>`+
+    `• Большой мир (формула): ${C_EST.mem_big_mb} МБ — <b>${ok(C_EST.fits_big)}</b><br>`+
+    `Рекомендуемый макс. R при H=${$('#c-H').value}: <b>R ≤ ${C_EST.max_R_at_H}</b> (N ≤ ${C_EST.max_n_quantum.toLocaleString('ru')})`;
+}
+$('#dev-sel').onchange = () => refreshCompute($('#dev-sel').value).catch(e => $('#u-info').textContent = e.message);
+['#c-H','#c-R','#c-rho'].forEach(id => $(id).addEventListener('change', () => refreshCompute().catch(()=>{})));
+$('#c-fit').onclick = () => {
+  if (!C_EST) return;
+  const r_ok = Math.max(2, Math.min(12, Math.floor(C_EST.max_R_at_H * 2) / 2));
+  $('#c-R').value = r_ok; $('#c-Rv').textContent = r_ok;
+  $('#u-bigH').value = Math.min(32, Math.max(8, +$('#c-H').value)); $('#u-bigHv').textContent = $('#u-bigH').value;
+  refreshCompute();
+};
+/* ---------- Прямые действия на сцене: пинок (drag), взрыв, сжатие, охлаждение/нагрев, удаление ---------- */
+VU.kickHit = e => {
+  if ($('#u-tool').value !== 'kick' || UVIEW !== 'world') return null;
+  const rc = VU.cv.getBoundingClientRect(), sx = e.clientX - rc.left, sy = e.clientY - rc.top, B = VU.basis();
+  const list = URES && URES.frames && URES.frames[UF] ? URES.frames[UF].map(r => ({id:r[0], p:[r[1], r[2], r[3]]})) : UITEMS.map((it, i) => ({id:i, p:it.x}));
+  let best = null, bd = 18;
+  for (const it of list){ const q = VU.proj(it.p, B); if (!q) continue; const d = Math.hypot(q[0] - sx, q[1] - sy); if (d < bd){ bd = d; best = {id:it.id, p:it.p, sx:q[0], sy:q[1]}; } }
+  return best;
+};
+VU.onkick = async (id, dv) => {
+  if (!URES){ const it = UITEMS[id]; if (!it) return; it.v = (it.v||[0,0,0]).map((v, i) => +(v + dv[i]).toFixed(3)); uItemsList(); uDraw(); $('#u-info').textContent = `Пинок ${it.sort}: v = (${it.v.join(', ')})`; return; }
+  await uEnsure(); URES = await api('/api/play/universe', {op:'kick', world:UW, id, dv}); UF = URES.frames.length - 1; $('#u-f').max = UF; $('#u-f').value = UF; uEvList(); uDraw();
+  $('#u-info').textContent = `⚡ Пинок телу #${id}: Δv=(${dv.map(v=>v.toFixed(2)).join(', ')})`;
+};
+async function uImpulse(center, strength){
+  await uEnsure(); URES = await api('/api/play/universe', {op:'impulse', world:UW, center, strength});
+  UF = URES.frames.length - 1; $('#u-f').max = UF; $('#u-f').value = UF; uEvList(); uDraw();
+  $('#u-info').textContent = (strength > 0 ? '💥 Взрыв' : '🌀 Сжатие') + ` в (${center.map(v=>v.toFixed(1)).join(', ')})`;
+}
+$('#u-blast-c').onclick = () => uImpulse([0,0,0], 0.40);
+$('#u-implode-c').onclick = () => uImpulse([0,0,0], -0.35);
+$('#u-cool').onclick = async () => { await uEnsure(); URES = await api('/api/play/universe', {op:'temp', world:UW, factor:0.5}); uEvList(); uDraw(); $('#u-info').textContent = '❄ Мир охлаждён (скорости ×0.5)'; };
+$('#u-heat').onclick = async () => { await uEnsure(); URES = await api('/api/play/universe', {op:'temp', world:UW, factor:1.6}); uEvList(); uDraw(); $('#u-info').textContent = '🔥 Мир разогрет (скорости ×1.6)'; };
 function uSetMode(m){
   document.querySelectorAll('#u-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + m));
@@ -488,7 +633,7 @@ function uItemsList(){ const el = $('#u-list'); el.innerHTML = ''; UITEMS.forEac
   d.innerHTML = `<span><i class="dot" style="background:${pcolor(it.sort, it.colour)}"></i> ${it.anti ? 'анти-' : ''}${it.sort} (${it.x.map(v => v.toFixed(1)).join(', ')})</span>`;
   const x = document.createElement('button'); x.textContent = '×'; x.onclick = () => { UITEMS.splice(i, 1); uItemsList(); uDraw(); }; d.appendChild(x); el.appendChild(d); });
   $('#u-nparts').textContent = UITEMS.length ? `частиц: ${UITEMS.length}` : ''; }
-function uParams(){ return {seed:$('#u-seed').value, n:+$('#u-n').value, R:+$('#u-R').value, sort:$('#u-sort').value, T:+$('#u-T').value, frames:60, growth:+$('#u-growth').value, fidelity:$('#u-fidelity').value, alpha:+$('#u-a').value, sigma:+$('#u-s').value, kappa:+$('#u-k').value * 1e-5, Bz:+$('#u-b').value, rho:+$('#u-r').value, decays:$('#u-dec').checked, on_crystal:$('#u-cr').checked, infinite:$('#u-inf').checked, boundary:$('#u-bnd').value}; }
+function uParams(){ return {seed:$('#u-seed').value, n:+$('#u-n').value, R:+$('#u-R').value, sort:$('#u-sort').value, T:+$('#u-T').value, frames:60, growth:+$('#u-growth').value, fidelity:$('#u-fidelity').value, alpha:+$('#u-a').value, sigma:+$('#u-s').value, kappa:+$('#u-k').value * 1e-5, Bz:+$('#u-b').value, rho:+$('#u-r').value, decays:$('#u-dec').checked, on_crystal:$('#u-cr').checked, infinite:$('#u-inf').checked, boundary:$('#u-bnd').value, box:+$('#u-box').value}; }
 async function uEnsure(){ if (!UW){ const p = uParams(); if (p.seed === 'своё') p.items = UITEMS; const r = await api('/api/play/universe', Object.assign({op:'new'}, p)); UW = r.world; } }
 $('#u-populate').onclick = async () => { const p = uParams(); if (p.seed === 'своё') p.items = UITEMS; const r = await api('/api/play/universe', Object.assign({op:'new'}, p)); UW = r.world; URES = null; UVIEW = 'world';
   $('#u-info').textContent = 'мир заселён: ' + r.cfg.seed + (r.cfg.items ? ', частиц ' + r.cfg.items.length : '') + ' — жми «шаг»/«эволюция»';
@@ -570,8 +715,27 @@ $('#u-qeval').onclick = () => runQuantum('auto');
 document.querySelectorAll('#p-quantum [data-qm]').forEach(b => b.onclick = () => runQuantum(b.dataset.qm));
 $('#u-clear').onclick = () => { UITEMS = []; ULAST = []; uItemsList(); uDraw(); };
 $('#u-undo').onclick = () => { const k = ULAST.pop() || 1; UITEMS.splice(-k, k); uItemsList(); uDraw(); };
-VU.onclick = e => {
+VU.onclick = async e => {
   if (UVIEW === 'crystal' && UCRY){ const p = VU.onPlane(e, 0); if (!p) return; api(`/api/play/cone?pt=${p.join(',')}&H=7&rho=2`).then(c => { UCONE = c; uDraw(); }); return; }
+  const tool = $('#u-tool').value;
+  if (tool === 'blast' || tool === 'implode'){
+    const p = VU.onPlane(e, +$('#u-h').value); if (!p) return;
+    await uImpulse(p, tool === 'blast' ? 0.45 : -0.35); return;
+  }
+  if (tool === 'del'){
+    const rc = VU.cv.getBoundingClientRect(), sx = e.clientX - rc.left, sy = e.clientY - rc.top, B = VU.basis();
+    if (URES && URES.frames && URES.frames[UF]){
+      let best = null, bd = 18;
+      for (const r of URES.frames[UF]){ const q = VU.proj([r[1], r[2], r[3]], B); if (!q) continue; const d = Math.hypot(q[0]-sx, q[1]-sy); if (d < bd){ bd = d; best = r[0]; } }
+      if (best !== null){ await uEnsure(); URES = await api('/api/play/universe', {op:'remove', world:UW, id:best}); UF = URES.frames.length - 1; uDraw(); $('#u-info').textContent = `✕ Удалена частица #${best}`; }
+    } else {
+      let best = null, bd = 18;
+      UITEMS.forEach((it, i) => { const q = VU.proj(it.x, B); if (!q) return; const d = Math.hypot(q[0]-sx, q[1]-sy); if (d < bd){ bd = d; best = i; } });
+      if (best !== null){ UITEMS.splice(best, 1); uItemsList(); uDraw(); }
+    }
+    return;
+  }
+  if (tool !== 'place') return;
   if ($('#u-seed').value !== 'своё') return; const p = VU.onPlane(e, +$('#u-h').value); if (!p) return; const sn = v => Math.round(v * 2) / 2; const x = [sn(p[0]), sn(p[1]), +$('#u-h').value];
   const c = CAT[UBRUSH]; const it = {sort:UBRUSH, x, v:[+$('#u-vx').value, +$('#u-vy').value, +$('#u-vz').value], anti:$('#u-anti').checked}; if (c.colour && UBRUSH !== 'g') it.colour = $('#u-col').value; if (c.mass === 0){ it.E = +$('#u-E').value; if (!it.v.some(v => v)) it.v = [1, 0, 0]; }
   const sh = $('#u-shape').value, st = +$('#u-step-sz').value || 1, add = [];
@@ -831,6 +995,7 @@ function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><
   const C = await api('/api/play/catalog'); CATL = C.catalog; CAT = Object.fromEntries(CATL.map(c => [c.name, c]));
   $('#u-preset').innerHTML = C.presets.map(p => `<option>${p}</option>`).join(''); uPalette();
   UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; uItemsList(); uDraw(); nums(C.numbers);
+  refreshCompute().catch(()=>{});
   const beams = CATL.filter(c => ['лептон', 'кварк'].includes(c.kind) || ['p'].includes(c.name)).map(c => `<option>${c.name}</option>`).join(''); $('#u-ca').innerHTML = beams; $('#u-cb').innerHTML = beams;
   urscan();
   try{ const t = location.hash.slice(1) || localStorage.getItem('gl-tab'); if (t) document.querySelector(`#nav button[data-t="${t}"]`)?.click(); }catch(e){}

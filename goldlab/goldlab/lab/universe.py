@@ -46,8 +46,22 @@ class World:
         return self
     def set(self, **kw):                                                       # условия/эволюция (T, связи, точность, рост…)
         self.cfg.update(kw)
-        if self.sim is not None and 'growth' in kw: self.sim.growth = float(kw['growth'])   # рост окна — живьём в состоянии
+        if self.sim is not None:
+            for k in ('growth', 'box', 'alpha', 'sigma', 'kappa', 'Bz', 'boundary'):
+                if k in kw: setattr(self.sim, k, float(kw[k]) if k != 'boundary' else kw[k])
         return self
+    def kick(self, body_id, dv):
+        if self.sim is None: self._start_sim()
+        self.sim.kick(body_id, dv); return self._live_result()
+    def impulse(self, center, strength):
+        if self.sim is None: self._start_sim()
+        self.sim.impulse_radial(center, strength); return self._live_result()
+    def scale_temp(self, factor):
+        if self.sim is None: self._start_sim()
+        self.sim.scale_temp(factor); return self._live_result()
+    def remove_body(self, body_id):
+        if self.sim is None: self._start_sim()
+        self.sim.remove_body(body_id); return self._live_result()
 
     def collide(self, a='e', b='e', anti_b=True, E=5000.0):
         """столкнуть: два пучка навстречу (как Коллайдер) — добавляются к веществу мира (в живое состояние, если идёт)."""

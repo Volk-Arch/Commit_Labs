@@ -116,6 +116,11 @@ class H(BaseHTTPRequestHandler):
                 if w == 'flight': return self.send(PL.flight(alpha=float(q.get('alpha', 0.8)), k=float(q.get('k', 0.6)), b=float(q.get('b', 1.5)), m2=float(q.get('m2', 30))))
                 if w == 'atom': return self.send(PL.atom(float(q.get('alpha', 0.8)), float(q.get('m', 1.0)), q.get('how', 'σ̂'), 8, float(q.get('kappa', 0))))
                 if w == 'expand': return self.send(PL.expand_world(q.get('mode', 'window'), q.get('sort', 'D'), int(q.get('n', 150)), float(q.get('R', 6.0)), float(q.get('rate', 0.08)), int(q.get('steps', 24)), q.get('solver', 'slice')))
+            if u.path == '/api/compute':
+                from goldlab.world import compute as CM
+                if 'H' in q or 'R' in q or 'rho' in q:
+                    return self.send(CM.estimate_world(float(q.get('H', 12)), float(q.get('R', 4)), float(q.get('rho', 1.5)), float(q.get('box', 30)), q.get('backend')))
+                return self.send(CM.device_info())
             if u.path == '/api/lab': return self.send(lab_meta())
             if u.path == '/api/scenes':
                 fn = os.path.join(store.ROOT, '..', 'work', 'scenes.json')
@@ -183,9 +188,22 @@ class H(BaseHTTPRequestHandler):
                     if op == 'qcache':
                         from goldlab.lab import query as QY
                         return self.send(dict(rows=QY.quantum_catalog(refresh=bool(body.get('refresh', False)))))
+                    if op == 'kick': return self.send(wd.kick(body.get('id', 0), body.get('dv', [0.25, 0, 0])))
+                    if op == 'impulse': return self.send(wd.impulse(body.get('center', [0, 0, 0]), float(body.get('strength', 0.35))))
+                    if op == 'temp': return self.send(wd.scale_temp(float(body.get('factor', 0.5))))
+                    if op == 'remove': return self.send(wd.remove_body(body.get('id', 0)))
                     return self.send({'error': 'нет такой операции'}, 400)
             except Exception as ex:
                 return self.send({'error': f'{type(ex).__name__}: {ex}', 'trace': traceback.format_exc()[-800:]}, 400)
+        if u.path == '/api/compute':
+            from goldlab.world import compute as CM
+            try:
+                if 'mode' in body: CM.set_backend(body['mode'])
+                if any(k in body for k in ('H', 'R', 'rho')):
+                    return self.send(CM.estimate_world(float(body.get('H', 12)), float(body.get('R', 4)), float(body.get('rho', 1.5)), float(body.get('box', 30)), body.get('mode')))
+                return self.send(CM.device_info())
+            except Exception as ex:
+                return self.send({'error': str(ex)}, 400)
         if u.path == '/api/lab/describe':
             from goldlab.lab import world as LW
             try: return self.send({'lines': LW.describe(body), 'est': LW.estimate(body)})
