@@ -214,3 +214,74 @@ class SingleMixin:
         if has_color(sort):
             return self.single_color(m, raw=raw)
         return self.single(m, coupled, ref=ref, raw=raw, pauli=spin_of(sort))
+
+    def packet_march(self, m, src, B=None, dst_mask=None, blk=512, backend=None, dtype=None):
+        """УНИВЕРСАЛЬНЫЙ ПАКЕТНЫЙ МАРШ 3+1 ПО СЛОЯМ ВРЕМЕНИ КРИСТАЛЛА (G23, GPU/CPU, matrix-free O(N) память):
+        φ(x) = Σ_{y≺x} w_m(τ)·src(y) + c·Σ_{y⋖x} src(y), затем (если B≠None) вставка src(x) += B(x)·φ(x).
+        События одного временного слоя кристалла попарно несравнимы (dt=0) → весь слой считается одним батчем
+        на GPU (cupy FP32) или CPU (numpy). Без B — один проход по носителю источника src (O(N·|sup|)).
+        Поддерживает скалярный src (n,) и спинорный src (n,2); B может быть (n,) или (n,2,2).
+        Одинаково обслуживает рассеяние на центре (B=−(2ωV−V²)/ρ), двухщелевой (Гюйгенс по событиям щелей)
+        и наблюдатель-стиратель (2-комп. спинор)."""
+        from goldlab.world.engine.kernels import _wtab_xp
+        xp, _, dt = march_backend(backend, dtype); gpu = xp is not np
+        rf = xp.float32 if dt == xp.complex64 else xp.float64
+        n = self.n; t = self.t; X = self.X; c = self.c
+        umax = float(t.max() ** 2 + 1.0); du = umax / 200000
+        ug = np.arange(200001) * du; tau = np.sqrt(ug) + 1e-9
+        wg_np = -m * j1(m * tau) / (4 * np.pi * tau) if m > 0 else np.zeros_like(tau)
+        wg = xp.asarray(wg_np, dtype=rf); Xg = xp.asarray(X, dtype=rf)
+        src_arr = np.asarray(src)
+        spinor = (src_arr.ndim == 2)
+        if gpu:
+            from cupyx.scipy.sparse import csr_matrix
+            Asp = csr_matrix((xp.full(len(self.lk), c, dtype=rf), xp.asarray(self.lk), xp.asarray(self.ptr)), shape=(n, n))
+        else:
+            from scipy.sparse import csr_matrix
+            Asp = csr_matrix((np.full(len(self.lk), c, dtype=np.float64), self.lk, self.ptr), shape=(n, n))
+        if B is None:
+            sup = np.nonzero((np.abs(src_arr) > 0).any(1) if spinor else (np.abs(src_arr) > 0))[0]
+            if not len(sup):
+                return np.zeros((n, 2) if spinor else n, dtype=np.complex64 if dt == xp.complex64 else np.complex128)
+            Xs = Xg[sup]; ss = xp.asarray(src_arr[sup], dtype=dt)
+            phi = xp.zeros((n, 2) if spinor else n, dtype=dt)
+            dst_idx = np.arange(n) if dst_mask is None else np.nonzero(dst_mask)[0]
+            if m > 0:
+                for q0 in range(0, len(dst_idx), blk):
+                    idx = dst_idx[q0:q0 + blk]
+                    dt_ = Xg[idx, 0:1] - Xs[None, :, 0]
+                    dx2 = ((Xg[idx, 1:][:, None, :] - Xs[None, :, 1:]) ** 2).sum(2)
+                    u = dt_ * dt_ - dx2
+                    W = xp.where((dt_ > 0) & (u > 1e-12), _wtab_xp(u, wg, du, xp), 0.0).astype(rf)
+                    phi[idx] = W @ ss
+            full_s = xp.zeros((n, 2) if spinor else n, dtype=dt); full_s[sup] = ss
+            lk_part = Asp @ full_s
+            if dst_mask is None: phi += lk_part
+            else: phi[dst_idx] += lk_part[dst_idx]
+            return xp.asnumpy(phi) if gpu else phi
+        # С вставкой B: точный причинный марш по слоям времени кристалла
+        t_round = np.round(t, 7); tu = np.unique(t_round)
+        ls = np.searchsorted(t_round, tu); le = np.r_[ls[1:], n]
+        phi = xp.zeros((n, 2) if spinor else n, dtype=dt)
+        s_cur = xp.asarray(src_arr, dtype=dt).copy()
+        B_arr = xp.asarray(B, dtype=dt if np.iscomplexobj(B) else rf)
+        for li in range(len(tu)):
+            a, b = int(ls[li]), int(le[li])
+            if a > 0:
+                if m > 0:
+                    for r0 in range(a, b, blk):
+                        r1 = min(b, r0 + blk)
+                        dt_ = Xg[r0:r1, 0:1] - Xg[None, :a, 0]
+                        dx2 = ((Xg[r0:r1, 1:][:, None, :] - Xg[None, :a, 1:]) ** 2).sum(2)
+                        u = dt_ * dt_ - dx2
+                        W = xp.where((dt_ > 0) & (u > 1e-12), _wtab_xp(u, wg, du, xp), 0.0).astype(rf)
+                        phi[r0:r1] = W @ s_cur[:a]
+                phi[a:b] += Asp[a:b, :a] @ s_cur[:a]
+                if spinor and B_arr.ndim == 3:
+                    s_cur[a:b] += xp.einsum('xij,xj->xi', B_arr[a:b], phi[a:b])
+                elif spinor:
+                    s_cur[a:b] += B_arr[a:b, None] * phi[a:b]
+                else:
+                    s_cur[a:b] += B_arr[a:b] * phi[a:b]
+        return xp.asnumpy(phi) if gpu else phi
+

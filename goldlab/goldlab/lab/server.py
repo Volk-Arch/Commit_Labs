@@ -51,9 +51,9 @@ def lab_meta():
     return dict(ow, numbers=C.NUMBERS, hand=C.HAND, generation=gen, catalog=[], conditions=[], instruments=[], sizes=[], grid=[48],
                 durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
 
-SHOWS = ['twoslit31', 'observer31', 'hom31', 'atom3d_crystal31', 'h2show_crystal31', 'scatshow31', 'clockshow31', 'ymtube_crystal31', 'pairs31']
-# 3D-показы (SHOWS): справочные опыты возвращены в реестр (уборка J5, §625) с честными метками (решётка счёта / внешняя КХД).
-# Атом/H₂ — кристалл-показы на приборе-резольвенте (§869); решёточные оригиналы atom3d31/h2show31 архивированы §870 (G5).
+SHOWS = ['twoslit_crystal31', 'observer_crystal31', 'hom_crystal31', 'atom3d_crystal31', 'h2show_crystal31', 'scatshow_crystal31', 'clockshow31', 'ymtube_crystal31', 'pairs31']
+# 3D-показы (SHOWS): все квантовые показы переведены на кристалл (атом/H₂ — резольвента §869–870, трубка YM — граф §876–877,
+# рассеяние/две щели/наблюдатель/ХОМ — причинный марш ExchangeWorld.packet_march §897, G23; решёточные оригиналы архивированы).
 # Метаданные — из реестра; объёмы — из последнего сохранённого прогона (runs/).
 def shows_json():
     """3D-показы опытов: для каждого — последний прогон, в котором есть объёмы (сами объёмы берутся потом через /api/run/<id>)."""

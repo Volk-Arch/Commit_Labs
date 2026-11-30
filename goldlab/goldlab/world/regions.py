@@ -28,15 +28,18 @@ def r_for_density31(rho): return r_for_density(rho, 4)
 
 def points_in_box31(box, r, shift=None): return crystal(box, r, shift)
 
-def gold31(rho=1.0, shape='diamond', H=10.0, Rc=7.0, Rs=3.0, shift=None):
+def gold31(rho=1.0, shape='diamond', H=10.0, Rc=7.0, Rs=3.0, shift=None, box=None):
     """3+1: 'diamond' — причинный ромб высоты H; 'cylinder' — цилиндр радиуса Rc ∩ конусы источника (радиус Rs при t = 0) и
-    наблюдения (как hydro4b.py); 'tube' — ящик для опыта Кулона. shift — центр шара тени (4 числа): «сдвиг фазона», ансамбль миров."""
+    наблюдения (как hydro4b.py); 'box' — прямоугольный 4D-ящик [(t0,t1),(x0,x1),(y0,y1),(z0,z1)]. shift — сдвиг фазона."""
     r = r_for_density31(rho)
     if shape == 'diamond':
         hh = H / 2; P = points_in_box31([(-hh, hh)] + [(-hh, hh)] * 3, r, shift); P = P[np.abs(P[:, 0]) + np.linalg.norm(P[:, 1:], axis=1) <= hh]
     elif shape == 'cylinder':
         P = points_in_box31([(-0.6, H + 0.1)] + [(-Rc, Rc)] * 3, r, shift); rr = np.linalg.norm(P[:, 1:], axis=1)
         P = P[rr <= np.minimum(Rc, np.minimum(Rs + np.maximum(P[:, 0], 0) + 0.6, Rc + (H - P[:, 0])))]
+    elif shape == 'box':
+        if box is None: box = [(0.0, H), (-Rc, Rc), (-Rc, Rc), (-Rc, Rc)]
+        P = points_in_box31(box, r, shift)
     else:
         raise ValueError(shape)
     return World(P, 'gold31', rho, {'shape': shape, 'H': H, 'Rc': Rc, 'Rs': Rs, 'shift': shift})
