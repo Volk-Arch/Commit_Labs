@@ -64,7 +64,9 @@ const CTOR_HTML=`<div class="wrap"><div class="grid2">
       <p class="hint" id="worldh" hidden></p>
       <details><summary>Правила мира — что фиксировано</summary><div id="rules" class="hint" style="margin-top:6px"></div></details></div>
     <div class="card"><div class="step"><i>2</i><h2>Что положить</h2></div>
-      <p class="hint" id="puth"></p><div class="opts" id="catalog"></div><div class="items" id="items"></div>
+      <p class="hint" id="puth"></p><div class="opts" id="catalog"></div>
+      <div id="compbox" hidden><p class="hint" style="margin:6px 0 4px">Готовые / собираемые составные объекты (3+1):</p><div class="opts" id="composites"></div></div>
+      <div class="items" id="items"></div>
       <div id="conds" style="display:flex;flex-direction:column;gap:6px"></div>
       <details><summary>16 частиц поколения из битов</summary><div class="bits" id="gen" style="margin-top:8px"></div></details></div>
     <div class="card"><div class="step"><i>3</i><h2>Приборы</h2></div><p class="hint">Что читать из мира во время счёта. Подходящие отмечены сами.</p>
@@ -90,21 +92,38 @@ function drawItems(){if(ORD())return drawItemsOrd();$('items').innerHTML=ST.item
   <div class="xyz">скорость (ат. ед.) ${[0,1,2].map(k=>`<input type="number" step="0.5" data-i="${i}" data-k="v${k}" value="${it.vel[k]}" aria-label="скорость ${'xyz'[k]}">`).join('')}</div></div>`).join('')||'<p class="hint">Пока пусто — нажмите на предмет выше.</p>';
   $('items').querySelectorAll('.x').forEach(b=>b.onclick=()=>{ST.items.splice(+b.dataset.i,1);changed();});
   $('items').querySelectorAll('input').forEach(e=>e.onchange=()=>{const it=ST.items[+e.dataset.i],k=e.dataset.k;(k[0]==='p'?it.pos:it.vel)[+k[1]]=+e.value;plan();});}
-function drawItemsOrd(){const one=ST.world==='кристалл 1+1';$('items').innerHTML=ST.items.map((it,i)=>`<div class="item"><span class="nm">${it.anti?'анти-':''}${it.name}</span><button class="x" data-i="${i}" aria-label="Убрать">✕</button>
-  ${one?`<div class="xyz"><label class="chk" style="font-size:13px"><input type="checkbox" data-i="${i}" data-k="anti" ${it.anti?'checked':''}> античастица</label></div>
-  <div class="xyz">место (событие 0…200) <input type="number" step="5" data-i="${i}" data-k="p0" value="${it.pos[0]}"> импульс <input type="number" step="0.05" data-i="${i}" data-k="v0" value="${it.vel[0]}"></div>`:`<div class="xyz hint">пробная частица (масса на срезе 1): импульс 0 — уровни в поле ядра; иначе — пакет во времени</div><div class="xyz">место ${[0,1,2].map(k=>`<input type="number" step="0.5" data-i="${i}" data-k="p${k}" value="${it.pos[k]||0}">`).join('')}</div><div class="xyz">импульс ${[0,1,2].map(k=>`<input type="number" step="0.1" data-i="${i}" data-k="v${k}" value="${it.vel[k]||0}">`).join('')}</div>`}</div>`).join('')||`<p class="hint">Пока пусто — нажмите на сорт выше.${one?'':' Ядро уже лежит в центре среза.'}</p>`;
+function drawItemsOrd(){const one=ST.world==='кристалл 1+1';const byName=n=>(META.sorts||[]).find(x=>x.name===n);const isComp=n=>(META.composites31||[]).some(x=>x.name===n);
+  $('items').innerHTML=ST.items.map((it,i)=>{const s=byName(it.name),col=s&&s.colour,cp=isComp(it.name);
+    const colSel=(!one&&col)?`<label style="font-size:12px">цвет <select data-i="${i}" data-k="color" style="font:12px var(--mono);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 4px">${['R','G','B'].map(c=>`<option value="${c}" ${(it.color||'R')===c?'selected':''}>${c}</option>`).join('')}</select></label>`:'';
+    const antiChk=(!cp&&it.name!=='γ'&&it.name!=='D')?`<label class="chk" style="font-size:13px"><input type="checkbox" data-i="${i}" data-k="anti" ${it.anti?'checked':''}> античастица</label>`:'';
+    const tag=(it.anti?'анти-':'')+it.name+(col&&!one?` [${it.color||'R'}]`:'');
+    return `<div class="item"><span class="nm">${tag}</span><button class="x" data-i="${i}" aria-label="Убрать">✕</button>`+
+    (one?`<div class="xyz">${antiChk}</div><div class="xyz">место (событие 0…200) <input type="number" step="5" data-i="${i}" data-k="p0" value="${it.pos[0]}"> импульс <input type="number" step="0.05" data-i="${i}" data-k="v0" value="${it.vel[0]}"></div>`:
+    (cp?`<div class="xyz hint">готовый составной объект на антицепи 3+1 (резольвента K⁻² / FCI)</div>`:
+    `<div class="xyz">${antiChk} ${colSel}</div><div class="xyz">место ${[0,1,2].map(k=>`<input type="number" step="0.2" data-i="${i}" data-k="p${k}" value="${it.pos[k]||0}">`).join('')}</div><div class="xyz">импульс ${[0,1,2].map(k=>`<input type="number" step="0.1" data-i="${i}" data-k="v${k}" value="${it.vel[k]||0}">`).join('')}</div>`))+`</div>`;}).join('')||`<p class="hint">Пока пусто — нажмите на сорт или составной объект выше.</p>`;
   $('items').querySelectorAll('.x').forEach(b=>b.onclick=()=>{ST.items.splice(+b.dataset.i,1);changed();});
-  $('items').querySelectorAll('input').forEach(e=>e.onchange=()=>{const it=ST.items[+e.dataset.i],k=e.dataset.k;if(k==='anti')it.anti=e.checked;else (k[0]==='p'?it.pos:it.vel)[+k[1]]=+e.value;drawItems();plan();});}
+  $('items').querySelectorAll('input,select').forEach(e=>e.onchange=()=>{const it=ST.items[+e.dataset.i],k=e.dataset.k;if(k==='anti')it.anti=e.checked;else if(k==='color')it.color=e.value;else (k[0]==='p'?it.pos:it.vel)[+k[1]]=+e.value;drawItems();plan();});}
 function drawCatalog(){const ord=ORD();$('gridbox').hidden=ord;$('worldh').hidden=!ord;$('instr').closest('.card').hidden=ord;
   $('worldh').textContent=(META.worlds.find(w=>w.name===ST.world)||{}).what||'';
-  $('puth').textContent=!ord?'Каждая частица — из битов события (заряд считается из битов). Атомы собраны по правилам мира один раз. Положение — в радиусах атома a₀, скорость — в атомных единицах.':
-    ST.world==='кристалл 1+1'?'Сорт — из битов события: заряд и цвет считаются из битов, масса — с кристалла (отношения масс сохраняются, тяжёлому — щель сетки 0.2). Одна или две частицы.':'Одна частица — ядро в центре среза и пробная частица (уровни или пакет во времени); две частицы — видят друг друга счётом (знак — из зарядов битов): импульсы нулевые — уровни пары, иначе — обе во времени (~5–10 мин).';
+  $('puth').textContent=!ord?'Каждая частица — из битов события (заряд считается из битов).':
+    ST.world==='кристалл 1+1'?'Сорт — из битов события: заряд и цвет считаются из битов, масса — с кристалла. Одна или две частицы.':'Все 14 сортов из битов (1–3 частицы, античастица и цвет R/G/B у кварков) + готовые/собираемые составные: 3 кварка R+G+B → барион на марше Такера, 2 кварка → цветная пара, лептоны/свет/тёмная → резольвента GPU (~5–18 с).';
   if(!ord){const groups={};META.catalog.forEach(c=>(groups[c.group]=groups[c.group]||[]).push(c));
     $('catalog').innerHTML=Object.entries(groups).map(([g,a])=>a.map(c=>`<button class="opt" data-n="${c.name}" title="${c.what}"><b>${c.name}</b><span>заряд ${c.Q}${c.group==='атомы'?' · атом':''}</span></button>`).join('')).join('');
     $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const k=ST.items.length;ST.items.push({name:b.dataset.n,pos:[k?4*k:0,0,0],vel:[0,0,0]});changed();});}
-  else{const ss=ST.world==='кристалл 1+1'?META.sorts:META.sorts.filter(x=>x.Q==='-1');const fm=v=>v>=1?v.toFixed(2)+' ГэВ':v>=1e-4?(v*1e3).toFixed(v>=1e-3?1:2)+' МэВ':v>=1e-7?(v*1e6).toFixed(0)+' кэВ':(v*1e9).toFixed(3)+' эВ';
+  else{const one=ST.world==='кристалл 1+1';const ss=META.sorts;const fm=v=>v>=1?v.toFixed(2)+' ГэВ':v>=1e-4?(v*1e3).toFixed(v>=1e-3?1:2)+' МэВ':v>=1e-7?(v*1e6).toFixed(0)+' кэВ':(v*1e9).toFixed(3)+' эВ';
     $('catalog').innerHTML=ss.map(c=>`<button class="opt" data-n="${c.name}" title="биты ${c.bits}, поколение ${c.gen}"><b>${c.name}</b><span>заряд ${c.Q}${c.colour?' · цвет':''} · ${fm(c.mass)}</span></button>`).join('');
-    $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const n=2;if(ST.items.length>=n)ST.items.shift();const k=ST.items.length;ST.items.push(ST.world==='кристалл 1+1'?{name:b.dataset.n,anti:false,pos:[k?130:70,0,0],vel:[k?-0.3:0.3,0,0]}:{name:b.dataset.n,anti:false,pos:[0,0,0],vel:[0,0,0]});changed();});}
+    $('catalog').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const maxN=one?2:3;const compNames=(META.composites31||[]).map(x=>x.name);
+      if(ST.items.some(x=>compNames.includes(x.name)))ST.items=[];
+      if(ST.items.length>=maxN)ST.items.shift();
+      const k=ST.items.length;const s=ss.find(x=>x.name===b.dataset.n);
+      ST.items.push(one?{name:b.dataset.n,anti:false,pos:[k?130:70,0,0],vel:[k?-0.3:0.3,0,0]}:{name:b.dataset.n,anti:false,color:s&&s.colour?['R','G','B'][k%3]:undefined,pos:[0,0,0],vel:[0,0,0]});changed();});
+    const cb=$('compbox'),cs=META.composites31||[];cb.hidden=one||!cs.length;
+    if(!cb.hidden){$('composites').innerHTML=cs.map(c=>`<button class="opt" data-c="${c.name}" title="${c.what}"><b>${c.name}</b><span>Q = ${c.Q} · ${c.kind}</span></button>`).join('');
+      $('composites').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const c=cs.find(x=>x.name===b.dataset.c);if(!c)return;
+        if(c.parts){ST.items=c.parts.map(p=>({name:p.name,anti:!!p.anti,color:p.color,pos:[...p.pos],vel:[...p.vel]}));
+          const ck=$('conds').querySelector('input[data-c^="цвет / сильное"]');if(ck&&!ck.checked){ck.checked=true;ck.onchange();}}
+        else{ST.items=[{name:c.name,pos:[0,0,0],vel:[0,0,0]}];}
+        changed();});}}
   const dl=ST.world==='кристалл 1+1'?['60 шагов (пары: сдвиг ΔK = 0.5)','120 шагов (ΔK = 1)','200 шагов (ΔK = 1.6)']:ST.world==='срез 3+1 из порядка'?['пакет: время 12','время 24','время 48']:null;
   opt($('durs'),META.durations.map((d,i)=>({name:d.name,what:dl?dl[i]:`${d.au.toFixed(0)} ат. ед. времени`})),ST.dur,n=>ST.dur=n);
   drawConds();}
@@ -118,7 +137,7 @@ function drawInstr(){if(!ST.touched)ST.instr=suggest();const row=o=>`<label clas
   $('instr').querySelectorAll('input').forEach(e=>e.onchange=()=>{ST.touched=true;ST.instr=[...$('instr').querySelectorAll('input:checked')].map(x=>x.value);plan();});}
 function changed(){drawItems();drawInstr();plan();}
 function desc(){return {world:ST.world,N:ST.N,items:ST.items,conditions:Object.keys(ST.conds).filter(k=>ST.conds[k].on).map(k=>({name:k,F:ST.conds[k].F})),instruments:ST.instr,duration:ST.dur};}
-const PAIRS=()=>Object.keys(ST.conds).some(k=>ST.conds[k].on&&/рождение пар/.test(k));const READY=()=>ST.items.length>0||PAIRS();
+const PAIRS=()=>Object.keys(ST.conds).some(k=>ST.conds[k].on&&/рождение пар|слабое V−A/.test(k));const READY=()=>ST.items.length>0||PAIRS();
 let pt=null;function plan(){clearTimeout(pt);pt=setTimeout(async()=>{if(!READY()){$('plan').innerHTML='<span>Положите в мир хотя бы один предмет — здесь появится, что именно будет посчитано.</span>';$('go').disabled=true;return;}
   $('go').disabled=!!ST.job;const r=await api('/api/lab/describe',desc());const e=r.est,tm=s=>s<90?Math.max(1,Math.round(s))+' с':s<5400?Math.round(s/60)+' мин':(s/3600).toFixed(1)+' ч';
   $('plan').innerHTML='<b>Что будет посчитано</b>'+(r.lines||[r.error]).map(l=>`<span>${l}</span>`).join('')+(e?`<span><b>На этом компьютере:</b> ≈ ${tm(e.run_s)}${e.missing.length?` + один раз собрать ${e.missing.join(', ')} для ${e.N}³ ≈ ${tm(e.build_s)}`:''}; память ≈ ${e.mem<1024?Math.round(e.mem)+' МБ':(e.mem/1024).toFixed(1)+' ГБ'}.</span>`:'');},150);}

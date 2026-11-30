@@ -8,8 +8,12 @@ KAP = 0.25; A0 = 1 / KAP; T_AU = 1 / KAP ** 2
 def estimate(d):
     """оценка времени расчёта (с) и памяти (МБ)."""
     if d.get('world') == 'срез 3+1 из порядка':
-        mv = len(d.get('items', [])) >= 2 and any(any(float(v) != 0 for v in (it.get('vel') or [0])) for it in d['items'])
-        return dict(N=0, box=0.0, run_s=480.0 if mv else 60.0, build_s=0.0, missing=[], mem=900.0)
+        its = d.get('items', []); cs = {c['name'] for c in d.get('conditions', [])}
+        if 'рождение пар 3+1 вершиной (PV-3 GPU)' in cs: return dict(N=0, box=0.0, run_s=10.0, build_s=0.0, missing=[], mem=500.0)
+        if 'слабое V−A (W/Z обмен, киральный марш)' in cs: return dict(N=0, box=0.0, run_s=15.0, build_s=0.0, missing=[], mem=600.0)
+        if len(its) == 3: return dict(N=0, box=0.0, run_s=18.0, build_s=0.0, missing=[], mem=450.0)
+        mv = len(its) >= 2 and any(any(float(v) != 0 for v in (it.get('vel') or [0])) for it in its)
+        return dict(N=0, box=0.0, run_s=14.0 if mv else 5.0, build_s=0.0, missing=[], mem=450.0)
     grav = any('тяготение' in c['name'] for c in d.get('conditions', []))
     return dict(N=200, box=200.0, run_s=(30.0 if len(d.get('items', [])) < 2 else 60.0) * (5 if grav else 1), build_s=0.0, missing=[], mem=60.0)
 

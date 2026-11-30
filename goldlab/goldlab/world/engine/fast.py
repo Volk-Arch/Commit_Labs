@@ -193,6 +193,59 @@ def _pair_sparse_core(X, t, r, G1, G2, Ls, al, rho, c, LS, Dl, m1, m2, coupled, 
     return vals_cat, np.concatenate(dists), np.concatenate(tims)
 
 
+def color_pair_factor(c1, anti1, c2, anti2):
+    """Точный цветовой фактор SU(3) ⟨T₁·T₂⟩ для пары кварков/антикварков:
+    • q(c) + q̄(c) в цветовом синглете: +4/3 (сильное притяжение, мезон);
+    • q(c₁) + q(c₂) при c₁ ≠ c₂ (антисимметричная тройка 3̄, как в барионе R+G+B): +2/3 (притяжение);
+    • q(c) + q(c) одинакового цвета (симметричный секстет 6, R+R+R): −1/3 (отталкивание!);
+    • q(c₁) + q̄(c₂) при c₁ ≠ c₂ (октет 8): −1/6 (слабое отталкивание)."""
+    if anti1 != anti2:
+        return (4.0 / 3.0) if (c1 == c2) else (-1.0 / 6.0)
+    return (2.0 / 3.0) if (c1 != c2) else (-1.0 / 3.0)
+
+
+def tucker_observables(W, res, dtb=0.35, Rmax=4.0, nsh=5, target=None, t0=1.5, ga_max=0.90):
+    """Чтение 3-тельного состояния Такера (C, U₁, U₂, U₃) без сборки тензора N³ (A5 §907):
+    1. Локальная амплитуда совпадения ψ(x, x, x) = Σ C_{abc} U₁[x,a] U₂[x,b] U₃[x,c] → биннинг `W.chan` + pencil → частота ω₃;
+    2. Точное среднеквадратичное межкварковое расстояние ⟨r₁₂⟩(t) и пространственная плотность |ψ(x,x,x)|² из малых матриц r×r."""
+    from goldlab.instruments import hinv as Hv
+    C, U1, U2, U3 = res['C'], res['U1'], res['U2'], res['U3']
+    t = W.t; r = W.r; x3 = W.X[:, 1:]
+    T_xbc = np.tensordot(U1, C, axes=([1], [0]))
+    T_xc = np.einsum('xbc,xb->xc', T_xbc, U2)
+    psi_diag = np.einsum('xc,xc->x', T_xc, U3)
+    Y, dtb_ = W.chan(psi_diag, r, t, nsh=nsh, Rmax=Rmax, dtb=dtb)
+    w_est = float('nan')
+    if target is not None:
+        k0 = int(t0 / dtb_)
+        om, ga, w = Hv.pencil(Y[:, k0:-1], dtb_, 10)
+        ok = (np.abs(om) > 0.75 * target) & (np.abs(om) < 1.25 * target) & (np.abs(ga) < ga_max)
+        if ok.any():
+            w_est = float(abs(om[np.nonzero(ok)[0][0]]))
+
+    nb = int(float(t.max()) / dtb)
+    r12_t = np.full(nb, np.nan); ts = (np.arange(nb) + 0.5) * dtb
+    def _exp_op(O1, O2, O3):
+        A = np.tensordot(C.conj(), O1, axes=([0], [0]))
+        A = np.tensordot(A, O2, axes=([0], [0]))
+        A = np.tensordot(A, O3, axes=([0], [0]))
+        return float(np.real(np.sum(A * C)))
+    for b in range(nb):
+        m = (t >= b * dtb) & (t < (b + 1) * dtb)
+        if not m.any(): continue
+        u1, u2, u3 = U1[m], U2[m], U3[m]; xb = x3[m]
+        G1 = u1.conj().T @ u1; G2 = u2.conj().T @ u2; G3 = u3.conj().T @ u3
+        nrm = _exp_op(G1, G2, G3)
+        if nrm > 1e-30:
+            r2 = (xb ** 2).sum(1)
+            M1 = (u1 * r2[:, None]).conj().T @ u1; M2 = (u2 * r2[:, None]).conj().T @ u2
+            X1 = [(u1 * xb[:, d:d + 1]).conj().T @ u1 for d in range(3)]
+            X2 = [(u2 * xb[:, d:d + 1]).conj().T @ u2 for d in range(3)]
+            er12 = _exp_op(M1, G2, G3) + _exp_op(G1, M2, G3) - 2.0 * sum(_exp_op(X1[d], X2[d], G3) for d in range(3))
+            r12_t[b] = math.sqrt(max(er12 / nrm, 0.0))
+    return dict(w=w_est, Y=Y, dtb=dtb_, ts=ts, r12=r12_t, psi_diag=psi_diag)
+
+
 class FastMixin:
     """Три оптимизированных механизма марша на `ExchangeWorld` (§901):
     (1) `pair_sparse` — точный разреженный марш 2 тел на связях без Vm (O(N²·deg), память O(E));
@@ -328,6 +381,42 @@ class FastMixin:
         if gpu:
             C, U1, U2, U3 = (xp.asnumpy(a) for a in (C, U1, U2, U3))
         return dict(C=C, U1=U1, U2=U2, U3=U3, rmax=rmax, niter=niter, rel_delta=rel_delta)
+
+    def baryon_tucker(self, masses=(1.0, 1.0, 1.0), colors=('R', 'G', 'B'), antis=(False, False, False),
+                      alpha_s=0.4, positions=None, momenta=None, width=1.2, rmax=16, niter=6,
+                      dtb=0.35, target=None, backend=None, dtype=None):
+        """ЧЕСТНЫЙ 3-ТЕЛЬНЫЙ ЦВЕТНОЙ БАРИОН / СБОРКА 3 КВАРКОВ НА ДИНАМИЧЕСКОМ МАРШЕ ТАКЕРА (A5 §907):
+        3 динамических кварка с парными обменами V₁₂+V₂₃+V₁₃ на связях L без тензора N³.
+        Цветовой фактор каждой пары берётся из точной алгебры SU(3) (`color_pair_factor`):
+          • R+G+B (синглет) → (+2/3, +2/3, +2/3) — все 3 пары притягиваются → связанный барион;
+          • R+G+G (смешанный) → (+2/3, −1/3, +2/3) — промежуточный сдвиг;
+          • R+R+R (одноцветный секстет) → (−1/3, −1/3, −1/3) — отталкивание, связи нет!
+        Поддерживает разнесённые свободные начальные пакеты `positions`/`momenta` (динамическая сборка A5)."""
+        from goldlab.world.engine.gauge import gluon_vtx
+        m1, m2, m3 = (float(x) for x in masses)
+        def _gpair(i, j, ma, mb):
+            cf = color_pair_factor(colors[i], bool(antis[i]), colors[j], bool(antis[j]))
+            vtx = gluon_vtx(math.sqrt(ma * mb), alpha_s, CF=cf) / self.al
+            return self._exchange_coeff(vtx)
+        g12 = _gpair(0, 1, m1, m2) if alpha_s else 0.0
+        g23 = _gpair(1, 2, m2, m3) if alpha_s else 0.0
+        g13 = _gpair(0, 2, m1, m3) if alpha_s else 0.0
+
+        src = None
+        if positions is not None:
+            src = []
+            for idx_p in range(3):
+                p0 = np.asarray(positions[idx_p], float)
+                k0 = np.zeros(3) if momenta is None else np.asarray(momenta[idx_p], float)
+                dx = self.X[:, 1:] - p0[None, :]
+                ph = 1j * (dx @ k0) if np.any(k0 != 0) else 0.0
+                s_i = np.where(self.t < 0.6, np.exp(-(dx ** 2).sum(1) / (2 * width * width) + ph), 0.0)
+                src.append(s_i)
+        res = self.three_body_tucker((m1, m2, m3), (g12, g23, g13), src=src, rmax=rmax,
+                                     niter=(1 if alpha_s == 0 else niter), backend=backend, dtype=dtype)
+        obs = tucker_observables(self, res, dtb=dtb, Rmax=min(4.0, float(self.r.max())), target=target or (m1 + m2 + m3) * 1.1)
+        obs.update(couplings=(g12, g23, g13), rel_delta=res['rel_delta'], rmax=rmax, res=res)
+        return obs
 
     def packet_march_fast(self, m, src, B=None, M_grid=96, backend=None, dtype=None):
         """СПОСОБ 3 (§901): O(N log N) пакетный марш 1 частицы по слоям времени кристалла (скаляр/спинор).
