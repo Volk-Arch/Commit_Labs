@@ -105,6 +105,26 @@ class ExchangeWorld(SingleMixin, ManyMixin, GaugeMixin, FastMixin):
         kg = np.ascontiguousarray(lam * j1(lam * tau) / tau)
         return _count_sweep(np.ascontiguousarray(self.X), nuc, gn, kg, du, al, rho)
 
+    def count_field_pv(self, lam_list=(1.2, 2.0), r_n=1.0):
+        """СЧЁТНОЕ ПОЛЕ ЯДРА С ПАУЛИ–ВИЛЛАРС СЖАТИЕМ ЭКРАНА (A4 §913):
+        ядро K_PV(τ) = Σ c_i Λ_i J₁(Λ_i τ)/τ при Σ c_i = 1, Σ c_i Λ_i^{2k} = 0 (k=1..p−1)
+        обнуляет вес на световом конусе (O(τ^{2p−2})), что позволяет поднять Λ_i = lam_i·ρ^{1/4}
+        без конусного алиасинга и сжать экран у ядра (на r~1.2 экран падает вдвое, на r~2.4 — 99.7% от −α/r)."""
+        from goldlab.instruments.field import nucleus
+        g, _ = nucleus(self.X, r_n)
+        nuc = np.nonzero(self.r < r_n)[0].astype(np.int64)
+        ms = np.asarray(lam_list, float) * (self.rho ** 0.25); p = len(ms)
+        A = np.array([ms ** (2 * k) for k in range(p)])
+        rhs = np.zeros(p); rhs[0] = 1.0
+        cs = np.linalg.solve(A, rhs)
+        umax = (self.t.max() - self.t.min()) ** 2 + 1; du = umax / 200000
+        tau = np.sqrt(np.arange(200001) * du) + 1e-9
+        kg = np.zeros_like(tau)
+        for ci, mi in zip(cs, ms):
+            kg += ci * mi * j1(mi * tau) / tau
+        return _count_sweep(np.ascontiguousarray(self.X), np.ascontiguousarray(nuc, np.int64),
+                            np.ascontiguousarray(g[nuc]), np.ascontiguousarray(kg), du, self.al, self.rho)
+
     def _exchange_coeff(self, vtx, sign=1.0):
         """ЕДИНЫЙ коэффициент обменной вершины на связях (§727/§904): sign·LS·8π·c·α·vtx / ρ²."""
         return sign * self.LS * 16 * np.pi * vtx * self.al * 0.5 * self.c / (self.rho ** 2)
