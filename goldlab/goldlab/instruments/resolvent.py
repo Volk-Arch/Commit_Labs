@@ -217,10 +217,11 @@ def baryon_binding(W, mq, alpha_s, K=5, CFqq=2.0 / 3, nlev=4):
     return 3 * mq - ev[0], ev[:nlev] - 3 * mq
 
 
-def _baryon_eri(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
+def _baryon_eri(W, mq, alpha_s, K=5, CFqq=2.0 / 3, eri=True):
     """ОБЩИЕ строительные блоки бариона 3q (переиспользуются _baryon_H и baryon_spin_split, без дубля):
-    моды Vb (nA,K), кинетика T=√(k²+m²), ERI-тензор парного цветного кулона V=−CFqq·α_s/√(r²+(g/2)²)
-    (qq-синглет, регуляция зерном g). ERI через einsum (без питоновских K⁴-циклов) — годится для больших K."""
+    моды Vb (nA,K), кинетика T=√(k²+m²), парный цветной кулон V=−CFqq·α_s/√(r²+(g/2)²) (qq-синглет, зерно g).
+    eri=True → ERI-тензор K⁴ через einsum (быстрое применение, но память K⁴); eri=False → Vpot (nA,nA) вместо ERI
+    (для matrix-free потенциала: применение через координаты, память nA², годится для всей полосы K)."""
     Vb, k = _band(W)
     sel = np.argsort(k)[:K]
     Vb = np.ascontiguousarray(Vb[:, sel]); k = k[sel]
@@ -228,9 +229,11 @@ def _baryon_eri(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
     r = np.linalg.norm(XA[:, None, :] - XA[None, :, :], axis=-1)
     g = float(W['g'])
     Vpot = -CFqq * alpha_s / np.sqrt(r * r + (0.5 * g) ** 2)
+    T = np.sqrt(k * k + mq * mq)
+    if not eri:
+        return Vb, T, Vpot
     Bbd = np.einsum('xy,yb,yd->bdx', Vpot, Vb, Vb, optimize=True)
     ERI = np.einsum('xa,xc,bdx->abcd', Vb, Vb, Bbd, optimize=True)
-    T = np.sqrt(k * k + mq * mq)
     return Vb, T, ERI
 
 
@@ -256,10 +259,11 @@ def _baryon_H(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
     return H, Vb
 
 
-def baryon_spin_split(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
+def baryon_spin_split(W, mq, alpha_s, K=5, CFqq=2.0 / 3, mf_pot=False, backend=None):
     """СПИН-СПИН РАСЩЕПЛЕНИЕ N/Δ БАРИОНА — цветной магнитный контакт (поперечный глюон, §65/A6) поверх ТОЙ ЖЕ
     волновой функции baryon_binding (переиспользует _baryon_eri, не новый решатель). Основной уровень — MATRIX-FREE
     Ланцош (H применяется свёртками с ERI, плотная K⁶ не хранится) → масштабируется на большие K для сходимости контакта.
+    mf_pot=True → потенциал ТОЖЕ matrix-free (без ERI K⁴, через координаты, память nA²) — вся полоса K влезает, но медленнее (§891).
     Спин-спиновый член Брейта—Ферми
     H_ss=Σ_{i<j}(8π/3)·CFqq·α_s/mq²·S_i·S_j·δ³(r_ij) (цветной фактор qq-синглет CFqq=2/3 → 16π/9 как §65).
     Спиновая алгебра ТОЧНА: ⟨Σ_{i<j}S_i·S_j⟩=(S_tot(S_tot+1)−3·3/4)/2 = −3/4 (N, S=½) / +3/4 (Δ, S=3/2) → разность 3/2.
@@ -274,15 +278,45 @@ def baryon_spin_split(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
     плотность сходится по K лишь при большом K: matrix-free Ланцош поднимает K до ~120+ (§890), контакт растёт к
     пределу ~0.0027 (на K=5 был 0.00079 — занижен втрое); остаток полного континуума/зерна → A4. Подлинный вывод спин-спина из поля = магнитная
     (поперечная) часть обмена, открытая задача; знак/механизм робастны."""
-    Vb, T, ERI = _baryon_eri(W, mq, alpha_s, K, CFqq)
-    E = ERI.reshape(K * K, K * K)
-    def mv(cf):
-        c = cf.reshape(K, K, K)
-        out = (T[:, None, None] + T[None, :, None] + T[None, None, :]) * c
-        out += (E @ c.reshape(K * K, K)).reshape(K, K, K)                                          # V12
-        out += (E @ c.transpose(0, 2, 1).reshape(K * K, K)).reshape(K, K, K).transpose(0, 2, 1)    # V13
-        out += (E @ c.transpose(1, 2, 0).reshape(K * K, K)).reshape(K, K, K).transpose(2, 0, 1)    # V23
-        return out.ravel()
+    if mf_pot:
+        # потенциал ТОЖЕ matrix-free: без ERI K⁴. V_ij в координатах = умножение на Vpot; применяем
+        # пара -> координаты (Vb @ c @ Vb.T), * Vpot, обратно (Vb.T @ p @ Vb). Память nA², не K⁴ → вся полоса K.
+        # backend='gpu' → cupy float32 (матмулы ~15× быстрее CPU, точность контакта ~5e-7, §891); иначе numpy float64.
+        Vb, T, Vpot = _baryon_eri(W, mq, alpha_s, K, CFqq, eri=False)
+        if backend == 'gpu':
+            import cupy as cp
+            Vbg = cp.asarray(Vb, dtype=cp.float32); Vpg = cp.asarray(Vpot, dtype=cp.float32); Tg = cp.asarray(T, dtype=cp.float32)
+            def mv(cf):
+                c = cp.asarray(cf.reshape(K, K, K), dtype=cp.float32)
+                out = (Tg[:, None, None] + Tg[None, :, None] + Tg[None, None, :]) * c
+                for cp_ in range(K):                                  # V12
+                    p = Vbg @ c[:, :, cp_] @ Vbg.T; p *= Vpg; out[:, :, cp_] += Vbg.T @ p @ Vbg
+                for b in range(K):                                    # V13
+                    p = Vbg @ c[:, b, :] @ Vbg.T; p *= Vpg; out[:, b, :] += Vbg.T @ p @ Vbg
+                for a in range(K):                                    # V23
+                    p = Vbg @ c[a, :, :] @ Vbg.T; p *= Vpg; out[a, :, :] += Vbg.T @ p @ Vbg
+                return cp.asnumpy(out.ravel()).astype(np.float64)
+        else:
+            def mv(cf):
+                c = cf.reshape(K, K, K)
+                out = (T[:, None, None] + T[None, :, None] + T[None, None, :]) * c
+                for cp in range(K):                                   # V12: (a,b), зритель c
+                    p = Vb @ c[:, :, cp] @ Vb.T; p *= Vpot; out[:, :, cp] += Vb.T @ p @ Vb
+                for b in range(K):                                    # V13: (a,c), зритель b
+                    p = Vb @ c[:, b, :] @ Vb.T; p *= Vpot; out[:, b, :] += Vb.T @ p @ Vb
+                for a in range(K):                                    # V23: (b,c), зритель a
+                    p = Vb @ c[a, :, :] @ Vb.T; p *= Vpot; out[a, :, :] += Vb.T @ p @ Vb
+                return out.ravel()
+    else:
+        Vb, T, ERI = _baryon_eri(W, mq, alpha_s, K, CFqq)
+        E = ERI.reshape(K * K, K * K)
+        def mv(cf):
+            c = cf.reshape(K, K, K)
+            out = (T[:, None, None] + T[None, :, None] + T[None, None, :]) * c
+            out += (E @ c.reshape(K * K, K)).reshape(K, K, K)                                          # V12
+            out += (E @ c.transpose(0, 2, 1).reshape(K * K, K)).reshape(K, K, K).transpose(0, 2, 1)    # V13
+            out += (E @ c.transpose(1, 2, 0).reshape(K * K, K)).reshape(K, K, K).transpose(2, 0, 1)    # V23
+            return out.ravel()
     ev, evec = eigsh(LinearOperator((K ** 3,) * 2, matvec=mv, dtype=float), k=1, which='SA', tol=1e-8, return_eigenvectors=True)
     c = evec[:, 0].reshape(K, K, K)
     Txc = np.einsum('xa,xb,abc->xc', Vb, Vb, c, optimize=True)
