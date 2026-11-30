@@ -14,5 +14,16 @@ for L in (1e10, 4.2e13, 6.3e17, 1.22e19):
     m0 = mh_pole(L); dt = abs(mh_pole(L, MT_REF + 0.29) - m0); da = abs(mh_pole(L, a_s=AS_REF + 0.0009) - m0); th = np.hypot(0.0003 / 0.00206, 0.09 * dt / 0.29)
     print('   Λ = %.1e: M_h = %.2f ± %.2f (M_t) ± %.2f (α_s) ± %.2f (теор.) = %.2f ± %.2f' % (L, m0, dt, da, th, m0, np.sqrt(dt * dt + da * da + th * th)))
 L = 4.2e13
-print('на ступени пары при опытной M_h = 125.20: λ(Λ) = %.4f; для 125.20 нужно M_t = %.2f или обрезка 10^%.2f ГэВ'
+print('на ступени пары (чистый СМ) при опытной M_h = 125.20: λ(Λ) = %.4f; для 125.20 нужно M_t = %.2f или обрезка 10^%.2f ГэВ'
       % (lam_at(L), brentq(lambda mt: mh_pole(L, mt) - 125.20, 165, 175), brentq(lambda lg: mh_pole(10 ** lg) - 125.20, 9, 13.6)))
+# G15 §906: полный бег с Пати–Саламом PS-D выше M_R = 4.4e13 до шага кристалла M_UV (где λ(M_UV) = 0 — окно плоское!)
+from goldlab.physics.sm_running import mh_pole_ps, MP, ps_chain, PS_SETS
+import math
+_, Mst_ps, _ = ps_chain(PS_SETS['D'])
+for lbl, muv in (('зерно M_P/(π√2)', MP / (math.pi * math.sqrt(2))), ('шаг PS-D', Mst_ps)):
+    mh_p, lam_mr, mr_ps, _ = mh_pole_ps(muv)
+    dt_p = abs(mh_pole_ps(muv, Mt=MT_REF + 0.29)[0] - mh_p)
+    da_p = abs(mh_pole_ps(muv, a_s=AS_REF + 0.0009)[0] - mh_p)
+    err_p = math.hypot(dt_p, da_p)
+    print('PS-D выше M_R=%.2e, λ(%s = %.2e)=0: M_h = %.2f ± %.2f ГэВ (опыт 125.20, λ(M_R)=%+.4f)' % (
+        mr_ps, lbl, muv, mh_p, err_p, lam_mr))

@@ -223,6 +223,57 @@ def mh_for(L, loops=2):
     from scipy.optimize import brentq
     Mh = mh_pole(L, loops=loops); return float(np.sqrt(2 * inputs_mt(Mh)[4]) * V_EW)
 
+
+def mh_pole_ps(M_uv=None, fields=PS_SETS['D'], Mt=MT_REF, a_s=AS_REF):
+    """Полюсная M_h из условия λ(M_UV) = 0 на шаге кристалла с полным бегом Пати–Салама PS-D выше M_R (G15 §906):
+    от M_t до M_R — 3-петлевой NNLO бег СМ; выше M_R до M_UV — 2-петлевой калибровочный + 1-петлевой юкава/квартика
+    бег Пати–Салама SU(4)×SU(2)_L×SU(2)_R с бидублетом ранга 1 (⟨Φ⟩=diag(0,h/√2) → 2W_L + 2W_R + Z_LR, N_c=4: t+ν_τ).
+    По умолчанию M_uv = M_P/(π√2) (каноническая единица зерна кристалла §553/§873); возвращает (M_h, lam_MR, MR, M_uv)."""
+    from scipy.optimize import brentq
+    b_ps, B_ps = coeffs(PS_GROUPS, PS_FERMIONS, ps_scalars(fields))
+    MR, Mst, xst = ps_chain(fields)
+    if M_uv is None:
+        M_uv = MP / (math.pi * math.sqrt(2))
+    tR, tS, tUV = math.log(MR), math.log(Mst), math.log(M_uv)
+    a_MR = run(np.array(xst), tS, tR, b_ps, B_ps)
+    K = _K
+
+    def rhs_ps(t, y):
+        a4, aL, aR, yt, lam = y
+        g4_2 = 4 * math.pi / a4; gL_2 = 4 * math.pi / aL; gR_2 = 4 * math.pi / aR
+        inv_a = np.array([a4, aL, aR])
+        da = -b_ps / (2 * math.pi) - (B_ps @ (1.0 / inv_a)) / (8 * math.pi ** 2)
+        dyt = K * yt * (5.5 * yt ** 2 - 11.25 * g4_2 - 2.25 * gL_2 - 2.25 * gR_2)
+        dlam = K * (24 * lam ** 2 + lam * (16 * yt ** 2 - 9 * gL_2 - 9 * gR_2)
+                    - 8 * yt ** 4 + (3 / 8) * (3 * gL_2 ** 2 + 2 * gL_2 * gR_2 + 3 * gR_2 ** 2))
+        return [da[0], da[1], da[2], dyt, dlam]
+
+    def _run_up(Mh):
+        ymr = run_sm(inputs_mt(Mh, Mt, a_s), Mt, MR, loops=3).y[:, -1]
+        sol = solve_ivp(rhs_ps, [tR, tUV], [a_MR[0], a_MR[1], a_MR[2], ymr[3], ymr[4]], rtol=1e-10, atol=1e-13)
+        return float(sol.y[4, -1]), float(ymr[4])
+
+    mh = brentq(lambda m: _run_up(m)[0], 110.0, 145.0, xtol=1e-4)
+    _, lam_mr = _run_up(mh)
+    return float(mh), float(lam_mr), float(MR), float(M_uv)
+
+
+def pagels_stokar_running(L, Mt=MT_REF, a_s=AS_REF):
+    """Уточнённый интеграл Пейджелса–Стокара для v с 3-петлевым бегущим m_t(p) (G15 §906):
+    v² = (N_c / 4π²) ∫ dp² · p² [Σ(p)² − (p²/4) d(Σ²)/dp²] / (p² + Σ(p)²)².
+    Возвращает (v_msbar, v_pole) — от бегущей MS-bar массы m_t(M_t) и от полюсной M_t."""
+    y0 = inputs_mt(125.20, Mt, a_s, MW_REF)
+    sol = run_sm(y0, Mt, L, loops=3)
+    p = np.geomspace(1.0, L, 20000); lnp = np.log(p); p2 = p * p
+    yt_p = np.where(p > Mt, sol.sol(np.log(np.maximum(p, Mt)))[3] / y0[3], 1.0)
+    mt_ms = y0[3] * V_EW / math.sqrt(2)
+    def _integ(m0):
+        S2 = (m0 * yt_p) ** 2
+        dS2 = 0.5 * np.gradient(S2, lnp)
+        return math.sqrt(float(np.trapezoid((3.0 / (4 * math.pi ** 2)) * 2.0 * (p2 * p2) * (S2 - 0.25 * dS2) / ((p2 + S2) ** 2), lnp)))
+    return _integ(mt_ms), _integ(Mt)
+
+
 # ---------- 5. топ на одной петле и масштаб слабой ломки ----------
 _g0_ew = np.array([np.sqrt(4 * np.pi / 127.95 / (1 - s2)), np.sqrt(4 * np.pi / 127.95 / s2), np.sqrt(4 * np.pi * 0.1180)]); _B_ew = np.array([41 / 6, -19 / 6, -7.0])
 def gauge_1loop(t): return 1 / np.sqrt(1 / _g0_ew ** 2 - 2 * _B_ew * t / (16 * np.pi ** 2))  # g′, g, g_s при t = ln(μ/M_Z)
