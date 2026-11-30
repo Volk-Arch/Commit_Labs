@@ -105,26 +105,93 @@ def field(W, coupling):
     return -4 * np.pi * coupling * float(W['rho_s']) * green(W)[:, int(W['ic'])]
 
 
-def levels(W, m, U=None, wall=5.0, wallw=1.0, nlev=8):
-    """Уровни частицы массы m в полосе мод: H=diag(√(k²+m²))+Vᵀ(U+стенка)V; возвращает (E−m, ⟨r⟩, состояния). Как Lab31.levels (бит-в-бит)."""
+def levels(W, m, U=None, wall=5.0, wallw=1.0, nlev=8, rate=None):
+    """Уровни частицы массы m в полосе мод: H=√N·diag(√(k²+m²))·√N + Vᵀ(U+стенка)V (при rate=None N=1).
+    Возвращает (E−m, ⟨r⟩, состояния). nlev=None → все моды полосы. rate=1+Φ — гравитация темпом событий (G28)."""
     Vb, k = _band(W); E = np.sqrt(k ** 2 + m * m)
     rA = np.linalg.norm(W['XA'][:, 1:] - W['xc'][1:], axis=1)
     Uw = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0) + (0 if U is None else U)
-    Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
-    ev, EV = np.linalg.eigh(Hb); EV = Vb @ EV[:, :nlev]
-    return ev[:nlev] - m, (EV ** 2 * rA[:, None]).sum(0), EV
+    if rate is None:
+        Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
+    else:
+        S = Vb.T @ (np.sqrt(np.maximum(np.asarray(rate, float), 0.05))[:, None] * Vb)
+        Hb = S @ (E[:, None] * S) + Vb.T @ (Uw[:, None] * Vb)
+    ev, EV = np.linalg.eigh(Hb)
+    k_take = len(ev) if nlev is None else min(int(nlev), len(ev))
+    EV = Vb @ EV[:, :k_take]
+    return ev[:k_take] - m, (EV ** 2 * rA[:, None]).sum(0), EV
 
 
-def evolve(W, m, psi0, ts, U=None, wall=5.0, wallw=1.0, nlev=8):
+def evolve(W, m, psi0, ts, U=None, wall=5.0, wallw=1.0, nlev=8, rate=None):
     """ЭВОЛЮЦИЯ НА МОДАХ РЕЗОЛЬВЕНТЫ ψ(t)=Σ cₙ e^{−iEₙt}φₙ — чтение + эволюция на ФИКСИРОВАННЫХ модах окна-антицепи.
     НЕ срез-динамика: окно читается один раз и не перестраивается из вещества (перенос механизма mir.evolve в кристалл-читатель;
-    срез-как-динамика §723/§770 остаётся отвергнутым). Дёшево: эволюционируются nlev коэффициентов, не N³-буфер; фон фиксирован.
-    psi0 — начальное состояние на событиях антицепи (в spann мод); возвращает ψ(t), shape (len(ts), nA).
-    Глобальная фаза e^{−imt} опущена (ненаблюдаема); наблюдаемые ⟨x⟩(t)/норма от неё не зависят."""
-    ev, _, EV = levels(W, m, U, wall, wallw, nlev)
+    срез-как-динамика §723/§770 остаётся отвергнутым). Дёшево: эволюционируются коэффициенты мод, не N³-буфер; фон фиксирован.
+    nlev=None → все моды полосы (точный пролёт пакета в полосе). Возвращает ψ(t), shape (len(ts), nA)."""
+    ev, _, EV = levels(W, m, U, wall, wallw, nlev, rate=rate)
     c = EV.conj().T @ np.asarray(psi0, complex)
     ts = np.asarray(ts, float)
     return np.exp(-1j * np.outer(ts, ev)) @ (EV * c).T
+
+
+def yukawa(W, g_pot, mu, Kmax=None):
+    """Поле Юкавы прямо из мод порядка (без расстояния σ̂): 4π·g·ρ_s·(K² + μ²)⁻¹[:, ic] (в полосе k ≤ Kmax)."""
+    Vb, k = _band(W)
+    if Kmax is not None:
+        sel = k <= Kmax; Vb, k = Vb[:, sel], k[sel]
+    return 4 * np.pi * g_pot * float(W['rho_s']) * ((Vb / (k ** 2 + mu * mu)) @ Vb[int(W['ic'])])
+
+
+def pair_levels(W, m1, m2, coupling=0.0, kappa=0.0, Kmax=1.5, nlev=1, U1=None, U2=None, wall=5.0, wallw=1.0, backend=None):
+    """ДВЕ ЧАСТИЦЫ СТАЦИОНАРНО НА РЕЗОЛЬВЕНТЕ (БЕЗ расстояния Dord, GPU/CPU matrix-free, G28 §898):
+    одна амплитуда C(мода₁×мода₂) в полосе k ≤ Kmax; парный потенциал — точный Green порядка K⁻² со сдвигом нулевой моды
+    Phi_pair = −4π(ρ_s·K⁻² + m₀). При kappa=0: заряд U = coupling·Phi_pair; при kappa>0: гравитация темпом
+    N₁ = 1 + ½κm₂·Phi_pair, N₂ = 1 + ½κm₁·Phi_pair, H = √N₁·h₁·√N₁ + √N₂·h₂·√N₂.
+    Возвращает (уровни − m₁ − m₂, число мод M)."""
+    from goldlab.instruments.slice import gC_mean
+    from goldlab.world.compute import resolve_backend
+    Vb, k = _band(W); sel = k <= Kmax; Vbp = Vb[:, sel]; kp = k[sel]; Mp = Vbp.shape[1]
+    wl = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0)
+    h1_np = Vbp.T @ ((wl + (0 if U1 is None else U1))[:, None] * Vbp) + np.diag(np.sqrt(kp ** 2 + m1 * m1))
+    h2_np = Vbp.T @ ((wl + (0 if U2 is None else U2))[:, None] * Vbp) + np.diag(np.sqrt(kp ** 2 + m2 * m2))
+    G1 = green(W); rho_s = float(W['rho_s']); m0 = gC_mean(float(W['Kres']), float(W['R']))
+    Phi = -4 * np.pi * (rho_s * G1 + m0)
+    use_gpu = resolve_backend(backend, fast='gpu') == 'gpu'
+    if use_gpu:
+        import cupy as cp
+        Vbg = cp.asarray(Vbp, cp.float32); Phig = cp.asarray(Phi, cp.float32)
+        h1 = cp.asarray(h1_np, cp.float32); h2 = cp.asarray(h2_np, cp.float32)
+        if not kappa:
+            Ug = cp.float32(coupling) * Phig
+            def mv(v):
+                C = cp.asarray(v.reshape(Mp, Mp), cp.float32)
+                out = h1 @ C + C @ h2.T + Vbg.T @ (Ug * (Vbg @ C @ Vbg.T)) @ Vbg
+                return cp.asnumpy(out.ravel()).astype(np.float64)
+        else:
+            s1 = cp.sqrt(cp.maximum(1.0 + cp.float32(0.5 * kappa * m2) * Phig, 0.05))
+            s2 = cp.sqrt(cp.maximum(1.0 + cp.float32(0.5 * kappa * m1) * Phig, 0.05))
+            Ug = cp.float32(coupling) * Phig if coupling else None
+            def mv(v):
+                C = cp.asarray(v.reshape(Mp, Mp), cp.float32); S = Vbg @ C @ Vbg.T
+                X1 = Vbg.T @ (s1 * S) @ Vbg; X2 = Vbg.T @ (s2 * S) @ Vbg
+                out = Vbg.T @ (s1 * (Vbg @ (h1 @ X1) @ Vbg.T) + s2 * (Vbg @ (X2 @ h2.T) @ Vbg.T)) @ Vbg
+                if Ug is not None: out += Vbg.T @ (Ug * S) @ Vbg
+                return cp.asnumpy(out.ravel()).astype(np.float64)
+    else:
+        E_ = lambda C: Vbp @ C @ Vbp.T; P_ = lambda S: Vbp.T @ S @ Vbp
+        if not kappa:
+            U = coupling * Phi
+            def mv(v): C = v.reshape(Mp, Mp); return (h1_np @ C + C @ h2_np.T + P_(U * E_(C))).ravel()
+        else:
+            s1 = np.sqrt(np.maximum(1.0 + 0.5 * kappa * m2 * Phi, 0.05))
+            s2 = np.sqrt(np.maximum(1.0 + 0.5 * kappa * m1 * Phi, 0.05))
+            U = coupling * Phi if coupling else None
+            def mv(v):
+                C = v.reshape(Mp, Mp); S = E_(C)
+                out = P_(s1 * E_(h1_np @ P_(s1 * S))) + P_(s2 * E_(P_(s2 * S) @ h2_np.T))
+                if U is not None: out = out + P_(U * S)
+                return out.ravel()
+    ev = eigsh(LinearOperator((Mp * Mp, Mp * Mp), matvec=mv, dtype=float), k=nlev, which='SA', tol=1e-7)[0]
+    return np.sort(ev) - m1 - m2, Mp
 
 
 def _field_grad(W, coupling, U=None, smooth=False, a_core=0.5, nb=60):

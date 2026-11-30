@@ -151,12 +151,15 @@ class SingleMixin:
         return pos, spin
 
 
-    def level(self, m, pauli=0.0, U=None, E0=None, nsh=6, R=None, H=None):
-        """КАНОН атома из порядка (§33–39, §738): самосогласованная вставка b=−(2EU−U²)/ρ, неподвижная точка ω(E)=E."""
+    def level(self, m, pauli=0.0, U=None, E0=None, nsh=6, R=None, H=None, rate=None):
+        """КАНОН атома из порядка (§33–39, §738): самосогласованная вставка b=−(2EU−U²)/ρ, неподвижная точка ω(E)=E.
+        rate≠None (N=1+Φ из счёта массы, G28 §898): гравитация темпом событий b = (1/N² − 1)·E²/ρ (в слабом поле
+        сводится к EM с U=mΦ — принцип эквивалентности; избыток при росте поля — постньютоновская часть)."""
         from goldlab.instruments import hinv as Hv
         from goldlab.instruments.hinv import _fixed_point
         n = self.n; t = self.t; r = self.r; X = self.X; rho = self.rho; c = self.c; ptr = self.ptr; lk = self.lk
         V = self.UL if U is None else U
+        Nrate = np.maximum(np.asarray(rate, float), 0.1) if rate is not None else None
         umax = t.max() ** 2 + 1; du = umax / 200000; ug = np.arange(200001) * du; tau = np.sqrt(ug) + 1e-9
         wg = -m * j1(m * tau) / (4 * np.pi * tau)
         Rmax = r.max() if R is None else R; Hh = t.max() if H is None else H
@@ -164,6 +167,7 @@ class SingleMixin:
         ed = np.arange(1.5, Hh - 0.3 + 1e-9, 0.5); kb = np.digitize(t, ed) - 1
         sv = (4 / 3 * np.pi * (shells[1:] ** 3 - shells[:-1] ** 3))
         def read(phi):
+            if not np.all(np.isfinite(phi)): return np.nan
             Y = []
             for cc in range(nsh):
                 ok = (sh == cc) & (kb >= 0) & (kb < len(ed) - 1); cnt = np.bincount(kb[ok], minlength=len(ed) - 1)
@@ -173,6 +177,9 @@ class SingleMixin:
         lw = np.full(ptr[-1], c)
         f2 = np.zeros((n, 2), complex); f2[np.diff(ptr) == 0, 0] = 1.0
         eye2 = np.eye(2)
+        def _b_of(E):
+            if Nrate is not None: return (1.0 / (Nrate * Nrate) - 1.0) * E * E / rho
+            return -(2 * E * V - V * V) / rho
         if pauli:
             rh = X[:, 1:] / np.maximum(r, 1e-9)[:, None]
             sr = rh[:, 0, None, None] * SX + rh[:, 1, None, None] * SY + rh[:, 2, None, None] * SZ
@@ -180,12 +187,14 @@ class SingleMixin:
             Vb = np.array([V[ib == k].mean() if (ib == k).any() else np.nan for k in range(nb)]); gok = ~np.isnan(Vb); Vb = np.interp(rc, rc[gok], Vb[gok])
             dUdr = np.interp(r, rc, np.gradient(Vb, rc))
             def omega(E):
-                b = -(2 * E * V - V * V) / rho
+                if not np.isfinite(E): return np.nan
+                b = _b_of(E)
                 Bm = np.ascontiguousarray(b[:, None, None] * eye2[None] + pauli * 1j * dUdr[:, None, None] * sr)
                 return read(_sweep(X, ptr, lk, lw, ug, wg, du, f2, Bm)[:, 0])
         else:
             def omega(E):
-                b = -(2 * E * V - V * V) / rho
+                if not np.isfinite(E): return np.nan
+                b = _b_of(E)
                 Bm = np.ascontiguousarray(b[:, None, None] * eye2[None])
                 return read(_sweep(X, ptr, lk, lw, ug, wg, du, f2, Bm)[:, 0])
         return _fixed_point(omega, E0 or 0.85 * m, tol=3e-4, it=6)

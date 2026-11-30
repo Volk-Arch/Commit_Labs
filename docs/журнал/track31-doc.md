@@ -16557,3 +16557,24 @@ R=9 **ТОЧНО воспроизводит §775** (B=0.1885, ⟨r⟩=2.93, ρ_
 
 **4. АРХИВ ОРИГИНАЛОВ И СТУДИЯ (подтверждение пользователя).** `lab/server.py:SHOWS` переключён на `twoslit_crystal31`/`observer_crystal31`/`hom_crystal31`/`scatshow_crystal31`. Удалены (`git rm`, восстановимо из git) `twoslit31.py`/`observer31.py`/`hom31.py`/`scatshow31.py`, их регистрации в `registry.py`, а также неиспользуемые пакетные функции `scatter_packet`/`two_slit`/`line_packet`/`scatter_ref`/`stern_gerlach` в `physics/lattice_qm.py` (`dirac_pauli*` оставлены для `dirac_full_crystal31.py`). **G23 удалён из плана целиком.** `physics/engine31.py` остаётся до G21/G24 (используется `lab/sandbox.py` для выращенных сцен, не для показов G23).
 
+
+---
+
+## §898. G28 (ЧАСТЬ 1) — ВСЕ 5 ОДНОЧАСТИЧНЫХ И СТАЦИОНАРНЫХ ОПЫТОВ ПЕРЕНЕСЕНЫ С `Lab31`/`Dord` НА `ExchangeWorld` + `resolvent` GPU (10/10 ЧИСЕЛ OK), РАЗБЛОКИРОВАН АРХИВ СТЕНДА `bent` (30 нояб.) [✓ `flight31`/`gatom31`/`pair31`/`pairgrav31`/`scatter31_slice` без `Lab31` и `Dord` / ✓ темп `rate` в `ExchangeWorld.level` / ✓ `scripts/scatter31_slice.py` удалён / ☐ `pairflight31`/`constructor`/`Lab31.pair_evolve` (ждут D2) / ☐ архив Шварцшильд-стенда `bent` (подтверждение пользователя)]
+
+**1. РАСШИРЕНИЕ ДВИЖКА И ПРИБОРА (без дублей).**
+- `world/engine/single.py`: `ExchangeWorld.level(..., rate=None)` получил гравитацию темпом событий $N = 1 + \Phi$ со счётным полем ядра: $b = (1/N^2 - 1)E^2/\rho$ (в слабом поле $b \approx -2E(m\Phi) \implies$ принцип эквивалентности с EM $U=m\Phi$, при росте поля — постньютоновский избыток; защита `np.isfinite` в `read`/`omega`).
+- `instruments/resolvent.py`: `levels`/`evolve` получили `rate=None` и `nlev=None` (все моды полосы), добавлены `yukawa(W, g, mu, Kmax)` (мишень $(K^2+\mu^2)^{-1}$ прямо из мод порядка без `Dord`) и GPU/CPU matrix-free `pair_levels(W, m1, m2, coupling, kappa, ...)` на точном парном потенциале $K^{-2}$ (без расстояния `Dord`).
+- `instruments/unit.py`: перенесена функция `planck(rho)` из `instruments/bent.py`, чтобы `gatom31` не зависел от уходящего стенда `bent`.
+
+**2. ЧЕСТНЫЙ УРОК ПО `flight31` (марш vs эволюция на модах).** Пробник `packet_march` (Дайсон $B=-(2\omega U - U^2)/\rho$) на длиннодействующем кулоновском поле ядра дал экспоненциальный рост нормы ($\sim 3\text{–}6\times$ к $t=15$) — тот же дискретный резонанс Клейна–Гордона при конечном $\rho=1$, который в `scatshow_crystal31` (короткодействующий Юкава) не успевает раскачаться. Поэтому для точного пролёта в статическом поле ядра использована унитарная эволюция на фиксированных модах антицепи `resolvent.evolve(W, m, psi0, ts, U=resolvent.field(W, al), nlev=None)` (§889, норма точна до $10^{-15}$, без `Lab31` и без `Dord`).
+
+**3. ЗАМЕРЫ ВСЕХ 5 ОПЫТОВ (через `E.run`, все `ok`, общее время ~48 с вместо ~30 мин на `Lab31`):**
+- **`scatter31_slice`** (14.1 с): `resolvent.yukawa` + `levels`, `r10 = 1.0019`, `r30 = 1.0893`; скрипт `scripts/scatter31_slice.py` удалён (`git rm`).
+- **`gatom31`** (11.1 с): `resolvent.levels(rate=1+Φ)` даёт `r0_1 = 1.0154` (PN `+0.469`), `r0_2 = 1.0294` (PN `+0.228`); независимая сверка на причинном марше `ExchangeWorld.level(rate=1+0.35·UL)` даёт `march = 1.0789` (ok).
+- **`pair31`** (4.0 с): `resolvent.pair_levels` GPU, `Bpair = 1.1418` ($B_{\text{пары}}=0.2397$ против $B_{\text{отн}}=0.2099$), гелий `He = 0.975` против `resolvent.atom_fci`.
+- **`flight31`** (14.4 с): `resolvent.evolve(nlev=None)` с полем $K^{-2}$ против полосного $K^{-2}$ на 3D-сетке: `dy8 = 1.0171`, `dy12 = 0.9457`.
+- **`pairgrav31`** (4.7 с вместо 13 мин!): `resolvent.pair_levels(kappa=...)` GPU: предел $\kappa \to 0$ `r0 = 0.9609` (Ньютон = 1), `pn = +0.875`.
+
+**4. ЧТО РАЗБЛОКИРОВАНО.** `gatom31` и `pairgrav31` полностью перенесены на темп из счёта без `Lab31` и без `bent` → **Шварцшильд-стенд `world/bent.py`, `instruments/bent.py`, `instruments/cutlight.py`, `instruments/lightfront.py`, `physics/slice_law.py` и его стендовые опыты готовы к архиву по подтверждению пользователя.**
+

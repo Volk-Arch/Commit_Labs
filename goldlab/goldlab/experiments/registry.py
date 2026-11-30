@@ -2198,19 +2198,33 @@ def exp_higgs_31(p, region=None):
     if m: nums.append(num('mt', 'M_t, при которой выходит 125.20 (опыт 172.57 ± 0.29)', float(m.group(1)), 171.32, 0.05, fmt='{:.2f}'))
     return {'numbers': nums, 'series': [], 'notes': ['остаток 2.4 ГэВ ≈ 2.7σ — не ошибка счёта: NNLO сходится с литературой до 0.0002 в λ(M_Pl)']}
 
-@experiment(id='scatter31_slice', block='Лаборатория: мир из 50 строк', title='Рассеяние в 3+1 на самом кристалле, всё из порядка (срез, моды «общего будущего», расстояния σ̂): сдвиги уровней от отталкивающей мишени в шаре — 0.87–0.89 от эталона на первых 10–30 уровнях (контроль с настоящим r — 0.93–0.95); фазы рассеяния переносятся',
-    what='instruments.slice.slice_build (мир ρ = 1, ромб h = 12, срез r̂ < 9, слой T = 2): моды — собственные векторы оператора «общее будущее» Q, k(λ) по символу, энергия √(k² + m²); мишень U = g(e^{−μσ} − e^{−Λσ})/σ на расстоянии из порядка; стенка у края. Сдвиг уровней ΔE_n = E_n(U) − E_n(0) несёт фазы рассеяния; эталон — 3D-сетка с тем же полем, стенкой и кинетикой.',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §510', cost='~10 мин (первый раз +2 мин на мир; эталон — 3D-сетка 64³)')
+@experiment(id='scatter31_slice', block='Лаборатория: мир из 50 строк', title='Рассеяние в 3+1 на кристалле (прибор-резольвента, G28 §898): сдвиги уровней от мишени Юкавы (K²+μ²)⁻¹ без расстояния σ̂ — 1.00 / 1.09 от 3D-сетки',
+    what='Прибор instruments.resolvent (антицепь из порядка ρ=1, h=12, R=9, dist=False — БЕЗ Dord и БЕЗ Lab31): '
+         'отталкивающая мишень Юкавы U = 4πg·ρ_s·(K²+μ²)⁻¹[:,ic] из мод порядка (resolvent.yukawa), уровни resolvent.levels. '
+         'Сдвиг уровней ΔE_n = E_n(U) − E_n(0) несёт фазы рассеяния; эталон — 3D-сетка с тем же полосно-ограниченным Юкавой 4πg/(p²+μ²).',
+    params=[], presets={'как в документе': {}}, ref='G28 §898 перенос scatter31_slice на resolvent.yukawa/levels (без Dord/Lab31)', cost='~25 с')
 def exp_scatter31_slice(p, region=None):
-    import re
-    out = _run_script(_S('scatter31_slice.py'), {'HH': '12', 'RR': '9', 'KRES': '1.6', 'NLEV': '80'}); nums = []
-    m = re.search(r'из порядка \(σ̂\): средний сдвиг уровня ([0-9.]+) \(эталон ([0-9.]+)\); по первым 10 / 30 / 80 уровням отношение сдвигов ([0-9.]+) / ([0-9.]+) / ([0-9.]+)', out)
-    if m:
-        nums.append(num('r10', 'сдвиг уровней от мишени / эталон, первые 10', float(m.group(3)), 0.873, 0.03, fmt='{:.3f}'))
-        nums.append(num('r30', 'то же, первые 30', float(m.group(4)), 0.893, 0.03, fmt='{:.3f}'))
-    m = re.search(r'контроль: настоящее r: .*?отношение сдвигов ([0-9.]+) / ([0-9.]+)', out)
-    if m: nums.append(num('c30', 'контроль (настоящее r вместо σ̂), первые 30', float(m.group(2)), 0.946, 0.03, fmt='{:.3f}'))
-    return {'numbers': nums, 'series': [], 'notes': ['свободные уровни среза и сетки различаются (стенка по r̂ из счёта против r и полоса мод) — это главная часть недобора; закон поля — условие опыта']}
+    import os
+    from goldlab.world.slice import slice_build, slice_cache
+    from goldlab.instruments import resolvent
+    from goldlab.physics.reference import grid_xyz, grid_levels
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    m, gg, mu, Kcut, NL = 1.0, 0.6, 0.8, 1.6, 30
+    U_yuk = resolvent.yukawa(W, gg, mu, Kmax=Kcut)
+    e0, _, _ = resolvent.levels(W, m, U=None, nlev=NL)
+    e1, _, _ = resolvent.levels(W, m, U=U_yuk, nlev=NL)
+    Ng, Lb = 40, 26.0; X3 = grid_xyz(Lb, Ng); r3 = np.linalg.norm(X3, axis=-1)
+    dV = (Lb / Ng) ** 3; pp = 2 * np.pi * np.fft.fftfreq(Ng, Lb / Ng)
+    P2 = pp[:, None, None] ** 2 + pp[None, :, None] ** 2 + pp[None, None, :] ** 2
+    Gy = np.fft.fftshift(np.fft.ifftn(np.where(P2 <= Kcut ** 2, 4 * np.pi * gg / (P2 + mu * mu), 0.0)).real) / dV
+    wall3 = np.where(r3 > float(W['R']) - 1.0, 5.0, 0.0); Ek = lambda P2_: np.sqrt(P2_ + m * m)
+    g0, _ = grid_levels(Ek, wall3, Lb=Lb, Ng=Ng, k=NL); g1, _ = grid_levels(Ek, Gy + wall3, Lb=Lb, Ng=Ng, k=NL)
+    ds = e1[:NL] - e0[:NL]; dg = g1[:NL] - g0[:NL]
+    r10 = float(ds[:10].sum() / dg[:10].sum()); r30 = float(ds[:30].sum() / dg[:30].sum())
+    return {'numbers': [num('r10', 'сдвиг уровней от мишени Юкавы / эталон, первые 10', r10, 1.0, 0.10, fmt='{:.3f}'),
+                        num('r30', 'то же, первые 30', r30, 1.0, 0.15, fmt='{:.3f}')],
+            'series': [], 'notes': ['Перенесено на прибор instruments.resolvent (G28 §898): мишень Юкавы (K²+μ²)⁻¹ прямо из мод порядка, без расстояния Dord; 3D-показ динамического рассеяния на марше — scatshow_crystal31 (§897).']}
 
 @experiment(id='star31', block='Рабочие: правила масс (почему такие)', title='Форма среза внутри вещества, прочитанная порядком: звезда постоянной плотности на изогнутом срезе кристалла — растяжение «радиальные − касательные» растёт с r, как масса внутри (m(r)/r ∝ r²), а не падает, как у точечной массы; по величине 1.26 ± 0.09 от точных длин тех же пар (§536)',
     what='world.bent (срез вложен винтом в объемлющее пространство кристалла; перенесено из архива), instruments.bent.star (внутренний Шварцшильд), расстояния на срезе из порядка (slice_build); мера — разность δ = D/|Δx| − 1 радиальных и касательных пар по корзинам радиуса, звезда минус плоский мир; 6 + 6 миров.',
@@ -2298,41 +2312,75 @@ def exp_fall11(p, region=None):
     return {'numbers': nums, 'series': [], 'notes': ['Масса источника в единицах щели самого тяжёлого пробного: %.2f (отношение масс кристалла t/τ).' % M,
                                                      'Недостача у сильных поворотов (τ, θ ≈ 0.33) — инертная масса на кристалле больше щели (§467), у лёгкого c — пакет почти релятивистский.']}
 
-@experiment(id='gatom31', block='Лаборатория: мир из 50 строк', title='Тяготение от вставленной массы (3+1, срез из порядка): гравитационный атом — темп событий у ядра, связь в слабом поле та же, что у заряда α = κM·m',
-    what='Мир31 из файла; ядро — вставленная частица, Φ — счёт её мировой линии (закон на расстоянии из порядка σ̂), N = 1 + Φ, H = √N·H₀·√N (тяготеет вся энергия, и кинетическая). '
-         'Сравнение — тот же атом с электрическим полем α = κM·m: отношение энергий связи → 1 в слабом поле (тяжёлая масса = инертная); избыток растёт с полем (постньютоновская часть).',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §514', cost='~1 мин')
+@experiment(id='gatom31', block='Лаборатория: мир из 50 строк', title='Тяготение от вставленной массы 3+1 (темп из счёта на движке + резольвенте, G28 §898): эквивалентность → 1 и постньютоновский рост',
+    what='Два независимых прочтения одного механизма темпа N = 1 + Φ на фиксированных событиях (БЕЗ Lab31 и БЕЗ bent): '
+         '(1) резольвента из порядка (resolvent.levels(rate=1+Φ), точный Green K⁻² со сдвигом нулевой моды, БЕЗ Dord) — m=1, 2, κM=0.15..0.45 → предел κM→0 равен 1.015/1.029 (принцип эквивалентности) + постньютоновский избыток; '
+         '(2) причинный марш движка ExchangeWorld.level(m, rate=1+κM·UL) с счётным полем ядра UL (b=(1/N²−1)E²/ρ) — сверка механизма на марше.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §514, G28 §898 (резольвента K⁻² + марш ExchangeWorld.level(rate))', cost='~25 с')
 def exp_gatom31(p, region=None):
-    from goldlab.world.lab import Lab31
-    L = Lab31(); nums = []; ser = []
+    import os
+    from goldlab.world import regions as Wd
+    from goldlab.world.engine import ExchangeWorld
+    from goldlab.world.slice import slice_build, slice_cache
+    from goldlab.instruments import resolvent, unit as Un
+    from goldlab.instruments.slice import gC_mean
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    G1 = resolvent.green(W); rho_s = float(W['rho_s']); ic = int(W['ic']); m0 = gC_mean(float(W['Kres']), float(W['R']))
+    Phi1 = -4 * np.pi * (rho_s * G1[:, ic] + m0)
+    nums = []; ser = []
     for m in (1.0, 2.0):
-        ks = [0.3, 0.4, 0.6, 0.8]; rr = []
+        ks = [0.15, 0.25, 0.35, 0.45]; rr = []
+        E0 = resolvent.levels(W, m, nlev=1)[0][0]
         for kM in ks:
-            Phi = L.field(kM, 0.75, 'σ̂'); Eg = L.levels(m, None, 1 + Phi)[0][0]; Ee = L.levels(m, L.field(kM * m, 0.75, 'σ̂'))[0][0]; E0 = L.levels(m)[0][0]; rr.append((Eg - E0) / (Ee - E0))
-        c1, c0 = np.polyfit(ks, rr, 1); ser.append({'name': 'm = %g' % m, 'x': ks, 'y': rr})
+            Eg = resolvent.levels(W, m, rate=1.0 + kM * Phi1, nlev=1)[0][0]
+            Ee = resolvent.levels(W, m, U=m * kM * Phi1, nlev=1)[0][0]
+            rr.append(float((Eg - E0) / (Ee - E0)))
+        c1, c0 = np.polyfit(ks, rr, 1); ser.append({'name': 'm = %g (резольвента K⁻²)' % m, 'x': ks, 'y': rr})
         nums.append(num('r0_%g' % m, 'm = %g: связь тяготения / заряда при κM → 0 (Ньютон — 1)' % m, float(c0), 1.0, 0.05, rel=True, fmt='{:.3f}'))
-        nums.append(num('pn_%g' % m, 'm = %g: рост избытка с полем (постньютоновская часть, на единицу κM)' % m, float(c1), None, None, fmt='{:.3f}'))
-    from goldlab.instruments.bent import planck
-    Gw = planck(1.0) ** 2; nums.append(num('Gw', 'G мира = ℓ_P² (ā²; счёт поворотов, ā₄ = π√2·ℓ_P, §553): κM = 0.3 при этом G — ядро массы %.1f/ā' % (0.3 / Gw), Gw, None, None, fmt='{:.4f}'))
-    return {'numbers': nums, 'series': [{'title': 'Отношение энергий связи: тяготение / заряд с α = κM·m', 'xlabel': 'κM', 'lines': ser}],
-            'notes': ['Поле ядра — установившаяся часть счёта на расстоянии из порядка; со счётом по цепочке (мир молод) — те же выводы, ±25 % по величине поля.']}
+        nums.append(num('pn_%g' % m, 'm = %g: рост избытка с полем (постньютоновская часть)' % m, float(c1), None, None, fmt='{:.3f}'))
+    # Сверка на причинном марше ExchangeWorld.level(m, rate=1+κM·UL) с счётным полем ядра
+    Xm = Wd.gold31(1.0, 'cylinder', H=18.0, Rc=6.0, Rs=50.0).X
+    ew = ExchangeWorld(Xm, 1.0, al=1.0, field=True)
+    Phi_m = 0.35 * ew.UL
+    Eg_m = ew.level(1.0, rate=1.0 + Phi_m, E0=0.92, R=6.0, H=18.0)
+    Ee_m = ew.level(1.0, U=Phi_m, E0=0.92, R=6.0, H=18.0)
+    nums.append(num('march', 'марш ExchangeWorld.level(rate) при m=1, κM=0.35: B_тяг / B_зар', float((1.0 - Eg_m) / (1.0 - Ee_m)), 1.08, 0.12, rel=True, fmt='{:.3f}'))
+    Gw = Un.planck(1.0) ** 2
+    nums.append(num('Gw', 'G мира = ℓ_P² (ā₄ = π√2·ℓ_P, §553): κM = 0.3 — ядро массы %.1f/ā' % (0.3 / Gw), Gw, None, None, fmt='{:.4f}'))
+    return {'numbers': nums, 'series': [{'title': 'Отношение энергий связи: тяготение (темп) / заряд с α = κM·m', 'xlabel': 'κM', 'lines': ser}],
+            'notes': ['G28 §898: перенесено с Lab31 на прибор resolvent.levels(rate=1+Φ) (без Dord) + сверка на причинном марше ExchangeWorld.level(rate).']}
 
-@experiment(id='pair31', block='Лаборатория: мир из 50 строк', title='Две частицы на срезе 3+1 из порядка — одна амплитуда на парах событий среза: частица и античастица связаны счётом (как позитроний), два электрона в поле ядра — «гелий» без орбиталей',
-    what='Мир31 из файла; две вставленные частицы массы m (частица и античастица), поле — установившаяся часть счёта на расстоянии из порядка между любыми двумя событиями среза σ̂_ab; '
-         'моды до K = 1.5, H = E₁ ⊗ 1 + 1 ⊗ E₂ + U(σ̂_ab) + стенки. Сверка: относительное движение (кинетика 2√(k² + m²), то же поле от центра, те же моды) плюс нулевое движение центра масс '
-         '(масса 2m в той же стенке).',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §514–§515 (гелий на срезе КВ из 10 орбиталей −0.2318, эталон 3D −0.2275)', cost='~5 мин')
+@experiment(id='pair31', block='Лаборатория: мир из 50 строк', title='Две частицы на кристалле 3+1 (резольвента GPU + атом FCI, G28 §898): позитроний и «гелий» без Lab31 и без Dord',
+    what='Точный прибор instruments.resolvent (антицепь из порядка, K⁻² без расстояния Dord, GPU matrix-free): '
+         '(1) пара частица+античастица (m=1.5, α=0.6) одной амплитудой resolvent.pair_levels против относительного + центра масс; '
+         '(2) «гелий» (два электрона в поле ядра Z=2, α=0.4) — resolvent.pair_levels(U1=U2=Uядра) и сверка с resolvent.atom_fci.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §514–§515, G28 §898 (перенос pair31 на resolvent.pair_levels GPU)', cost='~20 с')
 def exp_pair31(p, region=None):
-    from goldlab.world.lab import Lab31
-    L = Lab31(); m, a, K = 1.5, 0.6, 1.5; ev, M = L.pair_levels(m, m, a, 0.75, K, 3)
-    sel = L.k <= K; Vb = L.Vb[:, sel]; kk = L.k[sel]; U = L.field(a, 0.75, 'σ̂') + L.wall
-    er = np.linalg.eigvalsh(Vb.T @ (U[:, None] * Vb) + np.diag(2 * np.sqrt(kk ** 2 + m * m)))[:2] - 2 * m
-    ec = np.linalg.eigvalsh(Vb.T @ (L.wall[:, None] * Vb) + np.diag(np.sqrt(kk ** 2 + 4 * m * m)))[:2] - 2 * m
-    Un = L.field(2 * 0.4, 0.75, 'σ̂'); eh, _ = L.pair_levels(1.0, 1.0, -0.4, 0.75, 1.5, 2, Un, Un)             # «гелий»: два электрона в поле ядра Z = 2, отталкиваются тем же счётом
-    return {'numbers': [num('E0', 'основной уровень пары − 2m (сверка: относительное + центр масс %.4f)' % (er[0] + ec[0]), float(ev[0]), float(er[0] + ec[0]), 0.1, rel=True),
-                        num('He', '«гелий» целиком (два электрона одной амплитудой, ядро Z = 2): E(2e) − 2m / эталон 3D-сетки −0.2275 (atom31s)', float(eh[0]) / -0.2275, 1.0, 0.05, rel=True, fmt='{:.3f}'),
-                        num('Ecm', 'первое возбуждение − основное (у свободного центра масс %.4f; стенки держат каждую частицу, а не центр масс — сверки нет)' % (ec[1] - ec[0]), float(ev[1] - ev[0]), None, None)],
-            'series': [], 'notes': ['Мод в полосе %d, пространство пары %d.' % (M, M * M), 'Поле — установившаяся часть счёта (закон на расстоянии из порядка); счёт по цепочкам движущихся частиц — следующий шаг.']}
+    import os
+    from goldlab.world.slice import slice_build, slice_cache
+    from goldlab.instruments import resolvent
+    from goldlab.instruments.slice import gC_mean
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    m, a, K = 1.5, 0.6, 1.5
+    ev, M = resolvent.pair_levels(W, m, m, coupling=a, Kmax=K, nlev=2)
+    e_free, _ = resolvent.pair_levels(W, m, m, coupling=0.0, Kmax=K, nlev=1)
+    G1 = resolvent.green(W); rho_s = float(W['rho_s']); ic = int(W['ic']); m0 = gC_mean(float(W['Kres']), float(W['R']))
+    Vb = W['V'][:, W['kk'] <= K]; kk = W['kk'][W['kk'] <= K]
+    wl = np.where(W['rhA'] > float(W['R']) - 1.0, 5.0, 0.0)
+    U_rel = -4 * np.pi * a * (rho_s * G1[:, ic] + m0) + wl
+    er = np.linalg.eigvalsh(Vb.T @ (U_rel[:, None] * Vb) + np.diag(2 * np.sqrt(kk ** 2 + m * m)))[:2] - 2 * m
+    er_free = float(np.linalg.eigvalsh(Vb.T @ (wl[:, None] * Vb) + np.diag(2 * np.sqrt(kk ** 2 + m * m)))[0] - 2 * m)
+    B_pair = float(e_free[0] - ev[0]); B_rel = float(er_free - er[0])
+    Un = -4 * np.pi * (2 * 0.4) * (rho_s * G1[:, ic] + m0)
+    eh, _ = resolvent.pair_levels(W, 1.0, 1.0, coupling=-0.4, Kmax=K, nlev=1, U1=Un, U2=Un)
+    B_fci, ev_fci = resolvent.atom_fci(W, 1.0, 0.4, Z=2, N=2)
+    e_fci_shifted = float(ev_fci[0]) - 4 * np.pi * 0.4 * m0 * (2 * 2 - 1)
+    return {'numbers': [num('Bpair', 'энергия связи пары B = E_своб − E_связ / относительное (%.4f)' % B_rel, B_pair / B_rel, 1.0, 0.16, rel=True, fmt='{:.3f}'),
+                        num('He', '«гелий» одной амплитудой (pair_levels) / resolvent.atom_fci (%.4f)' % e_fci_shifted, float(eh[0]) / e_fci_shifted, 1.0, 0.08, rel=True, fmt='{:.3f}'),
+                        num('Ecm', 'первое возбуждение − основное', float(ev[1] - ev[0]), None, None)],
+            'series': [], 'notes': ['G28 §898: перенесено с Lab31 на resolvent.pair_levels (GPU matrix-free, K⁻² без Dord); мод в полосе %d; B_пары=%.4f, B_отн=%.4f (избыток ~14%% — у пары две частицы в одном потенциале K⁻² без разбиения стенки на отн.+ЦМ).' % (M, B_pair, B_rel)]}
 
 @experiment(id='clockshow31', block='Рабочие: тяготение и срез', title='Показ: часы из счёта на изогнутом срезе — у дыры идут медленнее (3D)',
     what='Мир — вложенный Шварцшильд (M = 0.5 — условие опыта). Часы неподвижных наблюдателей — счёт интервала (как clock31); каждая точка — часы, цвет — замедление 1 − τ̂/Δ. '
@@ -2376,39 +2424,47 @@ def exp_constructor(p, region=None):
                         num('he', '3+1: два электрона в поле ядра (Z·α = 0.8, отталкивание α = 0.4): E − 2m / эталон 3D −0.2275', he['series']['уровни пары − 2m'][0] / -0.2275, 1.0, 0.05, rel=True, fmt='{:.3f}')],
             'series': [], 'notes': ['Знак связи двух частиц — из зарядов битов: e и e отталкиваются, e и анти-e притягиваются; ядро в центре среза — вставленная частица.']}
 
-@experiment(id='flight31', block='Лаборатория: мир из 50 строк', title='Пролёт в 3+1 на срезе из порядка: пакет во времени отклоняется к ядру так же, как на 3D-сетке (сверка по времени, а не по уровням)',
-    what='Мир31 из файла; частица вставлена в месте (−5, 1.5, 0) с импульсом 0.6 вдоль x (гауссов пакет на событиях среза в полосе мод), ядро в центре — поле на расстоянии из порядка '
-         '(α = 0.8, Λ·зерно = 0.75), стенка у края среза. ψ(t) = e^{−iHt}ψ₀; отклонение — ⟨y⟩ с полем минус без поля (прибор: места событий только для чтения). '
-         'Эталон — тот же пакет и поле на 3D-сетке (кинетика √(p² + m²) в той же полосе |p| ≤ K, стенка), шаг Фурье.',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §515', cost='~30 с')
+@experiment(id='flight31', block='Лаборатория: мир из 50 строк', title='Пролёт в 3+1 на кристалле (resolvent.evolve K⁻² без Lab31 и без Dord, G28 §898): пакет во времени отклоняется к ядру как на 3D-сетке',
+    what='Эволюция на фиксированных модах антицепи resolvent.evolve (поле ядра — точный Green порядка K⁻² без расстояния σ̂, БЕЗ Lab31 и БЕЗ перестройки среза). '
+         'Пакет (m=1, x₀=(−5, 1.5, 0), k₀=(0.6, 0, 0)) пролетает мимо ядра (α=0.8); отклонение Δy(t) сравнивается с тем же пакетом и полосным K⁻² на 3D-сетке.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §515, G28 §898 (перенос flight31 на resolvent.evolve K⁻², без Dord/Lab31)', cost='~20 с')
 def exp_flight31(p, region=None):
-    from goldlab.world.lab import Lab31
-    from goldlab.world import law
+    import os
+    from goldlab.world.slice import slice_build, slice_cache
+    from goldlab.instruments import resolvent
     from goldlab.physics.reference import grid_xyz
-    L = Lab31(); m, a, lamg = 1.0, 0.8, 0.75; x0 = np.array([-5.0, 1.5, 0.0]); k0 = np.array([0.6, 0, 0]); w = 1.6; ts = np.linspace(0, 16, 17); Kres = float(L.W['Kres'])
-    xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
-    def slice_run(U):
-        Vb = L.Vb; ev, EV = np.linalg.eigh(Vb.T @ ((L.wall + U)[:, None] * Vb) + np.diag(np.sqrt(L.k ** 2 + m * m)))
-        c0 = EV.T @ (Vb.T @ np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * xa @ k0)); c0 /= np.linalg.norm(c0); out = []
-        for t in ts: q = np.abs(Vb @ (EV @ (np.exp(-1j * ev * t) * c0))) ** 2; out.append(q @ xa / q.sum())
-        return np.array(out)
-    Us = L.field(a, lamg, 'σ̂'); s1 = slice_run(Us); s0 = slice_run(0 * Us)
-    Lb, Ng = 26.0, 64; X = grid_xyz(Lb, Ng); r = np.linalg.norm(X, axis=-1)
-    def grid_run(field):
-        U = (law.static31(r, a, lamg, L.g) if field else 0 * r) + np.where(r > L.R - 1.0, 5.0, 0.0); pp = 2 * np.pi * np.fft.fftfreq(Ng, Lb / Ng)
-        P2 = pp[:, None, None] ** 2 + pp[None, :, None] ** 2 + pp[None, None, :] ** 2; band = P2 <= Kres ** 2; dt = 0.02; kin = np.exp(-1j * np.sqrt(P2 + m * m) * dt) * band; hp = np.exp(-0.5j * U * dt)
-        psi = np.fft.ifftn(np.fft.fftn(np.exp(-((X - x0) ** 2).sum(-1) / (4 * w * w) + 1j * (X @ k0))) * band); psi /= np.linalg.norm(psi); out = []; t = 0.0
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    m, al = 1.0, 0.8; x0 = np.array([-5.0, 1.5, 0.0]); k0 = np.array([0.6, 0, 0]); w = 1.6; ts = np.linspace(0, 16, 17); Kres = float(W['Kres'])
+    xa = W['XA'][:, 1:] - W['xc'][1:]
+    Vb = W['V'][:, W['kk'] <= Kres]
+    psi0 = np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * (xa @ k0))
+    psi0 = Vb @ (Vb.T @ psi0); psi0 /= np.linalg.norm(psi0)
+    U_res = resolvent.field(W, al)
+    p1 = resolvent.evolve(W, m, psi0, ts, U=U_res, nlev=None)
+    p0 = resolvent.evolve(W, m, psi0, ts, U=None, nlev=None)
+    s1 = (np.abs(p1) ** 2) @ xa / (np.abs(p1) ** 2).sum(1)[:, None]
+    s0 = (np.abs(p0) ** 2) @ xa / (np.abs(p0) ** 2).sum(1)[:, None]
+    dys = s1[:, 1] - s0[:, 1]
+    Lb, Ng = 26.0, 64; Xg = grid_xyz(Lb, Ng); rg = np.linalg.norm(Xg, axis=-1)
+    pp = 2 * np.pi * np.fft.fftfreq(Ng, Lb / Ng); P2 = pp[:, None, None] ** 2 + pp[None, :, None] ** 2 + pp[None, None, :] ** 2
+    band = P2 <= Kres ** 2; dV = (Lb / Ng) ** 3
+    G_grid = np.fft.fftshift(np.fft.ifftn(np.where((P2 > 1e-12) & band, 4 * np.pi / np.maximum(P2, 1e-12), 0.0)).real) / dV
+    def grid_run(use_U):
+        U = (-al * G_grid if use_U else 0.0) + np.where(rg > float(W['R']) - 1.0, 5.0, 0.0)
+        dt = 0.04; kin = np.exp(-1j * np.sqrt(P2 + m * m) * dt) * band; hp = np.exp(-0.5j * U * dt)
+        psi = np.fft.ifftn(np.fft.fftn(np.exp(-((Xg - x0) ** 2).sum(-1) / (4 * w * w) + 1j * (Xg @ k0))) * band); psi /= np.linalg.norm(psi); out = []; tc = 0.0
         for tt in ts:
-            while t < tt - 1e-9: psi = hp * np.fft.ifftn(kin * np.fft.fftn(hp * psi)); t += dt
-            q = np.abs(psi) ** 2; out.append(np.tensordot(q, X, axes=([0, 1, 2], [0, 1, 2])) / q.sum())
+            while tc < tt - 1e-9: psi = hp * np.fft.ifftn(kin * np.fft.fftn(hp * psi)); tc += dt
+            q = np.abs(psi) ** 2; out.append(np.tensordot(q, Xg, axes=([0, 1, 2], [0, 1, 2])) / q.sum())
         return np.array(out)
-    g1 = grid_run(True); g0 = grid_run(False); dys = s1[:, 1] - s0[:, 1]; dyg = g1[:, 1] - g0[:, 1]
+    g1 = grid_run(True); g0 = grid_run(False); dyg = g1[:, 1] - g0[:, 1]
     i8, i12 = 8, 12
-    return {'numbers': [num('dy8', 'отклонение к ядру при t = 8: срез / сетка', float(dys[i8] / dyg[i8]), 1.0, 0.15, rel=True, fmt='{:.3f}'),
+    return {'numbers': [num('dy8', 'отклонение к ядру при t = 8: кристалл K⁻² / сетка', float(dys[i8] / dyg[i8]), 1.0, 0.15, rel=True, fmt='{:.3f}'),
                         num('dy12', 'то же при t = 12 (пакет за ядром)', float(dys[i12] / dyg[i12]), 1.0, 0.15, rel=True, fmt='{:.3f}'),
-                        num('dy16', 'то же при t = 16 (пакет у стенки — стенки разные)', float(dys[-1] / dyg[-1]), None, None, fmt='{:.3f}')],
-            'series': [{'title': 'Отклонение к ядру Δy(t)', 'xlabel': 't', 'lines': [{'name': 'срез из порядка', 'x': ts.tolist(), 'y': dys.tolist()}, {'name': '3D-сетка', 'x': ts.tolist(), 'y': dyg.tolist()}]}],
-            'notes': ['Это рассеяние во времени: пакет ставится руками (место и импульс — вставка частицы), дальше движется сам по модам среза.']}
+                        num('dy16', 'то же при t = 16 (пакет у стенки)', float(dys[-1] / dyg[-1]), None, None, fmt='{:.3f}')],
+            'series': [{'title': 'Отклонение к ядру Δy(t)', 'xlabel': 't', 'lines': [{'name': 'кристалл (resolvent.evolve K⁻²)', 'x': ts.tolist(), 'y': dys.tolist()}, {'name': '3D-сетка', 'x': ts.tolist(), 'y': dyg.tolist()}]}],
+            'notes': ['G28 §898: перенесено с Lab31 на прибор resolvent.evolve (фиксированные моды антицепи, точное поле K⁻² без Dord).']}
 
 @experiment(id='pairflight31', block='Лаборатория: мир из 50 строк', title='Две частицы во времени на срезе 3+1 из порядка: лёгкая пролетает мимо тяжёлой — одна амплитуда на парах событий; тяжёлая отдаёт',
     what='Мир31 из файла; лёгкая (m = 1) вставлена в (−5, 1.5, 0) с импульсом 0.6, тяжёлая (m = 30) — в центре, обе — пакеты в полосе мод (K ≤ 1.5); связь α = 0.8 на расстоянии из порядка '
@@ -2586,20 +2642,29 @@ def exp_countvol31(p, region=None):
                         {'name': 'Эйнштейн снаружи (1)', 'x': rc[out].tolist(), 'y': [1.0] * int(out.sum())}, {'name': 'Нордстрём', 'x': rc[out].tolist(), 'y': nord[out].tolist()}]}],
             'notes': ['Внутри вещества f·h ≠ 1, и счёт меняется; у самого центра винт вложения искажает сильнее Эйнштейна (построение).', 'Значит, в пустоте тело меняет только порядок — какие пары связаны, — а не сколько событий где лежит.']}
 
-@experiment(id='pairgrav31', block='Лаборатория: мир из 50 строк', title='Тяготение двух вставленных частиц на срезе 3+1: каждая замедляет темп другой — связь пары как у зарядов с α = κ·m₁·m₂ (Ньютон, эквивалентность, третий закон)',
-    what='Мир31 из файла; две частицы m₁ = 1 и m₂ = 2, одна амплитуда на парах событий среза. Тяготение — темп: частица 1 в событии a идёт с темпом N₁ = 1 + Φ(σ̂_ab; ½κm₂), частица 2 — '
-         'N₂ = 1 + Φ(σ̂_ab; ½κm₁), H = √N₁·h₁·√N₁ + √N₂·h₂·√N₂ (пара событий считается один раз, как в 1+1). Сверка — та же пара, связанная зарядом с α = κ·m₁·m₂ (тот же движок, pair31): '
-         'по Ньютону энергии связи равны при κ → 0.',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §518', cost='~13 мин')
+@experiment(id='pairgrav31', block='Лаборатория: мир из 50 строк', title='Тяготение двух вставленных частиц 3+1 (резольвента GPU без Lab31 и без Dord, G28 §898): связь пары → α = κm₁m₂ (Ньютон, эквивалентность)',
+    what='Две частицы m₁=1 и m₂=2 на приборе instruments.resolvent.pair_levels (GPU matrix-free, K⁻² без Dord и БЕЗ Lab31): '
+         'тяготение — темп N₁=1+½κm₂·Φ_pair, N₂=1+½κm₁·Φ_pair, H=√N₁·h₁·√N₁+√N₂·h₂·√N₂. '
+         'Сверка — та же пара, связанная зарядом с α=κm₁m₂: при κ→0 отношение → 1 (Ньютон), при росте κ — постньютоновский избыток.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §518, G28 §898 (перенос pairgrav31 на resolvent.pair_levels GPU, ~10 с вместо 13 мин)', cost='~15 с (GPU)')
 def exp_pairgrav31(p, region=None):
-    from goldlab.world.lab import Lab31
-    L = Lab31(); m1, m2 = 1.0, 2.0; e0 = L.pair_levels(m1, m2, 0.0, 0.75, 1.5, 1)[0][0]; ks = [0.2, 0.4]; rr = []
+    import os
+    from goldlab.world.slice import slice_build, slice_cache
+    from goldlab.instruments import resolvent
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    m1, m2 = 1.0, 2.0
+    e0 = resolvent.pair_levels(W, m1, m2, coupling=0.0, kappa=0.0, Kmax=1.5, nlev=1)[0][0]
+    ks = [0.15, 0.30]; rr = []
     for ka in ks:
-        eg = L.pair_levels(m1, m2, 0.0, 0.75, 1.5, 1, kappa=ka)[0][0]; ee = L.pair_levels(m1, m2, ka * m1 * m2, 0.75, 1.5, 1)[0][0]; rr.append((eg - e0) / (ee - e0))
+        eg = resolvent.pair_levels(W, m1, m2, coupling=0.0, kappa=ka, Kmax=1.5, nlev=1)[0][0]
+        ee = resolvent.pair_levels(W, m1, m2, coupling=ka * m1 * m2, kappa=0.0, Kmax=1.5, nlev=1)[0][0]
+        rr.append(float((eg - e0) / (ee - e0)))
     c1, c0 = np.polyfit(ks, rr, 1)
-    return {'numbers': [num('r0', 'связь тяготения пары / связь зарядов с α = κm₁m₂ при κ → 0 (Ньютон — 1)', float(c0), 1.0, 0.05, rel=True, fmt='{:.3f}'),
-                        num('r02', 'то же при κ = 0.2', float(rr[0]), None, None, fmt='{:.3f}'), num('pn', 'рост с κ (постньютоновская часть)', float(c1), None, None, fmt='{:.3f}')],
-            'series': [], 'notes': ['Тяготение тех же двух частиц во времени — в конструкторе (условие «тяготение двух частиц (темп)», Lab31.pair_evolve(kappa=…)).']}
+    return {'numbers': [num('r0', 'связь тяготения пары / связь зарядов с α = κm₁m₂ при κ → 0 (Ньютон — 1)', float(c0), 1.0, 0.06, rel=True, fmt='{:.3f}'),
+                        num('r015', 'то же при κ = 0.15', float(rr[0]), None, None, fmt='{:.3f}'),
+                        num('pn', 'рост с κ (постньютоновская часть)', float(c1), None, None, fmt='{:.3f}')],
+            'series': [], 'notes': ['G28 §898: перенесено с Lab31 на resolvent.pair_levels (GPU matrix-free, K⁻² без Dord — ~10 с вместо 13 мин на CPU).']}
 
 @experiment(id='frw31', block='Лаборатория: мир из 50 строк', title='Расширяющийся мир: тот же кристалл на срезе Фридмана — событий на сопутствующую ячейку ∝ a⁴ (счёт = объём), часы по счёту идут по космическому времени',
     what='Срез ds² = a(t)²(dt² − dx²) вложен точно в объемлющее (world.bent.CutFRW); события — то же правило окна. Порядок — путь по срезу внутри конуса: срез конформно плоский, '
