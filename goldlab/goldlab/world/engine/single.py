@@ -224,14 +224,12 @@ class SingleMixin:
             return self.single_color(m, raw=raw)
         return self.single(m, coupled, ref=ref, raw=raw, pauli=spin_of(sort))
 
-    def packet_march(self, m, src, B=None, dst_mask=None, blk=512, backend=None, dtype=None):
-        """УНИВЕРСАЛЬНЫЙ ПАКЕТНЫЙ МАРШ 3+1 ПО СЛОЯМ ВРЕМЕНИ КРИСТАЛЛА (G23, GPU/CPU, matrix-free O(N) память):
+    def packet_march(self, m, src, B=None, dst_mask=None, blk=512, backend=None, dtype=None, fast=False, M_grid=96):
+        """УНИВЕРСАЛЬНЫЙ ПАКЕТНЫЙ МАРШ 3+1 ПО СЛОЯМ ВРЕМЕНИ КРИСТАЛЛА (G23/§901, GPU/CPU, matrix-free O(N) память):
         φ(x) = Σ_{y≺x} w_m(τ)·src(y) + c·Σ_{y⋖x} src(y), затем (если B≠None) вставка src(x) += B(x)·φ(x).
-        События одного временного слоя кристалла попарно несравнимы (dt=0) → весь слой считается одним батчем
-        на GPU (cupy FP32) или CPU (numpy). Без B — один проход по носителю источника src (O(N·|sup|)).
-        Поддерживает скалярный src (n,) и спинорный src (n,2); B может быть (n,) или (n,2,2).
-        Одинаково обслуживает рассеяние на центре (B=−(2ωV−V²)/ρ), двухщелевой (Гюйгенс по событиям щелей)
-        и наблюдатель-стиратель (2-комп. спинор)."""
+        При fast=True (Способ 3 §901, без dst_mask) использует O(N log N) `packet_march_fast` (точные связи + 3D FFT хвоста)."""
+        if fast and dst_mask is None:
+            return self.packet_march_fast(m, src, B=B, M_grid=M_grid, backend=backend, dtype=dtype)
         from goldlab.world.engine.kernels import _wtab_xp
         xp, _, dt = march_backend(backend, dtype); gpu = xp is not np
         rf = xp.float32 if dt == xp.complex64 else xp.float64

@@ -11,6 +11,7 @@ from goldlab.world.engine.kernels import _count_sweep
 from goldlab.world.engine.single import SingleMixin, spin_of, has_color
 from goldlab.world.engine.many import ManyMixin
 from goldlab.world.engine.gauge import GaugeMixin, gluon_vtx
+from goldlab.world.engine.fast import FastMixin
 
 
 @dataclass
@@ -37,9 +38,9 @@ def launch(run):
     return ExchangeWorld(X, run.rho, run.al, LS=run.LS, Dl=run.Dl, TAU_COUNT=run.TAU_COUNT, LAMG=run.LAMG, field=run.field)
 
 
-class ExchangeWorld(SingleMixin, ManyMixin, GaugeMixin):
-    """КАНОНИЧЕСКИЙ обменный движок 3+1 (§727–895): постоянное хранилище — порядок O(N),
-    динамика разделена по миксинам (single / many / gauge), чтение делегируется instruments/hinv."""
+class ExchangeWorld(SingleMixin, ManyMixin, GaugeMixin, FastMixin):
+    """КАНОНИЧЕСКИЙ обменный движок 3+1 (§727–901): постоянное хранилище — порядок O(N),
+    динамика разделена по миксинам (single / many / gauge / fast), чтение делегируется instruments/hinv."""
 
     def __init__(self, X, rho, al, LS=1.0, Dl=0.4, TAU_COUNT=False, LAMG=0.75, field=False):
         from goldlab.instruments.field import nucleus, count_field

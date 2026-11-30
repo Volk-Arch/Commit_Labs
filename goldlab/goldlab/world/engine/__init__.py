@@ -1,8 +1,11 @@
 """ПАКЕТ ЕДИНОГО ДВИЖКА 3+1 (`world.engine`):
 - `kernels.py` — numba/GPU вычислительные ядра пропагатора;
-- `single.py`  — одночастичный марш, спин Паули, свободный спинорный пакет, канон уровня;
-- `many.py`    — 2- и 3-частичные марши (`pair`, `pair_mf`, `pair_spin`, `helium*`, `h2`, `lithium*`);
+- `single.py`  — одночастичный марш, спин Паули, свободный спинорный пакет, пакетный марш, канон уровня;
+- `many.py`    — 2- и 3-частичные марши (`pair`, `pair_mf`, `pair_bloch`, `pair_spin`, `helium*`, `h2`, `lithium*`);
 - `gauge.py`   — калибровочные сектора (цвет/YM/море/струна, массивный W/Z обмен);
+- `fast.py`    — 3 без-терабайтных механизма (§901): `pair_sparse` (точный разрежённый марш на связях без Vm),
+                 `three_body_tucker` (3-тельный марш в формате Такера без тензора N³),
+                 `packet_march_fast` (O(N log N) марш 1 частицы: точные связи + спектральный аккумулятор хвоста);
 - `world.py`   — `ExchangeWorld`, `Run`, `launch`.
 Совместимый фасад `world/rules31.py` реэкспортирует публичное API для существующих опытов."""
 from goldlab.world.compute import resolve_backend, march_backend, _resolve_backend, _march_backend

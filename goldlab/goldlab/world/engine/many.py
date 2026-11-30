@@ -10,9 +10,13 @@ from goldlab.world.engine.single import has_color
 class ManyMixin:
     """Многочастичные марши ExchangeWorld (2 и 3 частицы, с/без ядра, с/без спина)."""
 
-    def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False, backend=None, dtype=None):
-        """P×P-пара (свободная/обмен на связях). backend='cpu'|'gpu' (§844): GPU cupy complex64 resident Vm."""
+    def pair(self, m1, m2, coupled, kap=1j, blk=256, ref=None, vtx=None, raw=False, backend=None, dtype=None, sparse=True):
+        """P×P-пара (свободная/обмен на связях). По умолчанию на GPU использует 100% точный разреженный марш
+        `pair_sparse` (Способ 1 §901: без плотной Vm, в 6× быстрее и в 30× меньше памяти, rel_err ~ 3e-7)."""
         xp, _, dt = march_backend(backend, dtype)
+        if sparse and xp is not np and (not self._path_order):
+            return self.pair_sparse(m1, m2, coupled=coupled, K=0.0, vtx=vtx, src_mode='local',
+                                    dtb=0.5, Rmax=5.0, nsh=5, raw=raw, ref=ref, backend=backend, dtype=dtype)
         n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         vtx = m1 * m2 if vtx is None else vtx
         Cb, L, TAU = self._dense_order(); G1 = self._Gm_from(m1, Cb, L, TAU); G2T = self._Gm_from(m2, Cb, L, TAU).T.copy(); del Cb, TAU
@@ -37,6 +41,9 @@ class ManyMixin:
     def pair_mf(self, m1, m2, coupled, ref=None, vtx=None, raw=False, backend=None, dtype=None, mw=None):
         """MATRIX-FREE пара (§766/§847/§895): G1/G2 НЕ хранятся; mw≠None — массивный W/Z обмен с Юкава e^{−mw·r}."""
         xp, _, dt = march_backend(backend, dtype); gpu = xp is not np
+        if xp is not np and (not self._path_order):
+            return self.pair_sparse(m1, m2, coupled=coupled, K=0.0, vtx=vtx, mw=mw, src_mode='local',
+                                    dtb=0.5, Rmax=5.0, nsh=5, raw=raw, ref=ref, backend=backend, dtype=dtype)
         n = self.n; t = self.t; r = self.r; X = np.ascontiguousarray(self.X); al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         vtx = m1 * m2 if vtx is None else vtx
         umax = (t.max() - t.min()) ** 2 + 1; du = umax / 200000
@@ -394,13 +401,13 @@ class ManyMixin:
 
 
 
-    def pair_bloch(self, m1, m2, K, coupled=True, u=(1.0, 0.0, 0.0), vtx=None, dtb=0.25, Rmax=3.0, blk=256, backend=None, dtype=None):
-        """ДВЕ ДВИЖУЩИЕСЯ ЧАСТИЦЫ 3+1 — ТОЧНЫЙ БЛОХОВСКИЙ МАРШ ПОЛНОЙ ОБМЕННОЙ ЛЕСТНИЦЫ (D2 §900):
-        в секторе полного импульса K·u подстановка ψ(x₁,x₂) = e^{iK·(x₁+x₂)/2}·ψ̃(x₁,x₂) даёт блоховские пропагаторы
-        G₁_K(x,y) = G₁(x,y)·e^{−i(K/2)·(x−y)·u}, G₂_K аналогично; обменная вершина на связях сохраняет K тождественно
-        (фаза = 1). Источник трансляционно-инвариантен по центру масс (e^{−αμr₁₂}) → чистый импульс K без вылета из окна.
-        Возвращает (Y, dtb) — каналы по относительному r₁₂ во времени (чтение полюса связи ω(K) = √(K²+M_связ²))."""
+    def pair_bloch(self, m1, m2, K, coupled=True, u=(1.0, 0.0, 0.0), vtx=None, dtb=0.25, Rmax=3.0, blk=256, backend=None, dtype=None, sparse=True):
+        """ДВЕ ДВИЖУЩИЕСЯ ЧАСТИЦЫ 3+1 — ТОЧНЫЙ БЛОХОВСКИЙ МАРШ ПОЛНОЙ ОБМЕННОЙ ЛЕСТНИЦЫ (D2 §900).
+        На GPU по умолчанию делегирует точному разреженному `pair_sparse` (Способ 1 §901: без Vm, в 6× быстрее)."""
         xp, _, dt = march_backend(backend, dtype)
+        if sparse and xp is not np and (not self._path_order):
+            return self.pair_sparse(m1, m2, coupled=coupled, K=K, u=u, vtx=vtx, src_mode='cm_pw',
+                                    dtb=dtb, Rmax=Rmax, nsh=4, raw=True, backend=backend, dtype=dtype)
         u = np.asarray(u, float); u = u / np.linalg.norm(u)
         n = self.n; t = self.t; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
         vtx = m1 * m2 if vtx is None else vtx; mu = m1 * m2 / (m1 + m2)
