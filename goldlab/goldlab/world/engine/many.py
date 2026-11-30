@@ -392,3 +392,43 @@ class ManyMixin:
             return abs(om[j])
         print('      %s: связанных мод ниже порога нет' % tag, flush=True); return np.nan
 
+
+
+    def pair_bloch(self, m1, m2, K, coupled=True, u=(1.0, 0.0, 0.0), vtx=None, dtb=0.25, Rmax=3.0, blk=256, backend=None, dtype=None):
+        """ДВЕ ДВИЖУЩИЕСЯ ЧАСТИЦЫ 3+1 — ТОЧНЫЙ БЛОХОВСКИЙ МАРШ ПОЛНОЙ ОБМЕННОЙ ЛЕСТНИЦЫ (D2 §900):
+        в секторе полного импульса K·u подстановка ψ(x₁,x₂) = e^{iK·(x₁+x₂)/2}·ψ̃(x₁,x₂) даёт блоховские пропагаторы
+        G₁_K(x,y) = G₁(x,y)·e^{−i(K/2)·(x−y)·u}, G₂_K аналогично; обменная вершина на связях сохраняет K тождественно
+        (фаза = 1). Источник трансляционно-инвариантен по центру масс (e^{−αμr₁₂}) → чистый импульс K без вылета из окна.
+        Возвращает (Y, dtb) — каналы по относительному r₁₂ во времени (чтение полюса связи ω(K) = √(K²+M_связ²))."""
+        xp, _, dt = march_backend(backend, dtype)
+        u = np.asarray(u, float); u = u / np.linalg.norm(u)
+        n = self.n; t = self.t; X = self.X; al = self.al; rho = self.rho; c = self.c; LS = self.LS; Dl = self.Dl
+        vtx = m1 * m2 if vtx is None else vtx; mu = m1 * m2 / (m1 + m2)
+        Cb, L, TAU = self._dense_order()
+        G1_0 = self._Gm_from(m1, Cb, L, TAU); G2_0 = self._Gm_from(m2, Cb, L, TAU); del Cb, TAU
+        proj = (X[:, 1:] @ u).astype(np.float32)
+        dx = xp.asarray(proj[:, None] - proj[None, :])
+        ph = xp.exp(xp.asarray(-0.5j * K, dtype=dt) * dx)
+        G1 = xp.asarray(G1_0, dtype=dt) * ph
+        G2T = (xp.asarray(G2_0, dtype=dt) * ph).T.copy()
+        del ph, dx
+        Vm = xp.zeros((n, n), dtype=dt); vals = []; dists = []; tims = []
+        coeff = LS * 16 * np.pi * vtx * al * 0.5 * c / rho ** 2
+        for b0 in range(0, n, blk):
+            b1 = min(n, b0 + blk)
+            Pblk = G1[b0:b1, :b0] @ Vm[:b0, :] if b0 > 0 else xp.zeros((b1 - b0, n), dtype=dt)
+            for x1 in range(b0, b1):
+                psi = Pblk[x1 - b0] + (G1[x1, b0:x1] @ Vm[b0:x1, :] if x1 > b0 else 0)
+                band = np.nonzero(np.abs(t - t[x1]) < Dl / 2)[0]
+                r12 = np.linalg.norm(X[band, 1:] - X[x1, 1:], axis=1)
+                S = np.zeros(len(band), dt)
+                if t[x1] < 0.45:
+                    S = np.where(t[band] < 0.45, np.exp(-al * mu * r12), 0.0).astype(dt)
+                lk_ = np.nonzero(L[x1, :] | L[:, x1])[0]
+                Vm[x1, :] = xp.asarray(S) @ G2T[band, :]
+                if coupled and len(lk_):
+                    Vm[x1, :] += (xp.asarray(coeff, dtype=dt) * psi[lk_]) @ G2T[lk_, :]
+                vals.append(psi[band]); dists.append(r12); tims.append(0.5 * (t[x1] + t[band]))
+        vals_cat = xp.concatenate(vals)
+        if xp is not np: vals_cat = xp.asnumpy(vals_cat)
+        return self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims), nsh=4, Rmax=Rmax, dtb=dtb)

@@ -1,55 +1,62 @@
-"""РОЖДЕНИЕ ПАР В 3+1 СЧЁТОМ ПО ПАРАМ (журнал track31-doc §591; к §509, §520, план II.5). Без моря, без среза, без конуса.
-Пара — вершина: событие забирает квант источника и выпускает две ноги (§509). Две ноги массы m вместе — то же, что одна нога массы M ≥ 2m, взвешенная фазовым объёмом пары
-(сумма двух пропагаторов по всем способам поделить импульс): N_пар = ∫_{2m} dM·2M·ρ₂(M)·N₁(M), ρ₂(M) = √(1 − 4m²/M²)/(16π²). Одна нога массы M — тот же счёт, что излучение (emit31,
-`instruments.emission`): хвосты пропагатора на сравнимых парах, интервал — числом событий между; тяжёлые выше частот источника сокращают конус (ответ от их выбора не зависит).
-Источник j(x) = e^{−r²/2σ²}·e^{−t²/2T²}·e^{−iωt} — «атом», колеблющийся T/(2π/ω) периодов. Сверка — та же формула в непрерывном пространстве.
-Проверка: (1) N₁(M) счётом / непрерывно при M от 0 до выше частоты; (2) пары выше порога (ω > 2m) — то же отношение; ниже порога — только спектральный хвост источника, как в непрерывном.
-Запуск: python pairs31_count.py [ρ] [число миров]; окружение: T (длительность источника), OM (частота), COMBOS ('1.2,2.4;1.5,3.0' — тяжёлые)."""
+"""РОЖДЕНИЕ ПАР В 3+1 СЧЁТОМ ПО ПАРАМ — РЕЗКИЙ ПОРОГ 2m = ω (журнал track31-doc §591, D1 §900). Без моря, без среза, без конуса.
+Пара — вершина: событие забирает квант источника и выпускает две ноги (§509): N_пар = ∫_{2m} dM·2M·ρ₂(M)·N₁(M),
+ρ₂(M) = √(1 − 4m²/M²)/(16π²).
+D1 §900: массово-согласованная Паули–Вилларс регуляризация 3-го порядка (`emission.pv_weight`: Σc_i=−1, Σc_i m_i^{2k}=−M^{2k},
+k=1,2 → вес = O(τ⁴) на световом конусе для ЛЮБОЙ массы M, устраняет шумовой пол §591 от остатка −M²/2 при τ→0) +
+GPU-гистограмма по τ² (`emission.pair_spectrum_pv`): долгий источник (T=7, ω=0.6) на густом мире (ρ=4, ~10⁹ пар за секунды).
+Запуск: python pairs31_count.py [ρ] [число миров]."""
 import os, sys, math, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 import numpy as np
-from goldlab.world.regions import points_in_box31, r_for_density31
-from goldlab.world.order import causal
-from goldlab.world.stream import tau_hat
+from goldlab.world.core import crystal, r_for_density
 from goldlab.instruments import emission as Em
 
-SIG, T, OM, CUT = 1.0, float(os.environ.get('T', 2.5)), float(os.environ.get('OM', 0.6)), 2.8
-COMBOS = tuple(tuple(float(v) for v in c.split(',')) for c in os.environ.get('COMBOS', '1.2,2.4;1.5,3.0;2.0,4.0').split(';'))
+SIG = float(os.environ.get('SIG', '1.4'))
+T = float(os.environ.get('T', '7.0'))
+OM = float(os.environ.get('OM', '0.6'))
+CUT = float(os.environ.get('CUT', '3.2'))
+COMBOS = ((1.4, 2.0, 2.8), (1.6, 2.3, 3.2))
+
 
 def cont(M):
     """непрерывное N₁(M): ∫ d³k/((2π)³2E)·|j̃(E, k)|², E = √(k² + M²)."""
     k = np.linspace(1e-6, 8 / SIG + 8, 200001); E = np.sqrt(k * k + M * M)
     return float(np.trapezoid(4 * math.pi * k * k / ((2 * math.pi) ** 3 * 2 * E) * (2 * math.pi) ** 3 * SIG ** 6 * np.exp(-k * k * SIG ** 2) * 2 * math.pi * T * T * np.exp(-(E - OM) ** 2 * T * T), k))
 
-def world(rho0, w):
-    ts, xs = CUT * T, CUT * SIG; box = [(-ts - xs, ts + xs)] * 4
-    X = points_in_box31(box, r_for_density31(rho0), np.random.default_rng(50 + w).uniform(-0.5, 0.5, 4)); rho = len(X) / (2 * (ts + xs)) ** 4
-    rr = np.linalg.norm(X[:, 1:], axis=1); X = X[(np.abs(X[:, 0]) < ts) & (rr < xs + ts - np.abs(X[:, 0]) + 0.01)]
-    jv = np.exp(-(X[:, 1:] ** 2).sum(1) / (2 * SIG * SIG) - X[:, 0] ** 2 / (2 * T * T) - 1j * OM * X[:, 0])
-    S = np.nonzero((np.abs(X[:, 0]) < ts) & (np.linalg.norm(X[:, 1:], axis=1) < xs))[0]
-    XS = X[S]; C = causal(XS); ii, jj = np.nonzero(C); Nm = Em.between(XS, X)
-    tau_c = tau_hat(Nm[ii, jj], rho, 4)
-    js = jv[S]; im = np.imag(np.conj(js[jj]) * js[ii]); return tau_c, im, rho, len(ii)
 
-def one_leg(tau_c, im, rho, M):
-    return np.mean([2 * (Em.weight(tau_c, M, Em.heavy_pair(*c)) * im).sum() / rho ** 2 for c in COMBOS])
+def run(rho0=4.0, nw=2, Ms=None):
+    Ms = np.linspace(0.0, 1.2, 49) if Ms is None else np.asarray(Ms, float)
+    ts, xs = CUT * T, CUT * SIG
+    box_s = [(-ts, ts), (-xs, xs), (-xs, xs), (-xs, xs)]
+    vol_sph = (2 * ts) * (4 / 3 * math.pi * xs ** 3)
+    r_win = r_for_density(rho0, 4)
+    N1s = []; npairs = 0
+    for w in range(nw):
+        sh = np.random.default_rng(50 + w).uniform(-0.5, 0.5, 4)
+        X_s = crystal(box_s, r_win, shift=sh)
+        X_s = X_s[np.linalg.norm(X_s[:, 1:], axis=1) < xs]
+        rho_s = len(X_s) / vol_sph
+        jv = np.exp(-(X_s[:, 1:] ** 2).sum(1) / (2 * SIG * SIG) - X_s[:, 0] ** 2 / (2 * T * T) - 1j * OM * X_s[:, 0])
+        n1_w, np_w = Em.pair_spectrum_pv(X_s, rho_s, jv, Ms, combos=COMBOS)
+        N1s.append(n1_w); npairs += np_w
+    N1 = np.mean(N1s, axis=0)
+    Nc = np.array([cont(M) for M in Ms])
+    return Ms, N1, Nc, npairs // max(nw, 1)
 
-def run(rho0=2.0, nw=2, Ms=None):
-    Ms = np.linspace(0.0, 1.2, 25) if Ms is None else Ms; Wd = [world(rho0, w) for w in range(nw)]
-    N1 = np.array([[one_leg(tc, im, rho, M) for M in Ms] for tc, im, rho, _ in Wd]).mean(0); Nc = np.array([cont(M) for M in Ms])
-    return Ms, N1, Nc, sum(x[3] for x in Wd) // nw
 
 def pairs(Ms, N, m):
     """N_пар = ∫ dM·2M·ρ₂(M)·N₁(M) по сетке M ≥ 2m (трапеции)."""
     rho2 = np.where(Ms > 2 * m, np.sqrt(np.clip(1 - 4 * m * m / np.maximum(Ms, 1e-9) ** 2, 0, 1)) / (16 * math.pi ** 2), 0.0)
     return float(np.trapezoid(2 * Ms * rho2 * N, Ms))
 
+
 if __name__ == '__main__':
-    rho0 = float(sys.argv[1]) if len(sys.argv) > 1 else 2.0; nw = int(sys.argv[2]) if len(sys.argv) > 2 else 2
+    rho0 = float(sys.argv[1]) if len(sys.argv) > 1 else 4.0; nw = int(sys.argv[2]) if len(sys.argv) > 2 else 2
     t0 = time.time(); Ms, N1, Nc, npair = run(rho0, nw)
-    print('одна нога массы M (ω = %.1f, T = %.1f — %.1f периода): пар событий в опоре %d' % (OM, T, T * OM / (2 * math.pi) * 2, npair))
-    for M, a, b in zip(Ms[::3], N1[::3], Nc[::3]): print('  M = %.2f: счёт %.4e, непрерывно %.4e, отношение %s' % (M, a, b, '%.3f' % (a / b) if b > 1e-4 * Nc.max() else '(хвост)'))
-    for m in (0.05, 0.15, 0.25, 0.35, 0.5):
+    print('рождение пар 3+1 PV-3 (ω=%.2f, T=%.1f, ρ=%g, %d миров): пар в опоре %.1fM' % (OM, T, rho0, nw, npair / 1e6))
+    for M, a, b in zip(Ms[::4], N1[::4], Nc[::4]):
+        print('  M = %.2f: счёт %.4e, непрерывно %.4e, отношение %s' % (M, a, b, '%.4f' % (a / b) if b > 1e-4 * Nc.max() else '(хвост)'))
+    for m in (0.05, 0.15, 0.25, 0.30, 0.35, 0.45):
         pc, pn = pairs(Ms, N1, m), pairs(Ms, Nc, m)
-        print('  пары массы m = %.2f (порог 2m = %.2f %s ω): счёт %.3e, непрерывно %.3e, отношение %.3f' % (m, 2 * m, '<' if 2 * m < OM else '>', pc, pn, pc / pn if pn > 0 else float('nan')))
-    print('%.0f с' % (time.time() - t0))
+        print('  пары массы m = %.2f (порог 2m = %.2f %s ω): счёт %.3e, непрерывно %.3e, отношение %.4f' % (m, 2 * m, '<' if 2 * m < OM else '≥', pc, pn, pc / pn if pn > 0 else float('nan')))
+    print('  резкость порога N(0.15)/N(0.45) = %.0f×   %.1f с' % (pairs(Ms, N1, 0.15) / max(pairs(Ms, N1, 0.45), 1e-12), time.time() - t0))
