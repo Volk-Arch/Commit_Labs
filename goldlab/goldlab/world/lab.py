@@ -1,9 +1,7 @@
-"""ЛАБОРАТОРИЯ — один движок: мир из файла (world/store.py) + вставленные частицы (world/particle.py) → движение и взаимодействие (журнал track31-doc §514).
-Своих правил здесь нет: оператор — оператор порядка на цепочке мира (world/threads.py), масса — поворот β·θ на глубоких событиях (θ — из сорта: отношения масс
-кристалла), поле — счёт (world/law.py), тяготение — темп событий от вставленной массы. Античастица — та же частица с перевёрнутыми битами (заряд обратный),
-она живёт по тому же оператору (положительные уровни) — моря нет.
-  Lab11 — срез 1+1 (цепочка мира11): одна и две частицы (одна амплитуда на парах мест), электрическое поле и тяготение между ними.
-  Lab31 — срез 3+1 (мир31): моды среза из порядка, энергия √(k² + m²), ядро — вставленная частица (самая длинная цепочка мира), поле и тяготение из счёта."""
+"""ЛАБОРАТОРИЯ 1+1 (`Lab11`): мир11 из файла (world/store.py) + вставленные частицы (world/particle.py) → движение,
+взаимодействие, тяготение темпом и излучение на цепочке 1+1 (журнал track31-doc §514).
+Класс `Lab31` (срез 3+1) полностью удалён в G28 (§902): вся 3+1 физика перенесена на единый движок
+`world/engine/ExchangeWorld` (марш) и прибор `instruments/resolvent.py` (антицепь K⁻², GPU)."""
 import numpy as np
 from goldlab.world import store, law
 from goldlab.world.threads import order_op
@@ -96,100 +94,3 @@ def spectrum(C, top=np.pi, npts=6001):
 
 def peaks(om, S, lo, thr=0.05):
     return [om[i] for i in range(1, len(om) - 1) if S[i] > S[i - 1] and S[i] > S[i + 1] and S[i] > thr and om[i] > lo]
-
-# =====================================================================  3+1
-class Lab31:
-    """срез 3+1 из порядка (мир31): моды — оператор «общее будущее» Q, энергия √(k² + m²) (в полосе разрешения по закону Вейля);
-    вставленная частица-ядро — самая длинная цепочка мира от нижней вершины к центру среза (её мировая линия); поле — счёт событий ядра (law.count_field31)
-    или его установившаяся часть на расстоянии из порядка σ̂ (law.static31); тяготение — темп N = 1 + Φ, H = √N·H₀·√N."""
-    def __init__(self, wall=5.0, wallw=1.0, world='мир31', W=None):
-        W = self.W = store.load(world) if W is None else W; self.A = W['A']; self.R = float(W['R']); self.g = float(W['g'])   # W — готовый срез (единый оператор F строит геометрию из вещества, world/unified.py)
-        self.inb = W['kk'] <= float(W['Kres']); self.Vb = W['V'][:, self.inb]; self.k = W['kk'][self.inb]
-        self.ic = int(W['ic']); sig = W['Dord'][:, self.ic]; self.sigma = np.where(np.isfinite(sig), sig, np.nanmax(np.where(np.isfinite(sig), sig, np.nan)))
-        self.rA = np.linalg.norm(W['XA'][:, 1:] - W['xc'][1:], axis=1); self.wall = np.where(W['rhA'] > self.R - wallw, wall, 0.0); self._chain = None
-    def nucleus(self):
-        """мировая линия ядра: самая длинная цепочка от нижней вершины мира к центру среза (индексы событий мира) и число событий в её интервале."""
-        if self._chain is None:
-            from goldlab.world.slice import rel_rows, longest_chain
-            X = self.W['X']; n = len(X); c = int(self.A[self.ic]); p0 = int(np.argmin(self.W['th']))
-            Iv = np.nonzero(rel_rows(X, np.array([p0]))[0] & rel_rows(X, np.arange(n), np.array([c]))[:, 0])[0]; Iv = np.r_[p0, Iv]
-            ch = Iv[longest_chain(X[Iv], rel_rows(X, Iv, Iv))]; self._chain = (ch[ch != c], len(Iv) - 1)
-        return self._chain
-    def green(self):
-        """K⁻² — резольвента лапласиана порядка (моды/k из оператора Q): матрица Green конечного среза (шар Неймана), БЕЗ расстояния.
-        Единый корректный инструмент: поле ядра green()[:,ic], e–e отталкивание green(), гравитация Φ=green()@dens (вместо biased static31(Dord)).
-        Короткое расстояние регулирует полоса мод Kres. Поле = точное (1s/точное=0.994, §660–662). Делегирует прибору instruments.resolvent (§773)."""
-        from goldlab.instruments import resolvent
-        return resolvent.green(self.W)
-    def field(self, coupling, lamg=0.75, how='счёт'):
-        """поле ядра на событиях среза. **'резольвента'** — K⁻² лапласиана порядка (моды/k из оператора Q): гладкое, равно точному полю
-        конечного среза (шар Неймана), БЕЗ расстояния и без 1/r руками (poisson31/slice4 §7, 1s/точное=1.001) — корректный метод; короткое
-        расстояние регулирует полоса мод Kres (физическое разрешение), отдельный Λ не нужен;
-        'счёт' — запаздывающая сумма по цепочке ядра (count_field31, сходится к статике при длинной истории, мир молод — ±25%);
-        'σ̂' — static31 на расстоянии из порядка (ПРИБЛИЖЕНИЕ: biased σ̂ ~2–3% + бесконечное пространство без конечных поправок; для точной работы — резольвента)."""
-        if how == 'резольвента':
-            from goldlab.instruments import resolvent
-            return resolvent.field(self.W, coupling)
-        if how == 'счёт': ch, ni = self.nucleus(); return law.count_field31(self.W, ch, ni, coupling, lamg)
-        return law.static31(self.sigma, coupling, lamg, self.g)
-    def levels(self, m, U=None, rate=None, nlev=8):
-        """уровни частицы массы m: H = √N·H₀·√N + U + стенка в полосе мод; возвращает (E − m, ⟨r⟩, состояния на событиях среза)."""
-        Vb, E = self.Vb, np.sqrt(self.k ** 2 + m * m); Uw = self.wall + (0 if U is None else U)
-        if rate is None: Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
-        else: S = Vb.T @ (np.sqrt(rate)[:, None] * Vb); Hb = S @ (E[:, None] * S) + Vb.T @ (Uw[:, None] * Vb)
-        ev, EV = np.linalg.eigh(Hb); EV = Vb @ EV[:, :nlev]; return ev[:nlev] - m, (EV ** 2 * self.rA[:, None]).sum(0), EV
-
-    def _pair_ops(self, m1, m2, coupling, lamg, Kmax, U1, U2, kappa, shift):
-        """операторы пары в полосе мод: matvec на матрице амплитуд C (мода₁ × мода₂). Тяготение пары (kappa) — тот же темп, что у ядра, но источник — партнёр:
-        частица 1 в событии a идёт с темпом N₁(a, b) = 1 + Φ(σ̂_ab; ½κm₂), частица 2 — N₂ = 1 + Φ(σ̂_ab; ½κm₁) (пара событий считается один раз — как в 1+1, law.pair_rates11);
-        H = √N₁·h₁·√N₁ + √N₂·h₂·√N₂ на парах событий (масса — внутри h, поэтому темп замедляет и повороты)."""
-        sel = self.k <= Kmax; Vb = self.Vb[:, sel]; kk = self.k[sel]; M = Vb.shape[1]
-        G = self.green(); rs = float(self.W['rho_s']); U = -4 * np.pi * coupling * rs * G   # электрическое взаимодействие — резольвента K⁻² (без расстояния, §663)
-        D = self.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))   # расстояние — только для гравитации-темпа (конвенция body_count)
-        h1 = Vb.T @ ((self.wall + (0 if U1 is None else U1))[:, None] * Vb) + np.diag(np.sqrt(kk ** 2 + m1 * m1) - (m1 if shift else 0))
-        h2 = Vb.T @ ((self.wall + (0 if U2 is None else U2))[:, None] * Vb) + np.diag(np.sqrt(kk ** 2 + m2 * m2) - (m2 if shift else 0))
-        E = lambda C: Vb @ C @ Vb.T; P = lambda S: Vb.T @ S @ Vb
-        if not kappa:
-            def mv(C): return h1 @ C + C @ h2.T + P(U * E(C))
-        else:
-            if shift: h1 = h1 + m1 * np.eye(M); h2 = h2 + m2 * np.eye(M)          # темп действует на всю энергию (с массой); сдвиг — после
-            s1 = np.sqrt(np.maximum(1 + law.static31(D, 0.5 * kappa * m2, lamg, self.g), 0.01)); s2 = np.sqrt(np.maximum(1 + law.static31(D, 0.5 * kappa * m1, lamg, self.g), 0.01))   # гравитация-темп — static31 (конвенция body_count, отношения)
-            def mv(C):
-                S = E(C); X1 = P(s1 * S); X2 = P(s2 * S); out = P(s1 * E(h1 @ X1)) + P(s2 * E(X2 @ h2.T)) + P(U * S)
-                return out - (m1 + m2) * C if shift else out
-        return mv, M, Vb, U, h1, h2
-
-    def pair_levels(self, m1, m2, coupling, lamg=0.75, Kmax=1.5, k=3, U1=None, U2=None, kappa=None):
-        """две частицы на срезе — одна амплитуда на парах событий: H = h₁ ⊗ 1 + 1 ⊗ h₂ + U(σ̂_ab), h = E(k) + U₁ (поле ядра, если есть) + стенка;
-        U — установившаяся часть счёта на расстоянии из порядка между событиями среза (law.static31): coupling > 0 — притяжение (частица и античастица),
-        < 0 — отталкивание (два одноимённых заряда); kappa — тяготение пары темпом (_pair_ops); моды до Kmax. Возвращает нижние уровни − (m₁ + m₂) и число мод."""
-        from scipy.sparse.linalg import LinearOperator, eigsh
-        mv_, M, *_ = self._pair_ops(m1, m2, coupling, lamg, Kmax, U1, U2, kappa, False)
-        def mv(v): return mv_(v.reshape(M, M)).ravel()
-        ev = eigsh(LinearOperator((M * M, M * M), matvec=mv, dtype=float), k=k, which='SA', tol=1e-8)[0]; return np.sort(ev) - m1 - m2, M
-
-    def pair_evolve(self, m1, m2, coupling, x1, k1, x2, k2, ts, lamg=0.75, Kmax=1.5, w1=1.6, w2=1.0, U1=None, U2=None, dens=False, progress=None, kappa=None, mom=False):
-        """две частицы во времени на срезе — одна амплитуда на парах событий: ψ(t) = e^{−iHt}ψ₀, H как в pair_levels (энергии отсчитаны от m₁ + m₂; kappa — тяготение пары темпом);
-        ψ₀ — произведение пакетов, вставленных в места x₁, x₂ с импульсами k₁, k₂ (место и импульс — вставка частицы; места событий — только для чтения).
-        Возвращает средние места обеих частиц по времени (T × 2 × 3) и норму в полосе."""
-        from goldlab.world.mir import cheb, c_exp
-        xa = self.W['XA'][:, 1:] - self.W['xc'][1:]
-        mv, M, Vb, U, h1, h2 = self._pair_ops(m1, m2, coupling, lamg, Kmax, U1, U2, kappa, True)
-        def pk(x0, k0, w): f = Vb.T @ np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * xa @ k0); return f / np.linalg.norm(f)
-        C = np.outer(pk(np.asarray(x1, float), np.asarray(k1, float), w1), pk(np.asarray(x2, float), np.asarray(k2, float), w2))
-        sh = (m1 + m2) if kappa else 0.0
-        R = float(np.abs(np.linalg.eigvalsh(h1 - (m1 * np.eye(M) if kappa else 0))).max() + np.abs(np.linalg.eigvalsh(h2 - (m2 * np.eye(M) if kappa else 0))).max() + np.abs(U).max()) * 1.05
-        if kappa: R += 1.05 * (m1 + m2) * float(np.abs(law.static31(np.array([1e-9]), kappa * max(m1, m2), lamg, self.g))[0])   # запас на темп
-        out = []; D_ = []; t = 0.0; Pm = []
-        if mom:                                                                     # прибор импульса по модам (§589): p_j = (i/2)[h², y_j] в полосе, h² = k² + m² — свободная часть
-            kk = self.k[self.k <= Kmax]; Y = [Vb.T @ (xa[:, j][:, None] * Vb) for j in range(3)]
-            Pop = lambda m: [0.5j * ((kk ** 2)[:, None] - (kk ** 2)[None, :]) * Yj for Yj in Y]; P1, P2 = Pop(m1), Pop(m2)
-        for tt in ts:
-            if tt > t + 1e-12: C = cheb(mv, R, c_exp(R, tt - t), C); t = tt
-            S = Vb @ C @ Vb.T; q = np.abs(S) ** 2; n = q.sum(); out.append(np.stack([q.sum(1) @ xa, q.sum(0) @ xa]) / n)
-            if mom:
-                nc = (np.abs(C) ** 2).sum(); Pm.append([[float(np.real(np.vdot(C, Pj @ C)) / nc) for Pj in P1], [float(np.real(np.vdot(C, C @ Pj.T)) / nc) for Pj in P2]])
-            if dens: D_.append((q.sum(1) / n, q.sum(0) / n))
-            if progress and progress(len(out) / len(ts)) is False: break
-        if mom: return np.array(out), np.array(Pm)
-        return (np.array(out), D_) if dens else np.array(out)

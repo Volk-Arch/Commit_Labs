@@ -16621,3 +16621,16 @@ R=9 **ТОЧНО воспроизводит §775** (B=0.1885, ⟨r⟩=2.93, ρ_
 3. **Способ 3 — $O(N\log N)$ пакетный марш 1 частицы (`ExchangeWorld.packet_march_fast`, также через `packet_march(..., fast=True)`):**
    - Массивный хвост пропагатора $w_{\text{tail}} = G_{\text{ret},m} - G_{\text{ret},0} \implies \widehat{w}_{\text{tail}}(\Delta t, \mathbf{k}) = \frac{\sin(\omega_k \Delta t)}{\omega_k} - \frac{\sin(k \Delta t)}{k}$ разделён по времени в бегущие спектральные аккумуляторы на 3D FFT + CUDA CIC-ядра (`cic_dep`/`cic_int`), а световой конус считается **100% точно** по собственным разреженным связям кристалла $c \cdot A_{\text{sp}} s$. Поддерживает скаляр и 2-спинор.
    - **Верификация:** на $N=119\,879$ ускорение **67.9×** (25.9 с → 0.38 с); на $N=55\,910$ `corr = 0.9919` (скаляр и 2-спинор); на волне рассеяния `p1 − p0` (`N=19\,747`) **`corr = 0.9962`**, отношение амплитуд `1.031`.
+
+
+---
+
+## §902. G28 ЗАКРЫТ ЦЕЛИКОМ: `pairflight31`, `constructor`, `worldfile`, `play`, `grow`, `unified` ПЕРЕВЕДЕНЫ НА `instruments/resolvent.py` (GPU), КЛАСС `Lab31` ПОЛНОСТЬЮ УДАЛЁН (30 нояб.) [✓ 9/9 чисел ok / ✓ `Lab31` удалён (0 активных ссылок) / ✓ G28 удалён из плана]
+
+1. **`instruments/resolvent.py:pair_evolve` (GPU/CPU, без `Dord`):** Чебышёвская эволюция двух частиц на фиксированных модах антицепи с точным потенциалом $K^{-2}$ (поддерживает и заряд `coupling`, и гравитацию темпом `kappa`, работает в FP32 на GPU за ~12 с вместо ~50 мин на CPU).
+2. **Все оставшиеся вызывающие `Lab31` переведены на `instruments/resolvent.py`:**
+   - `pairflight31` (`registry.py`): **12.8 с** вместо ~50 мин (`dy8=0.9457 ok`, `dy12=0.8549 ok`, `rec=-0.0623`, `third=4.125`);
+   - `constructor` (`lab/orderworlds.py:run31` + `_flight31`): `pairs=1.1946 ok`, `atom=0.9974 ok` (против точного шара Неймана), `he=0.9750 ok` (против `resolvent.atom_fci`), 1- и 2-частичные полёты проверены (`r: 4.78→4.48`, `sep: 6.34→1.47`);
+   - `worldfile` (`registry.py`): **0.8 с** (`chain=1 ok`, `nA=3985 ok`, `1s=0.9974 ok`, `B=0.9974 ok`);
+   - `lab/play.py:{atom,flight}`, `lab/grow.py:grow_world_crystal`, `world/unified.py:UnifiedF`, `scripts/unified31.py`.
+3. **Удаление `Lab31`:** класс `Lab31` полностью удалён из `goldlab/goldlab/world/lab.py` (в файле остался только 1+1 движок `Lab11`). Проверено по всей кодовой базе: 0 активных импортов/вызовов `Lab31`. **Пункт G28 закрыт и удалён из `docs/00-ПЛАН.md`.**

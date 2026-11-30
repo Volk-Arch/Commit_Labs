@@ -22,7 +22,7 @@ import numpy as np
 from scipy.integrate import cumulative_trapezoid
 from goldlab.world import law, bent
 from goldlab.world import slice as sl
-from goldlab.world.lab import Lab31
+from goldlab.instruments import resolvent
 from goldlab.world.mir import cheb, c_exp
 
 
@@ -113,34 +113,34 @@ class UnifiedF:
         self.wall = wall; self.wallw = wallw; self.slice = None; self.lab = None; self.transfer_norm = 1.0
 
     def solve_slice(self, verbose=False):
-        """перестроить геометрию среза из текущего вещества (self.source) и прибор вещества на ней."""
+        """перестроить геометрию среза из текущего вещества (self.source) без Lab31 (G28 §902)."""
         self.slice = geometry_from_matter(self.source, self.omega, self.h, self.R, self.T, self.rho, self.seed, verbose=verbose)
-        self.lab = Lab31(wall=self.wall, wallw=self.wallw, W=self.slice)
+        W = self.slice; inb = W['kk'] <= float(W['Kres'])
+        self._Vb = W['V'][:, inb]; self._k = W['kk'][inb]
+        self._rA = np.linalg.norm(W['XA'][:, 1:4] - W['xc'][1:4], axis=1)
+        self._wall_v = np.where(W['rhA'] > float(W['R']) - self.wallw, self.wall, 0.0)
         return self.slice
 
     def levels(self, m, U=None, rate=None, nlev=8):
-        """стационарные решения вещества массы m на текущем срезе (H=√N·H₀·√N+U+стенка): (E−m, ⟨r⟩, состояния)."""
-        if self.lab is None: self.solve_slice()
-        return self.lab.levels(m, U, rate, nlev)
+        """стационарные решения вещества массы m на текущем срезе (resolvent.levels): (E−m, ⟨r⟩, состояния)."""
+        if self.slice is None: self.solve_slice()
+        return resolvent.levels(self.slice, m, U=U, wall=self.wall, wallw=self.wallw, nlev=nlev, rate=rate)
 
-    def field(self, coupling, lamg=0.75, how='σ̂'):
-        """поле из счёта на текущем срезе (law.static31/count_field31)."""
-        if self.lab is None: self.solve_slice()
-        return self.lab.field(coupling, lamg, how)
+    def field(self, coupling, lamg=0.75, how='резольвента'):
+        """поле на текущем срезе (резольвента K⁻² без Dord)."""
+        if self.slice is None: self.solve_slice()
+        return resolvent.field(self.slice, coupling)
 
     def stationary(self, m, iters=6, mix=0.5, nbins=48, r_max=None, verbose=False):
-        """самосогласованное стационарное решение: нижнее состояние вещества массы m задаёт плотность → геометрию → вещество… до неподвижной точки.
-        Атом/барион/звезда — неподвижные точки F (план IV). Плотность |ψ|² бьётся по радиусам в ρ(r), источник перестраивается (mix — смешивание для устойчивости).
-        Возвращает историю энергий E−m (сходимость = неподвижная точка). Геометрия перестраивается из вещества на каждой итерации (world_on_cut, минуты)."""
         self.solve_slice(verbose=verbose)
-        r_out = self.h + 8                                                       # таблица среза покрывает весь срез; вещество внутри R, дальше ρ=0
+        r_out = self.h + 8
         r_grid = np.linspace(1e-6, r_out, nbins + 1); r_mid = 0.5 * (r_grid[1:] + r_grid[:-1])
         shell_vol = 4 * np.pi / 3 * (r_grid[1:] ** 3 - r_grid[:-1] ** 3)
         hist = []; prev_rho = None
         for it in range(iters):
-            ev, rr, EV = self.lab.levels(m, nlev=1)
+            ev, rr, EV = self.levels(m, nlev=1)
             dens = np.abs(EV[:, 0]) ** 2; dens /= dens.sum()
-            bi = np.clip(np.digitize(self.lab.rA, r_grid) - 1, 0, nbins - 1)
+            bi = np.clip(np.digitize(self._rA, r_grid) - 1, 0, nbins - 1)
             rho_r = np.bincount(bi, weights=dens, minlength=nbins) * m / np.maximum(shell_vol, 1e-12)
             if prev_rho is not None: rho_r = (1 - mix) * prev_rho + mix * rho_r
             prev_rho = rho_r; self.source = {'rho_r': rho_r, 'r': r_mid}
@@ -150,32 +150,27 @@ class UnifiedF:
         return hist
 
     def step(self, psi, dt, m, U=None, rate=None):
-        """динамический шаг F: эволюция ψ на текущем срезе (propagate), затем перестройка геометрии из новой плотности (solve_slice).
-        ψ — амплитуды на модах среза; после перестройки события среза ДРУГИЕ (иные места и число) — ψ переносится пространственной
-        интерполяцией: амплитуда со старых событий берётся в ближайшие новые события (cKDTree, адиабатически при умеренном изгибе)
-        и проецируется на новые моды; норма сохраняется. transfer_norm — ‖проекция‖ до перенормировки (качество переноса). Возвращает (ψ_new, slice)."""
-        if self.lab is None: self.solve_slice()
-        Vb = self.lab.Vb; k = self.lab.k
-        E = np.sqrt(k ** 2 + m * m); Uw = self.lab.wall + (0 if U is None else U)
+        if self.slice is None: self.solve_slice()
+        Vb = self._Vb; k = self._k
+        E = np.sqrt(k ** 2 + m * m); Uw = self._wall_v + (0 if U is None else U)
         if rate is None: Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
         else: S = Vb.T @ (np.sqrt(rate)[:, None] * Vb); Hb = S @ (E[:, None] * S) + Vb.T @ (Uw[:, None] * Vb)
         R = 1.05 * float(np.abs(np.linalg.eigvalsh(Hb)).max())
         psi_new = cheb(lambda v: Hb @ v, R, c_exp(R, dt), psi)
         dens = np.abs(Vb @ psi_new) ** 2; dens /= dens.sum()
-        # перестройка геометрии из новой плотности и перенос ψ на новые моды (события среза меняются — интерполяция + проекция)
         nbins = 48; r_grid = np.linspace(1e-6, self.h + 8, nbins + 1); r_mid = 0.5 * (r_grid[1:] + r_grid[:-1])
         shell_vol = 4 * np.pi / 3 * (r_grid[1:] ** 3 - r_grid[:-1] ** 3)
-        bi = np.clip(np.digitize(self.lab.rA, r_grid) - 1, 0, nbins - 1)
+        bi = np.clip(np.digitize(self._rA, r_grid) - 1, 0, nbins - 1)
         rho_r = np.bincount(bi, weights=dens, minlength=nbins) * m / np.maximum(shell_vol, 1e-12)
-        Vold = Vb @ psi_new                                                            # амплитуда на СТАРЫХ событиях среза
-        xa_old = self.lab.W['XA'][:, 1:] - self.lab.W['xc'][1:]
+        Vold = Vb @ psi_new
+        xa_old = self.slice['XA'][:, 1:4] - self.slice['xc'][1:4]
         self.source = {'rho_r': rho_r, 'r': r_mid}; self.solve_slice()
-        xa_new = self.lab.W['XA'][:, 1:] - self.lab.W['xc'][1:]
+        xa_new = self.slice['XA'][:, 1:4] - self.slice['xc'][1:4]
         from scipy.spatial import cKDTree
-        idx = cKDTree(xa_old).query(xa_new)[1]                                         # ближайшее старое событие для каждого нового (адиабатический перенос)
-        raw = self.lab.Vb.T @ Vold[idx]                                                # проекция интерполированной ψ на НОВЫЕ моды
-        self.transfer_norm = float(np.linalg.norm(raw))                                # качество переноса: ‖проекция‖ до перенормировки
-        psi_on_new = raw / self.transfer_norm                                          # норма сохранена
+        idx = cKDTree(xa_old).query(xa_new)[1]
+        raw = self._Vb.T @ Vold[idx]
+        self.transfer_norm = float(np.linalg.norm(raw))
+        psi_on_new = raw / self.transfer_norm
         return psi_on_new, self.slice
 
 

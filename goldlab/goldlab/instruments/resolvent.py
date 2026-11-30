@@ -194,6 +194,93 @@ def pair_levels(W, m1, m2, coupling=0.0, kappa=0.0, Kmax=1.5, nlev=1, U1=None, U
     return np.sort(ev) - m1 - m2, Mp
 
 
+
+def pair_evolve(W, m1, m2, coupling, x1, k1, x2, k2, ts, Kmax=1.5, w1=1.6, w2=1.0,
+                U1=None, U2=None, kappa=None, wall=5.0, wallw=1.0, dens=False, progress=None, backend=None):
+    """ДВЕ ЧАСТИЦЫ ВО ВРЕМЕНИ НА ФИКСИРОВАННЫХ МОДАХ АНТИЦЕПИ (GPU/CPU, БЕЗ Dord и БЕЗ Lab31, G28 §902):
+    ψ(t) = e^{−iHt}ψ₀ (ряд Чебышёва), парный потенциал — точная резольвента порядка K⁻² со сдвигом нулевой моды
+    Phi_pair = −4π(ρ_s·K⁻² + m₀). Поддерживает заряд (coupling) и гравитацию темпом (kappa).
+    На GPU работает в FP32 за ~5–15 с вместо ~50 мин на CPU (Lab31.pair_evolve)."""
+    from goldlab.instruments.slice import gC_mean
+    from goldlab.world.compute import resolve_backend
+    from goldlab.world.mir import cheb, c_exp
+    Vb, k = _band(W); sel = k <= Kmax; Vbp = Vb[:, sel]; kp = k[sel]; Mp = Vbp.shape[1]
+    xa = W['XA'][:, 1:] - W['xc'][1:]
+    wl = np.where(W['rhA'] > float(W['R']) - wallw, wall, 0.0)
+    h1_np = Vbp.T @ ((wl + (0 if U1 is None else U1))[:, None] * Vbp) + np.diag(np.sqrt(kp ** 2 + m1 * m1) - (0.0 if kappa else m1))
+    h2_np = Vbp.T @ ((wl + (0 if U2 is None else U2))[:, None] * Vbp) + np.diag(np.sqrt(kp ** 2 + m2 * m2) - (0.0 if kappa else m2))
+    G1 = green(W); rho_s = float(W['rho_s']); m0 = gC_mean(float(W['Kres']), float(W['R']))
+    Phi = -4 * np.pi * (rho_s * G1 + m0)
+    def _pk(x0, k0, w):
+        f = Vbp.T @ np.exp(-((xa - np.asarray(x0, float)) ** 2).sum(1) / (4 * w * w) + 1j * (xa @ np.asarray(k0, float)))
+        return f / np.linalg.norm(f)
+    C0 = np.outer(_pk(x1, k1, w1), _pk(x2, k2, w2))
+    R = float(np.abs(np.linalg.eigvalsh(h1_np - (m1 * np.eye(Mp) if kappa else 0))).max()
+              + np.abs(np.linalg.eigvalsh(h2_np - (m2 * np.eye(Mp) if kappa else 0))).max()
+              + abs(coupling) * np.abs(Phi).max()) * 1.05
+    if kappa:
+        R += 1.05 * (m1 + m2) * abs(kappa) * max(m1, m2) * float(np.abs(Phi).max())
+    use_gpu = resolve_backend(backend, fast='gpu') == 'gpu'
+    out = []; D_ = []; t = 0.0
+    if use_gpu:
+        import cupy as cp
+        Vbg = cp.asarray(Vbp, cp.float32); Phig = cp.asarray(Phi, cp.float32)
+        h1 = cp.asarray(h1_np, cp.float32); h2 = cp.asarray(h2_np, cp.float32)
+        C = cp.asarray(C0, cp.complex64); xa_g = cp.asarray(xa, cp.float32)
+        if not kappa:
+            Ug = cp.float32(coupling) * Phig
+            def mv(A):
+                return h1 @ A + A @ h2.T + Vbg.T @ (Ug * (Vbg @ A @ Vbg.T)) @ Vbg
+        else:
+            s1 = cp.sqrt(cp.maximum(1.0 + cp.float32(0.5 * kappa * m2) * Phig, 0.05))
+            s2 = cp.sqrt(cp.maximum(1.0 + cp.float32(0.5 * kappa * m1) * Phig, 0.05))
+            Ug = cp.float32(coupling) * Phig if coupling else None
+            sh_m = cp.float32(m1 + m2)
+            def mv(A):
+                S = Vbg @ A @ Vbg.T; X1 = Vbg.T @ (s1 * S) @ Vbg; X2 = Vbg.T @ (s2 * S) @ Vbg
+                res = Vbg.T @ (s1 * (Vbg @ (h1 @ X1) @ Vbg.T) + s2 * (Vbg @ (X2 @ h2.T) @ Vbg.T)) @ Vbg
+                if Ug is not None: res += Vbg.T @ (Ug * S) @ Vbg
+                return res - sh_m * A
+        def _cheb_g(dt_):
+            cc = c_exp(R, dt_); invR = cp.float32(1.0 / R)
+            t0 = C; t1 = mv(C) * invR
+            acc = cp.complex64(cc[0]) * t0 + cp.complex64(cc[1]) * t1
+            for k_ in range(2, len(cc)):
+                t2 = cp.float32(2.0) * mv(t1) * invR - t0
+                acc += cp.complex64(cc[k_]) * t2
+                t0, t1 = t1, t2
+            return acc
+        for tt in ts:
+            if tt > t + 1e-12: C = _cheb_g(tt - t); t = tt
+            S = Vbg @ C @ Vbg.T; q = cp.abs(S) ** 2; nrm = float(q.sum())
+            d1 = q.sum(1) / nrm; d2 = q.sum(0) / nrm
+            out.append(np.stack([cp.asnumpy(d1 @ xa_g), cp.asnumpy(d2 @ xa_g)]))
+            if dens: D_.append((cp.asnumpy(d1), cp.asnumpy(d2)))
+            if progress and progress(len(out) / len(ts)) is False: break
+    else:
+        E_ = lambda A: Vbp @ A @ Vbp.T; P_ = lambda S: Vbp.T @ S @ Vbp
+        if not kappa:
+            U = coupling * Phi
+            def mv(A): return h1_np @ A + A @ h2_np.T + P_(U * E_(A))
+        else:
+            s1 = np.sqrt(np.maximum(1.0 + 0.5 * kappa * m2 * Phi, 0.05))
+            s2 = np.sqrt(np.maximum(1.0 + 0.5 * kappa * m1 * Phi, 0.05))
+            U = coupling * Phi if coupling else None
+            def mv(A):
+                S = E_(A); res = P_(s1 * E_(h1_np @ P_(s1 * S))) + P_(s2 * E_(P_(s2 * S) @ h2_np.T))
+                if U is not None: res = res + P_(U * S)
+                return res - (m1 + m2) * A
+        C = C0
+        for tt in ts:
+            if tt > t + 1e-12: C = cheb(mv, R, c_exp(R, tt - t), C); t = tt
+            S = E_(C); q = np.abs(S) ** 2; nrm = float(q.sum())
+            d1 = q.sum(1) / nrm; d2 = q.sum(0) / nrm
+            out.append(np.stack([d1 @ xa, d2 @ xa]))
+            if dens: D_.append((d1, d2))
+            if progress and progress(len(out) / len(ts)) is False: break
+    return (np.array(out), D_) if dens else np.array(out)
+
+
 def _field_grad(W, coupling, U=None, smooth=False, a_core=0.5, nb=60):
     """Радиальное поле и его градиент на событиях окна: (rA, U, dUdr). smooth — аналитическое U=−α/√(r²+a²) (без бинного
     градиента, изолирует механизм от осцилляций count-поля §768); иначе count-поле (U=None→field) с бинным радиальным градиентом."""

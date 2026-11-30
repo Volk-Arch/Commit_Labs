@@ -411,9 +411,16 @@ def r_scan():
 
 # ---------- атом на срезе 3+1 из порядка (квантово) ----------
 _L31 = {}
-def atom(alpha=0.8, m=1.0, how='σ̂', nlev=8, kappa=0.0):
-    """Атом на срезе 3+1. Для D при m = M_D/2 и kappa = α_G — точная кулоновская 3+1-задача;
-    для обычных частиц — прежний решатель на модах мира31. Возвращает уровни, ⟨r⟩ и плотности."""
+def _w31():
+    if 'W' not in _L31:
+        import os
+        from goldlab.world.slice import slice_build, slice_cache
+        work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')
+        _L31['W'] = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    return _L31['W']
+
+def atom(alpha=0.8, m=1.0, how='резольвента', nlev=8, kappa=0.0):
+    """Атом на кристалле 3+1 (resolvent K⁻² без Lab31 и без Dord, G28 §902). Для D при m = M_D/2 и kappa = α_G — точная кулоновская 3+1-задача."""
     if kappa and m > 1e6:                                                   # D: точное решение, не маленькая сетка мира31
         from goldlab.instruments import dark as Dm
         A = Dm.coulomb_atom(); g = np.linspace(-20.0, 20.0, 61); xx, yy = np.meshgrid(g, g); rr = np.sqrt(xx * xx + yy * yy)
@@ -424,20 +431,21 @@ def atom(alpha=0.8, m=1.0, how='σ̂', nlev=8, kappa=0.0):
                     alpha_G=A['alpha'], a0_planck=A['a0_planck'], a0_steps=A['a0_steps'], binding=A['binding'], fraction=A['fraction'], dissociation=A['residual'],
                     notes=['D: точная кулоновская 3+1-задача с μ = M_D/2 и U = −α_G/r; сеточной ошибки нет.',
                            'Радиус — в шагах ā₄, координаты картинки — в a₀; уровни 1s и 2s. В 1+1 спектр другой (Эйри) и не сравнивается.'])
-    from goldlab.world.lab import Lab31
-    if 'L' not in _L31: _L31['L'] = Lab31()
-    L = _L31['L']; U = L.field(alpha, how=how) if alpha else None; rate = None
-    if kappa: rate = 1 + L.field(kappa, how='σ̂') * 1.0
-    e, r, EV = L.levels(m, U, rate=rate, nlev=nlev); xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
+    from goldlab.instruments import resolvent
+    from goldlab.instruments.slice import gC_mean
+    W = _w31(); m0 = gC_mean(float(W['Kres']), float(W['R']))
+    U = (resolvent.field(W, alpha) - 4 * np.pi * alpha * m0) if alpha else None
+    rate = (1.0 + resolvent.field(W, kappa) - 4 * np.pi * kappa * m0) if kappa else None
+    e, r, EV = resolvent.levels(W, m, U, nlev=nlev, rate=rate); xa = W['XA'][:, 1:] - W['xc'][1:]
     D = (EV ** 2); D = D / D.max(0)
-    return dict(pts=np.round(xa, 3).tolist(), E=np.round(e, 5).tolist(), r=np.round(r, 3).tolist(), dens=np.round(D.T, 3).tolist(), n=int(len(xa)), R=float(L.R),
-                notes=['Срез мира31: %d событий, моды — оператор «общее будущее» Q (только порядок), полоса K ≤ K_res (%d мод).' % (len(xa), L.Vb.shape[1]),
-                       'Поле ядра — счёт событий его мировой линии (самая длинная цепочка мира) или установившаяся часть −α(1 − e^{−Λσ̂})/σ̂ на расстоянии из порядка.'])
+    n_modes = int((W['kk'] <= float(W['Kres'])).sum())
+    return dict(pts=np.round(xa, 3).tolist(), E=np.round(e, 5).tolist(), r=np.round(r, 3).tolist(), dens=np.round(D.T, 3).tolist(), n=int(len(xa)), R=float(W['R']),
+                notes=['Антицепь 3+1: %d событий, моды — оператор «общее будущее» Q (только порядок), полоса K ≤ K_res (%d мод).' % (len(xa), n_modes),
+                       'Поле ядра — точная резольвента порядка K⁻² (instruments.resolvent, без расстояния σ̂).'])
 
 _FL = {}
 def flight(m1=1.0, m2=30.0, alpha=0.8, k=0.6, b=1.5, T=14.0, frames=15, Kmax=1.5):
-    """две частицы одной амплитудой на парах событий среза (world.lab.Lab31.pair_evolve): лёгкая m₁ из (−5, b, 0) с импульсом k мимо тяжёлой m₂ в центре; связь α на расстоянии из порядка.
-    Кадры — плотности обеих частиц на событиях среза (только заметные события) и импульсы по модам."""
+    """две частицы одной амплитудой на парах мод антицепи (resolvent.pair_evolve GPU, без Lab31, G28 §902)."""
     key = (m1, m2, alpha, k, b, T, frames, Kmax)
     if key in _FL: return _FL[key]
     import os, json
@@ -446,16 +454,16 @@ def flight(m1=1.0, m2=30.0, alpha=0.8, k=0.6, b=1.5, T=14.0, frames=15, Kmax=1.5
     if os.path.exists(fn):
         with open(fn, encoding='utf-8') as f: _FL[key] = json.load(f)
         return _FL[key]
-    from goldlab.world.lab import Lab31
-    if 'L' not in _L31: _L31['L'] = Lab31()
-    L = _L31['L']; ts = np.linspace(0, T, frames)
-    (pos, D), = [L.pair_evolve(m1, m2, alpha, (-5.0, b, 0.0), (k, 0.0, 0.0), (0.0, 0.0, 0.0), (0, 0, 0), ts, Kmax=Kmax, dens=True)]
-    xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; fr = []
+    from goldlab.instruments import resolvent
+    W = _w31(); ts = np.linspace(0, T, frames)
+    pos, D = resolvent.pair_evolve(W, m1, m2, alpha, (-5.0, b, 0.0), (k, 0.0, 0.0), (0.0, 0.0, 0.0), (0, 0, 0), ts, Kmax=Kmax, dens=True)
+    xa = W['XA'][:, 1:] - W['xc'][1:]; fr = []
     for d1, d2 in D:
         s1 = np.nonzero(d1 > d1.max() * 0.02)[0]; s2 = np.nonzero(d2 > d2.max() * 0.02)[0]
         fr.append(dict(i1=s1.tolist(), v1=np.round(d1[s1] / d1.max(), 3).tolist(), i2=s2.tolist(), v2=np.round(d2[s2] / d2.max(), 3).tolist()))
+    nm = int((W['kk'] <= min(Kmax, float(W['Kres']))).sum())
     out = dict(pts=np.round(xa, 3).tolist(), frames=fr, ts=ts.tolist(), pos=np.round(pos, 3).tolist(),
-               notes=['Одна амплитуда на парах событий среза (%d × %d мод), поле — счёт на расстоянии из порядка; места частиц — только чтение.' % ((L.k <= Kmax).sum(), (L.k <= Kmax).sum())])
+               notes=['Одна амплитуда на парах мод антицепи (%d × %d мод, resolvent GPU), поле K⁻² из порядка.' % (nm, nm)])
     _FL[key] = out
     try:
         with open(fn, 'w', encoding='utf-8') as f: json.dump(out, f)

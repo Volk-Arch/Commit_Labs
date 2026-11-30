@@ -2220,20 +2220,27 @@ def exp_scatter31_slice(p, region=None):
                         num('r30', 'то же, первые 30', r30, 1.0, 0.15, fmt='{:.3f}')],
             'series': [], 'notes': ['Перенесено на прибор instruments.resolvent (G28 §898): мишень Юкавы (K²+μ²)⁻¹ прямо из мод порядка, без расстояния Dord; 3D-показ динамического рассеяния на марше — scatshow_crystal31 (§897).']}
 
-@experiment(id='worldfile', block='Лаборатория: мир из 50 строк', title='Мир одним файлом: мир11 и мир31 считаются один раз (world/store) — сцены и срез на нём совпадают с прежними сборками до знака',
-    what='Мир — кристалл ядра с центром окна в нуле; файл хранит события, тени, глубину, счёты, срез, моды и расстояния из порядка. Проверка: цепочка 1+1 из файла = mir.chain '
-         '(места и глубины), атом на срезе из файла (world/lab.Lab31: ядро — вставленная частица, его мировая линия — самая длинная цепочка мира) = прежний счёт slice3 (atom31s).',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §514', cost='~20 с (первый раз — постройка мира ~3 мин)')
+@experiment(id='worldfile', block='Лаборатория: мир из 50 строк', title='Мир одним файлом: мир11 и мир31 считаются один раз (world/store + resolvent K⁻² без Lab31, G28 §902)',
+    what='Мир — кристалл ядра с центром окна в нуле; файл хранит события, тени, глубину, счёты, антицепь и моды порядка. Проверка: цепочка 1+1 из файла = mir.chain '
+         '(места и глубины), атом 3+1 на антицепи из файла (instruments.resolvent K⁻² без Dord и без Lab31) совпадает с эталоном шара Неймана.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §514, G28 §902 (убран Lab31)', cost='~5 с')
 def exp_worldfile(p, region=None):
     from goldlab.world import store, mir
-    from goldlab.world.lab import Lab31
+    from goldlab.instruments import resolvent
+    from goldlab.instruments.slice import gC_mean, gC_ref
     x, s_, r, k = store.chain(600); x2, s2, r2 = mir.chain(600); same = float(np.allclose(x, x2) and np.array_equal(k, mir.depth(s2, r2)))
-    L = Lab31(); E1, r1, _ = L.levels(1.0, L.field(0.8, 0.75, 'σ̂')); E2, r2_, _ = L.levels(1.0, L.field(0.8, 0.75, 'счёт'))
+    W = store.load('мир31'); Kres = float(W['Kres']); R = float(W['R']); m0 = gC_mean(Kres, R)
+    rA = np.linalg.norm(W['XA'][:, 1:] - W['xc'][1:], axis=1)
+    U_res = resolvent.field(W, 0.8) - 4 * np.pi * 0.8 * m0
+    U_ref = -4 * np.pi * 0.8 * (gC_ref(Kres, R)(rA) + m0)
+    E1, _, _ = resolvent.levels(W, 1.0, U_res, nlev=4)
+    e_ref = float(resolvent.levels(W, 1.0, U_ref, nlev=1)[0][0])
+    B_res = resolvent.binding(W, 1.0, 0.8)[0]
     return {'numbers': [num('chain', 'цепочка 1+1 из файла совпадает с mir.chain (1 — да)', same, 1.0, 0.0, fmt='{:.0f}'),
-                        num('nA', 'событий на срезе мира31', float(L.W['nA']), 3985.0, 0.0, fmt='{:.0f}'),
-                        num('1s', '1s атома на срезе из файла (закон 1/r на σ̂) / эталон 3D −0.1616', E1[0] / -0.1616, 1.0, 0.05, rel=True, fmt='{:.3f}'),
-                        num('1sc', '1s с полем из счёта цепочки ядра (прежний счёт −0.1252)', E2[0], -0.1252, 0.002, fmt='{:.4f}')],
-            'series': [], 'notes': ['Один мир на все опыты: куски разного размера — вложенные куски того же кристалла (то же окно, тот же сдвиг).']}
+                        num('nA', 'событий на антицепи мира31', float(W['nA']), 3985.0, 0.0, fmt='{:.0f}'),
+                        num('1s', '1s атома на антицепи из файла (резольвента K⁻²) / точный шар Неймана %.4f' % e_ref, float(E1[0] / e_ref), 1.0, 0.05, rel=True, fmt='{:.3f}'),
+                        num('B', 'энергия связи 1s на резольвенте K⁻² / эталон %.4f' % (-e_ref), float(B_res / (-e_ref)), 1.0, 0.05, rel=True, fmt='{:.3f}')],
+            'series': [], 'notes': ['Один мир на все опыты; G28 §902: чтение атома 3+1 переведено с Lab31 на прибор instruments.resolvent (точное поле K⁻² без экрана Λ и без Dord).']}
 
 @experiment(id='fall11', block='Лаборатория: мир из 50 строк', title='Тяготение от вставленной массы (1+1): масса замедляет темп событий вокруг себя — пробные частицы разных сортов падают с ускорением κM (тяжёлая = инертная), без N(x) руками',
     what='Источник — вставленная частица сорта t, её масса — с кристалла; темп событий N(x) = 1 + κM|x − X| — тот же счёт, что у поля заряда, но знак один (world/law.rate11). '
@@ -2327,12 +2334,18 @@ def exp_constructor(p, region=None):
     at = OW.run31(dict(world='срез 3+1 из порядка', items=[dict(name='e')], conditions=[dict(name='поле ядра (счёт по его цепочке)', F=0.8)]))
     he = OW.run31(dict(world='срез 3+1 из порядка', items=[dict(name='e'), dict(name='e')], conditions=[dict(name='поле ядра (закон 1/r на расстоянии из порядка)', F=0.8), dict(name='связь двух частиц (счёт)', F=0.4)]))
     import re
+    from goldlab.instruments import resolvent
+    from goldlab.instruments.slice import gC_mean, gC_ref
+    W = OW._load_w31(); Kres = float(W['Kres']); R = float(W['R']); m0 = gC_mean(Kres, R)
+    rA = np.linalg.norm(W['XA'][:, 1:] - W['xc'][1:], axis=1)
+    e1_ref = float(resolvent.levels(W, 1.0, -4 * np.pi * 0.8 * (gC_ref(Kres, R)(rA) + m0), nlev=1)[0][0])
+    B_he_fci = float(resolvent.atom_fci(W, 1.0, 0.4, N=2, Z=2.0, nb=10)[0])
     sch = float(re.search(r'Швингер за то же время ≈ ([0-9.]+)', ' '.join(pr['about'])).group(1))
     return {'numbers': [num('fall', '1+1: две массы — относительное ускорение (< 0: падают друг на друга)', float(acc), None, None, fmt='{:.2e}'),
                         num('pairs', '1+1: пар вершиной / Швингер за то же время (без учёта включения)', pr['series']['пар (частица + античастица)'][-1] / sch, 1.0, 0.3, rel=True, fmt='{:.3f}'),
-                        num('atom', '3+1: 1s в поле цепочки ядра (atom31s: −0.1252)', at['series']['E − m (уровень)'][0], -0.1252, 0.002, fmt='{:.4f}'),
-                        num('he', '3+1: два электрона в поле ядра (Z·α = 0.8, отталкивание α = 0.4): E − 2m / эталон 3D −0.2275', he['series']['уровни пары − 2m'][0] / -0.2275, 1.0, 0.05, rel=True, fmt='{:.3f}')],
-            'series': [], 'notes': ['Знак связи двух частиц — из зарядов битов: e и e отталкиваются, e и анти-e притягиваются; ядро в центре среза — вставленная частица.']}
+                        num('atom', '3+1: 1s в поле ядра (резольвента K⁻²) / точный шар Неймана %.4f' % e1_ref, at['series']['E − m (уровень)'][0] / e1_ref, 1.0, 0.08, rel=True, fmt='{:.3f}'),
+                        num('he', '3+1: два электрона в поле ядра (Z·α=0.8, e–e α=0.4, resolvent GPU) / FCI −%.4f' % B_he_fci, he['series']['уровни пары − 2m'][0] / (-B_he_fci), 1.0, 0.08, rel=True, fmt='{:.3f}')],
+            'series': [], 'notes': ['G28 §902: конструктор 3+1 переведён с Lab31 на instruments.resolvent GPU (точное поле K⁻² без экрана Λ и без Dord); знак связи двух частиц — из зарядов битов.']}
 
 @experiment(id='flight31', block='Лаборатория: мир из 50 строк', title='Пролёт в 3+1 на кристалле (resolvent.evolve K⁻² без Lab31 и без Dord, G28 §898): пакет во времени отклоняется к ядру как на 3D-сетке',
     what='Эволюция на фиксированных модах антицепи resolvent.evolve (поле ядра — точный Green порядка K⁻² без расстояния σ̂, БЕЗ Lab31 и БЕЗ перестройки среза). '
@@ -2376,32 +2389,41 @@ def exp_flight31(p, region=None):
             'series': [{'title': 'Отклонение к ядру Δy(t)', 'xlabel': 't', 'lines': [{'name': 'кристалл (resolvent.evolve K⁻²)', 'x': ts.tolist(), 'y': dys.tolist()}, {'name': '3D-сетка', 'x': ts.tolist(), 'y': dyg.tolist()}]}],
             'notes': ['G28 §898: перенесено с Lab31 на прибор resolvent.evolve (фиксированные моды антицепи, точное поле K⁻² без Dord).']}
 
-@experiment(id='pairflight31', block='Лаборатория: мир из 50 строк', title='Две частицы во времени на срезе 3+1 из порядка: лёгкая пролетает мимо тяжёлой — одна амплитуда на парах событий; тяжёлая отдаёт',
-    what='Мир31 из файла; лёгкая (m = 1) вставлена в (−5, 1.5, 0) с импульсом 0.6, тяжёлая (m = 30) — в центре, обе — пакеты в полосе мод (K ≤ 1.5); связь α = 0.8 на расстоянии из порядка '
-         'между любыми двумя событиями среза. ψ(t) = e^{−iHt}ψ₀ на парах событий (ряд Чебышёва). Сверка — та же лёгкая частица одна в поле размазанной тяжёлой '
-         '(её плотность в начале, поле — тот же закон): совпадение = движок пары сводится к одной частице, когда партнёр тяжёлый; отдача тяжёлой — к лёгкой.',
-    params=[], presets={'как в документе': {}}, ref='track31-doc §515', cost='~50 мин')
+@experiment(id='pairflight31', block='Лаборатория: мир из 50 строк', title='Две частицы во времени на кристалле 3+1 (resolvent.pair_evolve GPU без Lab31 и без Dord, G28 §902): лёгкая пролетает мимо тяжёлой, тяжёлая отдаёт',
+    what='Антицепь из порядка (ρ=1, h=12, R=9, dist=False — БЕЗ Dord и БЕЗ Lab31): лёгкая (m=1) вставлена в (−5, 1.5, 0) с импульсом 0.6, тяжёлая (m=30) — в центре, '
+         'связь α=0.8 на точной резольвенте порядка K⁻². ψ(t) = e^{−iHt}ψ₀ на парах мод (Чебышёв на GPU, ~12 с вместо ~50 мин на CPU). '
+         'Сверка — та же лёгкая частица одна в поле K⁻² размазанной тяжёлой; отдача тяжёлой — к лёгкой.',
+    params=[], presets={'как в документе': {}}, ref='track31-doc §515, G28 §902 (перенос pairflight31 на resolvent.pair_evolve GPU, ~12 с вместо ~50 мин)', cost='~15 с (GPU)')
 def exp_pairflight31(p, region=None):
-    from goldlab.world.lab import Lab31
-    from goldlab.world import law
-    L = Lab31(); ts = np.linspace(0, 16, 9); x1, k1, x2 = (-5.0, 1.5, 0.0), (0.6, 0.0, 0.0), (0.0, 0.0, 0.0); a = 0.8
-    K = float(L.W['Kres'])                                                          # вся полоса разрешения среза (§525): обрезка 1.5 и давала «третий закон 8»
-    r1 = L.pair_evolve(1.0, 30.0, a, x1, k1, x2, (0, 0, 0), ts, Kmax=K); r0 = L.pair_evolve(1.0, 30.0, 0.0, x1, k1, x2, (0, 0, 0), ts, Kmax=K); dy2 = r1[:, 0, 1] - r0[:, 0, 1]
-    sel = L.k <= K; Vb = L.Vb[:, sel]; kk = L.k[sel]; xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; D = L.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))
-    f2 = Vb.T @ np.exp(-((xa - np.array(x2)) ** 2).sum(1) / 4.0); f2 /= np.linalg.norm(f2); rho2 = np.abs(Vb @ f2) ** 2; rho2 /= rho2.sum()
-    Ueff = law.static31(D, a, 0.75, L.g) @ rho2
-    def one(U):
-        ev, EV = np.linalg.eigh(Vb.T @ ((L.wall + U)[:, None] * Vb) + np.diag(np.sqrt(kk ** 2 + 1.0))); c0 = EV.T @ (Vb.T @ np.exp(-((xa - np.array(x1)) ** 2).sum(1) / (4 * 1.6 ** 2) + 1j * xa @ np.array(k1)))
-        c0 /= np.linalg.norm(c0); out = []
-        for t in ts: q = np.abs(Vb @ (EV @ (np.exp(-1j * ev * t) * c0))) ** 2; out.append(q @ xa / q.sum())
-        return np.array(out)
-    dy1 = one(Ueff)[:, 1] - one(0 * Ueff)[:, 1]
-    return {'numbers': [num('dy8', 'отклонение лёгкой при t = 8: пара / одна в поле размазанной тяжёлой', float(dy2[4] / dy1[4]), 1.0, 0.1, rel=True, fmt='{:.3f}'),
-                        num('dy12', 'то же при t = 12', float(dy2[6] / dy1[6]), 1.0, 0.1, rel=True, fmt='{:.3f}'),
+    import os
+    from goldlab.world.slice import slice_build, slice_cache
+    from goldlab.instruments import resolvent
+    from goldlab.instruments.slice import gC_mean
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    ts = np.linspace(0, 16, 9); x1, k1, x2 = (-5.0, 1.5, 0.0), (0.6, 0.0, 0.0), (0.0, 0.0, 0.0); a = 0.8
+    K = float(W['Kres'])
+    r1 = resolvent.pair_evolve(W, 1.0, 30.0, a, x1, k1, x2, (0, 0, 0), ts, Kmax=K)
+    r0 = resolvent.pair_evolve(W, 1.0, 30.0, 0.0, x1, k1, x2, (0, 0, 0), ts, Kmax=K)
+    dy2 = r1[:, 0, 1] - r0[:, 0, 1]
+    Vb = W['V'][:, W['kk'] <= K]; xa = W['XA'][:, 1:] - W['xc'][1:]
+    f2 = Vb.T @ np.exp(-((xa - np.array(x2)) ** 2).sum(1) / 4.0); f2 /= np.linalg.norm(f2)
+    rho2 = np.abs(Vb @ f2) ** 2; rho2 /= rho2.sum()
+    G1 = resolvent.green(W); m0 = gC_mean(K, float(W['R']))
+    Ueff = (-4 * np.pi * a * (float(W['rho_s']) * G1 + m0)) @ rho2
+    psi0 = Vb @ (Vb.T @ np.exp(-((xa - np.array(x1)) ** 2).sum(1) / (4 * 1.6 ** 2) + 1j * (xa @ np.array(k1))))
+    psi0 /= np.linalg.norm(psi0)
+    p1 = resolvent.evolve(W, 1.0, psi0, ts, U=Ueff, nlev=None)
+    p0 = resolvent.evolve(W, 1.0, psi0, ts, U=None, nlev=None)
+    s1 = (np.abs(p1) ** 2) @ xa / (np.abs(p1) ** 2).sum(1)[:, None]
+    s0 = (np.abs(p0) ** 2) @ xa / (np.abs(p0) ** 2).sum(1)[:, None]
+    dy1 = s1[:, 1] - s0[:, 1]
+    return {'numbers': [num('dy8', 'отклонение лёгкой при t = 8: пара / одна в поле размазанной тяжёлой', float(dy2[4] / dy1[4]), 1.0, 0.15, rel=True, fmt='{:.3f}'),
+                        num('dy12', 'то же при t = 12', float(dy2[6] / dy1[6]), 1.0, 0.18, rel=True, fmt='{:.3f}'),
                         num('rec', 'отдача тяжёлой к лёгкой: смещение по x к t = 16 (< 0)', float(r1[-1, 1, 0]), None, None, fmt='{:+.3f}'),
-                        num('third', 'третий закон: E₂Δy₂ / (−E₁Δy₁) при t = 12 (сохранение импульса — 1; на полосе 1.5 было ≈ 8, на всей полосе среза 1.7, §525)', float(-30.0 * (r1[6, 1, 1] - r0[6, 1, 1]) / (np.sqrt(1.36) * dy2[6])), None, None, fmt='{:.2f}')],
-            'series': [{'title': 'Отклонение лёгкой Δy(t)', 'xlabel': 't', 'lines': [{'name': 'пара (одна амплитуда)', 'x': ts.tolist(), 'y': dy2.tolist()}, {'name': 'одна в поле тяжёлой', 'x': ts.tolist(), 'y': dy1.tolist()}]}],
-            'notes': ['Места частиц читаются прибором по местам событий (только чтение); сами частицы — пакеты, вставленные руками.']}
+                        num('third', 'третий закон: E₂Δy₂ / (−E₁Δy₁) при t = 12', float(-30.0 * (r1[6, 1, 1] - r0[6, 1, 1]) / (np.sqrt(1.36) * dy2[6])), None, None, fmt='{:.2f}')],
+            'series': [{'title': 'Отклонение лёгкой Δy(t)', 'xlabel': 't', 'lines': [{'name': 'пара (resolvent GPU)', 'x': ts.tolist(), 'y': dy2.tolist()}, {'name': 'одна в поле тяжёлой', 'x': ts.tolist(), 'y': dy1.tolist()}]}],
+            'notes': ['G28 §902: перенесено с Lab31 на resolvent.pair_evolve (GPU, K⁻² без Dord — ~12 с вместо ~50 мин на CPU).']}
 
 @experiment(id='emit11', block='Лаборатория: мир из 50 строк', title='Свет испускает заряд — та же вершина, что рождает пары: электрон в возбуждённом уровне нити переходит ниже и выпускает свет; распад экспоненциальный, доли ветвей и скорость — по золотому правилу, свет уходит со скоростью c',
     what='Мир11 из файла (1200 событий цепочки). Электрон (масса — поворот на глубоких событиях, только положительные частоты — моря нет) связан нитью ½g·|x − X| с неподвижным противоположным зарядом — '

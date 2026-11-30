@@ -97,73 +97,93 @@ def describe31(d):
             'Ядро — вставленная частица в центре среза: её мировая линия — самая длинная цепочка мира. Пробная частица — %s.' % ((('свет γ (масса ≈ 0, без заряда — видит только тяготение)' if its[0]['name'] == 'γ' else its[0]['name'] + ' (масса на срезе 1)')) if its else 'e (масса на срезе 1)'),
             'Поле: ' + (', '.join('%s, %g' % (k, v) for k, v in c.items()) if c else 'нет') + '. Кадры — уровни частицы (плотность на срезе, вид сверху).']
 
+_W31_CACHE = {}
+def _load_w31(world_name=None):
+    key = world_name or 'мир31'
+    if key not in _W31_CACHE:
+        if world_name:
+            from goldlab.world import store
+            _W31_CACHE[key] = store.load(world_name)
+        else:
+            import os
+            from goldlab.world.slice import slice_build, slice_cache
+            work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')
+            _W31_CACHE[key] = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    return _W31_CACHE[key]
+
 def run31(d, progress=None):
-    from goldlab.world.lab import Lab31
+    from goldlab.instruments import resolvent
+    from goldlab.instruments.slice import gC_mean
     c = _cond(d, COND31); m = 1.0; U = 0.0; rate = None
     light = bool(d.get('items')) and d['items'][0].get('name') == 'γ' and len(d['items']) == 1
-    if light: m = 0.02; c = {k: v for k, v in c.items() if k.startswith('тяготение')}        # свет: масса ≈ 0, зарядов нет — чувствует только тяготение
+    if light: m = 0.02; c = {k: v for k, v in c.items() if k.startswith('тяготение')}
     body = c.get('тяготение тела: темп и форма среза')
-    if body:                                                           # масса гнёт срез: мир — заново на изогнутом срезе (форма — из счёта тела, law.slice_shape, §541)
+    if body:
         from goldlab.world import store
-        L = Lab31(world=store.bent_name(body, 3.0, 0.25, 0)); rr = np.linalg.norm(L.W['XA'][:, 1:4], axis=1); rate = np.sqrt(np.interp(rr, L.W['tabr'], L.W['tabf']))
-    else: L = Lab31()
+        W = _load_w31(store.bent_name(body, 3.0, 0.25, 0)); rr = np.linalg.norm(W['XA'][:, 1:4], axis=1)
+        rate = np.sqrt(np.interp(rr, W['tabr'], W['tabf']))
+    else:
+        W = _load_w31()
+    R = float(W['R']); Kres = float(W['Kres']); m0 = gC_mean(Kres, R)
+    xa = W['XA'][:, 1:4] - W['xc'][1:4]
+    def _uc(al): return resolvent.field(W, al) - 4 * np.pi * al * m0
     if progress: progress(0.1)
-    if 'поле ядра (счёт по его цепочке)' in c: U = U + L.field(c['поле ядра (счёт по его цепочке)'], 0.75, 'счёт')
-    if 'поле ядра (закон 1/r на расстоянии из порядка)' in c: U = U + L.field(c['поле ядра (закон 1/r на расстоянии из порядка)'], 0.75, 'σ̂')
-    if 'тяготение ядра (темп)' in c: rate = (1.0 if rate is None else rate) + L.field(c['тяготение ядра (темп)'], 0.75, 'счёт')
+    if 'поле ядра (счёт по его цепочке)' in c: U = U + _uc(c['поле ядра (счёт по его цепочке)'])
+    if 'поле ядра (закон 1/r на расстоянии из порядка)' in c: U = U + _uc(c['поле ядра (закон 1/r на расстоянии из порядка)'])
+    if 'тяготение ядра (темп)' in c: rate = (1.0 if rate is None else rate) + _uc(c['тяготение ядра (темп)'])
     if progress: progress(0.6)
-    if len(d.get('items', [])) >= 2:                                   # две вставленные частицы: одна амплитуда на парах событий среза; знак связи — из зарядов битов
+    if len(d.get('items', [])) >= 2:
         its = d['items'][:2]; P2 = [Particle(it['name'], anti=bool(it.get('anti'))) for it in its]; q1, q2 = P2[0].charge, P2[1].charge
         nuc = [k for k in c if k.startswith('поле ядра')]; an = c[nuc[0]] if nuc else 0.0; a = c.get('связь двух частиц (счёт)', 0.6)
-        Un = [L.field(-q * an, 0.75, 'σ̂') if nuc else None for q in (q1, q2)]                 # ядро (заряд +) притягивает отрицательные, отталкивает положительные
+        Un = [_uc(-q * an) if nuc else None for q in (q1, q2)]
         nm = lambda p_: ('анти-' if p_.anti else '') + p_.sort
         what = ('%s и %s%s: заряды %+g и %+g из битов — %s' % (nm(P2[0]), nm(P2[1]), ' в поле ядра' if nuc else '', q1, q2, 'притягиваются' if q1 * q2 < 0 else ('отталкиваются' if q1 * q2 > 0 else 'не видят друг друга')))
-        if any(any(float(v) != 0 for v in (it.get('vel') or [0])) for it in its):        # две частицы во времени (одна амплитуда на парах событий, ~5–10 мин)
+        if any(any(float(v) != 0 for v in (it.get('vel') or [0])) for it in its):
             ts = np.linspace(0, {'короткое': 8.0, 'среднее': 16.0, 'длинное': 24.0}[d.get('duration', 'короткое')], 13)
             P_ = [np.array([float(x) for x in (it.get('pos') or [0, 0, 0])][:3]) for it in its]; K_ = [np.array([float(x) for x in (it.get('vel') or [0, 0, 0])][:3]) for it in its]
-            cen, Dn = L.pair_evolve(m, m, -q1 * q2 * a, P_[0], K_[0], P_[1], K_[1], ts, w2=1.6, U1=Un[0], U2=Un[1], dens=True, progress=progress, kappa=c.get('тяготение двух частиц (темп)'))
-            xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; ng = 32; idx = np.clip(((xa[:, [0, 2]] + L.R) / (2 * L.R) * ng).astype(int), 0, ng - 1); F = []
+            cen, Dn = resolvent.pair_evolve(W, m, m, -q1 * q2 * a, P_[0], K_[0], P_[1], K_[1], ts, w2=1.6, U1=Un[0], U2=Un[1], dens=True, progress=progress, kappa=c.get('тяготение двух частиц (темп)'))
+            ng = 32; idx = np.clip(((xa[:, [0, 2]] + R) / (2 * R) * ng).astype(int), 0, ng - 1); F = []
             for d1, d2 in Dn:
                 g_ = np.zeros((ng, ng)); np.add.at(g_, (idx[:, 0], idx[:, 1]), d1 + d2); F.append(g_)
             F = np.array(F); F = np.round(255 * np.sqrt(F / max(F.max(), 1e-30))).astype(np.uint8); tm = [float(t) for t in ts[:len(F)]]
             sep = [float(np.linalg.norm(c_[0] - c_[1])) for c_ in cen]
-            return dict(name='срез 3+1: две частицы во времени', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[] for _ in tm],
+            return dict(name='кристалл 3+1: две частицы во времени', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[] for _ in tm],
                         series={'расстояние между центрами': sep, 'x первой': [float(c_[0][0]) for c_ in cen], 'x второй': [float(c_[1][0]) for c_ in cen]},
-                        about=describe31(d)[:1] + ['Две вставленные частицы во времени: ' + what + '; одна амплитуда на парах событий среза, связь α = %g на расстоянии из порядка%s.' % (a, (', ядро %g' % an) if nuc else ''),
-                               'Кадр — обе частицы на срезе (вид сверху).'], note='срез, вид сверху; время → кадр')
-        ev, M = L.pair_levels(m, m, -q1 * q2 * a, 0.75, 1.5, 4, Un[0], Un[1], kappa=c.get('тяготение двух частиц (темп)'))
-        return dict(name='срез 3+1: две частицы', N=1, a0=None, t=[0], tm=list(range(len(ev))), frames=_b64(np.zeros((1, 1, 1), np.uint8)), shape=[1, 1, 1], nuclei=[[]],
-                    series={'уровни пары − 2m': [float(e) for e in ev]}, about=describe31(d)[:1] + ['Две вставленные частицы (масса на срезе 1), одна амплитуда на парах событий среза: ' + what + '; поле — установившаяся часть счёта на расстоянии из порядка, α = %g%s; мод %d.' % (a, (', ядро %g' % an) if nuc else '', M),
+                        about=describe31(d)[:1] + ['Две вставленные частицы во времени (resolvent GPU): ' + what + '; одна амплитуда на парах мод порядка, связь α = %g%s.' % (a, (', ядро %g' % an) if nuc else ''),
+                               'Кадр — обе частицы на антицепи (вид сверху).'], note='антицепь, вид сверху; время → кадр')
+        ev, M = resolvent.pair_levels(W, m, m, -q1 * q2 * a, kappa=c.get('тяготение двух частиц (темп)') or 0.0, Kmax=1.5, nlev=4, U1=Un[0], U2=Un[1])
+        return dict(name='кристалл 3+1: две частицы', N=1, a0=None, t=[0], tm=list(range(len(ev))), frames=_b64(np.zeros((1, 1, 1), np.uint8)), shape=[1, 1, 1], nuclei=[[]],
+                    series={'уровни пары − 2m': [float(e) for e in ev]}, about=describe31(d)[:1] + ['Две вставленные частицы (масса 1), одна амплитуда на парах мод порядка (resolvent GPU): ' + what + '; поле K⁻², α = %g%s; мод %d.' % (a, (', ядро %g' % an) if nuc else '', M),
                     'Уровни пары − 2m: ' + ' '.join('%.4f' % e for e in ev) + '.'])
     it = (d.get('items') or [{}])[0]; v = np.array([float(x) for x in (it.get('vel') or [0, 0, 0])][:3]); x0 = np.array([float(x) for x in (it.get('pos') or [0, 0, 0])][:3])
-    if np.any(v != 0): return _flight31(d, L, m, U, rate, x0, v, progress)
-    E, r, S = L.levels(m, U if np.ndim(U) else None, rate, nlev=6)
-    xa = L.W['XA'][:, 1:] - L.W['xc'][1:]; ng = 32; Rg = L.R; idx = np.clip(((xa[:, [0, 2]] + Rg) / (2 * Rg) * ng).astype(int), 0, ng - 1); F = []
+    if np.any(v != 0): return _flight31(d, W, m, U, rate, x0, v, progress)
+    E, r, S = resolvent.levels(W, m, U if np.ndim(U) else None, nlev=6, rate=rate)
+    ng = 32; idx = np.clip(((xa[:, [0, 2]] + R) / (2 * R) * ng).astype(int), 0, ng - 1); F = []
     for k in range(S.shape[1]):
         gimg = np.zeros((ng, ng)); np.add.at(gimg, (idx[:, 0], idx[:, 1]), S[:, k] ** 2); F.append(gimg / max(gimg.max(), 1e-30))
     F = np.round(255 * np.sqrt(np.array(F))).astype(np.uint8); tm = list(range(len(E)))
     about = describe31(d) + ['Уровни E − m: ' + ' '.join('%.4f' % e for e in E) + '; ⟨r⟩: ' + ' '.join('%.2f' % v for v in r) + '.']
-    return dict(name='срез 3+1 из порядка', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
-                series={'E − m (уровень)': [float(e) for e in E], '⟨r⟩ (уровень)': [float(v) for v in r]}, about=about, note='уровень → кадр; срез через ядро, вид сверху')
+    return dict(name='кристалл 3+1 из порядка', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
+                series={'E − m (уровень)': [float(e) for e in E], '⟨r⟩ (уровень)': [float(v) for v in r]}, about=about, note='уровень → кадр; антицепь через ядро, вид сверху')
 
-def _flight31(d, L, m, U, rate, x0, k0, progress=None, w=1.6, frames=40):
-    """пакет во времени на срезе 3+1: частица вставлена в месте x0 (относительно ядра) с импульсом k0 — гауссов пакет на событиях среза, спроецированный на полосу мод;
-    ψ(t) = e^{−iHt}ψ₀, H — та же, что для уровней (поле, тяготение, стенка). Кадры — плотность на срезе (вид сверху), ряды — расстояние до ядра и доля в полосе."""
-    Vb = L.Vb; E = np.sqrt(L.k ** 2 + m * m); Uw = L.wall + (U if np.ndim(U) else 0.0)
-    if rate is None: Hb = Vb.T @ (Uw[:, None] * Vb) + np.diag(E)
-    else: S = Vb.T @ (np.sqrt(rate)[:, None] * Vb); Hb = S @ (E[:, None] * S) + Vb.T @ (Uw[:, None] * Vb)
-    ev, EV = np.linalg.eigh(Hb); xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
-    psi0 = np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * xa @ k0); c0 = EV.T @ (Vb.T @ psi0); nrm = float(np.linalg.norm(c0)); c0 = c0 / nrm
+def _flight31(d, W, m, U, rate, x0, k0, progress=None, w=1.6, frames=40):
+    """пакет во времени на антицепи 3+1 (resolvent.evolve без Lab31, G28 §902)."""
+    from goldlab.instruments import resolvent
+    R = float(W['R']); xa = W['XA'][:, 1:4] - W['xc'][1:4]; rA = np.linalg.norm(xa, axis=1)
+    Vb = W['V'][:, W['kk'] <= float(W['Kres'])]
+    psi_raw = np.exp(-((xa - x0) ** 2).sum(1) / (4 * w * w) + 1j * (xa @ k0))
+    c_proj = Vb.T @ psi_raw; nrm = float(np.linalg.norm(c_proj)); psi0 = (Vb @ c_proj) / nrm
     Tm = float({'короткое': 12.0, 'среднее': 24.0, 'длинное': 48.0}[d.get('duration', 'короткое')]); ts = np.linspace(0, Tm, frames)
-    ng = 32; Rg = L.R; idx = np.clip(((xa[:, [0, 2]] + Rg) / (2 * Rg) * ng).astype(int), 0, ng - 1); F = []; dist = []
-    for i, t in enumerate(ts):
-        ps = Vb @ (EV @ (np.exp(-1j * ev * t) * c0)); w2 = np.abs(ps) ** 2; w2 /= w2.sum(); dist.append(float((w2 * L.rA).sum()))
+    ps_all = resolvent.evolve(W, m, psi0, ts, U=U if np.ndim(U) else None, nlev=None, rate=rate)
+    ng = 32; idx = np.clip(((xa[:, [0, 2]] + R) / (2 * R) * ng).astype(int), 0, ng - 1); F = []; dist = []
+    for i, ps in enumerate(ps_all):
+        w2 = np.abs(ps) ** 2; w2 /= w2.sum(); dist.append(float((w2 * rA).sum()))
         gimg = np.zeros((ng, ng)); np.add.at(gimg, (idx[:, 0], idx[:, 1]), w2); F.append(gimg)
         if progress: progress((i + 1) / frames)
     F = np.array(F); F = np.round(255 * np.sqrt(F / max(F.max(), 1e-30))).astype(np.uint8); tm = [float(t) for t in ts]
-    about = describe31(d) + ['Пакет: место (%s), импульс (%s), ширина %.1f; в полосе мод — %.0f %% пакета (остальное — мельче разрешения среза).' % (', '.join('%g' % a for a in x0), ', '.join('%g' % a for a in k0), w, 100 * nrm ** 2 / float(np.linalg.norm(psi0)) ** 2)]
-    return dict(name='срез 3+1: пакет во времени', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
-                series={'расстояние до ядра ⟨r⟩': dist}, about=about, note='срез через ядро, вид сверху; время → кадр')
+    about = describe31(d) + ['Пакет: место (%s), импульс (%s), ширина %.1f; в полосе мод — %.0f %% пакета.' % (', '.join('%g' % a for a in x0), ', '.join('%g' % a for a in k0), w, 100 * nrm ** 2 / float(np.linalg.norm(psi_raw)) ** 2)]
+    return dict(name='кристалл 3+1: пакет во времени', N=ng, a0=None, t=tm, tm=tm, frames=_b64(F), shape=list(F.shape), nuclei=[[[0, 0, 0]] for _ in tm],
+                series={'расстояние до ядра ⟨r⟩': dist}, about=about, note='антицепь через ядро, вид сверху; время → кадр')
 
 def emit11(d, progress=None, L=1200.0, frames=50):
     """излучение: заряд в нити (третий уровень) выпускает свет вершиной (Lab11.emit). Кадр — пространство-время света."""

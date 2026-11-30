@@ -108,31 +108,37 @@ def grow_world_crystal(T=70.0, samples=140, frames=36):
     1s+2p (периоды 18–36; прежде T=12 обрезал oscillation до ~0.4 периода — A2, §691). На этом масштабе темп видим (N<1);
     физический атом (выведенные m_e+α, гравитация ничтожна) — предсказание §633. Полная перестройка среза (bent.world_on_cut
     из плотности, unified.step) — offline-сектор F; здесь самосогласованный темп на событиях среза (операторный, дёшево)."""
-    from goldlab.world.lab import Lab31
+    from goldlab.instruments import resolvent
+    from goldlab.instruments.slice import gC_mean
+    from goldlab.world.slice import slice_build, slice_cache
     from goldlab.world.mir import cheb, c_exp
-    from goldlab.world import law
     from goldlab.physics.baryons import proton, neutron
-    L = Lab31(); xa = L.W['XA'][:, 1:] - L.W['xc'][1:]
-    D = L.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))
-    K = law.static31(D, 1.0, 0.75, L.g)                              # ядро Φ гравитации: static31 (конвенция body_count, отношения; гравитацию не трогаем)
+    import os
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')
+    W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+    xa = W['XA'][:, 1:] - W['xc'][1:]
+    inb = W['kk'] <= float(W['Kres']); Vb = W['V'][:, inb]; kk = W['kk'][inb]
+    wl = np.where(W['rhA'] > float(W['R']) - 1.0, 5.0, 0.0)
+    G1 = resolvent.green(W); m0 = gC_mean(float(W['Kres']), float(W['R']))
+    K = -4 * np.pi * (float(W['rho_s']) * G1 + m0)                   # ядро Φ гравитации: резольвента K⁻² без Dord (G28 §902)
     rng = np.random.default_rng(7)
     specs = [('водород', 1.0, 2.0, [-12.0, -6.0, 0.0]), ('гелий⁺', 1.6, 1.0, [12.0, -6.0, 0.0]), ('водород', 0.8, 2.0, [0.0, 10.0, 0.0])]
     ts = np.linspace(0.0, T, frames); dt = T / (frames - 1)
     atom_frames = []; nuclei0 = []; electrons = 0; Nrange = [1.0, 1.0]
     for kind, al, m, pos in specs:
-        U = L.field(al, how='резольвента'); E = np.sqrt(L.k ** 2 + m * m); Uw = (U + L.wall)[:, None] * L.Vb
-        H0 = L.Vb.T @ Uw + np.diag(E); e, EVb = np.linalg.eigh(H0)
+        U = resolvent.field(W, al); E = np.sqrt(kk ** 2 + m * m); Uw = (U + wl)[:, None] * Vb
+        H0 = Vb.T @ Uw + np.diag(E); e, EVb = np.linalg.eigh(H0)
         c = (EVb[:, 0] + EVb[:, 1]) / np.sqrt(2.0)                   # суперпозиция 1s+2p — нестационарна
-        d0 = np.abs(L.Vb @ c) ** 2
+        d0 = np.abs(Vb @ c) ** 2
         take = rng.choice(len(xa), min(samples, len(xa)), replace=False, p=d0 / d0.sum())
         pts = np.round(xa[take] + np.asarray(pos), 3).tolist(); cf = []
         for k in range(frames):
-            dens = np.abs(L.Vb @ c) ** 2; dens = dens / dens.sum()
-            Phi = m * (K @ dens)                                     # Φ из текущей плотности вещества (счёт массы)
+            dens = np.abs(Vb @ c) ** 2; dens = dens / dens.sum()
+            Phi = m * (K @ dens)                                     # Φ из текущей плотности вещества (резольвента K⁻²)
             N = np.maximum(1.0 + Phi, 0.01); sN = np.sqrt(N)         # темп N=1+Φ, оператор H=√N·H₀·√N
             Nrange = [min(Nrange[0], float(N.min())), max(Nrange[1], float(N.max()))]
-            S = L.Vb.T @ (sN[:, None] * L.Vb)
-            Hb = S @ (E[:, None] * S) + L.Vb.T @ Uw                  # самосогласованный H на этом кадре
+            S = Vb.T @ (sN[:, None] * Vb)
+            Hb = S @ (E[:, None] * S) + Vb.T @ Uw                    # самосогласованный H на этом кадре
             R = 1.05 * float(np.abs(np.linalg.eigvalsh(Hb)).max())
             cf.append(dict(kind=kind, pts=pts, dens=np.round(dens[take] / dens[take].max(), 4).tolist()))
             if k < frames - 1: c = cheb(lambda v: Hb @ v, R, c_exp(R, dt), c)   # эволюция на самосогласованном H
@@ -172,20 +178,20 @@ def grow_world_full(T=12.0, samples=160, frames=12, geom_steps=2, m=0.1, Rs0=3.0
         with open(cp, encoding='utf-8') as f: return json.load(f)
     sub = -(-frames // (geom_steps + 1))                              # дешёвых кадров на одну геометрию (ceil)
     F = U.UnifiedF(source={'M': m, 'Rs': Rs0}, h=12.0, R=9.0, T=3.0)
-    _t = time.time(); F.solve_slice(verbose=verbose)                  # начальная геометрия (шар-догадка); дальше — из плотности вещества
-    if verbose: print('F full: начальная геометрия %.0f с, событий %d, мод %d, f0=%.4f' % (time.time() - _t, len(F.lab.W['XA']), F.lab.Vb.shape[1], F.lab.W['tabf'][0]), flush=True)
-    lab = F.lab; Vb = lab.Vb; k = lab.k
-    H0 = Vb.T @ (lab.wall[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
-    e, EV = np.linalg.eigh(H0); c = (EV[:, 0] + EV[:, 1]) / np.sqrt(2.0)   # суперпозиция — нестационарна (дышит)
+    _t = time.time(); F.solve_slice(verbose=verbose)
+    if verbose: print('F full: начальная геометрия %.0f с, событий %d, мод %d, f0=%.4f' % (time.time() - _t, len(F.slice['XA']), F._Vb.shape[1], F.slice['tabf'][0]), flush=True)
+    Vb = F._Vb; k = F._k
+    H0 = Vb.T @ (F._wall_v[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
+    e, EV = np.linalg.eigh(H0); c = (EV[:, 0] + EV[:, 1]) / np.sqrt(2.0)
     rng = np.random.default_rng(7)
     fr = []; st = []; r0 = None; t = 0.0; dt = T / max(frames - 1, 1)
     for g in range(geom_steps + 1):
-        lab = F.lab; Vb = lab.Vb; k = lab.k; xa = lab.W['XA'][:, 1:] - lab.W['xc'][1:]
-        H0 = Vb.T @ (lab.wall[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
+        Vb = F._Vb; k = F._k; xa = F.slice['XA'][:, 1:4] - F.slice['xc'][1:4]
+        H0 = Vb.T @ (F._wall_v[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m * m))
         R = 1.05 * float(np.abs(np.linalg.eigvalsh(H0)).max())
         d0 = np.abs(Vb @ c) ** 2; d0 = d0 / d0.sum()
-        take = rng.choice(len(xa), min(samples, len(xa)), replace=False, p=d0)   # точки облака фиксированы на эту геометрию
-        ng = min(360, len(xa)); gtake = rng.choice(len(xa), ng, replace=False)   # события среза — виден изгиб при перестройке
+        take = rng.choice(len(xa), min(samples, len(xa)), replace=False, p=d0)
+        ng = min(360, len(xa)); gtake = rng.choice(len(xa), ng, replace=False)
         for _ in range(sub):
             if len(fr) >= frames: break
             dens = np.abs(Vb @ c) ** 2; dens = dens / dens.sum()
@@ -195,13 +201,13 @@ def grow_world_full(T=12.0, samples=160, frames=12, geom_steps=2, m=0.1, Rs0=3.0
             rms = float(np.sqrt((dens * (xa ** 2).sum(1)).sum())); r0 = rms if r0 is None else r0
             fr.append(dict(clouds=[cloud, gcloud], nuclei=[], particles=[], links=[]))
             st.append(dict(eta=float(t), r=rms, a=rms / r0, N=1, nuclei=0, electrons=1, quarks=0, molecules=0, baryons=0, norm=1.0,
-                           f0=float(lab.W['tabf'][0]), M=float(m), nev=int(len(xa)), nm=int(Vb.shape[1]), transfer=float(F.transfer_norm)))
+                           f0=float(F.slice['tabf'][0]), M=float(m), nev=int(len(xa)), nm=int(Vb.shape[1]), transfer=float(F.transfer_norm)))
             if progress and progress(len(fr) / frames) is False: break
             if len(fr) >= frames: break
-            c = cheb(lambda v: H0 @ v, R, c_exp(R, dt), c); t += dt   # дешёвая эволюция на текущем срезе (гравитация — в геометрии)
+            c = cheb(lambda v: H0 @ v, R, c_exp(R, dt), c); t += dt
         if g < geom_steps and len(fr) < frames:
-            _t = time.time(); c, _ = F.step(c, 0.0, m)                # ПОЛНАЯ перестройка среза из текущей плотности + перенос ψ (без лишней эволюции)
-            if verbose: print('F full: перестройка %d/%d %.0f с, перенос ‖ψ‖=%.4f, f0=%.4f, событий %d, мод %d' % (g + 1, geom_steps, time.time() - _t, F.transfer_norm, F.lab.W['tabf'][0], len(F.lab.W['XA']), F.lab.Vb.shape[1]), flush=True)
+            _t = time.time(); c, _ = F.step(c, 0.0, m)
+            if verbose: print('F full: перестройка %d/%d %.0f с, перенос ‖ψ‖=%.4f, f0=%.4f, событий %d, мод %d' % (g + 1, geom_steps, time.time() - _t, F.transfer_norm, F.slice['tabf'][0], len(F.slice['XA']), F._Vb.shape[1]), flush=True)
     out = dict(kind='matter', solver='full', frames=fr, stats=st, bodies=[], T=T, dt=dt,
                objects=[dict(kind='самосогласованное облако', electrons=1, nuclei=0)],
                notes=['ПОЛНАЯ самосогласованная геометрия (F, план IV A1): срез перестраивается из текущей плотности вещества (bent.world_on_cut, unified.step), ψ переносится на новые моды интерполяцией + проекцией (норма сохранена). Гравитация — в геометрии среза, без отдельного темпа.',

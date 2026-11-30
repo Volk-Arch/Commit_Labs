@@ -12,43 +12,48 @@
 Запуск: python unified31.py [Kmax] [steps]."""
 import os, sys, numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
-from goldlab.world.lab import Lab31
+from goldlab.world.slice import slice_build, slice_cache
+from goldlab.instruments import resolvent
+from goldlab.instruments.slice import gC_mean
 from goldlab.world import law
 from goldlab.world.mir import cheb, c_exp
 from scipy.sparse.linalg import LinearOperator, eigsh
 
 Kmax = float(os.environ.get('KMAX', 1.0)); steps = int(os.environ.get('STEPS', 20)); dt = 1.0
 M_nuc = float(os.environ.get('MNUC', 40.0)); m_e = 0.6; alpha = 0.5; lamg = 0.5
-M_grav = float(os.environ.get('MGRAV', 0.3))               # слабое поле для демо темпа N=1+Φ (линеаризация верна при |Φ|≪1; M=40 — сильное поле, N<0)
-lab = Lab31()                                              # мир31: настоящий срез из порядка
-Vb = lab.Vb; k = lab.k; nA, M = Vb.shape
-D = lab.W['Dord']; D = np.where(np.isfinite(D), D, np.nanmax(np.where(np.isfinite(D), D, np.nan)))
-sigma = lab.sigma; rA = lab.rA; ic = lab.ic; wall = lab.wall; g = lab.g
-G = lab.green(); rho_s = float(lab.W['rho_s'])                                 # K⁻² резольвента лапласиана порядка (без расстояния, §663)
-xa = lab.W['XA'][:, 1:] - lab.W['xc'][1:]
-print('F-пробник 3+1 (настоящий срез мир31): %d событий среза, %d мод в полосе K≤%g; m_e=%g α=%g Λ·зерно=%g M_ядра=%g'
+M_grav = float(os.environ.get('MGRAV', 0.3))
+work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')
+W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
+inb = W['kk'] <= float(W['Kres']); Vb = W['V'][:, inb]; k = W['kk'][inb]; nA, M = Vb.shape
+xa = W['XA'][:, 1:] - W['xc'][1:]; rA = np.linalg.norm(xa, axis=1)
+wall = np.where(W['rhA'] > float(W['R']) - 1.0, 5.0, 0.0)
+G = resolvent.green(W); rho_s = float(W['rho_s']); m0 = gC_mean(float(W['Kres']), float(W['R']))
+Phi_mat = -4 * np.pi * (rho_s * G + m0)
+print('F-пробник 3+1 (resolvent K⁻² без Lab31): %d событий среза, %d мод в полосе K≤%g; m_e=%g α=%g Λ·зерно=%g M_ядра=%g'
       % (nA, M, Kmax, m_e, alpha, lamg, M_nuc), flush=True)
 
-# ---------- (A) поле/темп из счёта по плотности вещества → правильная гравитация ----------
-w_nuc = 0.6; rho = np.exp(-rA ** 2 / (2 * w_nuc ** 2)); rho /= rho.sum()        # локализованный источник: плотность вещества на событиях среза
-Phi_density = M_grav * (law.static31(D, 1.0, lamg, g) @ rho)                   # Φ гравитации из счёта вещества — static31 (конвенция body_count, отношения; гравитацию не трогаем)
-Rs = 1.0; Phi_proper = law.body_count(M_grav, Rs, rA)                            # правильная гравитация: Φ тела (снаружи −M/r, §541)
+w_nuc = 0.6; rho = np.exp(-rA ** 2 / (2 * w_nuc ** 2)); rho /= rho.sum()
+Phi_density = M_grav * (Phi_mat @ rho)
+Rs = 1.0; Phi_proper = law.body_count(M_grav, Rs, rA)
 print('(A) темп из счёта по плотности / правильная гравитация body_count (слабое поле M=%g, Rs=%g):' % (M_grav, Rs), flush=True)
 for lo, hi in [(1, 2), (2, 4), (4, 6), (6, 9)]:
     msk = (rA >= lo) & (rA < hi)
     if msk.sum() > 3:
         rt = Phi_density[msk] / Phi_proper[msk]
-        print('    r∈[%g,%g): Φ_плотность/Φ_тела = %.3f ± %.3f (снаружи тела → 1: счёт вещества даёт ту же гравитацию; размазка Λ propagator на малых r)'
-              % (lo, hi, np.median(rt), np.std(rt)), flush=True)
-N_rate = 1 + Phi_density                                                         # темп N=1+Φ — оператор гравитации H=√N·H₀·√N (§467)
-print('    темп N=1+Φ из плотности вещества: N(центр)=%.3f, N(край r≈%g)=%.3f (замедление часов у массы — операторно)'
+        print('    r∈[%g,%g): Φ_плотность/Φ_тела = %.3f ± %.3f' % (lo, hi, np.median(rt), np.std(rt)), flush=True)
+N_rate = 1 + Phi_density
+print('    темп N=1+Φ из плотности вещества: N(центр)=%.3f, N(край r≈%g)=%.3f'
       % (N_rate[np.argmin(rA)], rA.max(), N_rate[np.argmax(rA)]), flush=True)
 
-# ---------- (B) стационарный атом операторно: парный оператор ядро+электрон ----------
-mv, Mp, Vbp, U, h1, h2 = lab._pair_ops(M_nuc, m_e, alpha, lamg, Kmax, None, None, None, True)   # U=static31(Dord,α) на парной амплитуде; shift=True
+# ---------- (B) стационарный атом операторно: парный оператор K⁻² ядро+электрон ----------
+sel = k <= Kmax; Vbp = Vb[:, sel]; kp = k[sel]; Mp = Vbp.shape[1]
+U = alpha * Phi_mat
+h1 = Vbp.T @ (wall[:, None] * Vbp) + np.diag(np.sqrt(kp ** 2 + M_nuc ** 2) - M_nuc)
+h2 = Vbp.T @ (wall[:, None] * Vbp) + np.diag(np.sqrt(kp ** 2 + m_e ** 2) - m_e)
+mv = lambda C_: h1 @ C_ + C_ @ h2.T + Vbp.T @ (U * (Vbp @ C_ @ Vbp.T)) @ Vbp
 def mvv(v): return mv(v.reshape(Mp, Mp)).ravel()
 ev, CV = eigsh(LinearOperator((Mp * Mp, Mp * Mp), matvec=mvv, dtype=float), k=1, which='SA', tol=1e-7)
-C0 = CV[:, 0].reshape(Mp, Mp); Ebind = float(ev[0])                              # E − (M_ядра + m_e) — энергия связи атома
+C0 = CV[:, 0].reshape(Mp, Mp); Ebind = float(ev[0])
 R = 1.05 * (float(np.abs(np.linalg.eigvalsh(h1)).max()) + float(np.abs(np.linalg.eigvalsh(h2)).max()) + float(np.abs(U).max()))
 C = C0.copy(); t = 0.0; pos = []; norms = []; Es = []
 for kk in range(steps + 1):
@@ -57,12 +62,11 @@ for kk in range(steps + 1):
     if kk < steps: C = cheb(mv, R, c_exp(R, dt), C); t += dt
 pos = np.array(pos); norms = np.array(norms); Es = np.array(Es)
 drift_nuc = float(np.abs(pos[:, 0] - pos[0, 0]).max()); drift_e = float(np.abs(pos[:, 1] - pos[0, 1]).max())
-print('(B) стационарный атом ОПЕРАТОРНО (парный оператор _pair_ops, ядро M=%g + электрон m=%g, притяжение α=%g):' % (M_nuc, m_e, alpha), flush=True)
+print('(B) стационарный атом ОПЕРАТОРНО (парный оператор K⁻², ядро M=%g + электрон m=%g, притяжение α=%g):' % (M_nuc, m_e, alpha), flush=True)
 print('    энергия связи E−(M+m) = %.4f (нижнее состояние парного оператора — атом)' % Ebind, flush=True)
 print('    эволюция ψ(t)=e^{−iHt}ψ₀ (%d шагов): дрейф ⟨r⟩ ядра %.2e, электрона %.2e; норма [%.6f, %.6f]; дрейф энергии %.2e'
       % (steps, drift_nuc, drift_e, norms.min(), norms.max(), Es.max() - Es.min()), flush=True)
-# статичный atom31s 1s для сверки (электрон в поле ядра на расстоянии из порядка)
-Uref = lab.field(alpha, how='резольвента')                                     # статичный атом: поле ядра — резольвента K⁻² (без расстояния)
+Uref = resolvent.field(W, alpha) - 4 * np.pi * alpha * m0
 Hb = Vb.T @ ((Uref + wall)[:, None] * Vb) + np.diag(np.sqrt(k ** 2 + m_e ** 2))
 e1s = float(np.linalg.eigvalsh(Hb)[0] - m_e)
 print('    сверка: статичный atom31s 1s (электрон в поле ядра, σ̂ из порядка) E−m = %.4f; парный оператор %.4f (тяжёлое ядро → Бор–Оппенгеймер)' % (e1s, Ebind), flush=True)
