@@ -174,6 +174,15 @@ class H(BaseHTTPRequestHandler):
                     if op == 'set': wd.set(**{k: body[k] for k in ('T', 'frames', 'fidelity', 'alpha', 'sigma', 'kappa', 'growth', 'Bz', 'rho', 'decays', 'vertices', 'on_crystal', 'lam', 'box', 'infinite', 'boundary') if k in body}); return self.send(dict(cfg=wd.cfg))
                     if op == 'run': return self.send(wd.run())
                     if op == 'step': return self.send(wd.step())
+                    if op == 'query':
+                        from goldlab.lab import query as QY
+                        return self.send(QY.query_world(wd, body.get('filter', {})))
+                    if op == 'watch':
+                        from goldlab.lab import query as QY
+                        return self.send(QY.run_until(wd, body.get('trigger', {}), max_steps=int(body.get('max_steps', 120))))
+                    if op == 'qcache':
+                        from goldlab.lab import query as QY
+                        return self.send(dict(rows=QY.quantum_catalog(refresh=bool(body.get('refresh', False)))))
                     return self.send({'error': 'нет такой операции'}, 400)
             except Exception as ex:
                 return self.send({'error': f'{type(ex).__name__}: {ex}', 'trace': traceback.format_exc()[-800:]}, 400)
