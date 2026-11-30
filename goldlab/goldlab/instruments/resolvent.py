@@ -14,6 +14,7 @@ import os, math
 import numpy as np
 from scipy.special import jv, gamma
 from scipy.optimize import brentq
+from scipy.sparse.linalg import LinearOperator, eigsh
 from goldlab.world.order import _NB, _anti_nb, _incidence, rel_rows, world_counts, mm_dim_from_fraction
 
 
@@ -216,29 +217,27 @@ def baryon_binding(W, mq, alpha_s, K=5, CFqq=2.0 / 3, nlev=4):
     return 3 * mq - ev[0], ev[:nlev] - 3 * mq
 
 
-def _baryon_H(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
-    """ОБЩЕЕ построение H бариона 3q (переиспользуется baryon_binding и baryon_spin_split, без дубля).
-    КВ в базисе K низших пространственных мод антицепи: H=Σ√(k²+m²)+Σ_{i<j}V_ij, V=−CFqq·α_s/√(r²+(g/2)²)
-    (цветной кулон qq-синглет, регуляция зерном g). Возвращает (H, Vb) — H в базисе K³, Vb моды (nA,K)."""
+def _baryon_eri(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
+    """ОБЩИЕ строительные блоки бариона 3q (переиспользуются _baryon_H и baryon_spin_split, без дубля):
+    моды Vb (nA,K), кинетика T=√(k²+m²), ERI-тензор парного цветного кулона V=−CFqq·α_s/√(r²+(g/2)²)
+    (qq-синглет, регуляция зерном g). ERI через einsum (без питоновских K⁴-циклов) — годится для больших K."""
     Vb, k = _band(W)
     sel = np.argsort(k)[:K]
-    Vb = np.ascontiguousarray(Vb[:, sel]); k = k[sel]; nA = Vb.shape[0]
+    Vb = np.ascontiguousarray(Vb[:, sel]); k = k[sel]
     XA = W['XA'][:, 1:]
     r = np.linalg.norm(XA[:, None, :] - XA[None, :, :], axis=-1)
     g = float(W['g'])
     Vpot = -CFqq * alpha_s / np.sqrt(r * r + (0.5 * g) ** 2)
-    Bbd = np.zeros((K, K, nA))
-    for b in range(K):
-        for d in range(K):
-            Bbd[b, d] = Vpot @ (Vb[:, b] * Vb[:, d])
-    ERI = np.zeros((K, K, K, K))
-    for a in range(K):
-        for c in range(K):
-            Aac = Vb[:, a] * Vb[:, c]
-            for b in range(K):
-                for d in range(K):
-                    ERI[a, b, c, d] = Aac @ Bbd[b, d]
+    Bbd = np.einsum('xy,yb,yd->bdx', Vpot, Vb, Vb, optimize=True)
+    ERI = np.einsum('xa,xc,bdx->abcd', Vb, Vb, Bbd, optimize=True)
     T = np.sqrt(k * k + mq * mq)
+    return Vb, T, ERI
+
+
+def _baryon_H(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
+    """Плотный H бариона 3q в базисе K³ (для baryon_binding — нужны уровни), строится из _baryon_eri.
+    H=Σ√(k²+m²)+Σ_{i<j}V_ij. Для больших K — baryon_spin_split (matrix-free, без плотной K⁶). Возвращает (H, Vb)."""
+    Vb, T, ERI = _baryon_eri(W, mq, alpha_s, K, CFqq)
     H = np.zeros((K ** 3, K ** 3))
     for a in range(K):
         for b in range(K):
@@ -259,7 +258,9 @@ def _baryon_H(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
 
 def baryon_spin_split(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
     """СПИН-СПИН РАСЩЕПЛЕНИЕ N/Δ БАРИОНА — цветной магнитный контакт (поперечный глюон, §65/A6) поверх ТОЙ ЖЕ
-    волновой функции baryon_binding (переиспользует _baryon_H, не новый решатель). Спин-спиновый член Брейта—Ферми
+    волновой функции baryon_binding (переиспользует _baryon_eri, не новый решатель). Основной уровень — MATRIX-FREE
+    Ланцош (H применяется свёртками с ERI, плотная K⁶ не хранится) → масштабируется на большие K для сходимости контакта.
+    Спин-спиновый член Брейта—Ферми
     H_ss=Σ_{i<j}(8π/3)·CFqq·α_s/mq²·S_i·S_j·δ³(r_ij) (цветной фактор qq-синглет CFqq=2/3 → 16π/9 как §65).
     Спиновая алгебра ТОЧНА: ⟨Σ_{i<j}S_i·S_j⟩=(S_tot(S_tot+1)−3·3/4)/2 = −3/4 (N, S=½) / +3/4 (Δ, S=3/2) → разность 3/2.
     Контактная плотность ⟨δ³(r₁₂)⟩ ИЗ волновой функции кристалла: основное состояние c_{abc} (пространство симметрично,
@@ -270,11 +271,20 @@ def baryon_spin_split(W, mq, alpha_s, K=5, CFqq=2.0 / 3):
     НЕ спин-орбита (spin_orbit/p_split — другое взаимодействие); марш бариона OOM (§804), поэтому стационарная резольвента.
     ЧЕСТНО: коэффициент 8π/3 — магнитный контакт Брейта—Ферми (поперечный глюон), НЕ выведен из динамики поля кристалла;
     попытка «вывести» его как 4π·trace(δ−n̂n̂)/3 — геометрическое тождество trace=2 (не вывод, отклонено). Контактная
-    плотность полосно-ограничена (не сошлась по K → разрешение A4). Подлинный вывод спин-спина из поля = магнитная
+    плотность сходится по K лишь при большом K: matrix-free Ланцош поднимает K до ~120+ (§890), контакт растёт к
+    пределу ~0.0027 (на K=5 был 0.00079 — занижен втрое); остаток полного континуума/зерна → A4. Подлинный вывод спин-спина из поля = магнитная
     (поперечная) часть обмена, открытая задача; знак/механизм робастны."""
-    H, Vb = _baryon_H(W, mq, alpha_s, K, CFqq)
-    ev, EV = np.linalg.eigh(H)
-    c = EV[:, 0].reshape(K, K, K)
+    Vb, T, ERI = _baryon_eri(W, mq, alpha_s, K, CFqq)
+    E = ERI.reshape(K * K, K * K)
+    def mv(cf):
+        c = cf.reshape(K, K, K)
+        out = (T[:, None, None] + T[None, :, None] + T[None, None, :]) * c
+        out += (E @ c.reshape(K * K, K)).reshape(K, K, K)                                          # V12
+        out += (E @ c.transpose(0, 2, 1).reshape(K * K, K)).reshape(K, K, K).transpose(0, 2, 1)    # V13
+        out += (E @ c.transpose(1, 2, 0).reshape(K * K, K)).reshape(K, K, K).transpose(2, 0, 1)    # V23
+        return out.ravel()
+    ev, evec = eigsh(LinearOperator((K ** 3,) * 2, matvec=mv, dtype=float), k=1, which='SA', tol=1e-8, return_eigenvectors=True)
+    c = evec[:, 0].reshape(K, K, K)
     Txc = np.einsum('xa,xb,abc->xc', Vb, Vb, c, optimize=True)
     P12 = float(np.sum(np.abs(Txc) ** 2))
     contact = P12 * float(W['rho_s'])
