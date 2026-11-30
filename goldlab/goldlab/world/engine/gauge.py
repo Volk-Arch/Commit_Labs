@@ -109,6 +109,108 @@ class GaugeMixin:
         wp1 = self.pair_mf(m, m, True, ref=wp0, vtx=vtx, mw=mw, backend=backend, dtype=dtype)
         return wp0, wp1
 
+
+    def pair_weak_chiral(self, m, mw, gw, chirality='LL', chiral_mix=0.0, raw=False, backend=None, dtype=None):
+        """ПОЛНЫЙ КИРАЛЬНЫЙ V−A СЛАБЫЙ МАРШ (G15 §905): пара киральных спиноров (L, R)⊗(L, R) на связях L
+        (без плотной Vm, CUDA SDDMM). Обмен массивным W/Z бозоном Юкавы e^{−mw·r} действует СТРОГО через
+        проектор P_L ⊗ P_L (только канал LL); правые компоненты LR/RR при chiral_mix=0 имеют тождественно
+        нулевой слабый отклик. При включении дираковского перемешивания L↔R (`chiral_mix > 0`, аналог
+        электрослабой массы) возникает спирально-подавленный отклик: resp(LL) ≫ resp(LR) ≫ resp(RR) ~ mix⁴.
+        Возвращает (Y, dtb) при raw=True или dict(w, Y, dtb, resp) при raw=False."""
+        from goldlab.world.compute import march_backend
+        from goldlab.world.engine.fast import _sddmm
+        xp, solve_tri, dt = march_backend(backend, dtype); gpu = xp is not np
+        n = self.n; t = self.t; r = self.r; X = self.X; al = self.al; rho = self.rho; Dl = self.Dl
+        Cb, L, TAU = self._dense_order_fast(); Ls = L | L.T
+        G = xp.asarray(self._Gm_from(m, Cb, L, TAU), dtype=dt); del Cb, L, TAU
+        vtx = gw * gw * m * m / al
+        coeff = self._exchange_coeff(vtx)
+        if chiral_mix > 0:
+            M_ec = xp.eye(2 * n, dtype=dt)
+            bm = xp.asarray(-chiral_mix / rho, dtype=dt)
+            M_ec[0::2, 1::2] = -bm * G; M_ec[1::2, 0::2] = -bm * G
+            RHS_ec = xp.zeros((2 * n, 2 * n), dtype=dt)
+            RHS_ec[0::2, 0::2] = G; RHS_ec[1::2, 1::2] = G
+            G_ec = solve_tri(M_ec, RHS_ec, lower=True)
+            G_blk = [[xp.ascontiguousarray(G_ec[a::2, b::2]) for b in (0, 1)] for a in (0, 1)]
+            del M_ec, RHS_ec, G_ec
+        else:
+            G_c = xp.ascontiguousarray(G)
+            G_blk = [[G_c, None], [None, G_c]]
+        del G
+
+        early = np.nonzero(t < 0.45)[0]
+        P_mask = Ls.copy()
+        if len(early): P_mask[np.ix_(early, early)] = True
+        p_rows, p_cols = np.nonzero(P_mask); p_rows = p_rows.astype(np.int32); p_cols = p_cols.astype(np.int32)
+        nnz = len(p_rows)
+        indptr = np.zeros(n + 1, np.int32); np.add.at(indptr[1:], p_rows, 1); np.cumsum(indptr, out=indptr)
+        is_early = (t[p_rows] < 0.45) & (t[p_cols] < 0.45) & (np.abs(t[p_rows] - t[p_cols]) < Dl / 2)
+        s_val = np.zeros(nnz, np.complex64 if dt == xp.complex64 else np.complex128)
+        if is_early.any():
+            re_r, re_c = p_rows[is_early], p_cols[is_early]
+            s_val[is_early] = np.exp(-al * m * r[re_r]) * np.exp(-al * m * r[re_c])
+
+        c_init = {'LL': (0, 0), 'LR': (0, 1), 'RL': (1, 0), 'RR': (1, 1)}[chirality]
+        Q = {(a1, a2): xp.asarray(s_val if (a1, a2) == c_init else np.zeros(nnz, s_val.dtype), dtype=dt)
+             for a1 in (0, 1) for a2 in (0, 1)}
+        idx_x = xp.asarray(p_cols, xp.int32); ptr_x = xp.asarray(indptr, xp.int32)
+        is_lk = Ls[p_rows, p_cols]
+        lk_w = np.exp(-mw * np.linalg.norm(X[p_cols, 1:] - X[p_rows, 1:], axis=1)).astype(np.float32)
+
+        if gpu:
+            from cupyx.scipy.sparse import csr_matrix
+        else:
+            from scipy.sparse import csr_matrix
+
+        t_q = np.round(t, 6); lbounds = np.nonzero(np.r_[True, t_q[1:] != t_q[:-1], True])[0]
+        bd_lo = np.searchsorted(t, t - Dl / 2, side='right'); bd_hi = np.searchsorted(t, t + Dl / 2, side='left')
+
+        vals = []; dists = []; tims = []
+        for k in range(len(lbounds) - 1):
+            b0, b1 = int(lbounds[k]), int(lbounds[k + 1]); B = b1 - b0
+            H = {}
+            for a1 in (0, 1):
+                for b2 in (0, 1):
+                    acc = None
+                    if b0 > 0:
+                        nnz_p = int(indptr[b0])
+                        for b1_ in (0, 1):
+                            Gb = G_blk[a1][b1_]
+                            if Gb is None: continue
+                            Qp = csr_matrix((Q[(b1_, b2)][:nnz_p], idx_x[:nnz_p], ptr_x[:b0 + 1]), shape=(b0, n))
+                            term = (Qp.T @ Gb[b0:b1, :b0].T).T
+                            acc = term if acc is None else (acc + term)
+                    H[(a1, b2)] = xp.ascontiguousarray(acc) if acc is not None else xp.zeros((B, n), dtype=dt)
+            e0, e1 = int(indptr[b0]), int(indptr[b1]); loc_lk = is_lk[e0:e1]
+            if gw > 0 and loc_lk.any():
+                lk_r = xp.asarray(p_rows[e0:e1][loc_lk] - b0, xp.int32)
+                lk_c = xp.asarray(p_cols[e0:e1][loc_lk], xp.int32)
+                psi_LL = xp.zeros(len(lk_r), dtype=dt)
+                for b2 in (0, 1):
+                    Gb2 = G_blk[0][b2]
+                    if Gb2 is not None: psi_LL += _sddmm(H[(0, b2)], Gb2, lk_r, lk_c, xp)
+                pos = xp.asarray(np.nonzero(loc_lk)[0] + e0, xp.int32)
+                Q[(0, 0)][pos] += xp.asarray(coeff, dtype=dt) * xp.asarray(lk_w[e0:e1][loc_lk], dtype=dt) * psi_LL
+            lens = bd_hi[b0:b1] - bd_lo[b0:b1]
+            if int(lens.sum()) > 0:
+                br = np.repeat(np.arange(B, dtype=np.int32), lens)
+                bc = np.concatenate([np.arange(bd_lo[x1], bd_hi[x1], dtype=np.int32) for x1 in range(b0, b1)])
+                br_x = xp.asarray(br, xp.int32); bc_x = xp.asarray(bc, xp.int32)
+                o1, o2 = c_init
+                pv = xp.zeros(len(br), dtype=dt)
+                for b2 in (0, 1):
+                    Gb2 = G_blk[o2][b2]
+                    if Gb2 is not None: pv += _sddmm(H[(o1, b2)], Gb2, br_x, bc_x, xp)
+                vals.append(pv); dists.append(np.linalg.norm(X[bc, 1:] - X[br + b0, 1:], axis=1))
+                tims.append(0.5 * (t[br + b0] + t[bc]))
+        vals_cat = xp.concatenate(vals)
+        if gpu: vals_cat = xp.asnumpy(vals_cat)
+        Y, dtb = self.chan(vals_cat, np.concatenate(dists), np.concatenate(tims))
+        if raw: return Y, dtb
+        w = self.read(Y, dtb, 2 * m, 'слабый V-A %s mw=%.1f' % (chirality, mw), lo=0.5, hi=1.6, verbose=False)
+        return dict(w=w, Y=Y, dtb=dtb)
+
     def helium_color(self, mq, alpha_s=0.4, Zc=2.0, CF=4.0 / 3, blk=256, htime=False, backend=None, dtype=None):
         """ЦВЕТНОЙ ГЕЛИЙ (§801, G4/C3) — 2 кварка + цветной источник Zc."""
         vtx_ee = self._exchange_coeff(gluon_vtx(mq, alpha_s, CF) / self.al)
