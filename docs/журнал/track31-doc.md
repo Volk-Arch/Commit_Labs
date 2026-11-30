@@ -16578,3 +16578,10 @@ R=9 **ТОЧНО воспроизводит §775** (B=0.1885, ⟨r⟩=2.93, ρ_
 
 **4. ЧТО РАЗБЛОКИРОВАНО.** `gatom31` и `pairgrav31` полностью перенесены на темп из счёта без `Lab31` и без `bent` → **Шварцшильд-стенд `world/bent.py`, `instruments/bent.py`, `instruments/cutlight.py`, `instruments/lightfront.py`, `physics/slice_law.py` и его стендовые опыты готовы к архиву по подтверждению пользователя.**
 
+
+
+---
+
+## §899. АРХИВ ШВАРЦШИЛЬД-СТЕНДА `bent` (G28, подтверждение пользователя; 30 нояб.) [✓ 9 стендовых опытов + 7 файлов архивированы / ✓ FRW на `world/frw.py` / ✓ REG 196, SHOWS 8]
+
+По подтверждению пользователя архивированы (git-восстановимо) 9 стендовых опытов Шварцшильда (`star31`, `gamma31`, `clock31`, `clockshow31`, `slicelaw31`, `shapiro31`, `bentworld31`, `diamond31`, `cutlight31`), скрипты `star31.py`/`gamma31.py`/`clock31.py`/`clockshow31.py`/`slicelaw31.py`, модули `instruments/cutlight.py` и `physics/slice_law.py`; `clockshow31` убран из `lab/server.py:SHOWS`. Живые космологические опыты (`frw31`, `window31`, `window11`, `lambda31`) переведены с `world.bent` на `world.frw` (`frw31` проверен: все числа `ok`), `body_mass`/`body_M` перенесены в `instruments/unit.py`. `instruments/lightfront.py` оставлен (им пользуется `third31`), `world/bent.py` оставлен минимально для `countvol31`/`starshow31`/`geomfull31` (уйдёт вместе с `geomfull31` в G21).

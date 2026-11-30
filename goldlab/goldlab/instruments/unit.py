@@ -44,6 +44,15 @@ def planck(rho=1.0):
     Перенесено из instruments/bent.py (G28) — чистое свойство единицы кристалла, не стенд."""
     return rho ** -0.25 / X_UNIT
 
+def body_mass(N, sort='e'):
+    """масса тела из N частиц сорта sort (ГэВ) — массы с кристалла (instruments.masses → world.particle)."""
+    from goldlab.instruments import masses; from goldlab.world import particle
+    masses.use_in_world(); return N * particle.crystal_mass(sort)
+
+def body_M(N, sort='e', rho=1.0):
+    """гравитационный радиус тела /2 в единицах мира: M = G·m = ℓ_P·m/M_P (§538)."""
+    return planck(rho) * body_mass(N, sort) / SM.MP
+
 # ---------- 3. сдвиг лептонов (§550) ----------
 LEP, QRK = [0, 7], [1, 2, 3, 4, 5, 6]                                   # компоненты спинора s = 4b₁ + 2b₂ + b₃: бесцветные 000 и 111, цветные — остальные
 def lambda_L():

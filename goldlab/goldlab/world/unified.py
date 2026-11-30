@@ -91,7 +91,7 @@ def matter_source(particles, r_out=20.0, nbins=200):
     Радиальная плотность массы — из вкладов частиц по их местам. Возвращает {'rho_r','r'} для geometry_from_matter.
     Принцип: мир задаётся минимальными начальными данными (сорта/места/импульсы + ρ), массы/связи/геометрия ВЫВОДЯТСЯ, не подбираются константами."""
     from goldlab.instruments import masses as Mm
-    from goldlab.instruments.bent import body_M
+    from goldlab.instruments.unit import body_M
     Mm.use_in_world()
     r_grid = np.linspace(0.0, r_out, nbins + 1); r_mid = 0.5 * (r_grid[1:] + r_grid[:-1])
     shell_vol = 4 * np.pi / 3 * (r_grid[1:] ** 3 - r_grid[:-1] ** 3)
