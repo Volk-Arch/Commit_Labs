@@ -36,12 +36,20 @@ nav{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--line)
 nav button{background:none;border:0;padding:9px 14px;font:inherit;color:var(--ink2);cursor:pointer;border-bottom:2px solid transparent}
 nav button.on{color:var(--ink);border-bottom-color:var(--gold);font-weight:600}
 main{padding:16px 24px 24px}
-.tab{display:none}.tab.on{display:grid;grid-template-columns:330px 1fr;gap:16px}
+.tab{display:none}.tab.on{display:grid;grid-template-columns:360px 1fr;gap:16px}
 .tab.full.on{display:block}
 lab-pult,lab-ctor,lab-scenes{display:block;width:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .card h3{margin:0 0 8px;font-size:14px}
-.side{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 150px);overflow:auto}
+.side{display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 140px);overflow:auto;padding-right:2px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--chip);border:1px solid var(--line);border-radius:9px;padding:3px}
+.seg button{background:none;border:0;border-radius:6px;padding:6px 4px;font:600 12px var(--body);color:var(--ink2);cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.pane{display:none;flex-direction:column;gap:10px}.pane.on{display:flex}
+.verdict{padding:8px 10px;border-radius:8px;background:var(--gold-soft);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);font-weight:600;font-size:12.5px;margin:6px 0}
+.qchips{display:flex;flex-wrap:wrap;gap:5px}
+.qchips button{font-size:12px;padding:4px 8px}
+.badge{display:inline-block;padding:1px 6px;border-radius:99px;font-size:11px;background:var(--chip);border:1px solid var(--line);color:var(--ink2)}
 .row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
 label.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:12px;color:var(--ink2);margin:6px 0}
 label.sl input{grid-column:1/3;width:100%}
@@ -110,74 +118,137 @@ svg text{fill:var(--ink2);font-size:11px}
 <section class="tab on" id="t-uni">
   <div class="side">
     <div class="card">
-      <h3>Единый мир — один кристалл, операции</h3>
-      <div class="row">заселить <select id="u-seed"><option value="пыль">пыль</option><option value="пусто">пусто (окно)</option><option value="атомы">атомы (квантово)</option><option value="кварки">кварки</option><option value="своё">своё (редактор)</option></select><button class="b" id="u-populate">заселить</button></div>
-      <div class="row" id="u-n-row">частиц <select id="u-n"><option>60</option><option selected>120</option><option>240</option></select> сорт <select id="u-sort"><option value="n">n</option><option value="D">D</option></select></div>
-      <label class="sl" id="u-R-row">радиус R <span class="val" id="u-Rv">6</span><input type="range" id="u-R" min="3" max="10" step="0.5" value="6"></label>
-      <label class="sl">рост окна <span class="val" id="u-growthv">0</span><input type="range" id="u-growth" min="0" max="0.2" step="0.01" value="0"></label>
-      <div class="row">точность <select id="u-fidelity"><option value="темп">темп (быстро)</option><option value="полная">полная геометрия (кэш)</option></select></div>
-      <div class="row"><button class="b go" id="u-go">эволюция ▶</button><button class="b" id="u-step">шаг</button><button class="b" id="u-play" title="пауза" disabled>⏸</button><span class="hint" id="u-info"></span></div>
-      <div class="row"><button class="b" id="u-grow">расти окно</button><button class="b" id="u-add">добавить</button><button class="b" id="u-collide">столкнуть e⁻e⁺</button></div>
-      <p class="hint">Заселяешь → «шаг»/«эволюция» (между шагами можно «добавить»/«столкнуть») → «расти окно» → читаешь. «своё» — редактор частиц (щёлкни по сцене, затем «добавить»). Уровни атома/пролёт/кристалл — в «Прочитать».</p>
+      <div class="row" style="justify-content:space-between;margin:0 0 8px"><h3 style="margin:0">Вселенная 3+1</h3><span class="badge" id="u-badge">сборка</span></div>
+      <div class="row" style="margin:0 0 8px"><button class="b go" id="u-go" style="flex:1">▶ Запустить мир</button><button class="b" id="u-step">Шаг</button><button class="b" id="u-play" disabled>⏸</button></div>
+      <div class="row" style="margin:0 0 6px"><button class="b" id="u-qeval" style="flex:1;border-color:var(--gold)">⚛ Квантовый расчёт (3+1)</button></div>
+      <div class="hint" id="u-info">Выбери пресет или кликни по сцене — потом жми «Запустить мир» или «Квантовый расчёт».</div>
     </div>
-    <div class="card" id="u-parts-card">
-      <h3>Частицы — своё заселение</h3>
-      <div class="row">пресет <select id="u-preset"></select><button class="b" id="u-load">положить</button></div>
-      <div id="u-pal"></div>
-      <div class="row"><label><input type="checkbox" id="u-anti"> античастица</label><span class="hint">цвет:</span><select id="u-col"><option value="r">красный</option><option value="g">зелёный</option><option value="b">синий</option></select></div>
-      <div class="row"><span class="hint">скорость (доля c):</span> vx <input type="number" id="u-vx" step="0.05" value="0"> vy <input type="number" id="u-vy" step="0.05" value="0"> vz <input type="number" id="u-vz" step="0.05" value="0"></div>
-      <div class="row hint" id="u-Erow" style="display:none">энергия света, МэВ <input type="number" id="u-E" step="0.5" value="5"></div>
-      <div class="row"><span class="hint">форма:</span><select id="u-shape"><option value="1">одна</option><option value="line">линия из 5</option><option value="sq">квадрат 3×3</option><option value="cube">куб 3×3×3</option><option value="ring">кольцо из 8</option></select><span class="hint">шаг</span><input type="number" id="u-step" step="0.5" value="1"></div>
-      <label class="sl">высота плоскости <span class="val" id="u-hv">0</span><input type="range" id="u-h" min="-6" max="6" step="0.5" value="0"></label>
-      <div class="list" id="u-list"></div>
-      <div class="row"><button class="b" id="u-clear">очистить</button><button class="b" id="u-undo">↶ убрать</button><span class="hint" id="u-nparts"></span></div>
-      <p class="hint">Выбери частицу и щёлкни по сцене — ляжет на клетку (шаг 0.5). Массы фермионов — с кристалла, заряды — из битов; адроны/ядра — массы опыта.</p>
+
+    <div class="seg" id="u-modes">
+      <button class="on" data-m="build">Собрать</button>
+      <button data-m="quantum">Кванты</button>
+      <button data-m="coll">Коллайдер</button>
+      <button data-m="world">Мир</button>
     </div>
-    <div class="card">
-      <h3>Закон и условия</h3>
-      <label class="sl">заряды α <span class="val" id="u-av">1</span><input type="range" id="u-a" min="0" max="3" step="0.1" value="1"></label>
-      <label class="sl">нить цвета σ <span class="val" id="u-sv">0</span><input type="range" id="u-s" min="0" max="1" step="0.05" value="0"></label>
-      <label class="sl">тяготение κ, ×10⁻⁵ <span class="val" id="u-kv">0</span><input type="range" id="u-k" min="0" max="20" step="0.05" value="0"></label>
-      <label class="sl">магнитное поле B <span class="val" id="u-bv">0</span><input type="range" id="u-b" min="0" max="1" step="0.05" value="0"></label>
-      <label class="sl">густота мира ρ <span class="val" id="u-rv">4</span><input type="range" id="u-r" min="1" max="16" step="1" value="4"></label>
-      <label class="sl">время T <span class="val" id="u-Tv">40</span><input type="range" id="u-T" min="5" max="150" step="5" value="40"></label>
-      <div class="row"><label><input type="checkbox" id="u-cr" checked> частицы — цепочки кристалла</label></div>
-      <div class="row"><label><input type="checkbox" id="u-dec" checked> распады (поворот поколения)</label></div>
+
+    <div class="pane on" id="p-build">
+      <div class="card">
+        <h3>Готовые сборки и заселения</h3>
+        <div class="qchips" id="u-quick">
+          <button class="b" data-pr="протон из трёх кварков">протон (uud)</button>
+          <button class="b" data-pr="нейтрон из трёх кварков">нейтрон (udd)</button>
+          <button class="b" data-pr="мезон: кварк и антикварк на нити">мезон (uū)</button>
+          <button class="b" data-pr="атом водорода">атом H</button>
+          <button class="b" data-pr="гелий: ядро и два электрона">гелий He</button>
+          <button class="b" data-pr="молекула H₂ (два протона + 2e)">молекула H₂</button>
+          <button class="b" data-pr="позитроний → два света">e⁻e⁺ → γγ</button>
+        </div>
+        <div class="row" style="margin-top:8px"><select id="u-preset" style="flex:1"></select><button class="b" id="u-load">Положить</button></div>
+        <div class="row"><span class="hint">фон мира:</span><select id="u-seed"><option value="своё" selected>своя сборка</option><option value="пыль">пыль (космос)</option><option value="атомы">квантовый мир (H/He/Li/H₂)</option><option value="кварки">кварки</option><option value="пусто">пустое окно r(η)</option></select><button class="b" id="u-populate">Заселить</button></div>
+        <div class="row" id="u-n-row" hidden>частиц <select id="u-n"><option>60</option><option selected>120</option><option>240</option></select> сорт <select id="u-sort"><option value="n">n</option><option value="D">D</option></select></div>
+        <label class="sl" id="u-R-row" hidden>радиус R <span class="val" id="u-Rv">6</span><input type="range" id="u-R" min="3" max="10" step="0.5" value="6"></label>
+      </div>
+      <div class="card" id="u-parts-card">
+        <h3>Палитра частиц (щёлкни по 3D-сцене)</h3>
+        <div id="u-pal"></div>
+        <div class="row" style="margin-top:8px"><label><input type="checkbox" id="u-anti"> античастица</label><span class="hint">цвет:</span><select id="u-col"><option value="r">красный R</option><option value="g">зелёный G</option><option value="b">синий B</option></select></div>
+        <div class="row"><span class="hint">v/c:</span> x <input type="number" id="u-vx" step="0.05" value="0"> y <input type="number" id="u-vy" step="0.05" value="0"> z <input type="number" id="u-vz" step="0.05" value="0"></div>
+        <div class="row hint" id="u-Erow" style="display:none">энергия света, МэВ <input type="number" id="u-E" step="0.5" value="5"></div>
+        <div class="row"><span class="hint">форма:</span><select id="u-shape"><option value="1">одна</option><option value="line">линия (5)</option><option value="sq">квадрат 3×3</option><option value="ring">кольцо (8)</option><option value="cube">куб 3×3×3</option></select><span class="hint">шаг</span><input type="number" id="u-step-sz" step="0.5" value="1"></div>
+        <label class="sl">высота z <span class="val" id="u-hv">0</span><input type="range" id="u-h" min="-6" max="6" step="0.5" value="0"></label>
+        <div class="list" id="u-list"></div>
+        <div class="row"><button class="b" id="u-add" title="Вбросить в уже идущий мир">+ В мир</button><button class="b" id="u-collide" title="Вбросить встречные пучки e⁻e⁺">e⁻e⁺</button><button class="b" id="u-undo">↶</button><button class="b" id="u-clear">Очистить</button><span class="hint" id="u-nparts" style="margin-left:auto"></span></div>
+      </div>
+
+      <details class="card" open>
+        <summary style="cursor:pointer;font-weight:600;font-size:13px">Силы и закон движения</summary>
+        <label class="sl">заряды α <span class="val" id="u-av">1</span><input type="range" id="u-a" min="0" max="3" step="0.1" value="1"></label>
+        <label class="sl">нить цвета σ (КХД) <span class="val" id="u-sv">0.2</span><input type="range" id="u-s" min="0" max="1" step="0.05" value="0.2"></label>
+        <label class="sl">тяготение κ, ×10⁻⁵ <span class="val" id="u-kv">0</span><input type="range" id="u-k" min="0" max="20" step="0.05" value="0"></label>
+        <label class="sl">магнитное поле B <span class="val" id="u-bv">0</span><input type="range" id="u-b" min="0" max="1" step="0.05" value="0"></label>
+        <label class="sl">рост окна <span class="val" id="u-growthv">0</span><input type="range" id="u-growth" min="0" max="0.2" step="0.01" value="0"></label>
+        <label class="sl">время T <span class="val" id="u-Tv">40</span><input type="range" id="u-T" min="5" max="150" step="5" value="40"></label>
+        <label class="sl">густота ρ <span class="val" id="u-rv">4</span><input type="range" id="u-r" min="1" max="16" step="1" value="4"></label>
+        <div class="row"><label><input type="checkbox" id="u-cr" checked> цепочки кристалла</label><label><input type="checkbox" id="u-dec" checked> распады</label></div>
+        <div class="row"><button class="b" id="u-grow">Применить рост окна</button></div>
+      </details>
+
+      <details class="card">
+        <summary style="cursor:pointer;font-weight:600;font-size:13px">События и вершины</summary>
+        <div class="ev" id="u-ev" style="margin-top:6px"><span class="hint">аннигиляции, рождение пар и распады</span></div>
+      </details>
     </div>
-    <div class="card">
-      <h3>Прочитать</h3>
-      <div class="row hint">атом на срезе: связь α</div>
-      <label class="sl">α ядра <span class="val" id="u-aav">0.8</span><input type="range" id="u-aa" min="0" max="1.6" step="0.05" value="0.8"></label>
-      <label class="sl">масса m <span class="val" id="u-amv">1</span><input type="range" id="u-am" min="0.3" max="3" step="0.1" value="1"></label>
-      <div class="row"><button class="b" id="u-levels">уровни атома</button><button class="b" id="u-flight">пролёт (b=1.5)</button></div>
-      <div class="row"><button class="b" id="u-crystal">кристалл 3+1</button><span class="hint">щёлкни по событию — световой конус</span></div>
-      <div class="row"><button class="b" id="u-phason">кристалл 1+1</button><span class="hint">сдвиг окна</span><input type="number" id="u-phseed" value="0" style="width:60px;font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)"><button class="b" id="u-phrnd">другой</button><label><input type="checkbox" id="u-phshadow"> тень</label></div>
-      <canvas id="u-phcv" style="width:100%;aspect-ratio:1/1;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:none"></canvas>
-      <div class="row"><button class="b" id="u-big">большой мир</button><span class="hint">формула в точке, без чтения (§780)</span></div>
-      <label class="sl">полуокно H <span class="val" id="u-bigHv">20</span><input type="range" id="u-bigH" min="8" max="32" step="2" value="20"></label>
-      <label class="sl">густота ρ <span class="val" id="u-bigRv">1</span><input type="range" id="u-bigR" min="1" max="2" step="1" value="1"></label>
-      <label class="sl">от t₀ <span class="val" id="u-bigt0v">-20</span><input type="range" id="u-bigt0" min="-20" max="20" step="0.5" value="-20"></label>
-      <label class="sl">до t₁ <span class="val" id="u-bigt1v">20</span><input type="range" id="u-bigt1" min="-20" max="20" step="0.5" value="20"></label>
-      <div class="row"><button class="b" id="u-bigplay">▶ набрать</button><label><input type="checkbox" id="u-bigfull"> целиком</label><span class="hint">все события t₀…t₁ — структуры вне времени; ▶ набирает во времени</span></div>
-      <div id="u-biginfo" class="hint"></div>
-      <div id="u-lev" class="hint">—</div>
+    <div class="pane" id="p-quantum">
+      <div class="card">
+        <h3>Квантовый движок 3+1 (GPU)</h3>
+        <p class="hint" style="margin:0 0 8px">Считает положенные на сцене частицы (или любой выбранный сектор) на едином движке <b>ExchangeWorld</b> + <b>resolvent</b>.</p>
+        <div class="qchips">
+          <button class="b go" data-qm="auto">⚛ Посчитать сборку</button>
+          <button class="b" data-qm="atom_H">атом H (K⁻²)</button>
+          <button class="b" data-qm="helium">гелий He (FCI)</button>
+          <button class="b" data-qm="h2">молекула H₂ (FCI)</button>
+          <button class="b" data-qm="weak">слабое V−A (W/Z)</button>
+          <button class="b" data-qm="pairs31">рождение пар PV-3</button>
+        </div>
+        <label class="sl" style="margin-top:8px">связь EM α <span class="val" id="u-aav">0.8</span><input type="range" id="u-aa" min="0.1" max="1.4" step="0.05" value="0.8"></label>
+        <label class="sl">сильное α_s (КХД) <span class="val" id="u-qasv">0.4</span><input type="range" id="u-qas" min="0.1" max="0.8" step="0.05" value="0.4"></label>
+        <label class="sl">масса W (m_W) <span class="val" id="u-qmwv">1</span><input type="range" id="u-qmw" min="0.2" max="2" step="0.1" value="1"></label>
+        <label class="sl">частота источника ω (пары) <span class="val" id="u-qomv">0.6</span><input type="range" id="u-qom" min="0.3" max="1.0" step="0.05" value="0.6"></label>
+        <label class="sl" hidden>масса m <span class="val" id="u-amv">1</span><input type="range" id="u-am" min="0.3" max="3" step="0.1" value="1"></label>
+        <div class="row" style="margin-top:6px"><button class="b" id="u-levels">уровни (интерактив)</button><button class="b" id="u-flight">пролёт пары (GPU)</button></div>
+      </div>
+      <div class="card" id="u-qres-card">
+        <h3 id="u-qtitle">Результат квантового расчёта</h3>
+        <div class="verdict" id="u-qverdict" hidden></div>
+        <div id="u-qchart"></div>
+        <div id="u-qlines" class="hint">Нажми «Посчитать сборку» или выбери сектор — 3D-облако появится прямо на сцене справа.</div>
+        <div id="u-lev" class="hint" style="margin-top:6px"></div>
+      </div>
     </div>
-    <div class="card">
-      <h3>Столкнуть пучки — каналы из битов</h3>
-      <div class="row">пучок A <select id="u-ca"></select> пучок B <select id="u-cb"></select><label><input type="checkbox" id="u-canti" checked> анти</label></div>
-      <label class="sl">энергия пучка, ГэВ <span class="val" id="u-cEv">5</span><input type="range" id="u-cE" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
-      <label class="sl">поле детектора B <span class="val" id="u-cBv">0.6</span><input type="range" id="u-cB" min="0" max="2" step="0.1" value="0.6"></label>
-      <div class="row">событий <select id="u-cn"><option>60</option><option selected>200</option><option>1000</option></select><button class="b" id="u-cgo">столкнуть</button><button class="b" id="u-cplay" disabled>▶</button></div>
-      <div class="row"><span class="hint">событие</span><span id="u-cevs"></span><input type="range" id="u-cf" min="0" max="0" value="0" style="flex:1"></div>
-      <div id="u-csum" class="hint">сталкиваю пучки — каналы и R</div>
-      <div id="u-cr"></div>
+
+    <div class="pane" id="p-coll">
+      <div class="card">
+        <h3>Коллайдер — каналы из битов</h3>
+        <div class="row">пучок A <select id="u-ca"></select> пучок B <select id="u-cb"></select><label><input type="checkbox" id="u-canti" checked> анти</label></div>
+        <label class="sl">энергия пучка, ГэВ <span class="val" id="u-cEv">5</span><input type="range" id="u-cE" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
+        <label class="sl">поле детектора B <span class="val" id="u-cBv">0.6</span><input type="range" id="u-cB" min="0" max="2" step="0.1" value="0.6"></label>
+        <div class="row">событий <select id="u-cn"><option>60</option><option selected>200</option><option>1000</option></select><button class="b go" id="u-cgo">Столкнуть</button><button class="b" id="u-cplay" disabled>▶</button></div>
+        <div class="row"><span class="hint">событие</span><span id="u-cevs"></span><input type="range" id="u-cf" min="0" max="0" value="0" style="flex:1"></div>
+        <div id="u-csum" class="hint">Выбери пучки и энергию — увидишь треки в детекторе, каналы распада и отношение R.</div>
+        <div id="u-cr"></div>
+      </div>
     </div>
-    <div class="card"><h3>Вершины</h3><div class="ev" id="u-ev"><span class="hint">аннигиляции, рождение пар и распады</span></div></div>
-    <div class="card"><h3>Счёт по кадрам</h3><div id="u-stats" class="hint">—</div></div>
+
+    <div class="pane" id="p-world">
+      <div class="card">
+        <h3>Кристалл и световой конус</h3>
+        <div class="row"><button class="b" id="u-crystal">Кристалл 3+1</button><button class="b" id="u-big">Большой мир</button></div>
+        <p class="hint">В «Кристалле 3+1» кликни по любому событию — подсветится его световой конус (прошлое/будущее).</p>
+        <label class="sl">полуокно H <span class="val" id="u-bigHv">20</span><input type="range" id="u-bigH" min="8" max="32" step="2" value="20"></label>
+        <label class="sl">густота ρ <span class="val" id="u-bigRv">1</span><input type="range" id="u-bigR" min="1" max="2" step="1" value="1"></label>
+        <label class="sl">от t₀ <span class="val" id="u-bigt0v">-20</span><input type="range" id="u-bigt0" min="-20" max="20" step="0.5" value="-20"></label>
+        <label class="sl">до t₁ <span class="val" id="u-bigt1v">20</span><input type="range" id="u-bigt1" min="-20" max="20" step="0.5" value="20"></label>
+        <div class="row"><button class="b" id="u-bigplay">▶ Набрать во времени</button><label><input type="checkbox" id="u-bigfull"> целиком</label></div>
+        <div id="u-biginfo" class="hint"></div>
+      </div>
+      <div class="card">
+        <h3>Кристалл 1+1 и фазон (сдвиг окна)</h3>
+        <div class="row"><button class="b" id="u-phason">Показать 1+1</button><input type="number" id="u-phseed" value="0" style="width:60px"><button class="b" id="u-phrnd">Случайный</button><label><input type="checkbox" id="u-phshadow"> тень</label></div>
+        <canvas id="u-phcv" style="width:100%;aspect-ratio:1/1;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:none"></canvas>
+      </div>
+      <div class="card">
+        <h3>Кадры и точность</h3>
+        <div class="row">квантовый мир <select id="u-fidelity"><option value="темп">темп (быстро)</option><option value="полная">полная геометрия (кэш)</option></select></div>
+        <div id="u-stats" class="hint" style="max-height:140px;overflow:auto">—</div>
+      </div>
+      <details class="card">
+        <summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--ink2)">Дополнительно: цепочка 1+1 (Lab11)</summary>
+        <div style="margin-top:8px"><lab-ctor></lab-ctor></div>
+      </details>
+    </div>
   </div>
   <div class="stage"><canvas id="cu" class="place"></canvas><div class="ov" id="u-ov"></div><div class="ov2" id="u-ov2"></div>
     <div class="bar"><span class="hint">кадр</span><input type="range" id="u-f" min="0" max="0" value="0"></div></div>
-  <div style="grid-column:1/-1"><details><summary style="cursor:pointer;font:600 15px var(--display);color:var(--gold);padding:8px 0">Конструктор — вырастить атом / молекулу / пары на кристалле (мир из порядка, Lab11 / resolvent)</summary><lab-ctor></lab-ctor></details></div>
 </section>
 
 
@@ -278,8 +349,15 @@ function fmtm(m){ if (m === 0) return '0'; if (m < 1e-6) return (m*1e9).toPrecis
 const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a', 'протон uud (КВ)':'#8e5bd6', 'нейтрон udd (КВ)':'#a66a9b', 'самосогласованное облако':'#3a7bd5', 'срез (геометрия)':'#8a7a63'};
 const VU = new View($('#cu')); VU.dist = 26; VU.pitch = 0.55; VU.grid = {n:12, s:1, h:0};
 let UW = null, URES = null, UF = 0, UPLAY = false, UVIEW = 'world';
-let UITEMS = [], UBRUSH = 'e', ULAST = [], UATOM = null, UALEV = 0, UFL = null, UFF = 0, UCRY = null, UCONE = null;
-['#u-R','#u-growth','#u-T','#u-a','#u-k','#u-s','#u-b','#u-r','#u-h','#u-aa','#u-am'].forEach((id, i) => slv(id, ['#u-Rv','#u-growthv','#u-Tv','#u-av','#u-kv','#u-sv','#u-bv','#u-rv','#u-hv','#u-aav','#u-amv'][i]));
+let UITEMS = [], UBRUSH = 'e', ULAST = [], UATOM = null, UALEV = 0, UFL = null, UFF = 0, UCRY = null, UCONE = null, UQRES = null;
+['#u-R','#u-growth','#u-T','#u-a','#u-k','#u-s','#u-b','#u-r','#u-h','#u-aa','#u-am','#u-qas','#u-qmw','#u-qom'].forEach((id, i) => slv(id, ['#u-Rv','#u-growthv','#u-Tv','#u-av','#u-kv','#u-sv','#u-bv','#u-rv','#u-hv','#u-aav','#u-amv','#u-qasv','#u-qmwv','#u-qomv'][i]));
+function uSetMode(m){
+  document.querySelectorAll('#u-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + m));
+  const names = {build:'сборка', quantum:'кванты 3+1', coll:'коллайдер', world:'кристалл'};
+  $('#u-badge').textContent = names[m] || m;
+}
+document.querySelectorAll('#u-modes button').forEach(b => b.onclick = () => uSetMode(b.dataset.m));
 $('#u-h').addEventListener('input', () => { VU.grid.h = +$('#u-h').value; uDraw(); });
 function usync(){ const s = $('#u-seed').value; $('#u-n-row').hidden = s !== 'пыль'; $('#u-R-row').hidden = !(s === 'пыль' || s === 'пусто'); $('#u-parts-card').hidden = s !== 'своё'; }
 $('#u-seed').onchange = usync; usync();
@@ -299,14 +377,54 @@ $('#u-populate').onclick = async () => { const p = uParams(); if (p.seed === 'с
   $('#u-info').textContent = 'мир заселён: ' + r.cfg.seed + (r.cfg.items ? ', частиц ' + r.cfg.items.length : '') + ' — жми «шаг»/«эволюция»';
   if (p.seed === 'своё'){ UITEMS = []; ULAST = []; uItemsList(); } uDraw(); };
 $('#u-collide').onclick = async () => { await uEnsure(); await api('/api/play/universe', {op:'collide', world:UW, a:'e', b:'e', anti_b:true, E:3000}); $('#u-info').textContent = 'пучки e⁻e⁺ добавлены — жми «шаг»/«эволюция»'; };
-$('#u-load').onclick = async () => { UITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#u-preset').value)); ULAST = [UITEMS.length]; uItemsList(); uDraw(); };
+$('#u-load').onclick = async () => { UITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#u-preset').value)); ULAST = [UITEMS.length]; $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw(); $('#u-info').textContent = 'Положено: ' + $('#u-preset').value + ' — жми «▶ Запустить мир» или «⚛ Квантовый расчёт»'; };
+document.querySelectorAll('#u-quick button').forEach(b => b.onclick = async () => {
+  const nm = b.dataset.pr; UITEMS = await api('/api/play/preset?name=' + encodeURIComponent(nm)); ULAST = [UITEMS.length];
+  $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw();
+  $('#u-info').textContent = 'Положено: ' + nm + ' — жми «▶ Запустить мир» или «⚛ Квантовый расчёт»';
+});
+function uDrawQChart(s){
+  const el = $('#u-qchart'); if (!s || !s.x || !s.x.length){ el.innerHTML = ''; return; }
+  const W = 310, H = 135, L = 42, R = 10, T = 14, B = 24;
+  const xs = s.x, ys = s.y, ys2 = s.y2 || [];
+  const allY = ys.concat(ys2).filter(Number.isFinite);
+  if (!allY.length){ el.innerHTML = ''; return; }
+  let y0 = Math.min(...allY), y1 = Math.max(...allY); if (Math.abs(y1 - y0) < 1e-9){ y0 -= 0.1; y1 += 0.1; }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), dx = (x1 - x0) || 1, dy = (y1 - y0) || 1;
+  const X = v => L + (v - x0) / dx * (W - L - R), Y = v => H - B - (v - y0) / dy * (H - T - B);
+  const pathOf = arr => arr.map((v, i) => (i ? 'L' : 'M') + X(xs[i]).toFixed(1) + ',' + Y(v).toFixed(1)).join('');
+  const ft = v => Math.abs(v) >= 100 || (Math.abs(v) > 0 && Math.abs(v) < 1e-2) ? v.toExponential(1) : v.toFixed(2);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:var(--canvas);border:1px solid var(--line);border-radius:8px;margin:6px 0">`;
+  svg += `<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="currentColor" opacity=".3"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="currentColor" opacity=".3"/>`;
+  svg += `<text x="4" y="${Y(y1)+4}">${ft(y1)}</text><text x="4" y="${Y(y0)+4}">${ft(y0)}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${s.label||''}</text>`;
+  if (ys2.length) svg += `<path d="${pathOf(ys2)}" fill="none" stroke="${css('--ink3')}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  svg += `<path d="${pathOf(ys)}" fill="none" stroke="${css('--gold')}" stroke-width="2.2"/>`;
+  xs.forEach((x, i) => { if (xs.length <= 12) svg += `<circle cx="${X(x).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="2.8" fill="${css('--gold')}"/>`; });
+  el.innerHTML = svg + '</svg>';
+}
+async function runQuantum(mode){
+  uSetMode('quantum'); upause(); uAutoStop();
+  $('#u-info').textContent = 'Считаю квантовым движком 3+1 (GPU)…'; $('#u-qeval').classList.add('busy');
+  try{
+    UQRES = await api('/api/play/quantum', {mode, items:UITEMS, alpha:+$('#u-aa').value, alpha_s:+$('#u-qas').value, mw:+$('#u-qmw').value, omega:+$('#u-qom').value, kappa:+$('#u-k').value * 1e-5});
+    $('#u-qtitle').textContent = UQRES.title;
+    $('#u-qverdict').hidden = false; $('#u-qverdict').textContent = UQRES.verdict;
+    uDrawQChart(UQRES.series);
+    $('#u-qlines').innerHTML = (UQRES.lines || []).map(l => `<p style="margin:4px 0">${l}</p>`).join('');
+    $('#u-info').textContent = UQRES.verdict;
+    if (UQRES.cloud){ UVIEW = 'qcloud'; uDraw(); }
+  }catch(e){ $('#u-info').textContent = e.message; }
+  $('#u-qeval').classList.remove('busy');
+}
+$('#u-qeval').onclick = () => runQuantum('auto');
+document.querySelectorAll('#p-quantum [data-qm]').forEach(b => b.onclick = () => runQuantum(b.dataset.qm));
 $('#u-clear').onclick = () => { UITEMS = []; ULAST = []; uItemsList(); uDraw(); };
 $('#u-undo').onclick = () => { const k = ULAST.pop() || 1; UITEMS.splice(-k, k); uItemsList(); uDraw(); };
 VU.onclick = e => {
   if (UVIEW === 'crystal' && UCRY){ const p = VU.onPlane(e, 0); if (!p) return; api(`/api/play/cone?pt=${p.join(',')}&H=7&rho=2`).then(c => { UCONE = c; uDraw(); }); return; }
   if ($('#u-seed').value !== 'своё') return; const p = VU.onPlane(e, +$('#u-h').value); if (!p) return; const sn = v => Math.round(v * 2) / 2; const x = [sn(p[0]), sn(p[1]), +$('#u-h').value];
   const c = CAT[UBRUSH]; const it = {sort:UBRUSH, x, v:[+$('#u-vx').value, +$('#u-vy').value, +$('#u-vz').value], anti:$('#u-anti').checked}; if (c.colour && UBRUSH !== 'g') it.colour = $('#u-col').value; if (c.mass === 0){ it.E = +$('#u-E').value; if (!it.v.some(v => v)) it.v = [1, 0, 0]; }
-  const sh = $('#u-shape').value, st = +$('#u-step').value || 1, add = [];
+  const sh = $('#u-shape').value, st = +$('#u-step-sz').value || 1, add = [];
   const off = sh === 'line' ? [-2,-1,0,1,2].map(k => [k*st, 0, 0]) : sh === 'sq' ? [-1,0,1].flatMap(a => [-1,0,1].map(b => [a*st, b*st, 0])) : sh === 'cube' ? [-1,0,1].flatMap(a => [-1,0,1].flatMap(b => [-1,0,1].map(c => [a*st, b*st, c*st]))) : sh === 'ring' ? [...Array(8).keys()].map(k => [2*st*Math.cos(k*Math.PI/4), 2*st*Math.sin(k*Math.PI/4), 0]) : [[0,0,0]];
   off.forEach(o => { const c2 = JSON.parse(JSON.stringify(it)); c2.x = x.map((a, i) => +(a + o[i]).toFixed(3)); add.push(c2); });
   UITEMS.push(...add); ULAST.push(add.length); uItemsList(); uDraw(); };
@@ -316,13 +434,17 @@ async function uStepOnce(){ const r = await api('/api/play/universe', {op:'step'
 $('#u-step').onclick = async () => { if (!uIsParticles()){ $('#u-info').textContent = 'шаг — для вещества-частиц (пыль/кварки/своё)'; return; } await uEnsure();
   try{ await uStepOnce(); $('#u-info').textContent = 't = ' + URES.times[URES.times.length - 1].toFixed(1) + ' · частиц ' + URES.bodies.filter(b => b.died == null).length; }catch(e){ $('#u-info').textContent = e.message; } };
 let UAUTO = false;
-function uAutoStop(){ UAUTO = false; $('#u-go').textContent = 'эволюция ▶'; $('#u-go').classList.remove('busy'); }
+function uAutoStop(){ UAUTO = false; $('#u-go').textContent = '▶ Запустить мир'; $('#u-go').classList.remove('busy'); }
 async function uAutoLoop(){ if (!UAUTO) return; try{ await uStepOnce(); }catch(e){ $('#u-info').textContent = e.message; uAutoStop(); return; }
   if (URES.times[URES.times.length - 1] >= URES.T - 1e-9){ uAutoStop(); $('#u-info').textContent = 'эволюция до t = T завершена'; return; } setTimeout(uAutoLoop, 100); }
 $('#u-go').onclick = async () => {
   if (UAUTO){ uAutoStop(); return; }
-  if ($('#u-go').disabled) return; upause(); await uEnsure();
-  if (uIsParticles()){ UAUTO = true; $('#u-go').textContent = 'эволюция ⏸'; $('#u-go').classList.add('busy'); uAutoLoop(); return; }
+  if ($('#u-go').disabled) return; upause();
+  if ($('#u-seed').value === 'своё' && !UW && !UITEMS.length){
+    UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; uItemsList();
+  }
+  await uEnsure();
+  if (uIsParticles()){ UAUTO = true; $('#u-go').textContent = '⏸ Пауза'; $('#u-go').classList.add('busy'); uAutoLoop(); return; }
   $('#u-go').disabled = true; $('#u-go').classList.add('busy'); $('#u-info').textContent = 'считаю мир…';
   try{ await api('/api/play/universe', Object.assign({op:'set', world:UW}, uParams()));
     URES = await api('/api/play/universe', {op:'run', world:UW}); UVIEW = 'world'; }
@@ -428,6 +550,12 @@ function uDraw(){
       const fr = S.frames[UCF] || []; for (const [id, x, y, z] of fr){ const b = by[id]; VU.balls.push({p:[x,y,z], c:pcolor(b.sort, b.colour), r:0.22, anti:b.anti, label:fr.length > 14 ? '' : b.label}); }
       $('#u-ov').textContent = `коллайдер · событие ${UCSHOW + 1}: ${UCOL.shows[UCSHOW].channel} — ${UCOL.shows[UCSHOW].how}`; $('#u-ov2').textContent = ''; }
     VU.draw(); return; }
+  if (UVIEW === 'qcloud' && UQRES && UQRES.cloud){ const cl = UQRES.cloud; const lay = [[], [], [], []];
+    cl.pts.forEach((p, i) => { const v = cl.dens[i]; if (v > 0.65) lay[3].push(p); else if (v > 0.35) lay[2].push(p); else if (v > 0.14) lay[1].push(p); else lay[0].push(p); });
+    VU.points = [{pts:lay[0], c:css('--ink3'), s:1.6, a:.28}, {pts:lay[1], c:css('--pt-edge'), s:3, a:.7}, {pts:lay[2], c:css('--accent'), s:4.2, a:.88}, {pts:lay[3], c:css('--gold'), s:5.8, a:1}];
+    (cl.nuclei || []).forEach(n => { VU.halos.push({p:n, c:'#c4572a', r:2.5, a:.12}); VU.balls.push({p:n, c:'#c4572a', r:0.28}); });
+    VU.grid = null; VU.dist = 22;
+    $('#u-ov').textContent = `⚛ ${UQRES.title}`; $('#u-ov2').textContent = UQRES.verdict; VU.draw(); return; }
   if (UVIEW === 'atom' && UATOM){ const d = UATOM.dens[UALEV]; const lay = [[], [], [], []];
     UATOM.pts.forEach((p, i) => { const v = d[i]; if (v > 0.6) lay[3].push(p); else if (v > 0.3) lay[2].push(p); else if (v > 0.1) lay[1].push(p); else lay[0].push(p); });
     VU.points = [{pts:lay[0], c:css('--ink3'), s:1.4, a:.25}, {pts:lay[1], c:css('--pt-edge'), s:3, a:.7}, {pts:lay[2], c:css('--accent'), s:4, a:.85}, {pts:lay[3], c:css('--gold'), s:5.5, a:1}];
@@ -491,7 +619,8 @@ function nums(N){ $('#n-tab').innerHTML = '<table class="t"><tr><th>что</th><
 /* ---------- старт ---------- */
 (async () => {
   const C = await api('/api/play/catalog'); CATL = C.catalog; CAT = Object.fromEntries(CATL.map(c => [c.name, c]));
-  $('#u-preset').innerHTML = C.presets.map(p => `<option>${p}</option>`).join(''); uPalette(); uItemsList(); nums(C.numbers);
+  $('#u-preset').innerHTML = C.presets.map(p => `<option>${p}</option>`).join(''); uPalette();
+  UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; uItemsList(); uDraw(); nums(C.numbers);
   const beams = CATL.filter(c => ['лептон', 'кварк'].includes(c.kind) || ['p'].includes(c.name)).map(c => `<option>${c.name}</option>`).join(''); $('#u-ca').innerHTML = beams; $('#u-cb').innerHTML = beams;
   urscan();
   try{ const t = location.hash.slice(1) || localStorage.getItem('gl-tab'); if (t) document.querySelector(`#nav button[data-t="${t}"]`)?.click(); }catch(e){}

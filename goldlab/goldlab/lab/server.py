@@ -147,6 +147,11 @@ class H(BaseHTTPRequestHandler):
                     return self.send(PL.simulate(body.get('items', []), **o))
                 if w == 'collide':
                     return self.send(PL.collide(body.get('a', 'e'), body.get('b', 'e'), bool(body.get('anti_b', True)), float(body.get('E', 5000)), int(body.get('n', 60)), float(body.get('Bz', 0.6)), int(body.get('seed', 0))))
+                if w == 'quantum':
+                    return self.send(PL.quantum_eval(mode=body.get('mode', 'auto'), items=body.get('items', []),
+                                                     alpha=float(body.get('alpha', 0.8)), alpha_s=float(body.get('alpha_s', 0.4)),
+                                                     mw=float(body.get('mw', 1.0)), omega=float(body.get('omega', 0.6)),
+                                                     kappa=float(body.get('kappa', 0.0))))
                 if w == 'universe':                                              # единый мир: сессия = конфигурация, операции над одним кристаллом
                     from goldlab.lab import universe as UN
                     op = body.get('op', 'new')

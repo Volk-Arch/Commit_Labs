@@ -120,8 +120,8 @@ def _boost(k, E0, bet):
 
 def _casimir(a, b):
     if a.colour is None or b.colour is None or a.colour == 'g8' or b.colour == 'g8': return 0.0
-    if a.anti != b.anti: return 4 / 3 if a.colour == b.colour else 0.0
-    return 2 / 3 if a.colour != b.colour else 0.0
+    if a.anti != b.anti: return 4 / 3 if a.colour == b.colour else -1 / 6
+    return 2 / 3 if a.colour != b.colour else -1 / 3
 
 _CI = {'r': 0, 'g': 1, 'b': 2}
 def _forces(B, alpha, sigma, kappa, lam, Bz):
@@ -136,7 +136,7 @@ def _forces(B, alpha, sigma, kappa, lam, Bz):
     cas = np.zeros((n, n))
     if sigma:
         cq = col >= 0; same = col[:, None] == col[None, :]; opp = an[:, None] != an[None, :]
-        cas = np.where(cq[:, None] & cq[None, :], np.where(opp, np.where(same, 4 / 3, 0.0), np.where(same, 0.0, 2 / 3)), 0.0)
+        cas = np.where(cq[:, None] & cq[None, :], np.where(opp, np.where(same, 4 / 3, -1 / 6), np.where(same, -1 / 3, 2 / 3)), 0.0)
     k = C * g + sigma * cas; np.fill_diagonal(k, 0.0)
     F = (k[..., None] * e).sum(1)
     if Bz:
@@ -256,11 +256,13 @@ def simulate(items, T=40.0, frames=160, alpha=1.0, sigma=0.0, kappa=0.0, lam=2.0
                        'Закон — счёт: заряды −α q₁q₂(1 − e^{−Λr})/r, цвет — нить σ·казимир·r, тяготение — темп от масс; связи — условия опыта.'])
 
 PRESETS = {
-    'атом водорода': [dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[4, 0, 0], v=[0, 0.33, 0])],
-    'позитроний → два света': [dict(sort='e', x=[-1.2, 0, 0], v=[0, 0.25, 0]), dict(sort='e', anti=True, x=[1.2, 0, 0], v=[0, -0.25, 0])],
-    'гелий: ядро и два электрона': [dict(sort='He', x=[0, 0, 0]), dict(sort='e', x=[3, 0, 0], v=[0, 0.5, 0]), dict(sort='e', x=[-3, 0, 0], v=[0, -0.5, 0])],
-    'мезон: кварк и антикварк на нити': [dict(sort='u', colour='r', x=[-2, 0, 0], v=[0, 0.3, 0]), dict(sort='u', colour='r', anti=True, x=[2, 0, 0], v=[0, -0.3, 0])],
     'протон из трёх кварков': [dict(sort='u', colour='r', x=[1.5, 0, 0]), dict(sort='u', colour='g', x=[-0.75, 1.3, 0]), dict(sort='d', colour='b', x=[-0.75, -1.3, 0])],
+    'нейтрон из трёх кварков': [dict(sort='u', colour='r', x=[1.5, 0, 0]), dict(sort='d', colour='g', x=[-0.75, 1.3, 0]), dict(sort='d', colour='b', x=[-0.75, -1.3, 0])],
+    'мезон: кварк и антикварк на нити': [dict(sort='u', colour='r', x=[-2, 0, 0], v=[0, 0.3, 0]), dict(sort='u', colour='r', anti=True, x=[2, 0, 0], v=[0, -0.3, 0])],
+    'атом водорода': [dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[4, 0, 0], v=[0, 0.33, 0])],
+    'гелий: ядро и два электрона': [dict(sort='He', x=[0, 0, 0]), dict(sort='e', x=[3, 0, 0], v=[0, 0.5, 0]), dict(sort='e', x=[-3, 0, 0], v=[0, -0.5, 0])],
+    'молекула H₂ (два протона + 2e)': [dict(sort='p', x=[-1.4, 0, 0]), dict(sort='p', x=[1.4, 0, 0]), dict(sort='e', x=[0, 2.2, 0], v=[0.3, 0, 0]), dict(sort='e', x=[0, -2.2, 0], v=[-0.3, 0, 0])],
+    'позитроний → два света': [dict(sort='e', x=[-1.2, 0, 0], v=[0, 0.25, 0]), dict(sort='e', anti=True, x=[1.2, 0, 0], v=[0, -0.25, 0])],
     'мюон распадается': [dict(sort='μ', x=[0, 0, 0], v=[0.3, 0, 0])],
     'свет у ядра рождает пару': [dict(sort='He', x=[0, 0, 0]), dict(sort='γ', x=[-8, 0.2, 0], v=[1, 0, 0])],
     'два протона расходятся': [dict(sort='p', x=[-1.5, 0, 0]), dict(sort='p', x=[1.5, 0, 0])],
@@ -401,6 +403,135 @@ def collide(a='e', b='e', anti_b=True, E=5000.0, n=40, Bz=0.6, seed=0):
     return dict(sqrt_s=rs, channels=ch, tally=tally, shows=shows, R=r_ratio(rs) if a == b and anti_b else None,
                 notes=['Каналы — из битов: вершина сохраняет биты (частица + античастица — ноль битов → любая пара f f̄ через свет); вес — заряд² × число цветов (счёт вершины).',
                        'Пороги — массы кристалла; массы W, Z, H и составных — опыт (помечено). Угол — 1 + cos²θ. Адроны — струна цвета рвётся целыми парами.'])
+
+def _cloud_from(pts, w, cap=2200, gamma=0.5):
+    w = np.asarray(w, float)
+    wn = np.power(np.clip(w / max(float(w.max()) if len(w) else 0.0, 1e-30), 0.0, 1.0), gamma)
+    keep = np.nonzero(wn > 0.08)[0]
+    if len(keep) > cap:
+        keep = keep[np.argsort(-wn[keep])[:cap]]
+    return dict(pts=np.round(pts[keep], 3).tolist(), dens=np.round(wn[keep], 3).tolist())
+
+
+def _qeval_baryon(items, alpha_s):
+    from goldlab.lab import orderworlds as OW
+    from goldlab.world.engine.fast import color_pair_factor
+    ew = OW._load_ew31(rho=1.0, H=10.0, R=3.8); its = items[:3]
+    cols = [(it.get('colour') or 'rgb'[i]).upper() for i, it in enumerate(its)]
+    antis = [bool(it.get('anti')) for it in its]
+    pos = [np.array([float(v) for v in it.get('x', [0, 0, 0])][:3]) for it in its]
+    rmax_p = max([float(np.linalg.norm(p)) for p in pos] + [0.0])
+    if rmax_p > 1.5: pos = [p * (1.0 / rmax_p) for p in pos]
+    use_pos = rmax_p > 1e-6
+    o_free = ew.baryon_tucker((1.0, 1.0, 1.0), cols, antis=antis, alpha_s=0.0, positions=(pos if use_pos else None), width=1.2, rmax=14, niter=1)
+    wf = float(o_free['w'])
+    o_col = ew.baryon_tucker((1.0, 1.0, 1.0), cols, antis=antis, alpha_s=float(alpha_s), positions=(pos if use_pos else None), width=1.2, rmax=14, niter=5, target=wf)
+    B = float(wf - o_col['w']) if (np.isfinite(wf) and np.isfinite(o_col['w'])) else float('nan')
+    cfs = [color_pair_factor(cols[i], antis[i], cols[j], antis[j]) for i, j in ((0, 1), (1, 2), (0, 2))]
+    sing = (len(set(cols)) == 3 and len(set(antis)) == 1)
+    valid = np.isfinite(o_col['r12']) & np.isfinite(o_free['r12'])
+    r12_c = o_col['r12'][valid]; r12_f = o_free['r12'][valid]; ts_s = o_col['ts'][valid]
+    dr = float(np.mean(r12_c[3:] - r12_f[3:])) if len(r12_c) > 4 else 0.0
+    lbl = ' + '.join(('%s%s[%s]' % ('анти-' if antis[i] else '', its[i].get('sort', 'u'), cols[i])) for i in range(3))
+    verdict = ('ЦВЕТОВОЙ СИНГЛЕТ → СВЯЗАННЫЙ БАРИОН (B = %+.4f, Δr = %+.3f)' % (B, dr)) if (sing and B > 0) else (
+        ('ОТТАЛКИВАНИЕ — цвет не нейтрален (B = %+.4f)' % B) if B < 0 else ('Неполное притяжение (B = %+.4f)' % B))
+    mid = ew.t > 2.0
+    cl = _cloud_from(ew.X[mid, 1:] * 1.5, np.abs(o_col['psi_diag'][mid]) ** 2)
+    cl['nuclei'] = [[round(float(v * 1.5), 2) for v in p] for p in pos]
+    return dict(mode='baryon', title=f'3q марш Такера: {lbl}', verdict=verdict,
+                lines=[f'3-тельный цветной марш Такера (без тензора N³, N={ew.n}, α_s={alpha_s:g}).',
+                       f'Факторы SU(3) пар (12, 23, 13): ({cfs[0]:+.2f}, {cfs[1]:+.2f}, {cfs[2]:+.2f}).',
+                       f'Частота: свободно ω₀ = {wf:.4f} → с обменом ω = {o_col["w"]:.4f} ⇒ связь B = {B:+.4f}, Δ⟨r₁₂⟩ = {dr:+.3f}.'],
+                series=dict(x=[float(v) for v in ts_s], y=[float(v) for v in r12_c], y2=[float(v) for v in r12_f],
+                            label='⟨r₁₂⟩(t): цветной обмен vs свободные'), cloud=cl)
+
+
+def _qeval_res(mode, items, alpha, kappa):
+    from goldlab.lab import orderworlds as OW
+    from goldlab.instruments import resolvent
+    from goldlab.instruments.slice import gC_mean
+    W = OW._load_w31(); xa = W['XA'][:, 1:4] - W['xc'][1:4]; m0 = gC_mean(float(W['Kres']), float(W['R']))
+    if mode == 'helium':
+        B, Es = resolvent.atom_fci(W, 1.0, float(alpha), Z=2, N=2, nb=8, nroots=5)
+        _, _, S = resolvent.levels(W, 1.0, 2.0 * resolvent.field(W, float(alpha)), nlev=2)
+        cl = _cloud_from(xa, S[:, 0] ** 2); cl['nuclei'] = [[0.0, 0.0, 0.0]]
+        return dict(mode='helium', title='Атом гелия He (FCI 2e)', verdict=f'Связан: энергия связи B(He) = {B:.4f}',
+                    lines=[f'Полная КВ FCI (Z=2, 2e, α={alpha:g}, резольвента K⁻²).', 'Уровни E − 2m: ' + ' '.join('%.4f' % e for e in Es)],
+                    series=dict(x=list(range(1, len(Es) + 1)), y=[float(e) for e in Es], label='уровни He − 2m'), cloud=cl)
+    if mode == 'h2':
+        s = resolvent.h2_states(W, 1.0, float(alpha), Rsep=1.4, nb=8, nroots=4)
+        Orb = s['Orb']; occ = np.zeros(Orb.shape[1])
+        for coef, det in zip(s['c2'][:, 0], s['dets']):
+            w2 = float(abs(coef) ** 2)
+            for os_ in det: occ[os_ // 2] += w2
+        cl = _cloud_from(xa, (Orb ** 2) @ occ); xB = W['XA'][s['b'], 1:4] - W['xc'][1:4]
+        cl['nuclei'] = [[0.0, 0.0, 0.0], np.round(xB, 3).tolist()]; st = float(s['w2'][1] - s['w2'][0])
+        return dict(mode='h2', title='Молекула H₂ (FCI 2e + 2 ядра)', verdict=f'Синглет ниже триплета на {st:+.4f} (R = {s["Rsep"]:.2f})',
+                    lines=[f'Полная КВ FCI (2 ядра, 2e, α={alpha:g}, резольвента K⁻²).', f'E(H₂)+V_nn = {s["w2"][0]+s["Vnn"]:.4f}, триплет−синглет = {st:+.4f}.'],
+                    series=dict(x=list(range(1, len(s['w2']) + 1)), y=[float(v + s['Vnn']) for v in s['w2']], label='уровни H₂ + V_nn'), cloud=cl)
+    if mode == 'pair_em' and len(items) >= 2:
+        q1 = (-CAT[items[0]['sort']]['Q'] if items[0].get('anti') else CAT[items[0]['sort']]['Q']) if items[0]['sort'] in CAT else -1.0
+        q2 = (-CAT[items[1]['sort']]['Q'] if items[1].get('anti') else CAT[items[1]['sort']]['Q']) if items[1]['sort'] in CAT else 1.0
+        ev, M = resolvent.pair_levels(W, 1.0, 1.0, -q1 * q2 * float(alpha), kappa=float(kappa), Kmax=1.5, nlev=5)
+        sn = 'притягиваются' if q1 * q2 < 0 else ('отталкиваются' if q1 * q2 > 0 else 'нейтральны')
+        return dict(mode='pair_em', title=f'Квантовая пара: {items[0]["sort"]} + {items[1]["sort"]}',
+                    verdict=f'Заряды {q1:+.2g} и {q2:+.2g} ({sn}), основной E−2m = {ev[0]:+.4f}',
+                    lines=[f'Резольвента pair_levels (GPU, {M} мод, α={alpha:g}, κ={kappa:g}).', 'Уровни E − 2m: ' + ' '.join('%.4f' % e for e in ev)],
+                    series=dict(x=list(range(1, len(ev) + 1)), y=[float(e) for e in ev], label='уровни пары − 2m'), cloud=None)
+    it0 = next((it for it in items if it.get('sort') not in ('p', 'He', 'n')), items[0] if items else dict(sort='e'))
+    s0 = it0.get('sort', 'e')
+    q0 = (-CAT[s0]['Q'] if it0.get('anti') else CAT[s0]['Q']) if s0 in CAT else -1.0
+    m0_p = 0.02 if s0 == 'γ' else 1.0
+    U = (resolvent.field(W, -q0 * float(alpha)) - 4 * np.pi * (-q0 * float(alpha)) * m0) if (q0 != 0 and float(alpha) > 0) else None
+    rate = (1.0 + (resolvent.field(W, float(kappa)) - 4 * np.pi * float(kappa) * m0)) if float(kappa) > 0 else None
+    E, r, S = resolvent.levels(W, m0_p, U=U, nlev=6, rate=rate)
+    cl = _cloud_from(xa, S[:, 0] ** 2); cl['nuclei'] = [[0.0, 0.0, 0.0]]
+    return dict(mode='atom_H', title=f'Квантовые уровни в поле ядра ({s0})', verdict=f'1s: E − m = {E[0]:+.4f}, радиус ⟨r⟩ = {r[0]:.2f}',
+                lines=[f'Резольвента K⁻² на антицепи (сорт {s0}, заряд {q0:+.2g}, α={alpha:g}, κ={kappa:g}).', 'Уровни E − m: ' + ' '.join('%.4f' % e for e in E)],
+                series=dict(x=list(range(1, len(E) + 1)), y=[float(e) for e in E], label='уровни E − m'), cloud=cl)
+
+
+def quantum_eval(mode='auto', items=None, alpha=0.8, alpha_s=0.4, mw=1.0, omega=0.6, kappa=0.0):
+    """ЕДИНЫЙ КВАНТОВЫЙ ЧИТАТЕЛЬ 3+1 ДЛЯ ВКЛАДКИ «ВСЕЛЕННАЯ» (§908)."""
+    from goldlab.lab import orderworlds as OW
+    from goldlab.world.engine.fast import color_pair_factor
+    from goldlab.world.engine.gauge import gluon_vtx
+    items = list(items or [])
+    if mode == 'auto':
+        sorts = [it.get('sort', '') for it in items]
+        quarks = [it for it in items if it.get('sort') in ('u', 'd', 's', 'c', 'b', 't')]
+        if len(quarks) >= 3: mode, items = 'baryon', quarks[:3]
+        elif len(quarks) == 2: mode, items = 'color_pair', quarks[:2]
+        elif sorts.count('p') >= 2 and sorts.count('e') >= 2: mode = 'h2'
+        elif 'He' in sorts and sorts.count('e') >= 2: mode = 'helium'
+        elif any(s.startswith('ν') for s in sorts): mode = 'weak'
+        elif len(items) == 2 and not ('p' in sorts and 'e' in sorts): mode = 'pair_em'
+        else: mode = 'atom_H'
+    if mode == 'pairs31':
+        r = OW._run_pairs31(float(omega)); k = next(iter(r['series']))
+        return dict(mode='pairs31', title=r['name'], verdict='Резкий порог 2m = ω (%.2f) на 4D-кристалле' % omega,
+                    lines=r['about'], series=dict(x=r['tm'], y=r['series'][k], label=k), cloud=None)
+    if mode == 'weak':
+        its = [dict(name=it.get('sort', 'e'), anti=bool(it.get('anti'))) for it in items[:2]]
+        r = OW._run_weak31(its, float(mw)); k1 = 'отклик LL (левый V−A)'
+        return dict(mode='weak', title=r['name'], verdict='Строго левая вершина V−A (LL ≫ RR = 0, асимметрия 1.000)',
+                    lines=r['about'], series=dict(x=r['tm'], y=r['series'][k1], label=k1), cloud=None)
+    if mode == 'baryon': return _qeval_baryon(items, alpha_s)
+    if mode == 'color_pair':
+        its = items[:2]; c1 = (its[0].get('colour') or 'r').upper(); c2 = (its[1].get('colour') or 'r').upper()
+        a1, a2 = bool(its[0].get('anti')), bool(its[1].get('anti'))
+        cf = color_pair_factor(c1, a1, c2, a2); ew = OW._load_ew31(rho=1.0, H=10.0, R=4.0)
+        wp0 = ew.pair_sparse(1.0, 1.0, coupled=False)
+        wp1 = ew.pair_sparse(1.0, 1.0, coupled=True, vtx=gluon_vtx(1.0, float(alpha_s), CF=cf) / ew.al, ref=(wp0 if cf > 0 else None))
+        B = float(wp0 - wp1) if (np.isfinite(wp0) and np.isfinite(wp1)) else float('nan')
+        lbl = '%s%s[%s] + %s%s[%s]' % ('анти-' if a1 else '', its[0].get('sort', 'u'), c1, 'анти-' if a2 else '', its[1].get('sort', 'u'), c2)
+        v = ('МЕЗОН-СИНГЛЕТ (C_F=+4/3, B=%+.4f)' % B) if cf > 1 else (('АНТИТРИПЛЕТ (C_F=+2/3, B=%+.4f)' % B) if cf > 0 else ('ЦВЕТНОЕ ОТТАЛКИВАНИЕ (C_F=%+.2f)' % cf))
+        return dict(mode='color_pair', title=f'Цветная пара 2q: {lbl}', verdict=v,
+                    lines=[f'Разрежённый марш ExchangeWorld.pair_sparse (GPU): {lbl}, α_s={alpha_s:g}, C_F={cf:+.2f}.',
+                           f'Частота: свободно ω₀ = {wp0:.4f} → с обменом ω₁ = {wp1:.4f} ⇒ сдвиг B = {B:+.4f}.'],
+                    series=dict(x=[0, 1], y=[float(wp0), float(wp1)], label='ω пары (0: свободно, 1: с обменом)'), cloud=None)
+    return _qeval_res(mode, items, alpha, kappa)
+
 
 R_DATA = [(2.0, 2.18, 0.07), (3.0, 2.21, 0.05), (5.0, 3.70, 0.15), (7.0, 3.60, 0.10), (12.0, 3.85, 0.10), (34.0, 3.88, 0.05)]     # √s ГэВ, R опыта (PDG, вне резонансов)
 def r_scan():
