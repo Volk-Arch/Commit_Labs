@@ -36,8 +36,9 @@ def make_smooth_prime_near(bits: int, B: int = 2500) -> int:
 
 
 def main() -> int:
-    # Прогрев Numba JIT на маленьком числе
+    # Прогрев Numba JIT на маленьком числе (MPQS + SIQS-12T)
     crystal_factor(next_prime(10**11 + 17) * next_prime(271828182845))
+    crystal_factor(next_prime(10**14 + 17) * next_prime(271828182845909))
 
     p_close = next_prime(10 ** 50 + 13)
     q_close = next_prime(10 ** 50 + 4001)
@@ -59,13 +60,15 @@ def main() -> int:
         ("30-знач.  (100 бит, ЖЁСТКИЙ π×e)", hard_pair(15), 20.0),
         ("36-знач.  (119 бит, ЖЁСТКИЙ π×e)", hard_pair(18), 30.0),
         ("40-знач.  (133 бит, ЖЁСТКИЙ π×e)", hard_pair(20), 40.0),
-        ("44-знач.  (146 бит, ЖЁСТКИЙ π×e)", hard_pair(22), 55.0),
+        ("44-знач.  (146 бит, ЖЁСТКИЙ π×e)", hard_pair(22), 50.0),
         ("48-знач.  (159 бит, ЖЁСТКИЙ π×e)", hard_pair(24), 60.0),
-        ("50-знач.  (166 бит, ЖЁСТКИЙ π×e)", hard_pair(25), 90.0),
+        ("50-знач.  (166 бит, ЖЁСТКИЙ π×e)", hard_pair(25), 60.0),
+        ("54-знач.  (179 бит, ЖЁСТКИЙ π×e)", hard_pair(27), 90.0),
+        ("58-знач.  (193 бит, ЖЁСТКИЙ π×e)", hard_pair(29), 120.0),
     ]
 
     print("=" * 116)
-    print("  ЕДИНЫЙ 3-СЛОЙНЫЙ ДВИЖОК `CrystalFactorEngine` (Световой конус + Золотой буст/ECM + MPQS-Numba-1LP)")
+    print("  ЕДИНЫЙ 3-СЛОЙНЫЙ ДВИЖОК `CrystalFactorEngine v2` (Конус + Буст/ECM + 12-ядерный SIQS Gray + 1-LP)")
     print("=" * 116)
     for label, N, tout in cases:
         g, info, dt = crystal_factor(N, timeout_s=tout)

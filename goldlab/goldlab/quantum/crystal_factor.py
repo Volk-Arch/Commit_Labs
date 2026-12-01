@@ -34,7 +34,7 @@ def _sieve_primes(limit: int) -> List[int]:
     return [i for i, v in enumerate(s) if v]
 
 
-_PRIMES_CACHE = _sieve_primes(120_000)
+_PRIMES_CACHE = _sieve_primes(200_000)
 
 
 def is_prime(n: int) -> bool:
@@ -487,5 +487,11 @@ def crystal_factor(N: int, timeout_s: float = 45.0) -> Tuple[Optional[int], str,
     if g is not None:
         return g, info, time.perf_counter() - t0
 
-    g, info = _stage3_mpqs(N, timeout_s=max(1.0, timeout_s - (time.perf_counter() - t0)))
+    rem_t = max(1.0, timeout_s - (time.perf_counter() - t0))
+    if len(str(N)) >= 28 and _HAS_NUMBA:
+        from .siqs_parallel import stage3_siqs_parallel
+        g, info = stage3_siqs_parallel(N, timeout_s=rem_t)
+        return g, info, time.perf_counter() - t0
+
+    g, info = _stage3_mpqs(N, timeout_s=rem_t)
     return g, info, time.perf_counter() - t0
