@@ -1,4 +1,4 @@
-name: Verify Lean 4 & Reproduce Paper
+name: Verify Lean 4, Reproduce Paper & Build PDFs
 
 on:
   push:
@@ -23,3 +23,23 @@ jobs:
           python-version: '3.12'
       - run: pip install numpy scipy matplotlib numba
       - run: python reproduce_paper.py --fast
+
+  papers_pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile arXiv LaTeX papers to PDF
+        uses: xu-cheng/latex-action@v3
+        with:
+          working_directory: papers
+          root_file: |
+            paper1_crystal_core.tex
+            paper2_sm_hydrogen.tex
+            paper3_cosmology_dark.tex
+            overview_whitepaper.tex
+      - name: Upload compiled PDFs as downloadable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldencrystal-papers-pdf
+          path: papers/*.pdf
+          if-no-files-found: error
