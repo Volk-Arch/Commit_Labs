@@ -163,3 +163,185 @@ def measure_lambda31(T=5.5, eta=0.8, rho=1.0, nworlds=20, nseed=30, seed=2026111
                 H0=round(H0_est, 1), omega_l=round(omL_est, 3), w=-1.0,
                 pts_pos=pts_pos, pts_neg=pts_neg, S_hist=[round(v, 1) for v in S_hist],
                 verdict=verdict, notes=notes)
+
+
+# ---------- ГРАВИТАЦИОННОЕ РОЖДЕНИЕ ТЁМНОГО ФЕРМИОНА D (БОГОЛЮБОВ, §915) ----------
+def bogoliubov_production(mu=2.0, beta_tr=2.0, n_k=32):
+    """Точное интегрирование уравнений Боголюбова для 4D майорановского фермиона D
+    при гладком выходе из инфляции де Ситтера H=H_inf в радиационную эру H=1/(2t) (§915):
+      dα/dt = +θ̇·e^{+2iΦ}·β,  dβ/dt = −θ̇·e^{−2iΦ}·α,  θ̇ = −½(μp/ω²)H,  Φ̇ = ω = √(μ²+p²),
+    с адиабатическим вычитанием 1-го порядка на краях (убирает UV-хвост до 10⁻¹⁰).
+    Возвращает k, |β_k|², безразмерную плотность I(μ) = n_D/H_inf³ и ошибку унитарности."""
+    mu = float(mu)
+    def H_fn(t):
+        bt = beta_tr * t
+        s = (bt + math.log1p(math.exp(-bt))) / beta_tr if bt > 0 else math.log1p(math.exp(bt)) / beta_tr
+        return 1.0 / (1.0 + 2.0 * s)
+
+    t_min, t_max = -9.0, 48.0
+    sol_b = solve_ivp(lambda t, y: [-H_fn(-t)], [0.0, -t_min], [0.0], rtol=1e-10, atol=1e-12, dense_output=True)
+    sol_f = solve_ivp(lambda t, y: [H_fn(t)], [0.0, t_max], [0.0], rtol=1e-10, atol=1e-12, dense_output=True)
+    def a_fn(t):
+        return math.exp(float(sol_b.sol(-t)[0] if t < 0 else sol_f.sol(t)[0]))
+
+    ks = np.geomspace(0.06, 6.5, int(n_k))
+    b2 = []; max_uerr = 0.0
+    for k in ks:
+        ti = max(t_min, min(-3.5, math.log(k / max(110.0, 55.0 * mu))))
+        tf = max(16.0, min(t_max, 24.0 / max(mu, 0.3)))
+        ai = a_fn(ti); Hi = H_fn(ti); pi = k / ai; wi = math.hypot(mu, pi)
+        dthi = -0.5 * (mu * pi / (wi * wi)) * Hi
+        b_im0 = -dthi / (2.0 * wi); a_re0 = math.sqrt(max(1.0 - b_im0 * b_im0, 0.0))
+
+        def rhs(t, y):
+            ar, ai_, br, bi, phi = y
+            a = a_fn(t); H = H_fn(t); p = k / a; w = math.hypot(mu, p)
+            dth = -0.5 * (mu * p / (w * w)) * H
+            c2, s2 = math.cos(2.0 * phi), math.sin(2.0 * phi)
+            return [dth * (c2 * br - s2 * bi), dth * (c2 * bi + s2 * br),
+                    -dth * (c2 * ar + s2 * ai_), -dth * (c2 * ai_ - s2 * ar), w]
+
+        sol = solve_ivp(rhs, [ti, tf], [a_re0, 0.0, 0.0, b_im0, 0.0], rtol=1e-8, atol=1e-10)
+        ar_f, ai_f, br, bi, phf = sol.y[:, -1]
+        max_uerr = max(max_uerr, abs(ar_f * ar_f + ai_f * ai_f + br * br + bi * bi - 1.0))
+        af = a_fn(tf); Hf = H_fn(tf); pf = k / af; wf = math.hypot(mu, pf)
+        dthf = -0.5 * (mu * pf / (wf * wf)) * Hf
+        b_ad_f = (-1j * dthf / (2.0 * wf)) * np.exp(-2j * phf) * complex(ar_f, ai_f)
+        b2.append(abs(complex(br, bi) - b_ad_f) ** 2)
+
+    b2 = np.array(b2)
+    I_mu = (2.0 / (2.0 * math.pi ** 2)) * float(np.trapezoid(b2 * ks ** 2, ks))
+    return dict(mu=mu, k=ks.tolist(), beta2=b2.tolist(), max_beta2=float(b2.max()),
+                k_peak=float(ks[int(np.argmax(b2 * ks ** 2))]), I_mu=I_mu,
+                gibbons_hawking=math.exp(-2.0 * math.pi * mu), unitarity_err=float(max_uerr))
+
+
+def wimpzilla_relic(mu=2.0, T_RH=1.0e7, I_mu=None):
+    """Перевод безразмерного рождения I(μ) в современное обилие Ω_D h² (Чанг–Колб–Риотто):
+      Y_D = n_D / s = I(μ) · H_inf · T_RH / (4 M_Pl_red²),  Ω_D h² = 0.120 · (Y_D / Y_obs)."""
+    from goldlab.instruments.masses import dark_mass
+    from goldlab.physics.sm_running import MP
+    mD = dark_mass()
+    Mpl_red = MP / math.sqrt(8.0 * math.pi)
+    H_inf = mD / float(mu)
+    Y_obs = (0.120 * 1.05375e-5) / (mD * 2891.2)
+    if I_mu is None:
+        if mu <= 2.3:
+            I_mu = bogoliubov_production(mu, n_k=24)['I_mu']
+        else:
+            I_mu = 0.0159 * (mu ** 2.3) * math.exp(-2.0 * math.pi * mu)
+    Y_D = I_mu * H_inf * float(T_RH) / (4.0 * Mpl_red ** 2)
+    om_h2 = 0.120 * (Y_D / Y_obs)
+    T_RH_req = 4.0 * (Mpl_red ** 2) * Y_obs / max(I_mu * H_inf, 1e-300)
+    r_tens = 2.0 * (H_inf / (math.pi * Mpl_red)) ** 2 / 2.1e-9
+    return dict(m_D=float(mD), mu=float(mu), H_inf=float(H_inf), r_tens=float(r_tens), I_mu=float(I_mu),
+                T_RH=float(T_RH), T_RH_req=float(T_RH_req), omega_h2=float(om_h2),
+                omega_c_over_b=float(5.36 * (om_h2 / 0.120)), bicek_ok=bool(r_tens < 0.036))
+
+
+def _bb_frame(k, ep, u, a_vis, n_triplets, n_d, halo_centers, q_pos, q_vel, e_pos, d_halo, d_off, b_halo, cmb_dirs):
+    pts_r, pts_g, pts_b, pts_e, pts_p, pts_h, pts_gam, pts_d = [], [], [], [], [], [], [], []
+    n_d_born = 0 if ep == 0 else (int(n_d * min(1.0, u * 1.15)) if ep == 1 else n_d)
+    for i in range(n_d_born):
+        hc = halo_centers[d_halo[i]]
+        clump = 0.0 if ep <= 2 else (0.35 * u if ep == 3 else (0.35 + 0.45 * u if ep == 4 else 0.82))
+        base = (1.0 - clump) * (d_off[i] * 1.9) + clump * (hc + d_off[i] * 0.42)
+        pts_d.append(np.round(base * (a_vis / 3.2), 3).tolist())
+    for i in range(n_triplets):
+        hc = halo_centers[b_halo[i]]
+        cm = q_pos[i].mean(axis=0) + 0.15 * k * q_vel[i].mean(axis=0)
+        cm = cm / max(1.0, np.linalg.norm(cm) / 2.2)
+        clump_b = 0.0 if ep <= 3 else (0.25 * u if ep == 4 else 0.25 + 0.55 * u)
+        cm_cur = ((1.0 - clump_b) * cm + clump_b * (hc + 0.35 * (cm / 2.2))) * (a_vis / 2.8)
+        if ep <= 2:
+            jit = (0.55 if ep == 0 else 0.95) * (a_vis / 2.8)
+            for ci, arr in enumerate((pts_r, pts_g, pts_b)):
+                off = (q_pos[i, ci] - q_pos[i].mean(0)) + 0.28 * np.sin(0.7 * k + i + ci)
+                arr.append(np.round(cm_cur + off * jit, 3).tolist())
+            pts_e.append(np.round((e_pos[i] + 0.35 * np.cos(0.6 * k + i)) * (a_vis / 1.4), 3).tolist())
+        elif ep == 3:
+            if u < 0.55:
+                sh = max(0.06, 1.0 - u / 0.55)
+                for ci, arr in enumerate((pts_r, pts_g, pts_b)):
+                    arr.append(np.round(cm_cur + (q_pos[i, ci] - q_pos[i].mean(0)) * sh, 3).tolist())
+            else:
+                pts_p.append(np.round(cm_cur, 3).tolist())
+            pts_e.append(np.round((e_pos[i] + 0.22 * np.cos(0.5 * k + i)) * (a_vis / 1.5), 3).tolist())
+        elif ep == 4:
+            if u < 0.45:
+                pts_p.append(np.round(cm_cur, 3).tolist())
+                fr = u / 0.45
+                pts_e.append(np.round((1.0 - fr) * (e_pos[i] * (a_vis / 1.5)) + fr * cm_cur, 3).tolist())
+            else:
+                pts_h.append(np.round(cm_cur, 3).tolist())
+                pts_gam.append(np.round(cm_cur + cmb_dirs[i] * (3.2 * (u - 0.45)), 3).tolist())
+        else:
+            pts_h.append(np.round(cm_cur, 3).tolist())
+            pts_gam.append(np.round(cm_cur + cmb_dirs[i] * (1.8 + 4.5 * u), 3).tolist())
+    return dict(ep=ep, r=pts_r, g=pts_g, b=pts_b, e=pts_e, p=pts_p, h=pts_h, gam=pts_gam, d=pts_d, a_vis=round(a_vis, 3))
+
+
+
+
+# ---------- 6-ЭПОХОВАЯ ЭВОЛЮЦИЯ ВСЕЛЕННОЙ: ОТ БОЛЬШОГО ВЗРЫВА ДО ЭРЫ Λ (§915) ----------
+def simulate_bigbang(seed=7, n_q=36, n_d=28, omega_l=0.69):
+    """Живая 6-эпоховая история Вселенной на выведенных масштабах кристалла (§915)."""
+    from goldlab.instruments.masses import dark_mass, MG
+    mD = dark_mass()
+    rng = np.random.default_rng(int(seed))
+    n_triplets = max(6, int(n_q) // 3); n_d = max(12, int(n_d))
+    halo_centers = np.array([[2.6, 1.8, 0.8], [-2.5, -1.6, 1.1], [0.4, -2.6, -1.5], [-1.2, 2.3, -1.4]])
+    q_pos = rng.normal(0.0, 0.45, size=(n_triplets, 3, 3))
+    q_vel = rng.normal(0.0, 0.14, size=(n_triplets, 3, 3))
+    e_pos = rng.normal(0.0, 0.55, size=(n_triplets, 3))
+    d_halo = rng.integers(0, len(halo_centers), size=n_d)
+    d_off = rng.normal(0.0, 1.1, size=(n_d, 3))
+    b_halo = rng.integers(0, len(halo_centers), size=n_triplets)
+    cmb_dirs = rng.normal(0.0, 1.0, size=(n_triplets, 3))
+    cmb_dirs /= np.maximum(np.linalg.norm(cmb_dirs, axis=1, keepdims=True), 1e-9)
+
+    EPOCHS = [
+        ('0. Зерно SO(10)',       'T ~ 6.5·10¹⁷ ГэВ · минимальное окно кристалла, все силы едины'),
+        ('1. Инфляция и PS-D',    'T ~ 10¹⁴ ГэВ · рост окна r(η) рождает тёмных фермионов D (Боголюбов!)'),
+        ('2. Электрослабая эра',  'T ~ 230 ГэВ (M_h=125) · кварк-глюонная и лептонная плазма, w=+1/3'),
+        ('3. КХД конфайнмент',    'T ~ 0.328 ГэВ (Λ_КХД) · цветные кварки R+G+B сливаются в протоны p⁺!'),
+        ('4. Рекомбинация (CMB)', 'T ~ 0.3 эВ (E_1s=13.6) · e⁻+p⁺ → нейтральные атомы H + вспышка CMB γ!'),
+        ('5. Гало D и эра Λ',     'T → 2.7 К · тёмные D собирают гало, Λ (w=−1) ускоряет Вселенную!'),
+    ]
+    n_fr = 60; logT_pts = [17.8, 14.0, 2.36, -0.48, -9.52, -12.63]
+    frames, logT_arr, w_arr, a_vis_arr = [], [], [], []
+    om_r_arr, om_m_arr, om_l_arr, ep_names, ep_descs = [], [], [], [], []
+    events = [
+        dict(frame=10, text='Инфляция r(η): рождение D (m_D=8.59·10¹³ ГэВ, P_R=−1)'),
+        dict(frame=20, text='Электрослабый переход: v≈230 ГэВ, M_h=125.0 ГэВ'),
+        dict(frame=30, text='КХД конфайнмент (Λ_КХД=0.328 ГэВ): 3q (R+G+B) → p⁺'),
+        dict(frame=40, text='Рекомбинация (E_1s=13.57 эВ): e⁻ + p⁺ → H + γ (CMB)'),
+        dict(frame=50, text='Доминирование Λ (w=−1, Ω_Λ≈0.70): ускоренное расширение!'),
+    ]
+    for k in range(n_fr):
+        ep = min(k // 10, 5); u = (k % 10) / 9.0
+        lT = logT_pts[ep] + (logT_pts[min(ep + 1, 5)] - logT_pts[ep]) * u if ep < 5 else logT_pts[5] - 0.15 * u
+        logT_arr.append(round(lT, 2)); ep_names.append(EPOCHS[ep][0]); ep_descs.append(EPOCHS[ep][1])
+        if ep == 0: a_vis, w_now, om_r, om_m, om_l = 0.55 + 0.25 * u, -1.0, 0.0, 0.0, 1.0
+        elif ep == 1: a_vis, w_now, om_r, om_m, om_l = 0.80 * math.exp(1.25 * u), -1.0 + 1.333 * (u ** 3), u ** 2, 0.02 * u, max(0.0, 1 - u ** 2 - 0.02 * u)
+        elif ep == 2: a_vis, w_now, om_r, om_m, om_l = 2.79 + 0.55 * u, 1 / 3, 0.96, 0.04, 0.0
+        elif ep == 3: a_vis, w_now, om_r, om_m, om_l = 3.34 + 0.50 * u, (1 / 3) * (1 - 0.25 * u), 0.90 - 0.2 * u, 0.10 + 0.2 * u, 0.0
+        elif ep == 4: a_vis, w_now, om_r, om_m, om_l = 3.84 + 0.55 * u, 0.08 * (1 - u), 0.25 * (1 - u), 0.75 + 0.22 * u, 0.03 * u
+        else:
+            fl = omega_l * (0.3 + 0.7 * u)
+            a_vis, w_now, om_r, om_m, om_l = 4.39 * math.exp(0.38 * u), -fl, 0.0, 1.0 - fl, fl
+        a_vis_arr.append(round(a_vis, 3)); w_arr.append(round(w_now, 3))
+        om_r_arr.append(round(om_r, 3)); om_m_arr.append(round(om_m, 3)); om_l_arr.append(round(om_l, 3))
+        frames.append(_bb_frame(k, ep, u, a_vis, n_triplets, n_d, halo_centers, q_pos, q_vel, e_pos, d_halo, d_off, b_halo, cmb_dirs))
+
+    rel = wimpzilla_relic(mu=2.0, T_RH=1.02e7, I_mu=2.749e-7)
+    verdict = (f'6 эпох (M_G=6.5·10¹⁷ → M_R=1.1·10¹⁴ → v=230 → Λ_КХД=0.328 → E_1s=13.6 эВ → 2.7 К) · '
+               f'Боголюбов D: H_inf=4.29·10¹³ (r=0.030✓), T_RH={rel["T_RH_req"]:.1e} ГэВ → Ω_c h²=0.120')
+    notes = [
+        f'Все 6 вех — выведенные масштабы кристалла: M_G={MG:.2e}, m_D={mD:.2e}, v≈230, Λ_КХД=0.328 ГэВ, E_1s=13.57 эВ.',
+        f'Гравитационное рождение D (Боголюбов): при m_D/H_inf=2.0 (H_inf={rel["H_inf"]:.2e} ГэВ, r={rel["r_tens"]:.3f}<0.036 BICEP/Keck) I(2)={rel["I_mu"]:.2e} ⇒ T_RH≈{rel["T_RH_req"]:.2e} ГэВ (Ω_c/Ω_b=5.36).',
+        '3D: R/G/B кварки → оранжевые протоны p⁺ → синие e⁻ → бирюзовые атомы H + золотые CMB γ + серые гало D.',
+    ]
+    return dict(frames=frames, logT=logT_arr, w=w_arr, a_vis=a_vis_arr, om_r=om_r_arr, om_m=om_m_arr, om_l=om_l_arr,
+                ep_names=ep_names, ep_descs=ep_descs, events=events, relic=rel, verdict=verdict, notes=notes)
+

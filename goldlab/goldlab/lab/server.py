@@ -172,6 +172,16 @@ class H(BaseHTTPRequestHandler):
                             T=float(body.get('T', 5.5)), eta=float(body.get('eta', 0.8)),
                             rho=float(body.get('rho', 1.0)), nworlds=int(body.get('nworlds', 18)),
                             nseed=int(body.get('nseed', 25)), seed=int(body.get('seed', 20261118))))
+                    if op == 'bigbang':
+                        return self.send(CS.simulate_bigbang(
+                            seed=int(body.get('seed', 7)), n_q=int(body.get('n_q', 36)),
+                            n_d=int(body.get('n_d', 28)), omega_l=float(body.get('omega_l', 0.69))))
+                    if op == 'bogoliubov':
+                        mu = float(body.get('mu', 2.0))
+                        T_RH = float(body.get('T_RH', 1.0e7))
+                        b = CS.bogoliubov_production(mu=mu, n_k=24) if mu <= 2.3 else dict(mu=mu, k=[], beta2=[], I_mu=None)
+                        rel = CS.wimpzilla_relic(mu=mu, T_RH=T_RH, I_mu=b.get('I_mu'))
+                        return self.send(dict(bog=b, relic=rel))
                     return self.send(CS.simulate_cosmo(
                         preset=body.get('preset', 'lcdm'), n_b=int(body.get('n_b', 30)),
                         n_d=int(body.get('n_d', 120)), omega_l=float(body.get('omega_l', 0.70)),

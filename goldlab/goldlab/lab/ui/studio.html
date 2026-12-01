@@ -300,6 +300,22 @@ svg text{fill:var(--ink2);font-size:11px}
 
     <div class="pane" id="p-cosmo">
       <div class="card">
+        <h3>Эволюция Вселенной: 6 эпох от Большого взрыва</h3>
+        <p class="hint" style="margin:0 0 8px">Полная тепловая история на выведенных масштабах кристалла: <b>Зерно SO(10)</b> → <b>Инфляция (рождение D по Боголюбову)</b> → <b>Электрослабая эра</b> → <b>КХД конфайнмент (3q→p⁺)</b> → <b>Рекомбинация (e⁻+p⁺→H+CMB γ)</b> → <b>Гало D + эра Λ</b>.</p>
+        <div class="row"><button class="b go" id="bb-go" style="flex:1">💥 Запустить 6 эпох (Большой взрыв)</button><button class="b" id="bb-play" disabled>⏸</button></div>
+        <div class="qchips" id="bb-jumps" style="margin-top:6px">
+          <button class="b" data-bf="0">0. Зерно</button>
+          <button class="b" data-bf="12">1. Инфляция</button>
+          <button class="b" data-bf="22">2. EW (v)</button>
+          <button class="b" data-bf="33">3. КХД</button>
+          <button class="b" data-bf="44">4. CMB</button>
+          <button class="b" data-bf="55">5. Эра Λ</button>
+        </div>
+        <div class="verdict" id="bb-verd" hidden></div>
+        <div id="bb-chart"></div>
+        <div id="bb-notes" class="hint"></div>
+      </div>
+      <div class="card">
         <h3>Космология: Λ (w=−1) + Тёмная материя D</h3>
         <p class="hint" style="margin:0 0 8px">Барионы (синие) + майорановские тёмные фермионы D (серые, P_R=−1, m=8.59·10¹³ ГэВ) + глобальная постоянная Λ. Сравнение 3D N-body с точным Фридманом и диагностикой обратной реакции Бюхерта.</p>
         <div class="qchips" id="co-presets" style="margin-bottom:8px">
@@ -530,7 +546,7 @@ function fmtm(m){ if (m === 0) return '0'; if (m < 1e-6) return (m*1e9).toPrecis
 const MCOL = {'молекула H₂':'#2f9c95', 'водород':'#3a7bd5', 'гелий':'#c49a2c', 'литий':'#c4572a', 'протон uud (КВ)':'#8e5bd6', 'нейтрон udd (КВ)':'#a66a9b', 'самосогласованное облако':'#3a7bd5', 'срез (геометрия)':'#8a7a63'};
 const VU = new View($('#cu')); VU.dist = 26; VU.pitch = 0.55; VU.grid = {n:12, s:1, h:0};
 let UW = null, URES = null, UF = 0, UPLAY = false, UVIEW = 'world';
-let UITEMS = [], UBRUSH = 'e', ULAST = [], UATOM = null, UALEV = 0, UFL = null, UFF = 0, UCRY = null, UCONE = null, UQRES = null, UBH = null, UBHF = 0, UBHPLAY = false, UCOS = null, UCOSF = 0, UCOSPLAY = false, ULAM = null;
+let UITEMS = [], UBRUSH = 'e', ULAST = [], UATOM = null, UALEV = 0, UFL = null, UFF = 0, UCRY = null, UCONE = null, UQRES = null, UBH = null, UBHF = 0, UBHPLAY = false, UCOS = null, UCOSF = 0, UCOSPLAY = false, ULAM = null, UBB = null, UBBF = 0, UBBPLAY = false;
 let UFILT = {kind:'all', q:null, spin:null, mmin:'', mmax:''}, UHIGH = null;
 function uMatchItem(s, q, m, sp){
   const c = CAT[s] || {}; const k = c.kind || '';
@@ -751,7 +767,7 @@ document.querySelectorAll('#co-presets button').forEach(b => b.onclick = () => {
   runCosmo(cp);
 });
 $('#co-lam').onclick = async () => {
-  upause(); uAutoStop(); UBHPLAY = false; UCOSPLAY = false;
+  upause(); uAutoStop(); UBHPLAY = false; UCOSPLAY = false; UBBPLAY = false;
   $('#co-lam').classList.add('busy'); $('#u-info').textContent = 'Меряю Λ на 3+1 кристалле (4D-кошка Соркина)…';
   try{
     ULAM = await api('/api/play/cosmo', {op:'lambda31', T:+$('#co-T').value});
@@ -762,6 +778,46 @@ $('#co-lam').onclick = async () => {
   }catch(e){ $('#u-info').textContent = e.message; }
   $('#co-lam').classList.remove('busy');
 };
+/* ---------- 6 ЭПОХ ЭВОЛЮЦИИ ВСЕЛЕННОЙ (БОЛЬШОЙ ВЗРЫВ → ЭРА Λ, §915) ---------- */
+function bbTick(){
+  if (!UBBPLAY || !UBB || UVIEW !== 'bigbang') return;
+  UBBF = (UBBF + 1) % UBB.frames.length; $('#u-f').value = UBBF; uDraw();
+  setTimeout(() => requestAnimationFrame(bbTick), 180);
+}
+$('#bb-play').onclick = () => { UBBPLAY = !UBBPLAY; $('#bb-play').textContent = UBBPLAY ? '⏸' : '▶'; if (UBBPLAY){ UVIEW = 'bigbang'; bbTick(); } };
+$('#bb-go').onclick = async () => {
+  upause(); uAutoStop(); UBHPLAY = false; UCOSPLAY = false; UBBPLAY = false;
+  $('#bb-go').classList.add('busy'); $('#u-info').textContent = 'Строю 6 эпох эволюции Вселенной (Боголюбов D + переходы)…';
+  try{
+    UBB = await api('/api/play/cosmo', {op:'bigbang', omega_l:+$('#co-l').value});
+    UVIEW = 'bigbang'; UBBF = 0; $('#u-f').max = UBB.frames.length - 1; $('#u-f').value = 0;
+    $('#bb-play').disabled = false; UBBPLAY = true; $('#bb-play').textContent = '⏸';
+    $('#bb-verd').hidden = false; $('#bb-verd').textContent = UBB.verdict;
+    $('#bb-notes').innerHTML = UBB.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join('');
+    // График w(t) и log10(T) по 60 кадрам
+    const el = $('#bb-chart'), ws = UBB.w, lT = UBB.logT, W = 310, H = 115, L = 34, R = 10, T = 12, B = 22;
+    const X = i => L + i / Math.max(ws.length - 1, 1) * (W - L - R);
+    const Yw = v => H - B - (v - (-1.1)) / 1.6 * (H - T - B);
+    const Yt = v => H - B - (v - (-13)) / 32 * (H - T - B);
+    const pW = ws.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Yw(v).toFixed(1)).join('');
+    const pT = lT.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Yt(v).toFixed(1)).join('');
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:var(--canvas);border:1px solid var(--line);border-radius:8px;margin:6px 0">`+
+      `<line x1="${L}" y1="${Yw(0).toFixed(1)}" x2="${W-R}" y2="${Yw(0).toFixed(1)}" stroke="currentColor" opacity=".2" stroke-dasharray="3 3"/>`+
+      `<path d="${pT}" fill="none" stroke="${css('--accent')}" stroke-width="1.5" stroke-dasharray="4 3"/>`+
+      `<path d="${pW}" fill="none" stroke="${css('--gold')}" stroke-width="2.2"/>`+
+      `<text x="4" y="${Yw(0.33)+4}">+⅓</text><text x="4" y="${Yw(-1)+4}">−1</text>`+
+      `<text x="${W-R}" y="${H-5}" text-anchor="end">золото = w(t): −1→+⅓→0→−0.7 · синий = log₁₀T</text></svg>`;
+    $('#u-info').textContent = UBB.ep_names[0] + ' — ' + UBB.ep_descs[0];
+    uDraw(); bbTick();
+  }catch(e){ $('#u-info').textContent = e.message; }
+  $('#bb-go').classList.remove('busy');
+};
+document.querySelectorAll('#bb-jumps button').forEach(b => b.onclick = async () => {
+  if (!UBB) await $('#bb-go').onclick();
+  if (!UBB) return;
+  UBBPLAY = false; $('#bb-play').textContent = '▶';
+  UVIEW = 'bigbang'; UBBF = Math.min(+b.dataset.bf, UBB.frames.length - 1); $('#u-f').value = UBBF; uDraw();
+});
 function uDrawQChart(s){
   const el = $('#u-qchart'); if (!s || !s.x || !s.x.length){ el.innerHTML = ''; return; }
   const W = 310, H = 135, L = 42, R = 10, T = 14, B = 24;
@@ -858,7 +914,7 @@ $('#u-add').onclick = async () => { if (!UITEMS.length){ $('#u-info').textConten
   $('#u-info').textContent = 'добавлено частиц: ' + n + ' — жми «шаг»/«эволюция»'; uDraw(); };
 function upause(){ UPLAY = false; $('#u-play').textContent = '▶'; }
 $('#u-play').onclick = () => { if (UAUTO){ uAutoStop(); return; } UPLAY = !UPLAY; $('#u-play').textContent = UPLAY ? '⏸' : '▶'; if (UPLAY){ if (URES && UF >= URES.frames.length - 1) UF = 0; utick(); } };
-$('#u-f').oninput = () => { if (UVIEW === 'bh'){ UBHF = +$('#u-f').value; UBHPLAY = false; $('#bh-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'cosmo'){ UCOSF = +$('#u-f').value; UCOSPLAY = false; $('#co-play').textContent = '▶'; uDraw(); return; } UF = +$('#u-f').value; upause(); uDraw(); };
+$('#u-f').oninput = () => { if (UVIEW === 'bh'){ UBHF = +$('#u-f').value; UBHPLAY = false; $('#bh-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'cosmo'){ UCOSF = +$('#u-f').value; UCOSPLAY = false; $('#co-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'bigbang'){ UBBF = +$('#u-f').value; UBBPLAY = false; $('#bb-play').textContent = '▶'; uDraw(); return; } UF = +$('#u-f').value; upause(); uDraw(); };
 function utick(){ if (!UPLAY || !URES || UVIEW !== 'world') return; uDraw(); if (UF >= URES.frames.length - 1){ upause(); return; } UF++; $('#u-f').value = UF; setTimeout(utick, 120); }
 /* чтения: уровни атома / пролёт / кристалл — те же API, что прежние вкладки Атом/Мир */
 $('#u-levels').onclick = async () => { $('#u-info').textContent = 'считаю уровни…'; try{ UATOM = await api(`/api/play/atom?alpha=${$('#u-aa').value}&m=${$('#u-am').value}&how=${encodeURIComponent('σ̂')}`); }catch(e){ $('#u-info').textContent = e.message; return; }
@@ -1005,6 +1061,27 @@ function uDraw(){
     VU.labels.push({p:[0, 0, ULAM.T*0.45], t:`золотые = +ħ (${ULAM.pts_pos.length}) · синие = −ħ (${ULAM.pts_neg.length})`, c:css('--ink')});
     $('#u-ov').textContent = `3+1 причинный ромб Соркина (T=${ULAM.T}) · ν = ${ULAM.nu} · α = ${ULAM.alpha}`;
     $('#u-ov2').textContent = `Λ·A_max = ${ULAM.LA_bit} (Planck 4.20) · H₀ ≈ ${ULAM.H0} · Ω_Λ ≈ ${ULAM.omega_l} · w = −1`;
+    VU.draw(); return;
+  }
+  if (UVIEW === 'bigbang' && UBB){
+    const k = Math.min(UBBF, UBB.frames.length - 1), fr = UBB.frames[k];
+    VU.grid = null; VU.dist = Math.max(16, 4.4 * (fr.a_vis || 2) + 8);
+    if (fr.d.length) VU.points.push({pts:fr.d, c:'#8391a7', s:3.6, a:.55, volR:0.55});
+    if (fr.r.length) VU.points.push({pts:fr.r, c:'#d64545', s:4.0, a:.95, volR:0.22});
+    if (fr.g.length) VU.points.push({pts:fr.g, c:'#3f9d4f', s:4.0, a:.95, volR:0.22});
+    if (fr.b.length) VU.points.push({pts:fr.b, c:'#3d6fd1', s:4.0, a:.95, volR:0.22});
+    if (fr.e.length) VU.points.push({pts:fr.e, c:'#6cb4ff', s:3.2, a:.9, volR:0.18});
+    if (fr.p.length) VU.points.push({pts:fr.p, c:'#e07b39', s:4.8, a:.98, volR:0.28});
+    if (fr.h.length) VU.points.push({pts:fr.h, c:'#2f9c95', s:5.2, a:.98, volR:0.35});
+    if (fr.gam.length) VU.points.push({pts:fr.gam, c:'#f0c56e', s:3.4, a:.88, volR:0.22});
+    const Rr = Math.max(1.5, fr.a_vis * 1.45);
+    const ring = Array.from({length:65}, (_, i) => [Rr*Math.cos(i/64*6.283), Rr*Math.sin(i/64*6.283), 0]);
+    VU.lines.push({pts:ring, c:css('--gold'), w:1.3, dash:[4,4], a:.55});
+    const lT = UBB.logT[k];
+    const tStr = lT > 0 ? `10^${lT.toFixed(1)} ГэВ` : (lT > -6 ? `${Math.pow(10, lT).toPrecision(2)} ГэВ` : (lT > -11 ? `${(Math.pow(10, lT+9)).toPrecision(2)} эВ` : `~2.7 К`));
+    $('#u-ov').textContent = `${UBB.ep_names[k]} · T ≈ ${tStr} · w = ${UBB.w[k] >= 0 ? '+' : ''}${UBB.w[k].toFixed(2)}`;
+    $('#u-ov2').textContent = UBB.ep_descs[k];
+    $('#bb-verd').textContent = `${UBB.ep_names[k]} (кадр ${k+1}/60) · T≈${tStr} · Ω_r=${UBB.om_r[k]} · Ω_m=${UBB.om_m[k]} · Ω_Λ=${UBB.om_l[k]}`;
     VU.draw(); return;
   }
   if (UVIEW === 'qcloud' && UQRES && UQRES.cloud){ const cl = UQRES.cloud; const lay = [[], [], [], []];
