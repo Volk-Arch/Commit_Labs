@@ -420,3 +420,159 @@ def solve_grover_interactive(
         "mem_mb": round((N_states * (8 if n_q >= 16 else 16)) / (1024 ** 2), 2),
         "history": history,
     }
+
+
+def solve_bb84_qkd(
+    backend: CrystalBackend,
+    n_bits: int = 128,
+    eve_rate: float = 0.0,
+    seed: int = 2026,
+) -> Dict[str, object]:
+    """Квантовая криптография BB84 (QKD) на 10D CrystalBackend с регулируемым перехватом Евы."""
+    n_bits = max(16, min(1024, int(n_bits)))
+    eve_rate = max(0.0, min(1.0, float(eve_rate)))
+    rng = np.random.default_rng(seed)
+
+    H_10d = backend._run_1q_native(np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex) / math.sqrt(2.0))
+    X_10d = backend._run_1q_native(np.array([[0.0, 1.0], [1.0, 0.0]], dtype=complex))
+
+    alice_bits = rng.integers(0, 2, size=n_bits)
+    alice_bases = rng.integers(0, 2, size=n_bits)
+    bob_bases = rng.integers(0, 2, size=n_bits)
+    eve_acts = rng.random(size=n_bits) < eve_rate
+    eve_bases = rng.integers(0, 2, size=n_bits)
+
+    sifted_a, sifted_b, sample_log = [], [], []
+    eve_intercepted = 0
+
+    def meas(psi: np.ndarray, basis: int) -> Tuple[int, np.ndarray]:
+        v = H_10d @ psi if basis == 1 else psi
+        bit = 1 if rng.random() < float(abs(v[1]) ** 2) else 0
+        post = np.array([0.0, 1.0], dtype=complex) if bit == 1 else np.array([1.0, 0.0], dtype=complex)
+        return bit, (H_10d @ post if basis == 1 else post)
+
+    for i in range(n_bits):
+        psi = np.array([1.0, 0.0], dtype=complex)
+        if alice_bits[i] == 1:
+            psi = X_10d @ psi
+        if alice_bases[i] == 1:
+            psi = H_10d @ psi
+        if eve_acts[i]:
+            eve_intercepted += 1
+            _, psi = meas(psi, int(eve_bases[i]))
+        bob_bit, _ = meas(psi, int(bob_bases[i]))
+        if alice_bases[i] == bob_bases[i]:
+            sifted_a.append(int(alice_bits[i]))
+            sifted_b.append(int(bob_bit))
+            if len(sample_log) < 12:
+                sample_log.append({"idx": i, "basis": "X" if alice_bases[i] else "Z", "alice": int(alice_bits[i]), "bob": int(bob_bit), "eve": bool(eve_acts[i]), "ok": int(alice_bits[i]) == int(bob_bit)})
+
+    errors = sum(1 for a_b, b_b in zip(sifted_a, sifted_b) if a_b != b_b)
+    qber = errors / max(1, len(sifted_a))
+    return {
+        "n_bits": n_bits, "eve_rate": eve_rate, "eve_intercepted": eve_intercepted,
+        "sifted_len": len(sifted_a), "errors": errors, "qber": round(qber, 5),
+        "qber_theory": round(0.25 * eve_rate, 5), "secure": qber < 0.11,
+        "key_preview": "".join(str(b) for b in sifted_a[:32]), "sample": sample_log,
+    }
+
+
+def solve_qpe_phase(backend: CrystalBackend, true_phase: float = 0.3125, t_bits: int = 8) -> Dict[str, object]:
+    """Квантовая оценка фазы (QPE) U|ψ⟩ = e^{2πiφ}|ψ⟩ на 10D CrystalBackend (t_bits = 4..10)."""
+    t_bits = max(4, min(10, int(t_bits)))
+    true_phase = float(true_phase) % 1.0
+    Q = 1 << t_bits
+
+    qc_h = QuantumCircuit(t_bits)
+    for q in range(t_bits):
+        qc_h.h(q)
+    psi = backend.run(qc_h)[0].state * np.exp(2j * math.pi * true_phase * np.arange(Q, dtype=float))
+
+    iqft = QuantumCircuit(t_bits)
+    for q in range(t_bits // 2):
+        iqft.swap(q, t_bits - 1 - q)
+    for j in range(t_bits - 1, -1, -1):
+        for m in range(t_bits - 1, j, -1):
+            iqft.cp(m, j, -math.pi / float(1 << (m - j)))
+        iqft.h(j)
+
+    probs = np.abs(backend.run(iqft, initial_state=psi)[0].state) ** 2
+    best_x = int(np.argmax(probs))
+    est_phase = best_x / float(Q)
+    err = min(abs(est_phase - true_phase), 1.0 - abs(est_phase - true_phase))
+    peaks = [{"x": int(k), "phase": round(int(k) / float(Q), 6), "prob": round(float(probs[k]), 6)} for k in np.argsort(-probs)[:10] if probs[k] > 1e-4]
+    return {
+        "true_phase": round(true_phase, 6), "estimated_phase": round(est_phase, 6), "error": float(err),
+        "t_bits": t_bits, "Q": Q, "best_x": best_x, "peak_prob": round(float(probs[best_x]), 6), "peaks": peaks,
+    }
+
+
+def solve_ising_trotter(
+    backend: CrystalBackend,
+    n_spins: int = 4,
+    J: float = 1.0,
+    h_field: float = 0.8,
+    t_max: float = 2.5,
+    steps: int = 12,
+) -> Dict[str, object]:
+    """Троттер-симуляция квантовой цепочки Изинга H = −J Σ Z_i Z_{i+1} − h Σ X_i на 10D DAG."""
+    n_spins = max(2, min(6, int(n_spins)))
+    steps = max(4, min(20, int(steps)))
+    dt = float(t_max) / steps
+
+    I2 = np.eye(2, dtype=complex)
+    X = np.array([[0, 1], [1, 0]], dtype=complex)
+    Z = np.diag([1.0, -1.0]).astype(complex)
+
+    def op_at(M, q):
+        res = np.array([[1.0]], dtype=complex)
+        for i in range(n_spins):
+            res = np.kron(res, M if i == q else I2)
+        return res
+
+    H_mat = np.zeros((1 << n_spins, 1 << n_spins), dtype=complex)
+    for i in range(n_spins - 1):
+        H_mat -= J * (op_at(Z, i) @ op_at(Z, i + 1))
+    for i in range(n_spins):
+        H_mat -= h_field * op_at(X, i)
+    evals, evecs = np.linalg.eigh(H_mat)
+
+    mz_diag = np.array([
+        sum(1.0 if ((s >> (n_spins - 1 - q)) & 1) == 0 else -1.0 for q in range(n_spins)) / n_spins
+        for s in range(1 << n_spins)
+    ])
+
+    qc_step = QuantumCircuit(n_spins)
+    for q in range(n_spins):
+        qc_step.rx(q, -h_field * dt)
+    for q in range(n_spins - 1):
+        qc_step.cnot(q, q + 1).rz(q + 1, -2.0 * J * dt).cnot(q, q + 1)
+    for q in range(n_spins):
+        qc_step.rx(q, -h_field * dt)
+
+    psi = np.zeros(1 << n_spins, dtype=complex)
+    psi[0] = 1.0
+    psi0 = psi.copy()
+    half = n_spins // 2
+
+    def ent_entropy(st: np.ndarray) -> float:
+        sv = np.linalg.svd(st.reshape(1 << half, 1 << (n_spins - half)), compute_uv=False)
+        p = sv[sv > 1e-12] ** 2
+        return float(-np.sum(p * np.log2(p)))
+
+    series = [{"t": 0.0, "mz_trotter": 1.0, "mz_exact": 1.0, "entropy_bits": 0.0}]
+    max_mz_err = 0.0
+    for k in range(1, steps + 1):
+        psi = backend.run(qc_step, initial_state=psi)[0].state
+        t_cur = k * dt
+        psi_ex = evecs @ (np.exp(-1j * evals * t_cur) * (evecs.conj().T @ psi0))
+        mz_tr = float(np.sum((np.abs(psi) ** 2) * mz_diag))
+        mz_ex = float(np.sum((np.abs(psi_ex) ** 2) * mz_diag))
+        max_mz_err = max(max_mz_err, abs(mz_tr - mz_ex))
+        series.append({"t": round(t_cur, 4), "mz_trotter": round(mz_tr, 5), "mz_exact": round(mz_ex, 5), "entropy_bits": round(ent_entropy(psi), 5)})
+
+    return {
+        "n_spins": n_spins, "J": J, "h_field": h_field, "t_max": t_max, "steps": steps,
+        "max_mz_err": round(max_mz_err, 5), "max_entropy_bits": max(p["entropy_bits"] for p in series), "series": series,
+    }
+

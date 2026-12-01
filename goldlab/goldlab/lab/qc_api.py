@@ -14,8 +14,11 @@ from goldlab.quantum import (
     evaluate_513_readout_channel,
     hong_ou_mandel_10d,
     run_large_scale_3000q,
+    solve_bb84_qkd,
     solve_grover_interactive,
+    solve_ising_trotter,
     solve_qaoa_maxcut,
+    solve_qpe_phase,
     solve_shor,
     solve_shor_15,
     solve_vqe_h2,
@@ -152,6 +155,27 @@ def run_task(body: Dict[str, Any]) -> Dict[str, Any]:
             },
             "stats": dict(b.stats),
         }
+
+    if task == "bb84":
+        n_bits = int(body.get("n_bits", 128))
+        eve_rate = float(body.get("eve_rate", 0.0))
+        seed = int(body.get("seed", 2026))
+        res = solve_bb84_qkd(b, n_bits=n_bits, eve_rate=eve_rate, seed=seed)
+        return {"task": task, "result": res, "stats": dict(b.stats)}
+
+    if task == "qpe":
+        phase = float(body.get("phase", 0.3125))
+        t_bits = int(body.get("t_bits", 8))
+        res = solve_qpe_phase(b, true_phase=phase, t_bits=t_bits)
+        return {"task": task, "result": res, "stats": dict(b.stats)}
+
+    if task == "ising":
+        n_spins = int(body.get("n_spins", 4))
+        h_field = float(body.get("h_field", 0.8))
+        t_max = float(body.get("t_max", 2.5))
+        steps = int(body.get("steps", 12))
+        res = solve_ising_trotter(b, n_spins=n_spins, h_field=h_field, t_max=t_max, steps=steps)
+        return {"task": task, "result": res, "stats": dict(b.stats)}
 
     if task == "qec":
         p_data = float(body.get("p_data", 0.001))

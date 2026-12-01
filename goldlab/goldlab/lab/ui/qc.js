@@ -16,6 +16,9 @@ class LabQC extends HTMLElement {
               <button class="show-btn" data-task="grover"><span class="ic">🔎</span><span class="tt">Гровер Nq</span><span class="dd">2..24 куб</span></button>
               <button class="show-btn" data-task="teleport"><span class="ic">📡</span><span class="tt">Телепорт</span><span class="dd">DAG-арбитр</span></button>
               <button class="show-btn" data-task="scale"><span class="ic">🚀</span><span class="tt">Clifford</span><span class="dd">до 120K куб</span></button>
+              <button class="show-btn" data-task="bb84"><span class="ic">🛡️</span><span class="tt">BB84 QKD</span><span class="dd">Алиса–Ева</span></button>
+              <button class="show-btn" data-task="ising"><span class="ic">🧲</span><span class="tt">Изинг 1D</span><span class="dd">Троттер S(t)</span></button>
+              <button class="show-btn" data-task="qpe"><span class="ic">🎯</span><span class="tt">QPE Фаза</span><span class="dd">точн. 2⁻ᵗ</span></button>
             </div>
             <div class="row" style="margin-top:8px"><button class="b go" id="qc-run" style="flex:1">▶ Запустить задачу на 10D кристалле</button></div>
           </div>
@@ -147,6 +150,18 @@ class LabQC extends HTMLElement {
         pb.querySelector('#qc-c-info').textContent = `Таблица ≈ ${this._fmtMem(0.5*n*n)} RAM · ${Math.floor(n/5).toLocaleString()} QEC · 10D: ${(3*n).toLocaleString()} рельсов`;
       };
       pb.querySelector('#qc-nq').oninput = updC; updC();
+    } else if (this.task === 'bb84') {
+      pb.innerHTML = `<label class="sl">Доля перехвата Евы <span class="val" id="qc-evv">0.00</span><input type="range" id="qc-eve" min="0" max="1" step="0.05" value="0"></label><label class="sl">Фотонов N <span class="val" id="qc-bv">256</span><input type="range" id="qc-bbn" min="64" max="512" step="64" value="256"></label><p class="hint" style="margin:4px 0 0">Порог безопасности BB84: QBER &lt; 11%. При перехвате Евы (eve=1) QBER прыгает до ~25% — прослушка обнаружена!</p>`;
+      pb.querySelector('#qc-eve').oninput = e => pb.querySelector('#qc-evv').textContent = Number(e.target.value).toFixed(2);
+      pb.querySelector('#qc-bbn').oninput = e => pb.querySelector('#qc-bv').textContent = e.target.value;
+    } else if (this.task === 'ising') {
+      pb.innerHTML = `<label class="sl">Спинов в цепочке <span class="val" id="qc-isnv">4</span><input type="range" id="qc-isn" min="2" max="5" step="1" value="4"></label><label class="sl">Поперечное поле h <span class="val" id="qc-ishv">0.8</span><input type="range" id="qc-ish" min="0.2" max="2.0" step="0.1" value="0.8"></label><p class="hint" style="margin:4px 0 0">Троттер-эволюция H = −JΣZᵢZᵢ₊₁ − hΣXᵢ на 10D DAG: намагниченность ⟨M_z(t)⟩ против точной диагонализации и энтропия запутанности.</p>`;
+      pb.querySelector('#qc-isn').oninput = e => pb.querySelector('#qc-isnv').textContent = e.target.value;
+      pb.querySelector('#qc-ish').oninput = e => pb.querySelector('#qc-ishv').textContent = e.target.value;
+    } else if (this.task === 'qpe') {
+      pb.innerHTML = `<label class="sl">Истинная фаза φ ∈ [0,1) <span class="val" id="qc-qpphv">0.3125</span><input type="range" id="qc-qpph" min="0.02" max="0.98" step="0.0125" value="0.3125"></label><label class="sl">Бит точности t <span class="val" id="qc-qptv">8</span><input type="range" id="qc-qpt" min="4" max="10" step="1" value="8"></label><p class="hint" style="margin:4px 0 0">Квантовая оценка фазы U|ψ⟩=e^{2πiφ}|ψ⟩ через QFT† на 10D ромб-DAG (шаг 2⁻ᵗ).</p>`;
+      pb.querySelector('#qc-qpph').oninput = e => pb.querySelector('#qc-qpphv').textContent = Number(e.target.value).toFixed(4);
+      pb.querySelector('#qc-qpt').oninput = e => pb.querySelector('#qc-qptv').textContent = e.target.value;
     }
   }
 
@@ -234,6 +249,18 @@ class LabQC extends HTMLElement {
       body.phi = Number(this.querySelector('#qc-ph').value);
     }
     if (this.task === 'scale') body.n_qubits = Number(this.querySelector('#qc-nq').value);
+    if (this.task === 'bb84') {
+      body.eve_rate = Number(this.querySelector('#qc-eve').value);
+      body.n_bits = Number(this.querySelector('#qc-bbn').value);
+    }
+    if (this.task === 'ising') {
+      body.n_spins = Number(this.querySelector('#qc-isn').value);
+      body.h_field = Number(this.querySelector('#qc-ish').value);
+    }
+    if (this.task === 'qpe') {
+      body.phase = Number(this.querySelector('#qc-qpph').value);
+      body.t_bits = Number(this.querySelector('#qc-qpt').value);
+    }
 
     try {
       const resp = await api('/api/qc/run', body);
@@ -352,6 +379,35 @@ class LabQC extends HTMLElement {
         <tr><td>Глубина GHZ-дерева</td><td><b>${r.ghz_depth}</b> (⌈log₂ N⌉)</td></tr>
         <tr><td>Рельсов / событий на 1Q-слой 10D</td><td><b>${r.crystal_10d_rails_needed}</b> рельсов / <b>${r.crystal_10d_events_per_1q_layer}</b> событий</td></tr>
         <tr><td>Исправлено одиночных Pauli-ошибок</td><td><b>${r.qec_errors_corrected} / ${r.qec_errors_injected}</b> (100%)</td></tr></table>`;
+    } else if (task === 'bb84') {
+      title.textContent = `Квантовая криптография BB84 (N = ${r.n_bits}, Ева = ${Math.round(r.eve_rate*100)}%)`;
+      verd.textContent = r.secure
+        ? `✓ КАНАЛ БЕЗОПАСЕН: QBER = ${(r.qber*100).toFixed(2)}% (< 11%) · ключ ${r.sifted_len} бит (${r.key_preview}…)`
+        : `⚠ ПЕРЕХВАТ ОБНАРУЖЕН! QBER = ${(r.qber*100).toFixed(2)}% (теор. ${(r.qber_theory*100).toFixed(1)}%) — ключ отброшен!`;
+      this._barChart(['QBER (факт)', 'QBER (теор.)', 'Порог 11%', 'Перехват Евы'], [r.qber, r.qber_theory, 0.11, r.eve_rate], r.secure ? 2 : 0, 'доля');
+      tbl.innerHTML = `<table class="t"><tr><th>#</th><th>Базис</th><th>Алиса</th><th>Боб</th><th>Ева</th><th>Совпал</th></tr>`
+        + r.sample.map(x => `<tr><td>${x.idx}</td><td>${x.basis}</td><td>${x.alice}</td><td>${x.bob}</td><td>${x.eve?'👁':'—'}</td><td>${x.ok?'✓':'✗'}</td></tr>`).join('') + `</table>`;
+    } else if (task === 'ising') {
+      title.textContent = `Квантовый симулятор Изинга (${r.n_spins} спинов, h = ${r.h_field}, Троттер на 10D DAG)`;
+      verd.textContent = `✓ max |⟨M_z⟩_Троттер − ⟨M_z⟩_точн.| = ${r.max_mz_err} · макс. энтропия запутанности S_vN = ${r.max_entropy_bits.toFixed(3)} бит`;
+      const svg = this.querySelector('#qc-chart'), pts = r.series;
+      const t1 = Math.max(...pts.map(p => p.t));
+      const px = t => 54 + (t / t1) * 660, py = v => 125 - v * 92;
+      let s = `<line x1="54" y1="125" x2="720" y2="125" stroke="var(--grid)" stroke-dasharray="4 4"/><line x1="54" y1="25" x2="54" y2="225" stroke="var(--line)"/>`
+            + `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 3" points="${pts.map(p=>`${px(p.t)},${py(p.mz_exact)}`).join(' ')}"/>`
+            + `<polyline fill="none" stroke="var(--gold)" stroke-width="2.6" points="${pts.map(p=>`${px(p.t)},${py(p.mz_trotter)}`).join(' ')}"/>`
+            + `<text x="64" y="34" fill="var(--gold)">— 10D Троттер ⟨M_z(t)⟩</text><text x="230" y="34" fill="var(--accent)">-- точное e^{-iHt}</text>`;
+      for (const p of pts) s += `<circle cx="${px(p.t)}" cy="${py(p.mz_trotter)}" r="3.5" fill="var(--gold)"/>`;
+      svg.innerHTML = s;
+      tbl.innerHTML = `<table class="t"><tr><th>t</th><th>⟨M_z⟩ Троттер</th><th>⟨M_z⟩ точное</th><th>Энтропия S_vN (бит)</th></tr>`
+        + pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map(p => `<tr><td>${p.t}</td><td><b>${p.mz_trotter}</b></td><td>${p.mz_exact}</td><td>${p.entropy_bits}</td></tr>`).join('') + `</table>`;
+    } else if (task === 'qpe') {
+      title.textContent = `Квантовая оценка фазы QPE (t = ${r.t_bits} бит, Q = ${r.Q})`;
+      verd.textContent = `✓ Истинная φ = ${r.true_phase} → оценка φ̂ = ${r.estimated_phase} (ошибка ${r.error.toExponential(2)}, пик P = ${r.peak_prob})`;
+      const ps = [...r.peaks].sort((a, b) => a.x - b.x);
+      this._barChart(ps.map(p => `${p.phase}`), ps.map(p => p.prob), ps.findIndex(p => p.x === r.best_x), 'P(φ̂)');
+      tbl.innerHTML = `<table class="t"><tr><th>Индекс x</th><th>Оценка фазы x/${r.Q}</th><th>Вероятность</th></tr>`
+        + r.peaks.map(p => `<tr><td>${p.x}</td><td><b>${p.phase}</b></td><td>${p.prob}</td></tr>`).join('') + `</table>`;
     }
   }
 }

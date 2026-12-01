@@ -4460,7 +4460,7 @@ def exp_quantum10d(p, region=None):
         d = _json.loads(open(rpt_path, encoding='utf-8').read())
         m1, m2, m3, m4 = d['metrics']['part1'], d['metrics']['part2'], d['metrics']['part3'], d['metrics']['part4']
         nums.extend([
-            num('passed', 'пройдено приёмочных проверок (из 16)', float(d['passed']), 16.0, 0.1, fmt='{:.0f}'),
+            num('passed', 'пройдено приёмочных проверок (из 19)', float(d['passed']), 19.0, 0.1, fmt='{:.0f}'),
             num('haar_err', '10D 1Q Haar U(2): худшая ошибка на 100 матрицах', m1['haar100_worst_err'], 0.0, 1e-13, fmt='{:.2e}'),
             num('casc5_err', 'сквозной 5-гейтовый 10D DAG (без повтора событий)', m1['cascade5_err'], 0.0, 1e-13, fmt='{:.2e}'),
             num('hom11', '10D HOM-провал P(1,1)', m2['hom']['P_11_coincidence'], 0.0, 1e-26, fmt='{:.2e}'),

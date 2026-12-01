@@ -316,6 +316,33 @@ def _test_qft_knill_qec(cell1: CrystalQubitChain, backend: CrystalBackend, resul
         f"GHZ_10000 bit={sc['ghz_collapsed_bit']} ({sc['ghz_build_sec']}s, {sc['tableau_ram_mb']} MB), QEC={sc['qec_errors_corrected']}/{sc['qec_errors_injected']}",
         results,
     )
+
+    from goldlab.quantum import solve_bb84_qkd, solve_ising_trotter, solve_qpe_phase
+
+    bb_safe = solve_bb84_qkd(backend, n_bits=256, eve_rate=0.0, seed=42)
+    bb_eve = solve_bb84_qkd(backend, n_bits=512, eve_rate=1.0, seed=42)
+    _check(
+        "17. BB84 QKD (0% Eve vs 100% Eve)",
+        bb_safe["secure"] and bb_safe["qber"] == 0.0 and (not bb_eve["secure"]) and bb_eve["qber"] > 0.18,
+        f"QBER(no Eve)={bb_safe['qber']:.3f} (safe), QBER(Eve=100%)={bb_eve['qber']:.3f} (caught!)",
+        results,
+    )
+
+    qpe = solve_qpe_phase(backend, true_phase=0.3125, t_bits=8)
+    _check(
+        "18. Quantum Phase Estimation QPE (8b)",
+        qpe["error"] < 1e-12 and qpe["peak_prob"] > 0.999999,
+        f"phi={qpe['true_phase']} -> est={qpe['estimated_phase']}, err={qpe['error']:.2e}, P={qpe['peak_prob']}",
+        results,
+    )
+
+    ising = solve_ising_trotter(backend, n_spins=4, h_field=0.8, t_max=2.5, steps=16)
+    _check(
+        "19. Ising 1D Trotter simulation (4q)",
+        ising["max_mz_err"] < 0.02 and ising["max_entropy_bits"] > 0.4,
+        f"max|Mz_tr - Mz_ex|={ising['max_mz_err']:.4f}, max S_vN={ising['max_entropy_bits']:.3f} bits",
+        results,
+    )
     return {
         "qft3_err": qft_err,
         "knill_bell_err": bell_kn_err,
@@ -324,6 +351,9 @@ def _test_qft_knill_qec(cell1: CrystalQubitChain, backend: CrystalBackend, resul
         "vqe_h2": vq,
         "qaoa_maxcut": qa,
         "scale_3000q": sc,
+        "bb84": {"safe": bb_safe["qber"], "eve": bb_eve["qber"]},
+        "qpe": qpe,
+        "ising": {"max_mz_err": ising["max_mz_err"], "max_entropy_bits": ising["max_entropy_bits"]},
     }
 
 

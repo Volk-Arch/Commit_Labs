@@ -1,5 +1,14 @@
 """Квантовый компьютер на 10D золотом кристалле Z[τ]¹⁰ (ρ* = τ⁻³)."""
-from goldlab.quantum.algorithms import solve_grover_interactive, solve_qaoa_maxcut, solve_shor, solve_shor_15, solve_vqe_h2
+from goldlab.quantum.algorithms import (
+    solve_bb84_qkd,
+    solve_grover_interactive,
+    solve_ising_trotter,
+    solve_qaoa_maxcut,
+    solve_qpe_phase,
+    solve_shor,
+    solve_shor_15,
+    solve_vqe_h2,
+)
 from goldlab.quantum.arbiter import ArbiterEvent, CausalOrderError, FeedforwardArbiter
 from goldlab.quantum.circuit import BranchResult, CrystalBackend, QuantumCircuit
 from goldlab.quantum.crystal_dag import CausalDAG, CrystalQubitChain, DiamondLayer, analytic_u2_phases
@@ -36,8 +45,11 @@ __all__ = [
     "permanent",
     "reck_decompose",
     "run_large_scale_3000q",
+    "solve_bb84_qkd",
     "solve_grover_interactive",
+    "solve_ising_trotter",
     "solve_qaoa_maxcut",
+    "solve_qpe_phase",
     "solve_shor",
     "solve_shor_15",
     "solve_vqe_h2",
