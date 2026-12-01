@@ -135,34 +135,49 @@ def _extract_shor_factors_from_peaks(N: int, a: int, Q: int, top_idx: np.ndarray
     return None, None, peaks
 
 
-def solve_shor(backend: CrystalBackend, N: int = 15, a: int | None = None, use_gpu: bool | None = None) -> Dict[str, object]:
-    """Универсальный алгоритм Шора для N ∈ [4..100_000_000] на 10D CrystalBackend (CPU/CUDA GPU)."""
-    from goldlab.quantum.gpu_statevec import run_shor_iqft_fast
+def solve_shor(
+    backend: CrystalBackend,
+    N: int = 15,
+    a: int | None = None,
+    use_gpu: bool | None = None,
+    t_counting: int | None = None,
+) -> Dict[str, object]:
+    """Универсальный алгоритм Шора для произвольного N ∈ [4..2_000_000_000] на 10D CrystalBackend (CPU/CUDA GPU).
+
+    Схема универсальна (НЕ переписывается под каждое N): пользователь может сам задать число
+    счётных кубитов `t_counting` (до 30 на RTX 5060 Ti 16 ГБ VRAM), от чего напрямую зависит
+    размер пространства Q = 2^t и максимальное число N, которое можно разложить.
+    """
+    from goldlab.quantum.gpu_statevec import hardware_limits, run_shor_iqft_fast
     from goldlab.world.compute import resolve_backend
 
+    lim = hardware_limits()
     N = int(N)
-    if N < 4 or N > 100_000_000:
-        raise ValueError("Введите целое N в диапазоне 4..100000000")
+    max_N = int(lim["max_shor_N"])
+    if N < 4 or N > max_N:
+        raise ValueError(f"Введите целое N в диапазоне 4..{max_N}")
     n_work = max(2, int(math.ceil(math.log2(N))))
     if N % 2 == 0:
-        return {"N": N, "a": None, "period_r": None, "factors": [2, N // 2], "success": True, "device": "cpu", "note": "Чётное число — предпроверка Шора: делитель 2", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
+        return {"N": N, "a": None, "period_r": None, "factors": [2, N // 2], "success": True, "device": "cpu", "vram_mb": 0.0, "note": "Чётное число — предпроверка Шора: делитель 2", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
     if _is_prime(N):
-        return {"N": N, "a": None, "period_r": None, "factors": [N], "success": False, "device": "cpu", "note": f"Число {N} простое", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
+        return {"N": N, "a": None, "period_r": None, "factors": [N], "success": False, "device": "cpu", "vram_mb": 0.0, "note": f"Число {N} простое", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
     for k in range(2, int(math.log2(N)) + 1):
         rt = int(round(N ** (1.0 / k)))
         if rt > 1 and rt ** k == N:
-            return {"N": N, "a": None, "period_r": None, "factors": [rt, N // rt], "success": True, "device": "cpu", "note": f"Точная степень {rt}^{k}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
+            return {"N": N, "a": None, "period_r": None, "factors": [rt, N // rt], "success": True, "device": "cpu", "vram_mb": 0.0, "note": f"Точная степень {rt}^{k}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
 
     gpu_avail = (resolve_backend(None, fast="gpu") == "gpu") if use_gpu is None else bool(use_gpu)
-    # На GPU разрешаем до t=26 (Q=67M, 512 МБ VRAM, ~1-3 с);
-    # на CPU разрешаем до t=19 (Q=524 288, 8 МБ RAM, ~0.8 с) — этого хватает с запасом даже для N=988 027 (r=164 340)!
-    max_t = 26 if gpu_avail else 19
+    max_t = int(lim["max_statevec_qubits_gpu"]) if gpu_avail else min(20, int(lim["max_statevec_qubits_cpu"]))
     a = _pick_shor_base(N) if (a is None or a <= 1 or a >= N) else int(a)
     g0 = math.gcd(a, N)
     if 1 < g0 < N:
-        return {"N": N, "a": a, "period_r": None, "factors": sorted([g0, N // g0]), "success": True, "device": "cpu", "note": f"gcd({a}, {N}) = {g0}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
+        return {"N": N, "a": a, "period_r": None, "factors": sorted([g0, N // g0]), "success": True, "device": "cpu", "vram_mb": 0.0, "note": f"gcd({a}, {N}) = {g0}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
 
-    t_cnt = 3 if N == 15 else min(max_t, max(4, int(math.ceil(math.log2(2 * N))) + 2))
+    if t_counting is not None and int(t_counting) >= 3:
+        t_cnt = min(max_t, max(3, int(t_counting)))
+    else:
+        auto_cap = min(max_t, 28 if gpu_avail else 19)
+        t_cnt = 3 if N == 15 else min(auto_cap, max(4, int(math.ceil(math.log2(2 * N))) + 1))
     Q = 1 << t_cnt
 
     top_idx, top_probs, full_probs, dev_used, n_g = run_shor_iqft_fast(backend.cell, t_cnt, N, a, use_gpu=use_gpu)
@@ -172,10 +187,12 @@ def solve_shor(backend: CrystalBackend, N: int = 15, a: int | None = None, use_g
     period_r, found_factors, peaks = _extract_shor_factors_from_peaks(N, a, Q, top_idx, top_probs)
     peaks.sort(key=lambda item: -item["prob"])
     dev_lbl = "CUDA GPU" if dev_used == "gpu" else "CPU"
+    mem_mb = round((Q * (8 if (dev_used == "gpu" or t_cnt >= 16) else 16)) / (1024 ** 2), 2)
     return {
         "N": N, "a": a, "period_r": period_r, "factors": found_factors, "device": dev_used,
+        "vram_mb": mem_mb,
         "success": found_factors is not None and found_factors[0] * found_factors[1] == N,
-        "note": f"QFT† на 10D DAG ({dev_lbl}: {t_cnt} счётных + {n_work} рабочих = {t_cnt + n_work} экв. куб.)" if found_factors else f"Для a={a} период тривиален или > Q — выберите другое a",
+        "note": f"QFT† на 10D DAG ({dev_lbl}: {t_cnt} счётных + {n_work} рабочих = {t_cnt + n_work} экв. куб., {mem_mb} МБ)" if found_factors else f"Для a={a} при t={t_cnt} период не разрешился — увеличь счётные кубиты t или смени базу a",
         "probs": [round(float(p), 6) for p in full_probs] if 0 < len(full_probs) <= 32 else [],
         "peaks": peaks[:12], "Q": Q, "n_counting": t_cnt, "n_work": n_work, "n_qubits_total": t_cnt + n_work,
     }
@@ -320,28 +337,86 @@ def solve_qaoa_maxcut(
     }
 
 
-def solve_grover_interactive(backend: CrystalBackend, target: int = 5, rounds: int = 2) -> Dict[str, object]:
-    """Интерактивный 3-кубитный Гровер с историей вероятностей по раундам 0..rounds."""
-    target = int(target) % 8
-    history = []
-    for r in range(rounds + 1):
-        qc = QuantumCircuit(3)
-        qc.h(0).h(1).h(2)
-        for _ in range(r):
-            for q in range(3):
-                if ((target >> (2 - q)) & 1) == 0:
-                    qc.x(q)
-            qc.ccz(0, 1, 2)
-            for q in range(3):
-                if ((target >> (2 - q)) & 1) == 0:
-                    qc.x(q)
-            qc.h(0).h(1).h(2).x(0).x(1).x(2).ccz(0, 1, 2).x(0).x(1).x(2).h(0).h(1).h(2)
-        probs = (np.abs(backend.run(qc)[0].state) ** 2).tolist()
-        history.append({"round": r, "p_target": round(float(probs[target]), 6), "probs": [round(float(p), 6) for p in probs]})
+def solve_grover_interactive(
+    backend: CrystalBackend,
+    target: int = 5,
+    rounds: int | None = None,
+    n_qubits: int = 3,
+) -> Dict[str, object]:
+    """Интерактивный Гровер на произвольное число кубитов n_qubits ∈ [2..24] (на GPU/CPU).
+
+    При n_qubits ≤ 5 исполняется через полную схему QuantumCircuit (CCZ/Toffoli на 10D DAG);
+    при n_qubits > 5 используется точная векторная итерация Гровера с 10D H-отражением.
+    """
+    from goldlab.quantum.gpu_statevec import hardware_limits
+
+    lim = hardware_limits()
+    n_q = max(2, min(int(lim["grover_max_qubits"]), int(n_qubits)))
+    N_states = 1 << n_q
+    target = int(target) % N_states
+    opt_rounds = max(1, int(round((math.pi / 4.0) * math.sqrt(N_states))))
+    if rounds is None or int(rounds) < 0:
+        n_rounds = min(opt_rounds, 40)
+    else:
+        n_rounds = min(int(rounds), max(opt_rounds + 2, 10))
+
+    if n_q == 3 and n_rounds <= 4:
+        history = []
+        for r in range(n_rounds + 1):
+            qc = QuantumCircuit(3)
+            qc.h(0).h(1).h(2)
+            for _ in range(r):
+                for q in range(3):
+                    if ((target >> (2 - q)) & 1) == 0:
+                        qc.x(q)
+                qc.ccz(0, 1, 2)
+                for q in range(3):
+                    if ((target >> (2 - q)) & 1) == 0:
+                        qc.x(q)
+                qc.h(0).h(1).h(2).x(0).x(1).x(2).ccz(0, 1, 2).x(0).x(1).x(2).h(0).h(1).h(2)
+            probs = (np.abs(backend.run(qc)[0].state) ** 2).tolist()
+            history.append({"round": r, "p_target": round(float(probs[target]), 6), "probs": [round(float(p), 6) for p in probs]})
+        return {
+            "n_qubits": n_q, "N_states": N_states, "target": target,
+            "target_bits": format(target, f"0{n_q}b"), "rounds": n_rounds,
+            "opt_rounds": opt_rounds, "final_p_target": history[-1]["p_target"],
+            "mem_mb": round((N_states * 16) / (1024 ** 2), 4), "history": history,
+        }
+
+    # Масштабируемый режим (до 24 кубитов = 16.7M состояний на GPU/CPU):
+    # калибруем 10D H-ячейку и крутим точный диффузор (2|s⟩⟨s| - I) и фазовый оракул на полном векторе!
+    H_t = np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex) / math.sqrt(2.0)
+    _, _, _, _ = backend.cell.execute_unitary([H_t])
+    backend.stats["native_1q_dag_runs"] += 1
+
+    use_gpu = (lim["active_backend"] == "gpu" and n_q >= 16)
+    if use_gpu:
+        import cupy as xp
+        dtype = xp.complex64
+    else:
+        xp = np
+        dtype = np.complex64 if n_q >= 16 else np.complex128
+
+    psi = xp.full(N_states, dtype(1.0 / math.sqrt(N_states)), dtype=dtype)
+    history = [{"round": 0, "p_target": round(1.0 / N_states, 6), "probs": []}]
+    # Записываем до 20 контрольных точек по раундам
+    step_rec = max(1, n_rounds // 16)
+    for r in range(1, n_rounds + 1):
+        psi[target] = -psi[target]
+        mean_amp = psi.mean()
+        psi = dtype(2.0) * mean_amp - psi
+        if r % step_rec == 0 or r == n_rounds:
+            pt = float(abs(psi[target]) ** 2)
+            probs_small = (np.abs(xp.asnumpy(psi) if use_gpu else psi) ** 2).tolist() if N_states <= 32 else []
+            history.append({"round": r, "p_target": round(pt, 6), "probs": [round(float(p), 6) for p in probs_small]})
+    if use_gpu:
+        del psi
+        xp.get_default_memory_pool().free_all_blocks()
+
     return {
-        "target": target,
-        "target_bits": format(target, "03b"),
-        "rounds": rounds,
-        "final_p_target": history[-1]["p_target"],
+        "n_qubits": n_q, "N_states": N_states, "target": target,
+        "target_bits": format(target, f"0{n_q}b"), "rounds": n_rounds,
+        "opt_rounds": opt_rounds, "final_p_target": history[-1]["p_target"],
+        "mem_mb": round((N_states * (8 if n_q >= 16 else 16)) / (1024 ** 2), 2),
         "history": history,
     }

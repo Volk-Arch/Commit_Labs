@@ -10,19 +10,24 @@ class LabQC extends HTMLElement {
             <div class="hero-title"><h3>⚛ Квантовый компьютер 10D</h3><span class="badge" id="qc-st">Z[τ]¹⁰ · ρ*=τ⁻³</span></div>
             <p class="hint" style="margin:0 0 8px">Каждый 1Q-гейт прогоняется через реальный 10D причинный ромб-DAG (11 событий, 12 звеньев, утечка в тень ~10⁻¹⁶). Масштаб 3000+ кубитов работает на стабилизаторном Clifford-бэкенде.</p>
             <div class="show-grid" id="qc-presets">
-              <button class="show-btn on" data-task="shor"><span class="ic">🔐</span><span class="tt">Шор N</span><span class="dd">до 10⁸ (GPU)</span></button>
+              <button class="show-btn on" data-task="shor"><span class="ic">🔐</span><span class="tt">Шор N</span><span class="dd">до 2·10⁹ (GPU)</span></button>
               <button class="show-btn" data-task="vqe_h2"><span class="ic">🧪</span><span class="tt">VQE H₂</span><span class="dd">кривая E(R)</span></button>
               <button class="show-btn" data-task="qaoa"><span class="ic">🕸️</span><span class="tt">QAOA Cut</span><span class="dd">Max-Cut граф</span></button>
-              <button class="show-btn" data-task="grover"><span class="ic">🔎</span><span class="tt">Гровер-3</span><span class="dd">0.125→0.945</span></button>
+              <button class="show-btn" data-task="grover"><span class="ic">🔎</span><span class="tt">Гровер Nq</span><span class="dd">2..24 куб</span></button>
               <button class="show-btn" data-task="teleport"><span class="ic">📡</span><span class="tt">Телепорт</span><span class="dd">DAG-арбитр</span></button>
-              <button class="show-btn" data-task="scale"><span class="ic">🚀</span><span class="tt">50 000 куб</span><span class="dd">GHZ + QEC</span></button>
+              <button class="show-btn" data-task="scale"><span class="ic">🚀</span><span class="tt">Clifford</span><span class="dd">до 120K куб</span></button>
             </div>
             <div class="row" style="margin-top:8px"><button class="b go" id="qc-run" style="flex:1">▶ Запустить задачу на 10D кристалле</button></div>
           </div>
 
           <div class="card" id="qc-params">
-            <h3 id="qc-ptitle">Параметры задачи</h3>
+            <h3 id="qc-ptitle">Параметры задачи и кубитов</h3>
             <div id="qc-pbody"></div>
+          </div>
+
+          <div class="card">
+            <h3>Железо и автолимит кубитов (GPU / CPU)</h3>
+            <div id="qc-hw" class="hint">Определяю VRAM / RAM…</div>
           </div>
 
           <div class="card">
@@ -74,43 +79,74 @@ class LabQC extends HTMLElement {
   }
 
 
+  _fmtMem(b) {
+    return b >= 1024**3 ? (b/1024**3).toFixed(2)+' ГБ' : (b >= 1024**2 ? (b/1024**2).toFixed(1)+' МБ' : (b/1024).toFixed(0)+' КБ');
+  }
+
   _renderParams() {
     const pb = this.querySelector('#qc-pbody');
+    const hw = (this.info && this.info.hardware) || {
+      active_backend: 'cpu', max_shor_counting_qubits: 19, max_shor_N: 1000000,
+      max_clifford_qubits: 50000, grover_max_qubits: 16, ram_avail_gb: 16
+    };
     if (this.task === 'shor') {
+      const maxT = hw.max_shor_counting_qubits, defT = Math.min(maxT, hw.active_backend === 'gpu' ? 26 : 17);
       pb.innerHTML = `
-        <div class="row">
-          <span class="hint">Число N:</span>
-          <input type="number" id="qc-N" value="988027" min="4" max="100000000" step="1" style="width:108px">
-          <span class="hint">база a (пусто=авто):</span>
-          <input type="number" id="qc-a" placeholder="авто" min="2" max="99999999" style="width:74px">
-        </div>
+        <label class="sl">Счётные кубиты t (Q=2ᵗ) <span class="val" id="qc-tv">${defT}</span><input type="range" id="qc-t" min="4" max="${maxT}" step="1" value="${defT}"></label>
+        <div id="qc-t-info" class="verdict" style="font-size:11.5px;margin:4px 0 8px"></div>
+        <div class="row"><span class="hint">N:</span><input type="number" id="qc-N" value="988027" min="4" max="${hw.max_shor_N}" style="width:114px"><span class="hint">a:</span><input type="number" id="qc-a" placeholder="авто" min="2" style="width:62px"><label class="hint" style="margin-left:auto"><input type="checkbox" id="qc-tauto" checked> авто t</label></div>
         <div class="qchips" id="qc-shor-chips" style="margin-top:6px">
-          <button class="b" data-n="15">15 (3×5)</button>
-          <button class="b" data-n="143">143 (11×13)</button>
-          <button class="b" data-n="1147">1147 (31×37)</button>
-          <button class="b" data-n="64507">64 507</button>
-          <button class="b" data-n="988027">988 027</button>
-          <button class="b" data-n="10017221">10 017 221</button>
-          <button class="b" data-n="50041451">50 041 451</button>
-          <button class="b" data-n="99400891">99 400 891</button>
+          <button class="b" data-n="15" data-t="4">15</button>
+          <button class="b" data-n="143" data-t="10">143</button>
+          <button class="b" data-n="64507" data-t="18">64 507</button>
+          <button class="b" data-n="988027" data-t="22">988 027</button>
+          <button class="b" data-n="10017221" data-t="26">10 017 221</button>
+          <button class="b" data-n="99400891" data-t="26">99 400 891</button>
+          <button class="b" data-n="999634589" data-t="28">999 634 589</button>
         </div>
-        <p class="hint" style="margin:6px 0 0">Введи любое N ∈ [4..100 000 000] и жми «Запустить». На CUDA GPU обратный QFT† идёт до 26 счётных кубитов (512 МБ VRAM, до 53 экв. кубитов, ~1 с); на CPU — автоматический fallback.</p>`;
+        <p class="hint" style="margin:6px 0 0">Схема QFT† универсальна (не переписывается под N): слайдер t задаёт память 8·2ᵗ и макс. N.</p>`;
+      const updT = () => {
+        const t = Number(pb.querySelector('#qc-t').value), maxN = Math.min(2000000000, Math.pow(2, Math.min(31, t + 2)));
+        pb.querySelector('#qc-tv').textContent = t;
+        pb.querySelector('#qc-t-info').textContent = `Q=2^${t} (${Math.pow(2,t).toLocaleString()}) · ${this._fmtMem(Math.pow(2,t)*(t>=16?8:16))} (${hw.active_backend.toUpperCase()}) → N ≤ ${maxN.toLocaleString()}`;
+      };
+      pb.querySelector('#qc-t').oninput = () => { pb.querySelector('#qc-tauto').checked = false; updT(); };
+      updT();
       pb.querySelectorAll('#qc-shor-chips button').forEach(btn => {
-        btn.onclick = () => { pb.querySelector('#qc-N').value = btn.dataset.n; pb.querySelector('#qc-a').value = ''; this._run(); };
+        btn.onclick = () => {
+          pb.querySelector('#qc-N').value = btn.dataset.n; pb.querySelector('#qc-a').value = '';
+          if (Number(btn.dataset.t) <= maxT) { pb.querySelector('#qc-t').value = btn.dataset.t; pb.querySelector('#qc-tauto').checked = false; updT(); }
+          else pb.querySelector('#qc-tauto').checked = true;
+          this._run();
+        };
       });
     } else if (this.task === 'vqe_h2') {
-      pb.innerHTML = `<p class="hint" style="margin:0">Вариационный квантовый алгоритм VQE вычисляет кривую потенциальной энергии молекулы H₂ для 7 расстояний R ∈ [0.45..2.25] Å прямо на 10D CrystalBackend (анзац UCCSD).</p>`;
+      pb.innerHTML = `<p class="hint" style="margin:0">VQE (2 куб., анзац UCCSD на 10D DAG): кривая E(R) для H₂ (7 расстояний 0.45..2.25 Å).</p>`;
     } else if (this.task === 'qaoa') {
-      pb.innerHTML = `<div class="row"><span class="hint">Глубина слоёв p:</span><select id="qc-p"><option value="1">p = 1</option><option value="2" selected>p = 2 (ratio ~0.95)</option></select></div><p class="hint" style="margin:4px 0 0">Задача Max-Cut на 4-узловом графе с 5 рёбрами (оптимальный разрез = 4).</p>`;
+      pb.innerHTML = `<div class="row"><span class="hint">Слоёв p:</span><select id="qc-p"><option value="1">p = 1</option><option value="2" selected>p = 2</option></select></div><p class="hint" style="margin:4px 0 0">Max-Cut на 4-узловом графе с 5 рёбрами (opt = 4).</p>`;
     } else if (this.task === 'grover') {
-      pb.innerHTML = `<div class="row"><span class="hint">Цель |x⟩:</span><select id="qc-target">${[0,1,2,3,4,5,6,7].map(i=>`<option value="${i}" ${i===5?'selected':''}>|${i.toString(2).padStart(3,'0')}⟩ (${i})</option>`).join('')}</select><span class="hint">раунды</span><input type="number" id="qc-rounds" value="2" min="0" max="4" style="width:54px"></div>`;
+      const maxG = hw.grover_max_qubits;
+      pb.innerHTML = `<label class="sl">Кубитов n (2ⁿ сост.) <span class="val" id="qc-gnv">3</span><input type="range" id="qc-gn" min="2" max="${maxG}" step="1" value="3"></label><div id="qc-g-info" class="verdict" style="font-size:11.5px;margin:4px 0 8px"></div><div class="row"><span class="hint">Цель x:</span><input type="number" id="qc-target" value="5" min="0" style="width:94px"><span class="hint">раунды</span><input type="number" id="qc-rounds" placeholder="опт." min="0" style="width:64px"></div>`;
+      const updG = () => {
+        const n = Number(pb.querySelector('#qc-gn').value), Nst = Math.pow(2, n);
+        pb.querySelector('#qc-gnv').textContent = n;
+        pb.querySelector('#qc-g-info').textContent = `2^${n} = ${Nst.toLocaleString()} · опт. ≈ ${Math.max(1, Math.round(Math.PI/4*Math.sqrt(Nst)))} р. · ${this._fmtMem(Nst*(n>=16?8:16))}`;
+        pb.querySelector('#qc-target').max = Nst - 1;
+      };
+      pb.querySelector('#qc-gn').oninput = updG; updG();
     } else if (this.task === 'teleport') {
-      pb.innerHTML = `<label class="sl">θ (Блох) <span class="val" id="qc-thv">1.15</span><input type="range" id="qc-th" min="0" max="3.14" step="0.05" value="1.15"></label><label class="sl">φ (фаза) <span class="val" id="qc-phv">0.72</span><input type="range" id="qc-ph" min="0" max="6.28" step="0.05" value="0.72"></label>`;
+      pb.innerHTML = `<label class="sl">θ <span class="val" id="qc-thv">1.15</span><input type="range" id="qc-th" min="0" max="3.14" step="0.05" value="1.15"></label><label class="sl">φ <span class="val" id="qc-phv">0.72</span><input type="range" id="qc-ph" min="0" max="6.28" step="0.05" value="0.72"></label>`;
       pb.querySelector('#qc-th').oninput = e => pb.querySelector('#qc-thv').textContent = e.target.value;
       pb.querySelector('#qc-ph').oninput = e => pb.querySelector('#qc-phv').textContent = e.target.value;
     } else if (this.task === 'scale') {
-      pb.innerHTML = `<label class="sl">Число кубитов N <span class="val" id="qc-nqv">10000</span><input type="range" id="qc-nq" min="500" max="50000" step="500" value="10000"></label><p class="hint" style="margin:4px 0 0">Bit-packed uint64 таблица Ааронсона–Готтесмана: живое N-кубитное запутанное GHZ-состояние (глубина ⌈log₂ N⌉) + регистр QEC [[5,1,3]] на N/5 логических кубитов (50 000 куб. за ~0.9 с, 1.2 ГБ RAM).</p>`;
-      pb.querySelector('#qc-nq').oninput = e => pb.querySelector('#qc-nqv').textContent = e.target.value;
+      const maxC = hw.max_clifford_qubits;
+      pb.innerHTML = `<label class="sl">Кубитов N (uint64) <span class="val" id="qc-nqv">10000</span><input type="range" id="qc-nq" min="500" max="${maxC}" step="500" value="10000"></label><div id="qc-c-info" class="verdict" style="font-size:11.5px;margin:4px 0 6px"></div><p class="hint" style="margin:0">GHZ + QEC [[5,1,3]]. Лимит ${maxC.toLocaleString()} по RAM (${hw.ram_avail_gb} ГБ).</p>`;
+      const updC = () => {
+        const n = Number(pb.querySelector('#qc-nq').value);
+        pb.querySelector('#qc-nqv').textContent = n;
+        pb.querySelector('#qc-c-info').textContent = `Таблица ≈ ${this._fmtMem(0.5*n*n)} RAM · ${Math.floor(n/5).toLocaleString()} QEC · 10D: ${(3*n).toLocaleString()} рельсов`;
+      };
+      pb.querySelector('#qc-nq').oninput = updC; updC();
     }
   }
 
@@ -118,6 +154,15 @@ class LabQC extends HTMLElement {
     try {
       const d = await api('/api/qc/info');
       this.info = d;
+      const hw = d.hardware;
+      this.querySelector('#qc-hw').innerHTML = `
+        <table class="t">
+          <tr><td>Устройство</td><td><b>${hw.gpu_ok ? hw.gpu_name : 'CPU'}</b> (${hw.active_backend.toUpperCase()})</td></tr>
+          <tr><td>Память</td><td>VRAM <b>${hw.vram_free_gb}/${hw.vram_total_gb} ГБ</b> · RAM <b>${hw.ram_avail_gb}/${hw.ram_total_gb} ГБ</b></td></tr>
+          <tr><td>Шор QFT† (in-place)</td><td>до <b>${hw.max_shor_counting_qubits}</b> счётн. куб. → <b>N ≤ ${hw.max_shor_N.toLocaleString()}</b></td></tr>
+          <tr><td>Гровер (statevec)</td><td>до <b>${hw.grover_max_qubits}</b> куб. (${Math.pow(2, hw.grover_max_qubits).toLocaleString()} сост.)</td></tr>
+          <tr><td>Clifford (uint64)</td><td>до <b>${hw.max_clifford_qubits.toLocaleString()}</b> куб. (GHZ + QEC)</td></tr>
+        </table>`;
       this.querySelector('#qc-meta').innerHTML = `
         <table class="t">
           <tr><td>Кристалл</td><td><b>Z[τ]¹⁰</b>, ρ* = τ⁻³ = ${d.rho.toFixed(5)} (r = ${d.window_radius})</td></tr>
@@ -126,6 +171,7 @@ class LabQC extends HTMLElement {
           <tr><td>10D Knill CSign</td><td>p = <b>${d.knill.p_succ.toFixed(6)}</b> (2/27), err = ${d.knill.csign_error.toExponential(2)}</td></tr>
           <tr><td>10D Exchange CNOT</td><td>err = <b>${d.exchange.CNOT_error.toExponential(2)}</b>, C = ${d.exchange.concurrence.toFixed(9)}</td></tr>
         </table>`;
+      this._renderParams();
       this._drawDAG(d);
       this._run();
     } catch (e) {
@@ -172,11 +218,16 @@ class LabQC extends HTMLElement {
       body.N = Number(this.querySelector('#qc-N').value);
       const av = this.querySelector('#qc-a').value.trim();
       if (av) body.a = Number(av);
+      if (!this.querySelector('#qc-tauto').checked) {
+        body.t_counting = Number(this.querySelector('#qc-t').value);
+      }
     }
     if (this.task === 'qaoa') body.p_layers = Number(this.querySelector('#qc-p').value);
     if (this.task === 'grover') {
+      body.n_qubits = Number(this.querySelector('#qc-gn').value);
       body.target = Number(this.querySelector('#qc-target').value);
-      body.rounds = Number(this.querySelector('#qc-rounds').value);
+      const rv = this.querySelector('#qc-rounds').value.trim();
+      if (rv) body.rounds = Number(rv);
     }
     if (this.task === 'teleport') {
       body.theta = Number(this.querySelector('#qc-th').value);
@@ -276,11 +327,15 @@ class LabQC extends HTMLElement {
       tbl.innerHTML = `<table class="t"><tr><th>Разбиение</th><th>Разрез</th><th>P</th></tr>`
         + r.top_states.map(x => `<tr><td><b>${x.bits}</b></td><td>${x.cut}</td><td>${x.prob}</td></tr>`).join('') + `</table>`;
     } else if (task === 'grover') {
-      title.textContent = `Гровер-3: цель |${r.target_bits}⟩ (раундов: ${r.rounds})`;
-      verd.textContent = `✓ P(|${r.target_bits}⟩): ${r.history.map(h => h.p_target.toFixed(4)).join(' → ')} (опт. 0.9453)`;
+      title.textContent = `Гровер (${r.n_qubits} куб., 2^${r.n_qubits} = ${r.N_states.toLocaleString()} сост., цель x = ${r.target})`;
+      verd.textContent = `✓ P(цель |${r.target_bits}⟩) за ${r.rounds} раундов (опт. ${r.opt_rounds}): ${r.history[0].p_target.toExponential(2)} → ${r.final_p_target.toFixed(6)} (${r.mem_mb} МБ)`;
       const last = r.history[r.history.length - 1].probs;
-      this._barChart(last.map((_, i) => `|${i.toString(2).padStart(3,'0')}⟩`), last, r.target, 'P(x)');
-      tbl.innerHTML = `<table class="t"><tr><th>Раунд</th><th>P(|${r.target_bits}⟩)</th></tr>`
+      if (last && last.length) {
+        this._barChart(last.map((_, i) => `|${i.toString(2).padStart(r.n_qubits,'0')}⟩`), last, r.target, 'P(x)');
+      } else {
+        this._barChart(r.history.map(h => `r=${h.round}`), r.history.map(h => h.p_target), r.history.length - 1, 'P(x*)');
+      }
+      tbl.innerHTML = `<table class="t"><tr><th>Раунд</th><th>P(цель x=${r.target})</th></tr>`
         + r.history.map(h => `<tr><td>${h.round}</td><td><b>${h.p_target.toFixed(6)}</b></td></tr>`).join('') + `</table>`;
     } else if (task === 'teleport') {
       title.textContent = 'Телепортация с 10D DAG-арбитром feedforward';

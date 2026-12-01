@@ -50,6 +50,7 @@ def info_json() -> Dict[str, Any]:
         for k, (li, lo, _) in enumerate(c.dag.legs)
     ]
     edges = [{"id": e, "a": int(a), "b": int(b_idx)} for e, (a, b_idx) in enumerate(c.dag.edges)]
+    from goldlab.quantum.gpu_statevec import hardware_limits
     hom = hong_ou_mandel_10d(c)
     kn = b.knill_info
     ex = b.exchange_info
@@ -63,6 +64,7 @@ def info_json() -> Dict[str, Any]:
         "stage_mixes": [round(m, 4) for m in c.block_mixes[0]],
         "nodes": nodes,
         "edges": edges,
+        "hardware": hardware_limits(),
         "hom": hom,
         "knill": {
             "p_succ": kn["p_succ"],
@@ -85,16 +87,20 @@ def run_task(body: Dict[str, Any]) -> Dict[str, Any]:
     task = str(body.get("task", "grover"))
 
     if task == "grover":
+        n_q = int(body.get("n_qubits", 3))
         target = int(body.get("target", 5))
-        rounds = int(body.get("rounds", 2))
-        res = solve_grover_interactive(b, target=target, rounds=max(0, min(4, rounds)))
+        raw_r = body.get("rounds")
+        rounds = None if (raw_r is None or str(raw_r).strip() in ("", "auto")) else int(raw_r)
+        res = solve_grover_interactive(b, target=target, rounds=rounds, n_qubits=n_q)
         return {"task": task, "result": res, "stats": dict(b.stats)}
 
     if task == "shor":
         N = int(body.get("N", 15))
         raw_a = body.get("a")
         a = None if (raw_a is None or str(raw_a).strip() in ("", "0", "auto")) else int(raw_a)
-        res = solve_shor(b, N=N, a=a)
+        raw_t = body.get("t_counting")
+        t_cnt = None if (raw_t is None or str(raw_t).strip() in ("", "0", "auto")) else int(raw_t)
+        res = solve_shor(b, N=N, a=a, t_counting=t_cnt)
         return {"task": task, "result": res, "stats": dict(b.stats)}
 
     if task == "vqe_h2":
@@ -107,7 +113,9 @@ def run_task(body: Dict[str, Any]) -> Dict[str, Any]:
         return {"task": task, "result": res, "stats": dict(b.stats)}
 
     if task == "scale":
-        n_q = max(10, min(50000, int(body.get("n_qubits", 10000))))
+        from goldlab.quantum.gpu_statevec import hardware_limits
+        lim = hardware_limits()
+        n_q = max(10, min(int(lim["max_clifford_qubits"]), int(body.get("n_qubits", 10000))))
         seed = int(body.get("seed", 2026))
         res = run_large_scale_3000q(n_qubits=n_q, seed=seed)
         return {"task": task, "result": res, "stats": dict(b.stats)}
