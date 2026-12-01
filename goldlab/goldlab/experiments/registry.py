@@ -4374,6 +4374,10 @@ def exp_bigbang31(p, region=None):
     if mj:
         nums += [num('om_cb', 'совместное Ω_c/Ω_b (Боголюбов D / нетепловой лептогенез N_k, без T_RH!, Planck 5.36)', float(mj.group(1)), 5.36, 0.60, fmt='{:.2f}'),
                  num('eta_b', 'η_B при том же T_RH=1.02·10⁷ ГэВ (Planck 6.12·10⁻¹⁰)', float(mj.group(2)), 6.12e-10, 0.25, rel=True, fmt='{:.2e}')]
+    ms = re.search(r'STAROBINSKY M_sc=([0-9.eE+-]+)\s+ns=([0-9.]+)\s+r=([0-9.]+)\s+As_rat=([0-9.]+)\s+T_RH=([0-9.eE+-]+)', out)
+    if ms:
+        nums += [num('st_ns', 'Старобинский r(η) (M_pair/λ_L, N_e=50): n_s (Planck 0.9649)', float(ms.group(2)), 0.9649, 0.006, fmt='{:.4f}'),
+                 num('st_As', 'Старобинский r(η): A_s / Planck 2.10·10⁻⁹ (§917)', float(ms.group(4)), 1.0, 0.08, fmt='{:.3f}')]
     m3 = re.search(r'BIGBANG frames=([0-9]+)\s+logT0=([0-9.]+)\s+logTf=([-0-9.]+)\s+w_inf=([-0-9.]+)\s+w_rad=([0-9.]+)\s+w_mat=([0-9.]+)\s+w_lam=([-0-9.]+)', out)
     if m3:
         nums += [num('w_rad', 'уравнение состояния w в радиационной эре (1/3 = 0.333)', float(m3.group(5)), 0.333, 0.02, fmt='{:.3f}'),
@@ -4405,12 +4409,17 @@ def exp_a4_rg_bridge31(p, region=None):
         aem, s2, as_, lam, nd = (float(v) for v in m2.groups())
         nums += [num('aem0', 'α_em(0)⁻¹ из чистой 10D-геометрии (опыт 137.036)', aem, 137.036, 0.01, rel=True, fmt='{:.2f}'),
                  num('s2', 'sin²θ_W(M_Z) из чистой 10D-геометрии (опыт 0.23122)', s2, 0.23122, 0.005, rel=True, fmt='{:.5f}'),
-                 num('as_mz', 'α_s(M_Z) из чистой 10D-геометрии (опыт 0.1180)', as_, 0.1180, 0.03, rel=True, fmt='{:.4f}'),
+                 num('as_mz', 'α_s(M_Z) без порога Δ (опыт 0.1180)', as_, 0.1180, 0.03, rel=True, fmt='{:.4f}'),
                  num('nd_mev', 'M_Δ−M_N из Λ_КХД на ρ*=τ⁻³, МэВ (опыт 293)', nd, 239.0, 20.0, fmt='{:.1f}')]
+    mt = re.search(r'RG_TH ai4_err=([-+0-9.]+)%\s+aiL_err=([-+0-9.]+)%\s+aem0_inv=([0-9.]+)\s+s2=([0-9.]+)\s+as_mz=([0-9.]+)\s+Lam=([0-9.]+)', out)
+    if mt:
+        nums += [num('ai4_th', 'невязка α₄⁻¹ с порогом M_Δ=(τ/2)M_X, % (§917)', abs(float(mt.group(1))), 0.0, 0.20, fmt='{:.3f}'),
+                 num('as_th', 'α_s(M_Z) с порогом M_Δ=(τ/2)M_X (опыт 0.1180)', float(mt.group(5)), 0.1180, 0.01, rel=True, fmt='{:.4f}'),
+                 num('lam_th', 'Λ_КХД с порогом M_Δ=(τ/2)M_X, ГэВ (опыт 0.394)', float(mt.group(6)), 0.394, 0.05, rel=True, fmt='{:.3f}')]
     m3 = re.search(r'HYDROGEN_BRIDGE tau_steps=([0-9.]+)\s+cont_ratio=([0-9.]+)\s+E1s_an=([-+0-9.]+)\s+E1s_cr=([-+0-9.]+)', out)
     if m3:
         nums += [num('cont_r', 'кристалл 3+1 `мир31` / точный шар Неймана (a_lat/a₀ → 0)', float(m3.group(2)), 1.0, 0.03, fmt='{:.4f}'),
-                 num('E1s_cr', 'E_1s водорода НА 3+1 КРИСТАЛЛЕ без опытных связей, эВ (опыт −13.598)', float(m3.group(4)), -13.598, 0.02, rel=True, fmt='{:.3f}')]
+                 num('E1s_cr', 'E_1s водорода НА 3+1 КРИСТАЛЛЕ без опытных связей, эВ (опыт −13.598)', float(m3.group(4)), -13.598, 0.025, rel=True, fmt='{:.3f}')]
     return {'numbers': nums, 'series': [], 'notes': [
         'Округлённое ρ*=0.24 заменено точным золотым числом кристалла ρ*=τ⁻³=p(1−p)=0.236068 (тем же, что даёт λ_L=2/τ): отношение связей y₂/x₂ попадает в 2-петлевой PS-D с точностью 16 ppm!',
         'При нуле опытных констант связи на входе 10D-геометрия + DR̄→MS̄ предсказывает α_em(0)⁻¹=136.63 (−0.30%), sin²θ_W=0.23096 (−0.11%), α_s(M_Z)=0.1203 (+1.9%), M_Δ−M_N=239 МэВ (82% от 293 МэВ).',

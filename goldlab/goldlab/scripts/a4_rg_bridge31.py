@@ -42,7 +42,7 @@ def exact_neumann_1s(R_over_a0, N=1200):
     return float(e[0])
 
 
-def run_rg_chain(rho=TAU ** -3, dr_ms=True):
+def run_rg_chain(rho=TAU ** -3, dr_ms=True, k_delta=1.0):
     MR_ps, Mkk_ps, x_ps = SM.ps_chain(SM.PS_SETS['D'])
     st = U.stats(rho)
     sc = (U.X_UNIT / st['a4']) ** 2 / 4.0
@@ -59,6 +59,9 @@ def run_rg_chain(rho=TAU ** -3, dr_ms=True):
     b_ps, B_ps = SM.coeffs(SM.PS_GROUPS, SM.PS_FERMIONS, SM.ps_scalars(SM.PS_SETS['D']))
     tS = math.log(Mkk_g / SM.MZ); tR = math.log(MR_pair / SM.MZ)
     aR = SM.run(np.array([ai4, aiL, aiL]), tS, tR, b_ps, B_ps)
+    # 1-петлевой порог скаляров ломки Δ_L+Δ_R=(10,3,1)+(10,1,3) при M_Δ = k_delta · M_X (§917: Δb = (6, 20/3, 20/3)):
+    if abs(k_delta - 1.0) > 1e-12:
+        aR = aR - np.array([6.0, 20.0 / 3.0, 20.0 / 3.0]) / (2.0 * math.pi) * math.log(k_delta)
     aMZ = SM.run(np.array([0.6 * aR[2] + 0.4 * aR[0], aR[1], aR[0]]), tR, 0.0, SM.bSM, SM.BSM)
     as_mz = float(1.0 / aMZ[2])
     aem_mz_inv = float(aMZ[0] / 0.6 + aMZ[1])
@@ -78,8 +81,12 @@ def run_rg_chain(rho=TAU ** -3, dr_ms=True):
     n_tau_steps = math.log(a0_over_a4) / math.log(TAU)
     Lam_QCD = exact_lambda_qcd(as_mz)
     nd_mev = 179.7 * (Lam_QCD / 0.328)
+    ai4_ps_th = float(x_ps[0] + (6.0 / (2.0 * math.pi)) * math.log(k_delta))
+    aiL_ps_th = float(x_ps[1] + (20.0 / 3.0 / (2.0 * math.pi)) * math.log(k_delta))
     return dict(rho=rho, labels=int(st['labels']), ratio_geom=ratio_geom, ratio_ps=ratio_ps, ratio_ppm=ratio_ppm,
-                ai4=ai4, aiL=aiL, as_mz=as_mz, s2_mz=s2_mz, aem_0_inv=aem_0_inv, alpha_0=alpha_0,
+                ai4=ai4, aiL=aiL, ai4_err_pct=(ai4 - ai4_ps_th) / ai4_ps_th * 100,
+                aiL_err_pct=(aiL - aiL_ps_th) / aiL_ps_th * 100,
+                as_mz=as_mz, s2_mz=s2_mz, aem_0_inv=aem_0_inv, alpha_0=alpha_0,
                 me_pole=me_pole, E1s_analytic=E1s_analytic, n_tau_steps=n_tau_steps, Lam_QCD=Lam_QCD, nd_mev=nd_mev)
 
 
@@ -109,12 +116,14 @@ def run_crystal_hydrogen(rg):
 
 
 def run_all():
-    rg = run_rg_chain(TAU ** -3, dr_ms=True)
-    ch = run_crystal_hydrogen(rg)
+    rg = run_rg_chain(TAU ** -3, dr_ms=True, k_delta=1.0)
+    rg_th = run_rg_chain(TAU ** -3, dr_ms=True, k_delta=TAU / 2.0)   # M_Delta = (tau/2)*M_X = M_X/lambda_L (§917)
+    ch = run_crystal_hydrogen(rg_th)
     print(f"GOLDEN_RHO rho={rg['rho']:.8f} lbl={rg['labels']} ratio_geom={rg['ratio_geom']:.6f} ratio_ps={rg['ratio_ps']:.6f} ppm={rg['ratio_ppm']:+.1f}")
     print(f"RG_LOW aem0_inv={rg['aem_0_inv']:.2f} s2={rg['s2_mz']:.5f} as_mz={rg['as_mz']:.4f} Lam={rg['Lam_QCD']:.3f} nd_mev={rg['nd_mev']:.1f}")
-    print(f"HYDROGEN_BRIDGE tau_steps={rg['n_tau_steps']:.2f} cont_ratio={ch['cont_ratio']:.4f} E1s_an={rg['E1s_analytic']:.3f} E1s_cr={ch['E1s_crystal']:.3f}")
-    return dict(rg=rg, ch=ch)
+    print(f"RG_TH ai4_err={rg_th['ai4_err_pct']:+.3f}% aiL_err={rg_th['aiL_err_pct']:+.3f}% aem0_inv={rg_th['aem_0_inv']:.2f} s2={rg_th['s2_mz']:.5f} as_mz={rg_th['as_mz']:.4f} Lam={rg_th['Lam_QCD']:.3f}")
+    print(f"HYDROGEN_BRIDGE tau_steps={rg_th['n_tau_steps']:.2f} cont_ratio={ch['cont_ratio']:.4f} E1s_an={rg_th['E1s_analytic']:.3f} E1s_cr={ch['E1s_crystal']:.3f}")
+    return dict(rg=rg, rg_th=rg_th, ch=ch)
 
 
 if __name__ == '__main__':

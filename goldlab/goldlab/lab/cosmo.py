@@ -277,6 +277,31 @@ def joint_dm_baryon_ratio(mu=2.0, f_cp=1.0 / 3.0, I_mu=None):
                 T_RH_joint=float(T_RH_obs), eta_B_at_bog=float(eta_B_at_1e7))
 
 
+def starobinsky_window(Ne=50.0):
+    """Инфляция радиуса окна r(η) как скалярона Старобинского (R + R²/(6M²)) из счёта событий (§529 + §917):
+    масса скалярона M_scal = M_pair / λ_L = (τ/2)·M_G·τ⁻²⁰ = 3.484·10¹³ ГэВ (та же ступень 1/λ_L, что закрыла A4!).
+    Даёт без свободных параметров: n_s = 1 − 2/N_e, r = 12/N_e², A_s = N_e² M²/(24π² M_Pl_red²),
+    гравитационный разогрев r(η) → 4 Хиггса (T_RH = 5.80·10⁹ ГэВ ≈ M_2 = 7.04·10⁹ ГэВ!) и кинематический
+    запрет прямого распада r → D D (M_scal < 2 m_D)."""
+    from goldlab.instruments.unit import grain, LAMBDA_L
+    from goldlab.physics.sm_running import MP
+    from goldlab.world.core import TAU
+    gr = grain(TAU ** -3)
+    M_pair = gr * (TAU ** -20)
+    M_sc = M_pair / LAMBDA_L
+    m_D = 2.0 * M_pair
+    MR2 = 2.0 * gr * (TAU ** -40) * LAMBDA_L
+    Mpl_red = MP / math.sqrt(8.0 * math.pi)
+    ns = 1.0 - 2.0 / float(Ne)
+    r_t = 12.0 / (float(Ne) ** 2)
+    As = (float(Ne) ** 2) * (M_sc ** 2) / (24.0 * (math.pi ** 2) * (Mpl_red ** 2))
+    Gamma_h = 4.0 * (M_sc ** 3) / (192.0 * math.pi * (Mpl_red ** 2))
+    T_RH = ((90.0 / (math.pi ** 2 * 106.75)) ** 0.25) * math.sqrt(Mpl_red * Gamma_h)
+    return dict(Ne=float(Ne), M_scal=float(M_sc), m_D=float(m_D), MR2=float(MR2),
+                ns=float(ns), r_tens=float(r_t), A_s=float(As), A_s_ratio=float(As / 2.10e-9),
+                T_RH=float(T_RH), T_RH_over_M2=float(T_RH / MR2), direct_DD_forbidden=bool(M_sc < 2.0 * m_D))
+
+
 
 def _bb_frame(k, ep, u, a_vis, n_triplets, n_d, halo_centers, q_pos, q_vel, e_pos, d_halo, d_off, b_halo, cmb_dirs):
     pts_r, pts_g, pts_b, pts_e, pts_p, pts_h, pts_gam, pts_d = [], [], [], [], [], [], [], []
