@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, datasets, or formal Lean 4 proofs, please cite this repository."
+title: "Commit_Labs: 10D Golden Quasicrystal Causal Set Engine, Formal Lean 4 Core, and Cosmology Studio"
+type: software
+authors:
+  - name: "Commit_Labs Contributors"
+version: "2.0.0"
+date-released: "2026-12-01"
+license: MIT
+keywords:
+  - causal sets
+  - quasicrystal
+  - golden ratio
+  - Pati-Salam
+  - Standard Model
+  - alpha-attractor inflation
+  - Majorana dark matter
+  - Lean 4

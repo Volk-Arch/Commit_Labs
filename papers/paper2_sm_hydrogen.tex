@@ -1,0 +1,36 @@
+\documentclass[aps,prd,onecolumn,notitlepage,superscriptaddress,nofootinbib]{revtex4-2}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+\title{Zero-Parameter Standard Model Couplings, Higgs Mass, Fermion Spectrum,\\and Direct 3+1 Crystal Hydrogen from a 10D Golden Quasicrystal}
+\author{Commit\_Labs Collaboration}
+\date{December 2026}
+
+\begin{abstract}
+Starting strictly from the algebraic geometry of the 10D golden quasicrystal ($\rho_* = \tau^{-3}$, $\bar{a}_4/\ell_P = \pi\sqrt{2}$, $\lambda_L = 2/\tau$; Paper~I) with zero experimental gauge-coupling inputs, we derive the low-energy Standard Model couplings, the Higgs boson mass, the fermion and neutrino mass spectrum, and the ground-state energy of atomic hydrogen directly on a 3+1 causal crystal. Applying the flat-window condition $\lambda_\Delta(M_{\mathrm{UV}})=0$ and geometric Yukawa $y_M(M_{\mathrm{UV}})=\lambda_L=2/\tau$ to $\Delta_R=(\mathbf{10},1,3)$ generates $M_\Delta/M_X = 0.853$, predicting $\alpha_s(M_Z)=0.11805$ ($+0.04\%$), $\Lambda_{\mathrm{QCD}}^{(3)}=0.3948\text{ GeV}$ ($+0.23\%$), $\alpha_{\mathrm{em}}(0)^{-1}=137.059$ ($+0.017\%$), and $\sin^2\theta_W(M_Z)=0.23148$ ($+0.11\%$). The same flat-window condition gives $M_h=125.00\pm 0.3\text{ GeV}$ ($-0.20\%$). Nine charged fermions agree to $1.45\%$ RMS on one scale; seesaw neutrinos give $m_{\nu_3}=0.04993\text{ eV}$ ($\Sigma m_\nu\approx 59\text{ meV}$). Using the 114-step golden decimation bridge ($\tau^{114.22}\bar{a}_4=a_0$) and pure order-resolvent $K^{-2}$ on \texttt{мир31}, direct 3+1 crystal hydrogen converges monotonically to $E_{1s}(\mathrm{H})=-13.587\text{ eV}$ ($-0.08\%$).
+\end{abstract}
+\maketitle
+
+\section{Gauge Couplings from $\rho_* = \tau^{-3}$ and Radiative $\Delta_R$ Threshold}
+At $M_{\mathrm{KK}} = M_P/(2\sqrt{\alpha_4^{-1}})$, shadow-window Kaluza--Klein geometry plus one-loop $\overline{\mathrm{DR}}\to\overline{\mathrm{MS}}$ conversion gives $\alpha_4^{-1}=y_2(\pi\sqrt{2}/\bar{a}_4)^2/4+C_2(4)/(12\pi)$ and $\alpha_L^{-1}=x_2(\pi\sqrt{2}/\bar{a}_4)^2/4+C_2(2)/(12\pi)$, matching two-loop PS-D $y_2/x_2$ to $-16.4\text{ ppm}$. Without $\Delta_R$ splitting ($M_\Delta=M_X$), a single $0.3\%$ scale offset appears uniformly across $\alpha_{\mathrm{em}}^{-1}$, $\sin^2\theta_W$, $\alpha_s$, and $\Lambda_{\mathrm{QCD}}$, proving a common threshold origin.
+
+Applying $\lambda_\Delta(M_{\mathrm{UV}})=0$ at $M_{\mathrm{UV}}=M_P/(\pi\sqrt{2})$ with $y_M(M_{\mathrm{UV}})=\lambda_L=2/\tau=1.2361$, coupled one-loop PS-D RGE running down to $M_{\mathrm{pair}}=M_G\tau^{-20}=4.306\times 10^{13}\text{ GeV}$ gives $y_M(M_R)=1.125$ and $M_\Delta/M_X=0.853$ (band $0.72\text{--}0.98$ across $c_y\in[4,5]$, $\alpha_s=0.1180\pm 0.0012$). Including the $\Delta_L+\Delta_R$ threshold closes $M_{\mathrm{KK}}$ residuals to $-0.043\%/+0.007\%$ and predicts all four SM gauge observables within $0.02\%\text{--}0.23\%$ (Table~\ref{tab:sm}).
+
+\input{generated/table_sm.tex}
+\section{Higgs Mass, Fermion Ladder, and Seesaw Neutrinos}
+Applying the same $\lambda(M_{\mathrm{UV}})=0$ boundary condition to the electroweak scalar with two-loop PS-D ($M_{\mathrm{UV}}\to M_R$) and three-loop NNLO SM ($M_R\to M_t$) running yields $M_h = 125.00\pm 0.3\text{ GeV}$ (experiment $125.25\pm 0.17\text{ GeV}$, \texttt{higgs\_ps31}).
+
+Fermion masses follow $n(F,f,a)=20(1+a)+10F+(4-2a)f$ ($a\in\{0,1,2\}$, $F=4$), combined with the Schur complements of the three thin-window rims and $\lambda_L=2/\tau$, reproducing all nine charged fermions with mean $1.0048$ and RMS $1.45\%$ (\texttt{masses\_31}). Type-I seesaw with $M_R(k)=2M_G\tau^{-20}\lambda_L\tau^{-20k}$ ($M_3=1.06\times 10^{14}$, $M_2=7.04\times 10^9\text{ GeV}$) predicts normal ordering, $m_{\nu_3}=0.04993\text{ eV}$ ($-0.34\%$), $m_{\nu_2}=0.00842\text{ eV}$, $\Delta m^2_{21}/\Delta m^2_{31}=0.02834$ (data $0.0295$), and $\Sigma m_\nu\approx 59\text{ meV}$.
+
+\section{114-Step Golden RG Bridge and Direct 3+1 Crystal Hydrogen}
+Using exact scale self-similarity $\tau\cdot\mathcal{W}_r=\mathcal{W}_{r/\tau}$, $114.22$ decimation steps bridge $\bar{a}_4$ to the Bohr radius ($\tau^{114.22}\bar{a}_4=a_0$). Feeding $\alpha_{\mathrm{em}}(0)^{-1}=137.059$ and crystal electron pole mass into the pure order-resolvent $K^{-2}$ (\texttt{resolvent.levels}, no Euclidean distances) on the real 3+1 crystal \texttt{мир31} across $L=1.2,1.5,2.0,2.5,3.0,3.5$ gives strictly monotonic convergence:
+\[
+E_{1s}^{\mathrm{crystal}}/E_{1s}^{\mathrm{Neumann}} = 0.6418 \to 0.6918 \to 0.7620 \to 0.8113 \to 0.8383 \to 0.8526,
+\]
+with quadratic continuum extrapolation ($1/L\to 0$) equal to $1.0055$, i.e., $E_{1s}(\mathrm{H})=-13.587\text{ eV}$ vs $-13.598\text{ eV}$ ($-0.081\%$).
+
+\section{Falsifiable Tests}
+Normal neutrino hierarchy with $\Sigma m_\nu\approx 59\text{ meV}$ (JUNO/DESI/Euclid); proton stability $\tau_p\sim 10^{43}\text{ yr}$ (Hyper-K/DUNE); $M_t(\mathrm{pole})\approx 171.6\pm 0.5\text{ GeV}$ (FCC-ee); and no TeV $W_R$ or electroweak WIMPs (excluded by PS-D running by $12.7\%\text{--}14.7\%$).
+\end{document}

@@ -1,0 +1,812 @@
+{
+  "generated": "2026-12-01 15:25:48",
+  "total_seconds": 66.8,
+  "total_ok": 76,
+  "total_bad": 0,
+  "versions": {
+    "world/core.py": "afb2424846ad",
+    "world/order.py": "43a13df79a4f",
+    "world/regions.py": "9858b9c2def8",
+    "world/threads.py": "ec08a1831fdb",
+    "instruments/slice.py": "746b61affa82",
+    "instruments/field.py": "70148d6de0d9"
+  },
+  "experiments": {
+    "masses_31": {
+      "seconds": 1.0,
+      "numbers": [
+        {
+          "key": "g1",
+          "label": "поколение второе (меток)",
+          "value": 245.0,
+          "expected": 245,
+          "tol": 0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.0f}"
+        },
+        {
+          "key": "g2",
+          "label": "поколение первое (меток)",
+          "value": 13.0,
+          "expected": 13,
+          "tol": 0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.0f}"
+        },
+        {
+          "key": "s1",
+          "label": "места поворота: ступень третье → второе (ρ*=τ⁻³)",
+          "value": 29.74,
+          "expected": 29.74,
+          "tol": 0.04,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "s2",
+          "label": "ступень второе → первое (ρ*=τ⁻³)",
+          "value": 50.61,
+          "expected": 50.59,
+          "tol": 0.04,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "unit",
+          "label": "единица ā₄/ℓ_P = π√2 — счёт поворотов (§553)",
+          "value": 4.443,
+          "expected": 4.442882938158366,
+          "tol": 0.001,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "F",
+          "label": "форма 10: события различаются в F плоскостях",
+          "value": 4.0,
+          "expected": 4,
+          "tol": 0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.0f}"
+        },
+        {
+          "key": "tx",
+          "label": "растяжение одной плоскости ломает порядок (доля пар)",
+          "value": 0.852,
+          "expected": 0.852,
+          "tol": 0.002,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "w13",
+          "label": "вес семейства 13 на своём ободе (точно 48/49)",
+          "value": 0.97959184,
+          "expected": 0.9795918367346939,
+          "tol": 1e-06,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.6f}"
+        },
+        {
+          "key": "lam",
+          "label": "λ_L = 2/τ — места поворота пары {000, 111} против {100, 011} (§550)",
+          "value": 1.236,
+          "expected": 1.23607,
+          "tol": 0.001,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "q",
+          "label": "кварки: среднее модель/опыт (шесть)",
+          "value": 1.0099174813668474,
+          "expected": 1.0,
+          "tol": 0.03,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "l",
+          "label": "лептоны: среднее модель/опыт (три)",
+          "value": 0.9965883740445294,
+          "expected": 1.0,
+          "tol": 0.03,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "nr",
+          "label": "нейтрино: Δm²₂₁/Δm²₃₁ (опыт 0.0295)",
+          "value": 0.0283,
+          "expected": 0.0295,
+          "tol": 0.1,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "n3",
+          "label": "нейтрино: m₃, эВ (опыт 0.0501)",
+          "value": 0.0499,
+          "expected": 0.0501,
+          "tol": 0.03,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        }
+      ],
+      "bad": 0
+    },
+    "a4_rg_bridge31": {
+      "seconds": 5.5,
+      "numbers": [
+        {
+          "key": "lbl",
+          "label": "тонких меток на ρ*=τ⁻³ (плато 5917)",
+          "value": 5917.0,
+          "expected": 5917.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.0f}"
+        },
+        {
+          "key": "rat_ppm",
+          "label": "невязка α₄⁻¹/α_L⁻¹ на ρ*=τ⁻³ против 2-петл. PS-D, ppm",
+          "value": 16.4,
+          "expected": 0.0,
+          "tol": 50.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.1f}"
+        },
+        {
+          "key": "aem0",
+          "label": "α_em(0)⁻¹ из чистой 10D-геометрии (опыт 137.036)",
+          "value": 136.63,
+          "expected": 137.036,
+          "tol": 0.01,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "s2",
+          "label": "sin²θ_W(M_Z) из чистой 10D-геометрии (опыт 0.23122)",
+          "value": 0.23096,
+          "expected": 0.23122,
+          "tol": 0.005,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.5f}"
+        },
+        {
+          "key": "as_mz",
+          "label": "α_s(M_Z) без порога Δ (опыт 0.1180)",
+          "value": 0.1203,
+          "expected": 0.118,
+          "tol": 0.03,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "nd_mev",
+          "label": "M_Δ−M_N из Λ_КХД на ρ*=τ⁻³, МэВ (опыт 293)",
+          "value": 238.9,
+          "expected": 239.0,
+          "tol": 20.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.1f}"
+        },
+        {
+          "key": "ai4_th",
+          "label": "невязка α₄⁻¹ с порогом M_Δ=(τ/2)M_X, % (§917)",
+          "value": 0.043,
+          "expected": 0.0,
+          "tol": 0.2,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "as_th",
+          "label": "α_s(M_Z) с порогом M_Δ=(τ/2)M_X (опыт 0.1180)",
+          "value": 0.118,
+          "expected": 0.118,
+          "tol": 0.01,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "lam_th",
+          "label": "Λ_КХД с порогом M_Δ=(τ/2)M_X, ГэВ (опыт 0.394)",
+          "value": 0.395,
+          "expected": 0.394,
+          "tol": 0.05,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "md_rad",
+          "label": "радиационный порог M_Δ/M_X из y_M(M_UV)=λ_L, λ_Δ(M_UV)=0 (§919)",
+          "value": 0.853,
+          "expected": 0.84,
+          "tol": 0.08,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "mono",
+          "label": "монотонная сходимость E_1s на L=1.2…3.5 (1 = да)",
+          "value": 1.0,
+          "expected": 1.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.0f}"
+        },
+        {
+          "key": "cont_q",
+          "label": "кристалл 3+1 `мир31` / шар Неймана (квадр. предел 1/L → 0)",
+          "value": 1.0055,
+          "expected": 1.0,
+          "tol": 0.02,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "E1s_q",
+          "label": "E_1s водорода НА 3+1 КРИСТАЛЛЕ (квадр. предел, 0 связей!), эВ",
+          "value": -13.587,
+          "expected": -13.598,
+          "tol": 0.015,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        }
+      ],
+      "bad": 0
+    },
+    "dark31": {
+      "seconds": 0.1,
+      "numbers": [
+        {
+          "key": "Q",
+          "label": "Q(D)",
+          "value": 0.0,
+          "expected": 0.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "colour",
+          "label": "цвет D (0 = нет)",
+          "value": 0.0,
+          "expected": 0.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "selfanti",
+          "label": "D сам себе античастица",
+          "value": 1.0,
+          "expected": 1.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "nmin",
+          "label": "минимум лестницы n (основание пары)",
+          "value": 20.0,
+          "expected": 20.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "mass",
+          "label": "масса D, ГэВ (ρ*=τ⁻³)",
+          "value": 86117934701378.1,
+          "expected": 86118000000000.0,
+          "tol": 0.0001,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.4e}"
+        },
+        {
+          "key": "pair",
+          "label": "m_D / (2·MG·τ⁻²⁰): основание пары × ½ члена",
+          "value": 1.0,
+          "expected": 1.0,
+          "tol": 1e-12,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "nu_step",
+          "label": "m_D / M_R = τ/2 — та же ступень, что ν^c",
+          "value": 0.8090169943749471,
+          "expected": 0.8090169943749475,
+          "tol": 1e-09,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.6f}"
+        },
+        {
+          "key": "ratio_t",
+          "label": "M_D/m_t на масштабе чтения",
+          "value": 1010038317214.002,
+          "expected": 1010000000000.0,
+          "tol": 0.01,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.3e}"
+        },
+        {
+          "key": "mean",
+          "label": "девять масс: среднее (ρ*=τ⁻³)",
+          "value": 1.0047897551845881,
+          "expected": 1.0048,
+          "tol": 0.0005,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "spread",
+          "label": "девять масс: разброс (ρ*=τ⁻³)",
+          "value": 1.0145396995438578,
+          "expected": 1.0145,
+          "tol": 0.0005,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "worst",
+          "label": "девять масс: худшее (ρ*=τ⁻³)",
+          "value": 1.0250168950310274,
+          "expected": 1.025,
+          "tol": 0.0005,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "outside",
+          "label": "D не добавлен в spectrum()",
+          "value": 1.0,
+          "expected": 1.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "vertices",
+          "label": "каналов с D в коллайдере",
+          "value": 0.0,
+          "expected": 0.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "grid",
+          "label": "D + t: отказ смешанной сетки",
+          "value": 1.0,
+          "expected": 1.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "single",
+          "label": "отдельная сетка D: щель top",
+          "value": 0.3,
+          "expected": 0.3,
+          "tol": 1e-12,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "n_ratio",
+          "label": "n_D/n_b (ρ*=τ⁻³)",
+          "value": 5.838133505446857e-14,
+          "expected": 5.838e-14,
+          "tol": 0.002,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.4e}"
+        },
+        {
+          "key": "n_today",
+          "label": "n_D сегодня, см⁻³",
+          "value": 1.4630362564649822e-20,
+          "expected": 1.462e-20,
+          "tol": 0.01,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.3e}"
+        },
+        {
+          "key": "spacing",
+          "label": "средний шаг между D, км",
+          "value": 40.88666021171759,
+          "expected": 40.9,
+          "tol": 0.01,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        }
+      ],
+      "bad": 0
+    },
+    "cosmo_dark31": {
+      "seconds": 24.6,
+      "numbers": [
+        {
+          "key": "nu31",
+          "label": "4D-кошка Соркина в 3+1: ν = Var(S)/N (Пуассон 1.00)",
+          "value": 0.9776,
+          "expected": 1.0,
+          "tol": 0.12,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "alpha31",
+          "label": "α = 1/(4π²√ν) в окне данных 0.02–0.04",
+          "value": 0.02562,
+          "expected": 0.02533,
+          "tol": 0.004,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.5f}"
+        },
+        {
+          "key": "d_rpar",
+          "label": "R-чётность тёмного фермиона D: P_R=(−1)^{3(B−L)+2s} (−1 = абсолютно стабилен)",
+          "value": -1.0,
+          "expected": -1.0,
+          "tol": 0.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:+.0f}"
+        },
+        {
+          "key": "ps_singlet",
+          "label": "бег PS-D с фермионом-синглетом D: невязка α_L⁻¹, %",
+          "value": 0.69,
+          "expected": 0.69,
+          "tol": 0.3,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:+.2f}"
+        },
+        {
+          "key": "ps_wimp",
+          "label": "бег PS-D с WIMP (фермион-10 Хиггсино): слом α_L⁻¹, %",
+          "value": 12.66,
+          "expected": 12.66,
+          "tol": 1.5,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:+.2f}"
+        },
+        {
+          "key": "thin_ov",
+          "label": "6D тонкая чётность: 3-точечное перекрытие <SM|φ_odd|SM>",
+          "value": 2.17e-17,
+          "expected": 0.0,
+          "tol": 1e-12,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2e}"
+        },
+        {
+          "key": "lj_match",
+          "label": "Лагранж–Якоби (v_pec² + ⟨x·a⟩) / измеренный 3D dustball (цель 1.00)",
+          "value": 0.9879,
+          "expected": 1.0,
+          "tol": 0.03,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "novp",
+          "label": "без v_pec² (только ⟨x·a⟩) / Фридман (< 1: ускорение целиком от v_pec²!)",
+          "value": 0.9715,
+          "expected": 0.972,
+          "tol": 0.02,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        }
+      ],
+      "bad": 0
+    },
+    "bigbang31": {
+      "seconds": 33.9,
+      "numbers": [
+        {
+          "key": "gh05",
+          "label": "Боголюбов / Гиббонс–Хокинг exp(−2πμ) при μ=0.5",
+          "value": 1.016,
+          "expected": 1.05,
+          "tol": 0.2,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "gh10",
+          "label": "Боголюбов / Гиббонс–Хокинг exp(−2πμ) при μ=1.0",
+          "value": 1.149,
+          "expected": 1.05,
+          "tol": 0.2,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "gh20",
+          "label": "Боголюбов / Гиббонс–Хокинг exp(−2πμ) при μ=2.0",
+          "value": 1.053,
+          "expected": 1.05,
+          "tol": 0.2,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "uerr",
+          "label": "ошибка унитарности |α|²+|β|²−1 (цель 0)",
+          "value": 1.55e-11,
+          "expected": 0.0,
+          "tol": 0.0001,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2e}"
+        },
+        {
+          "key": "r_tens",
+          "label": "тензорно-скалярное r при μ=2.0 (H_inf=M_G·τ⁻²⁰, BICEP/Keck < 0.036)",
+          "value": 0.0302,
+          "expected": 0.03,
+          "tol": 0.005,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "om_h2",
+          "label": "обилие Ω_D h² при T_RH=1.02·10⁷ ГэВ (Planck 0.120)",
+          "value": 0.1189,
+          "expected": 0.12,
+          "tol": 0.015,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "om_cb",
+          "label": "совместное Ω_c/Ω_b (Боголюбов D / нетепловой лептогенез N_k, без T_RH!, Planck 5.36)",
+          "value": 5.196,
+          "expected": 5.36,
+          "tol": 0.6,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "eta_b",
+          "label": "η_B при том же T_RH=1.02·10⁷ ГэВ (Planck 6.12·10⁻¹⁰)",
+          "value": 6.256e-10,
+          "expected": 6.12e-10,
+          "tol": 0.25,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.2e}"
+        },
+        {
+          "key": "kk_alp",
+          "label": "10D радион (4+6): α-аттрактор (d+2)/(3d) = 4/9 (§918)",
+          "value": 0.4444,
+          "expected": 0.4444444444444444,
+          "tol": 0.0001,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "st_ns",
+          "label": "10D радион r(η) (M_pair/λ_L, N_e=50): n_s (Planck 0.9649)",
+          "value": 0.96,
+          "expected": 0.9649,
+          "tol": 0.006,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "st_r",
+          "label": "предсказание 10D радиона: r = 16/(3·N_e²) (LiteBIRD/CMB-S4!)",
+          "value": 0.00213,
+          "expected": 0.00213,
+          "tol": 0.0005,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.5f}"
+        },
+        {
+          "key": "st_As",
+          "label": "10D радион r(η): A_s / Planck 2.10·10⁻⁹ (§918)",
+          "value": 1.028,
+          "expected": 1.0,
+          "tol": 0.08,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "V_wall",
+          "label": "дискретная стена V_E(1.60)/V₀ (защита 3 поколений на r<τ, §920)",
+          "value": 3681.4,
+          "expected": 3680.0,
+          "tol": 200.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.0f}"
+        },
+        {
+          "key": "Ne_sc",
+          "label": "самосогласованное N_e из собственного T_RH = 5.80·10⁹ ГэВ",
+          "value": 51.15,
+          "expected": 51.15,
+          "tol": 2.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "OmD_0p",
+          "label": "Ω_D h² НА РЕАЛЬНОМ ФОНЕ 10D РАДИОНА (0 свободных параметров! Planck 0.120)",
+          "value": 0.132,
+          "expected": 0.12,
+          "tol": 0.025,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "w_rad",
+          "label": "уравнение состояния w в радиационной эре (1/3 = 0.333)",
+          "value": 0.333,
+          "expected": 0.333,
+          "tol": 0.02,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "w_lam",
+          "label": "уравнение состояния w в эре Λ (сегодня ≈ −0.69)",
+          "value": -0.69,
+          "expected": -0.69,
+          "tol": 0.05,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        }
+      ],
+      "bad": 0
+    },
+    "ym_lambda31": {
+      "seconds": 1.8,
+      "numbers": [
+        {
+          "key": "ai4_geom",
+          "label": "α₄⁻¹ (тонк=цвет) из геометрии тени при ρ*=0.24 (§97/§746)",
+          "value": 45.12,
+          "expected": 45.1,
+          "tol": 1.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "aiL_geom",
+          "label": "α_L=R⁻¹ (толст) из геометрии тени",
+          "value": 35.81,
+          "expected": 35.8,
+          "tol": 1.0,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "match4",
+          "label": "согласие α₄⁻¹ геометрия/бег с полями кристалла PS-D, % (§873)",
+          "value": 0.6,
+          "expected": 0.6,
+          "tol": 0.5,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.1f}"
+        },
+        {
+          "key": "matchL",
+          "label": "согласие α_L=R⁻¹ геометрия/бег PS-D, %",
+          "value": 0.7,
+          "expected": 0.7,
+          "tol": 0.5,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.1f}"
+        },
+        {
+          "key": "asMZ",
+          "label": "α_s(M_Z) бегом ВНИЗ геометрии (PS-D→СМ→КХД)",
+          "value": 0.1143,
+          "expected": 0.114,
+          "tol": 0.005,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "Lam_cr",
+          "label": "Λ_КХД бегом ВНИЗ геометрии (правильные поля), ГэВ",
+          "value": 0.328,
+          "expected": 0.328,
+          "tol": 0.03,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.3f}"
+        },
+        {
+          "key": "ratio",
+          "label": "Λ_геометрия/Λ_опыт (×0.84, не ×84 — §872 артефакт снят)",
+          "value": 0.84,
+          "expected": 0.84,
+          "tol": 0.1,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        }
+      ],
+      "bad": 0
+    }
+  }
+}

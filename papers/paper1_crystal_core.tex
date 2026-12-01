@@ -1,0 +1,46 @@
+\documentclass[aps,prd,onecolumn,notitlepage,superscriptaddress,nofootinbib]{revtex4-2}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs}
+\usepackage{hyperref}
+\newtheorem{theorem}{Theorem}
+
+\begin{document}
+\title{A 10D Golden Quasicrystal Causal Set:\\Exact Discrete Lorentz Symmetry, Three Generations, and SO(10) Matter from Five Shadow Bits}
+\author{Commit\_Labs Collaboration}
+\date{December 2026}
+
+\begin{abstract}
+We construct a deterministic ten-dimensional causal set over the golden-ratio integer ring $\mathbb{Z}[\tau]^{10}$ ($\tau=(1+\sqrt{5})/2$), split into four macroscopic spacetime axes and six internal (``thin'') axes. Event existence is governed by a single spherical cut-and-project rule $|\mathbf{x}'|^2 \le r^2$ in Galois-conjugate shadow space ($\tau'=-1/\tau$), and causal precedence by the Minkowski light cone. We prove (and formalize in Lean~4, \texttt{lean/GoldenCrystal/}) that: (i) nonzero intervals satisfy $|\Delta s^2||\Delta s'^2|\ge 1$, eliminating null pairs; (ii) the golden boost $\cosh\eta_0=\tau$ ($v/c=1/\sqrt{\tau}$) is an exact event-to-event bijection whose Zariski closure is $\mathrm{SO}(3,1)$, forcing the shadow window to be spherical; (iii) stretching by $\tau\cdot W_r = W_{r/\tau}$ induces a sharp threshold at $r=\tau$ where three generations switch on discontinuously ($73 \to 3813 \to 5917$), with plateau $5917\to 245\to 13\to 1$ on $r^2\in(3,3+\tau^{-4})$; (iv) the exact algebraic density $\rho_* = \tau^{-3} = p(1-p) = 0.23606798\ldots$ predicts the Kaluza--Klein gauge ratio $y_2/x_2 = 1.260925$ vs two-loop Pati--Salam $1.260945$ ($-16.4\text{ ppm}$); and (v) five shadow bits of even parity generate the $\mathbf{16}$ of $\mathrm{SO}(10)$ with exact anomaly cancellation, exact lepton orbit factor $\lambda_L = 2/\tau$, and exact R-parity $P_R=(-1)^{3(B-L)+2s}$ protecting a neutral 0-form Majorana fermion $D$.
+\end{abstract}
+\maketitle
+
+\section{Introduction and Two-Line Rule}
+Regular lattices break Lorentz symmetry at the cutoff, whereas Poisson causal sets lack internal algebraic structure. Arithmetic cut-and-project quasicrystals over $\mathbb{Q}(\sqrt{5})$ resolve both tensions simultaneously. Let $\tau=(1+\sqrt{5})/2$ and $\tau'=1-\tau=-1/\tau$. Every point $x\in\mathbb{Z}[\tau]^{10}=\mathbb{Z}[\tau]^4_{\mathrm{thick}}\times\mathbb{Z}[\tau]^6_{\mathrm{thin}}$ has coordinates $x_\mu=a_\mu+b_\mu\tau$ (time scaled by $\sqrt{\tau}$, shadow time by $\sqrt{|\tau'|}$) and shadow $x'_\mu=a_\mu+b_\mu\tau'$:
+\begin{equation}
+x \in \mathcal{W}_r \iff |\mathbf{x}'_{\mathrm{thick}}|^2 + |\mathbf{y}'_{\mathrm{thin}}|^2 \le r^2, \qquad
+A \prec B \iff t_B - t_A > |\vec{x}_B - \vec{x}_A|.
+\end{equation}
+
+\begin{theorem}[Absence of Null Pairs; \texttt{GoldenRing.lean}]
+For $a,b\in\mathbb{Z}$, $N(a+b\tau)=a^2+ab-b^2=0 \iff a=b=0$. Thus every distinct pair obeys the golden inequality $|\Delta s^2||\Delta s'^2|\ge 1$.
+\end{theorem}
+
+\begin{theorem}[Exact Discrete Lorentz Group; \texttt{LorentzBoost.lean}]
+In light-cone coordinates $(u,v)\in\mathbb{Z}[\tau]^2$, $\Lambda_\tau:(u,v)\mapsto(\tau u,\tau^{-1}v)$ ($\cosh\eta_0=\tau$) is a bijection preserving $s^2=uv$ identically. In $3+1$, $\Gamma=O(Q,\mathbb{Z}[\tau])$ is Zariski-dense in $\mathrm{SO}(3,1)$, and its Galois shadow acts by rotations, forcing a spherical window.
+\end{theorem}
+
+Direct 3+1 enumeration (\texttt{whytau}, \texttt{bd6\_31}) confirms $17\,497/17\,497$ boost invariance, dimension $\hat{d}=3.97\text{--}4.03$, scale self-similarity $\tau\cdot\mathcal{W}_r=\mathcal{W}_{r/\tau}$, and layer-by-layer time traversal ($k_2=2/\sqrt{\pi}$). Turn counting fixes $G=\bar{a}_4^2/(2\pi^2)$ ($\bar{a}_4/\ell_P=\pi\sqrt{2}$) and $M_G=2/(\sqrt{\pi}\,a_c)=6.5135\times 10^{17}\text{ GeV}$.
+\section{Thin Window, Three Generations, and $\rho_* = \tau^{-3}$}
+On the six thin axes ($|y_a|,|y'_a|\le r$, $|\mathbf{y}'|^2<r^2$), scanning $r$ reveals a discontinuous three-generation phase threshold: for $r<\tau=1.61803$ only 1--2 generations exist ($1\to 73$), whereas at $r=\tau$ three generations appear ($73\to 3813$) and stabilize on the plateau $r^2\in(3,3+\tau^{-4})$ with exact sub-generation counts $5917\to 245\to 13\to 1$.
+
+A 2D shadow plane falls outside the compressed circle $r/\tau$ with probability $p=1-\tau^{-2}=\tau^{-1}$, fixing the exact algebraic golden density (\texttt{GoldenWindow.lean}):
+\begin{equation}
+\rho_* = p(1-p) = \tau^{-3} = 2\tau - 3 = 0.23606798\ldots \quad (r_* = 1.762511,\; N_{\mathrm{eff}} = 513.572).
+\end{equation}
+At $\rho_*=\tau^{-3}$, the Kaluza--Klein shadow-moment ratio $y_2/x_2 = 1.260925$ matches two-loop Pati--Salam (PS-D) running ($1.260945$) to $-16.4\text{ ppm}$ ($44\times$ sharper than the rounded $0.24$).
+
+\section{Five Shadow Bits, $\mathrm{SO}(10)$, $\lambda_L=2/\tau$, and R-Parity}
+Five even-parity shadow bits (3 thin color + 2 thick weak) generate exactly $16$ chiral states per generation (\texttt{SpinorBits.lean}) with hypercharge $Y=-n_{\mathrm{color}}/3+n_{\mathrm{weak}}/2$ and exact cancellation of $\mathrm{Tr}\,Y$, $\mathrm{Tr}\,Y^3$, $\mathrm{Tr}\,T_3^2 Y$, and $\mathrm{Tr}\,T_a^2 Y$. The thread operator $H=\sum_a\Gamma_a\otimes iD_a$ has 8 zero modes without doublers.
+
+Mass turns flip all three color bits: leptons occupy $\{000,111\}$ with frequency $p^3+(1-p)^3=1-3\tau^{-3}$ while quarks occupy $\{100,011\}$ with frequency $\tau^{-3}$, giving $\lambda_L=(1-3\tau^{-3})/\tau^{-3}=\tau^3-3=2/\tau=1.236068$ (data $1.236\pm 0.012$). Breaking $\mathrm{SO}(10)\to\mathrm{PS\text{-}D}\to\mathrm{SM}$ via $\Delta_R=(\mathbf{10},1,3)$ ($\Delta(B-L)=\pm 2$) conserves $P_R=(-1)^{3(B-L)+2s}$: all SM states have $P_R=+1$, while the 0-form Majorana singlet fermion $D$ ($B-L=0, s=1/2$) has $P_R=-1$, forbidding $D\to\mathrm{SM}$ identically.
+\end{document}

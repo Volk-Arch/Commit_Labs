@@ -1,0 +1,25 @@
+name: Verify Lean 4 & Reproduce Paper
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  lean4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lean-package-path: lean/GoldenCrystal
+
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy scipy matplotlib numba
+      - run: python reproduce_paper.py --fast
