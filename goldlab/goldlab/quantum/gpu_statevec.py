@@ -121,6 +121,7 @@ def hardware_limits() -> Dict[str, object]:
     max_shor_N = min(2_000_000_000, 1 << min(31, max_shor_cnt + 2))
     max_clifford = min(120_000, (int(math.sqrt(max(1024.0, ram_avail * 0.65 * (1024 ** 3)) / 0.5)) // 1000) * 1000)
 
+    max_wave_modes = 128 if ram_avail >= 6.0 else 64
     return {
         "active_backend": active,
         "gpu_ok": bool(info["gpu_ok"]),
@@ -136,6 +137,7 @@ def hardware_limits() -> Dict[str, object]:
         "max_shor_N": max_shor_N,
         "max_clifford_qubits": max_clifford,
         "grover_max_qubits": min(24 if active == "gpu" else 16, max_shor_cnt),
+        "max_wave_modes": max_wave_modes,
     }
 
 

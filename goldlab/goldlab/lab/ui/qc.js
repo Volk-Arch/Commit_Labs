@@ -19,7 +19,7 @@ class LabQC extends HTMLElement {
               <button class="show-btn" data-task="bb84"><span class="ic">🛡️</span><span class="tt">BB84 QKD</span><span class="dd">Алиса–Ева</span></button>
               <button class="show-btn" data-task="ising"><span class="ic">🧲</span><span class="tt">Изинг 1D</span><span class="dd">Троттер S(t)</span></button>
               <button class="show-btn" data-task="qpe"><span class="ic">🎯</span><span class="tt">QPE Фаза</span><span class="dd">точн. 2⁻ᵗ</span></button>
-              <button class="show-btn" data-task="wave_mesh" style="grid-column:span 3;flex-direction:row;align-items:center;justify-content:center;gap:8px;border-color:var(--gold)"><span class="ic">💎</span><span class="tt">100% Кристалл-волновод (без statevector!): M=4 / 8 рельсов Z[τ]¹⁰ — DFT, Haar, Гровер, Шор-15 на одном DAG</span></button>
+              <button class="show-btn" data-task="wave_mesh" style="grid-column:span 3;flex-direction:row;align-items:center;justify-content:center;gap:8px;border-color:var(--gold)"><span class="ic">💎</span><span class="tt">100% Кристалл-волновод (0 statevector): M = 4..128 рельсов Z[τ]¹⁰ — DFT, Haar, Гровер, Шор на одном DAG</span></button>
             </div>
             <div class="row" style="margin-top:8px"><button class="b go" id="qc-run" style="flex:1">▶ Запустить задачу на 10D кристалле</button></div>
           </div>
@@ -164,7 +164,28 @@ class LabQC extends HTMLElement {
       pb.querySelector('#qc-qpph').oninput = e => pb.querySelector('#qc-qpphv').textContent = Number(e.target.value).toFixed(4);
       pb.querySelector('#qc-qpt').oninput = e => pb.querySelector('#qc-qptv').textContent = e.target.value;
     } else if (this.task === 'wave_mesh') {
-      pb.innerHTML = `<div class="row"><span class="hint">Рельсов M в Z[τ]¹⁰:</span><select id="qc-wm"><option value="4">M = 4 рельса (67 соб., ~1.3 с)</option><option value="8" selected>M = 8 рельсов (295 соб., ~6 с)</option></select><span class="hint">цель</span><input type="number" id="qc-wt" value="5" min="0" max="7" style="width:54px"></div><p class="hint" style="margin:6px 0 0"><b>100% вычисление на кристалле (НОЛЬ statevector-симулятора!):</b> амплитуды живут только на причинных рёбрах единого 10D графа Z[τ]¹⁰ (полные полярные события V=AB†, 0 утечек в тень). За 1 проход считаются DFT_M, Haar U(M), волновой Гровер и Шор N=15!</p>`;
+      pb.innerHTML = `
+        <div class="row">
+          <span class="hint">Рельсов M в Z[τ]¹⁰:</span>
+          <select id="qc-wm">
+            <option value="4">M = 4 (2 куб., 65 соб., ~0.04 с)</option>
+            <option value="8">M = 8 (3 куб., 303 соб., Шор 15)</option>
+            <option value="16" selected>M = 16 (4 куб., 1 322 соб., Шор 21, ~1 с)</option>
+            <option value="32">M = 32 (5 куб., 5 132 соб., Шор 35, ~3 с)</option>
+            <option value="64">M = 64 (6 куб., 21 149 соб., Шор 77, ~13 с)</option>
+            <option value="128">M = 128 (7 куб., ~85 000 соб., Шор 143, ~45 с)</option>
+          </select>
+        </div>
+        <div class="row">
+          <span class="hint">Цель Гровера (0..M−1):</span><input type="number" id="qc-wt" value="11" min="0" max="127" style="width:66px">
+          <span class="hint">Шор N (пусто=авто):</span><input type="number" id="qc-wsn" placeholder="авто" min="15" max="500" style="width:74px">
+        </div>
+        <p class="hint" style="margin:6px 0 0"><b>100% вычисление на кристалле (0 statevector):</b> топология Клементса (глубина ровно M) строится напрямую из Z[τ]¹⁰ и кэшируется — повторный запуск с новой целью/числом идёт за миллисекунды!</p>`;
+      pb.querySelector('#qc-wm').onchange = () => {
+        const m = Number(pb.querySelector('#qc-wm').value);
+        pb.querySelector('#qc-wt').max = m - 1;
+        if (Number(pb.querySelector('#qc-wt').value) >= m) pb.querySelector('#qc-wt').value = m - 1;
+      };
     }
   }
 
@@ -267,6 +288,8 @@ class LabQC extends HTMLElement {
     if (this.task === 'wave_mesh') {
       body.n_modes = Number(this.querySelector('#qc-wm').value);
       body.target = Number(this.querySelector('#qc-wt').value);
+      const sn = this.querySelector('#qc-wsn').value.trim();
+      if (sn) body.shor_N = Number(sn);
     }
 
     try {
@@ -416,14 +439,19 @@ class LabQC extends HTMLElement {
       tbl.innerHTML = `<table class="t"><tr><th>Индекс x</th><th>Оценка фазы x/${r.Q}</th><th>Вероятность</th></tr>`
         + r.peaks.map(p => `<tr><td>${p.x}</td><td><b>${p.phase}</b></td><td>${p.prob}</td></tr>`).join('') + `</table>`;
     } else if (task === 'wave_mesh') {
-      title.textContent = `100% Кристалл-волновод Z[τ]¹⁰: M = ${r.n_modes} рельсов (${r.mesh_events} соб., ${r.mesh_edges} звеньев)`;
-      verd.textContent = `✓ БЕЗ STATEVECTOR: DFT_${r.n_modes} err=${r.dft_error.toExponential(2)} · Haar err=${r.haar_error.toExponential(2)} · утечка в тень ${r.max_shadow_leak.toExponential(2)} · Волновой Гровер P(рельс ${r.grover_target})=${r.grover_final_p}` + (r.shor15_wave ? ` · Шор 15=${r.shor15_wave.factors.join('×')}` : '');
-      this._barChart(r.grover_probs.map((_, i) => `рельс ${i}`), r.grover_probs, r.grover_target, 'P(рельс)');
+      title.textContent = `100% Кристалл-волновод Z[τ]¹⁰: M = ${r.n_modes} рельсов (${r.equiv_qubits} экв. куб., ${r.mesh_events.toLocaleString()} соб., ${r.mesh_edges.toLocaleString()} звеньев)`;
+      const sw = r.shor15_wave;
+      verd.textContent = `✓ БЕЗ STATEVECTOR (${r.total_sec} с): DFT_${r.n_modes} err=${r.dft_error.toExponential(2)} · Haar err=${r.haar_error.toExponential(2)} · утечка ${r.max_shadow_leak.toExponential(2)} · Гровер P(рельс ${r.grover_target})=${r.grover_final_p}` + (sw && sw.factors ? ` · Шор ${sw.N}=${sw.factors.join('×')}` : '');
+      if (r.grover_probs && r.grover_probs.length) {
+        this._barChart(r.grover_probs.map((_, i) => `R${i}`), r.grover_probs, r.grover_target, 'P(рельс)');
+      } else {
+        this._barChart(r.grover_history.map(h => `r=${h.round}`), r.grover_history.map(h => h.p_target), r.grover_history.length - 1, 'P(цель)');
+      }
       tbl.innerHTML = `<table class="t">
-        <tr><td>Единый 10D граф Z[τ]¹⁰</td><td><b>${r.mesh_events}</b> реальных событий, <b>${r.mesh_edges}</b> причинных звеньев, <b>${r.n_2x2_blocks}</b> полярных 3-ромб блоков</td></tr>
+        <tr><td>Единый 10D граф Клементса</td><td><b>${r.mesh_events.toLocaleString()}</b> событий, <b>${r.mesh_edges.toLocaleString()}</b> звеньев, <b>${r.n_2x2_blocks.toLocaleString()}</b> полярных 3-ромб блоков (глубина ${r.clements_depth})</td></tr>
         <tr><td>Точность DFT_${r.n_modes} / Haar U(${r.n_modes})</td><td><b>${r.dft_error.toExponential(2)}</b> / <b>${r.haar_error.toExponential(2)}</b> (утечка в тень: ${r.max_shadow_leak.toExponential(2)})</td></tr>
-        <tr><td>Волновой Гровер (${r.grover_rounds} прохода)</td><td>${r.grover_history.map(h => `r${h.round}: ${h.p_target}`).join(' → ')}</td></tr>
-        ${r.shor15_wave ? `<tr><td>Волновой Шор N=15 на 8 рельсах</td><td><b>15 = 3 × 5</b> · спектр по 8 рельсам: [${r.shor15_wave.probs.join(', ')}]</td></tr>` : ''}
+        <tr><td>Волновой Гровер (${r.grover_rounds} проходов)</td><td>P(рельс ${r.grover_target}): ${r.grover_history[0].p_target} → <b>${r.grover_final_p}</b></td></tr>
+        ${sw ? `<tr><td>Волновой Шор на ${r.n_modes} рельсах</td><td><b>${sw.N} = ${sw.factors ? sw.factors.join(' × ') : '?'}</b> (a=${sw.a}, r=${sw.period_r}, утечка ${sw.leak.toExponential(1)})</td></tr>` : ''}
       </table>`;
     }
   }

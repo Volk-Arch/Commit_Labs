@@ -179,9 +179,11 @@ def run_task(body: Dict[str, Any]) -> Dict[str, Any]:
         return {"task": task, "result": res, "stats": dict(b.stats)}
 
     if task == "wave_mesh":
-        n_modes = 8 if int(body.get("n_modes", 8)) >= 6 else 4
-        target = int(body.get("target", 5 if n_modes == 8 else 3))
-        res = solve_pure_crystal_wave_demo(n_modes=n_modes, target=target)
+        n_modes = max(4, min(128, int(body.get("n_modes", 16))))
+        target = int(body.get("target", n_modes - 1))
+        raw_sn = body.get("shor_N")
+        shor_N = None if (raw_sn is None or str(raw_sn).strip() in ("", "0", "auto")) else int(raw_sn)
+        res = solve_pure_crystal_wave_demo(n_modes=n_modes, target=target, shor_N=shor_N)
         return {"task": task, "result": res, "stats": dict(b.stats)}
 
     if task == "qec":

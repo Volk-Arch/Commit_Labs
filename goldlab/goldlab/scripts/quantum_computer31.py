@@ -345,11 +345,11 @@ def _test_qft_knill_qec(cell1: CrystalQubitChain, backend: CrystalBackend, resul
     )
 
     from goldlab.quantum import solve_pure_crystal_wave_demo
-    wm = solve_pure_crystal_wave_demo(n_modes=8, target=5)
+    wm = solve_pure_crystal_wave_demo(n_modes=16, target=11)
     _check(
-        "20. Pure 10D Crystal Wave Mesh (M=8)",
-        wm["dft_error"] < 1e-13 and wm["haar_error"] < 1e-13 and wm["max_shadow_leak"] < 1e-13 and abs(wm["grover_final_p"] - 0.9453125) < 1e-5 and wm["shor15_wave"]["factors"] == [3, 5],
-        f"{wm['mesh_events']} ev/{wm['mesh_edges']} ed, DFT={wm['dft_error']:.2e}, Haar={wm['haar_error']:.2e}, leak={wm['max_shadow_leak']:.2e}, Grover={wm['grover_final_p']}",
+        "20. Pure 10D Crystal Wave Mesh (M=16)",
+        wm["dft_error"] < 1e-13 and wm["haar_error"] < 1e-13 and wm["max_shadow_leak"] < 1e-13 and wm["grover_final_p"] > 0.96 and wm["shor15_wave"]["factors"] == [3, 7],
+        f"{wm['mesh_events']} ev/{wm['mesh_edges']} ed ({wm['total_sec']}s), DFT={wm['dft_error']:.2e}, leak={wm['max_shadow_leak']:.2e}, Grv={wm['grover_final_p']}, Shor 21={wm['shor15_wave']['factors']}",
         results,
     )
     return {
