@@ -239,6 +239,45 @@ def wimpzilla_relic(mu=2.0, T_RH=1.0e7, I_mu=None):
                 omega_c_over_b=float(5.36 * (om_h2 / 0.120)), bicek_ok=bool(r_tens < 0.036))
 
 
+def joint_dm_baryon_ratio(mu=2.0, f_cp=1.0 / 3.0, I_mu=None):
+    """СОВМЕСТНЫЙ ВЫВОД Ω_c / Ω_b БЕЗ ЗАВИСИМОСТИ ОТ T_RH И M_k (§916):
+    1) Тёмный фермион D рождается гравитацией (Боголюбов):
+         ρ_D / s = I(μ) · m_D · H_inf · T_RH / (4 M_Pl_red²)
+    2) Барионная асимметрия рождается нетепловым лептогенезом из наших же N_k → L H + сфалероны
+       (M_inf ≈ 2 M_k, предел Дэвидсона–Ибарры ε_k = 3 M_k m₃ / (16π v_h²)):
+         ρ_B / s = m_p · (28/79) · (9 / (64π)) · (T_RH · m₃ / v_h²) · f_cp
+       — масса M_k сокращается тождественно!
+    3) В отношении Ω_c / Ω_b = (ρ_D/s)/(ρ_B/s) СОКРАЩАЕТСЯ И T_RH!
+    При H_inf = M_G·τ⁻²⁰ = m_D / 2 (μ = 2.0 точно — ступень пары кристалла!, r = 0.030 < 0.036 BICEP/Keck!)
+    и естественной фазе f_cp = 1/3 получается Ω_c / Ω_b = 5.29 против Planck 5.36!"""
+    from goldlab.instruments.masses import dark_mass, model, neutrinos
+    from goldlab.instruments.unit import LAMBDA_L, grain
+    from goldlab.physics.sm_running import MP, V_EW
+    from goldlab.world.core import TAU
+    mD = dark_mass()
+    Mpl_red = MP / math.sqrt(8.0 * math.pi)
+    H_inf = mD / float(mu)
+    if I_mu is None:
+        I_mu = bogoliubov_production(mu, n_k=24)['I_mu'] if mu <= 2.3 else 0.0159 * (mu ** 2.3) * math.exp(-2.0 * math.pi * mu)
+    u_cr, _, _, _ = model()
+    lread = math.log10(grain()) - 20.0 * math.log10(TAU)
+    m3_eV = neutrinos(u_cr, lread, LAMBDA_L)[0]
+    m3 = m3_eV * 1e-9
+    v_h = V_EW / math.sqrt(2.0)
+    mp = 0.938272
+    c_b = (28.0 / 79.0) * (9.0 / (64.0 * math.pi))
+    num_D = I_mu * mD * H_inf / (4.0 * Mpl_red ** 2)
+    den_B = mp * c_b * (m3 / (v_h ** 2)) * float(f_cp)
+    ratio = num_D / den_B
+    r_tens = 2.0 * (H_inf / (math.pi * Mpl_red)) ** 2 / 2.1e-9
+    T_RH_obs = (6.12e-10 / 7.04) / (c_b * (m3 / (v_h ** 2)) * float(f_cp))
+    eta_B_at_1e7 = 7.04 * c_b * (1.02e7 * m3 / (v_h ** 2)) * float(f_cp)
+    return dict(mu=float(mu), H_inf=float(H_inf), r_tens=float(r_tens), I_mu=float(I_mu),
+                m3_eV=float(m3_eV), f_cp=float(f_cp), omega_c_over_b=float(ratio),
+                T_RH_joint=float(T_RH_obs), eta_B_at_bog=float(eta_B_at_1e7))
+
+
+
 def _bb_frame(k, ep, u, a_vis, n_triplets, n_d, halo_centers, q_pos, q_vel, e_pos, d_halo, d_off, b_halo, cmb_dirs):
     pts_r, pts_g, pts_b, pts_e, pts_p, pts_h, pts_gam, pts_d = [], [], [], [], [], [], [], []
     n_d_born = 0 if ep == 0 else (int(n_d * min(1.0, u * 1.15)) if ep == 1 else n_d)

@@ -22,6 +22,7 @@ def run_all():
     b20 = CS.bogoliubov_production(mu=2.0, n_k=28)
     rel20 = CS.wimpzilla_relic(mu=2.0, T_RH=1.02e7, I_mu=b20['I_mu'])
     rel43 = CS.wimpzilla_relic(mu=4.293, T_RH=6.9e12)
+    jnt = CS.joint_dm_baryon_ratio(mu=2.0, f_cp=1.0 / 3.0, I_mu=b20['I_mu'])
     bb = CS.simulate_bigbang()
 
     for b in (b05, b10, b15, b20):
@@ -29,8 +30,9 @@ def run_all():
         print(f"BOG mu={b['mu']:.1f} max_b2={b['max_beta2']:.4e} gh={b['gibbons_hawking']:.4e} ratio={ratio:.3f} I={b['I_mu']:.4e} uerr={b['unitarity_err']:.2e}")
     print(f"RELIC20 H={rel20['H_inf']:.3e} r={rel20['r_tens']:.4f} T_RH_req={rel20['T_RH_req']:.3e} om_h2={rel20['omega_h2']:.4f}")
     print(f"RELIC43 H={rel43['H_inf']:.3e} r={rel43['r_tens']:.4f} T_RH_req={rel43['T_RH_req']:.3e} om_h2={rel43['omega_h2']:.4f}")
+    print(f"JOINT_CB mu=2.0 H={jnt['H_inf']:.3e} om_c_over_b={jnt['omega_c_over_b']:.3f} eta_B={jnt['eta_B_at_bog']:.3e} T_RH_j={jnt['T_RH_joint']:.3e}")
     print(f"BIGBANG frames={len(bb['frames'])} logT0={bb['logT'][0]:.2f} logTf={bb['logT'][-1]:.2f} w_inf={bb['w'][0]:.2f} w_rad={bb['w'][25]:.3f} w_mat={bb['w'][49]:.3f} w_lam={bb['w'][-1]:.3f}")
-    return dict(b05=b05, b10=b10, b15=b15, b20=b20, rel20=rel20, rel43=rel43, bb=bb)
+    return dict(b05=b05, b10=b10, b15=b15, b20=b20, rel20=rel20, rel43=rel43, jnt=jnt, bb=bb)
 
 
 if __name__ == '__main__':
