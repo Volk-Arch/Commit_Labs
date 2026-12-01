@@ -4470,7 +4470,7 @@ def exp_quantum10d(p, region=None):
             num('qft3', 'QFT-3 против точной DFT₈, ошибка', m4['qft3_err'], 0.0, 1e-12, fmt='{:.2e}'),
             num('vqe_err', 'VQE H₂: макс. ошибка кривой E(R), Ha', m4['vqe_h2']['max_err_Ha'], 0.0, 1e-6, fmt='{:.2e}'),
             num('qaoa_r', 'QAOA Max-Cut: коэффициент аппроксимации', m4['qaoa_maxcut']['approx_ratio'], 0.948, 0.05, fmt='{:.3f}'),
-            num('q3000', 'масштаб 3000 кубитов (исправлено блоков QEC)', float(m4['scale_3000q']['qec_errors_corrected']), 600.0, 0.1, fmt='{:.0f}'),
+            num('q3000', 'масштаб 10 000 кубитов (исправлено блоков QEC)', float(m4['scale_3000q']['qec_errors_corrected']), 2000.0, 0.1, fmt='{:.0f}'),
         ])
     return {'numbers': nums, 'series': [], 'notes': [
         'Все 1Q-гейты и 6 блоков разложения Река для Knill CSign реально исполняются через 10D кристаллический ромб-DAG (Z[τ]¹⁰, ρ*=τ⁻³, 0 утечек в тень).',

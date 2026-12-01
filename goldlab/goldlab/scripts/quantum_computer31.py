@@ -309,11 +309,11 @@ def _test_qft_knill_qec(cell1: CrystalQubitChain, backend: CrystalBackend, resul
         results,
     )
 
-    sc = run_large_scale_3000q(3000)
+    sc = run_large_scale_3000q(10000)
     _check(
-        "16. Scale 3000 qubits (GHZ + 600 QEC)",
+        "16. Scale 10000 qubits (GHZ + 2000 QEC)",
         sc["ghz_all_correlated"] and sc["qec_errors_corrected"] == sc["qec_errors_injected"],
-        f"GHZ_3000 bit={sc['ghz_collapsed_bit']} ({sc['ghz_build_sec']}s), QEC={sc['qec_errors_corrected']}/{sc['qec_errors_injected']} ({sc['total_sec']}s)",
+        f"GHZ_10000 bit={sc['ghz_collapsed_bit']} ({sc['ghz_build_sec']}s, {sc['tableau_ram_mb']} MB), QEC={sc['qec_errors_corrected']}/{sc['qec_errors_injected']}",
         results,
     )
     return {

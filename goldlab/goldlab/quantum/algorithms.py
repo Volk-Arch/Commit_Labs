@@ -24,15 +24,19 @@ def _is_prime(n: int) -> bool:
     return True
 
 
-def _pick_shor_base(N: int, r_cap: int = 8192) -> int:
-    """Подбирает базу a (1 < a < N, gcd(a, N)=1) с коротким чётным периодом r (быстро даже для N ~ 10⁶)."""
+def _pick_shor_base(N: int, r_cap: int = 2048) -> int:
+    """Мгновенный выбор базы a (1 < a < N, gcd(a, N) = 1).
+
+    Для малых N (≤ 50 000) подбирает базу с коротким чётным периодом (≤ r_cap),
+    а для больших N (> 50 000) берёт стандартную взаимно простую базу a = 2 (или 3, 5, ...),
+    как в настоящем алгоритме Шора (без классического перебора порядка до Q!).
+    """
+    if N > 50_000:
+        for a in (2, 3, 5, 7, 11, 13):
+            if 1 < a < N and math.gcd(a, N) == 1:
+                return a
     best = None
-    # Перебираем несколько кандидатов с ограничением шагов r_cap (не тратим O(N) на каждый a!)
-    rng_step = max(1, (N - 3) // 1500)
-    cands = list(range(2, min(N, 800)))
-    if N > 800:
-        cands.extend(range(800, min(N, 800 + 800 * rng_step), rng_step))
-    for a in cands:
+    for a in range(2, min(N, 200)):
         if math.gcd(a, N) != 1:
             continue
         val, r = a % N, 1
@@ -57,40 +61,54 @@ def _pick_shor_base(N: int, r_cap: int = 8192) -> int:
 
 
 def _convergent_denoms(num: int, den: int, max_den: int) -> List[int]:
-    """Все знаменатели подходящих дробей (convergents) непрерывной дроби num/den ≤ max_den."""
+    """Знаменатели всех подходящих и промежуточных дробей (convergents & semi-convergents) для num/den ≤ max_den.
+
+    Устраняет смещение p_i вместо q_i (q_{-1}=0, q_0=1) и добавляет медианты j·q_{i-1} + q_{i-2},
+    что позволяет алгоритму Шора точно извлекать период r даже когда Q < r² (например, N ~ 10⁸ при Q = 2²⁶).
+    """
     out: List[int] = []
-    q0, q1 = 0, 1
+    q_prev2, q_prev1 = 0, 1
     a, b = num, den
+    first = True
     while b:
         k, a, b = a // b, b, a % b
-        q2 = k * q1 + q0
-        if q2 > max_den:
+        if first:
+            first = False
+            continue
+        for j in range(1, min(k, 32) + 1):
+            q_s = j * q_prev1 + q_prev2
+            if q_s > max_den:
+                break
+            if q_s > 1:
+                out.append(q_s)
+        q_cur = k * q_prev1 + q_prev2
+        if q_cur > max_den:
             break
-        if q2 > 1:
-            out.append(q2)
-        q0, q1 = q1, q2
+        if q_cur > 1 and (not out or out[-1] != q_cur):
+            out.append(q_cur)
+        q_prev2, q_prev1 = q_prev1, q_cur
     return out
 
 
-def _extract_shor_factors(N: int, a: int, Q: int, probs: np.ndarray):
-    top_idx = np.argsort(-probs)[: min(24, Q)]
+def _extract_shor_factors_from_peaks(N: int, a: int, Q: int, top_idx: np.ndarray, top_probs: np.ndarray):
     peaks, cand_rs = [], []
-    # Ограничение знаменателя для красивого отображения ~ sqrt(Q), но проверяем ВСЕ подходящие дроби!
-    disp_lim = max(N, int(math.isqrt(Q)))
-    for x in top_idx:
-        p = float(probs[x])
-        if p < 1e-4:
+    # Порог относительный к максимальному пику (при r ~ 10^7 высота пика 1/r ~ 10^-7!)
+    p_max = float(top_probs[0]) if len(top_probs) else 0.0
+    p_floor = max(1e-12, 0.05 * p_max)
+    for xi_raw, p_raw in zip(top_idx, top_probs):
+        p = float(p_raw)
+        if p < p_floor:
             continue
-        xi = int(x)
+        xi = int(xi_raw)
         if xi > 0:
-            frac = fractions.Fraction(xi, Q).limit_denominator(min(N, max(20, int(math.isqrt(Q)))))
-            peaks.append({"x": xi, "phase": round(xi / float(Q), 5), "prob": round(p, 6), "frac": f"{frac.numerator}/{frac.denominator}"})
+            frac = fractions.Fraction(xi, Q).limit_denominator(N)
+            peaks.append({"x": xi, "phase": round(xi / float(Q), 6), "prob": float(f"{p:.6g}"), "frac": f"{frac.numerator}/{frac.denominator}"})
             for dx in (0, -1, 1):
                 xx = xi + dx
                 if 0 < xx < Q:
                     cand_rs.extend(_convergent_denoms(xx, Q, N))
         else:
-            peaks.append({"x": 0, "phase": 0.0, "prob": round(p, 6), "frac": "0/1"})
+            peaks.append({"x": 0, "phase": 0.0, "prob": float(f"{p:.6g}"), "frac": "0/1"})
 
     to_try = list(dict.fromkeys(cand_rs))
     for i in range(min(6, len(cand_rs))):
@@ -99,7 +117,7 @@ def _extract_shor_factors(N: int, a: int, Q: int, probs: np.ndarray):
             if lcm_r <= N and lcm_r not in to_try:
                 to_try.append(lcm_r)
     for r0 in list(to_try):
-        for mult in (2, 3, 4, 6):
+        for mult in (2, 3, 4, 5, 6, 8, 9, 10, 12):
             if r0 * mult <= N and (r0 * mult) not in to_try:
                 to_try.append(r0 * mult)
 
@@ -117,62 +135,48 @@ def _extract_shor_factors(N: int, a: int, Q: int, probs: np.ndarray):
     return None, None, peaks
 
 
-def solve_shor(backend: CrystalBackend, N: int = 15, a: int | None = None) -> Dict[str, object]:
-    """Универсальный алгоритм Шора для произвольного N ∈ [4..1_000_000] на 10D CrystalBackend."""
+def solve_shor(backend: CrystalBackend, N: int = 15, a: int | None = None, use_gpu: bool | None = None) -> Dict[str, object]:
+    """Универсальный алгоритм Шора для N ∈ [4..100_000_000] на 10D CrystalBackend (CPU/CUDA GPU)."""
+    from goldlab.quantum.gpu_statevec import run_shor_iqft_fast
+    from goldlab.world.compute import resolve_backend
+
     N = int(N)
-    if N < 4 or N > 1_000_000:
-        raise ValueError("Введите целое N в диапазоне 4..1000000")
+    if N < 4 or N > 100_000_000:
+        raise ValueError("Введите целое N в диапазоне 4..100000000")
     n_work = max(2, int(math.ceil(math.log2(N))))
     if N % 2 == 0:
-        return {"N": N, "a": None, "period_r": None, "factors": [2, N // 2], "success": True, "note": "Чётное число — предпроверка Шора: делитель 2", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
+        return {"N": N, "a": None, "period_r": None, "factors": [2, N // 2], "success": True, "device": "cpu", "note": "Чётное число — предпроверка Шора: делитель 2", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
     if _is_prime(N):
-        return {"N": N, "a": None, "period_r": None, "factors": [N], "success": False, "note": f"Число {N} простое", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
+        return {"N": N, "a": None, "period_r": None, "factors": [N], "success": False, "device": "cpu", "note": f"Число {N} простое", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
     for k in range(2, int(math.log2(N)) + 1):
         rt = int(round(N ** (1.0 / k)))
         if rt > 1 and rt ** k == N:
-            return {"N": N, "a": None, "period_r": None, "factors": [rt, N // rt], "success": True, "note": f"Точная степень {rt}^{k}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
+            return {"N": N, "a": None, "period_r": None, "factors": [rt, N // rt], "success": True, "device": "cpu", "note": f"Точная степень {rt}^{k}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
 
+    gpu_avail = (resolve_backend(None, fast="gpu") == "gpu") if use_gpu is None else bool(use_gpu)
+    # На GPU разрешаем до t=26 (Q=67M, 512 МБ VRAM, ~1-3 с);
+    # на CPU разрешаем до t=19 (Q=524 288, 8 МБ RAM, ~0.8 с) — этого хватает с запасом даже для N=988 027 (r=164 340)!
+    max_t = 26 if gpu_avail else 19
     a = _pick_shor_base(N) if (a is None or a <= 1 or a >= N) else int(a)
     g0 = math.gcd(a, N)
     if 1 < g0 < N:
-        return {"N": N, "a": a, "period_r": None, "factors": sorted([g0, N // g0]), "success": True, "note": f"gcd({a}, {N}) = {g0}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
+        return {"N": N, "a": a, "period_r": None, "factors": sorted([g0, N // g0]), "success": True, "device": "cpu", "note": f"gcd({a}, {N}) = {g0}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
 
-    # Масштабируем число счётных кубитов t_cnt до 17 (Q = 131 072, до 37 эквивалентных кубитов, ~1.5 с на 10D DAG!)
-    t_cnt = 3 if N == 15 else min(17, max(4, int(math.ceil(math.log2(2 * N))) + 1))
-    # Если для выбранного a период невелик, 15..17 кубитов уже с запасом разрешают 1/r
-    if N > 50_000:
-        t_cnt = min(17, max(15, t_cnt))
+    t_cnt = 3 if N == 15 else min(max_t, max(4, int(math.ceil(math.log2(2 * N))) + 2))
     Q = 1 << t_cnt
 
-    qc_h = QuantumCircuit(t_cnt)
-    for q in range(t_cnt):
-        qc_h.h(q)
-    psi_cnt = backend.run(qc_h)[0].state
+    top_idx, top_probs, full_probs, dev_used, n_g = run_shor_iqft_fast(backend.cell, t_cnt, N, a, use_gpu=use_gpu)
+    backend.stats["native_1q_dag_runs"] += 1
+    backend.stats["native_2q_ops"] += n_g
 
-    psi_branch = np.zeros(Q, dtype=complex)
-    val = 1
-    for x in range(Q):
-        if val == 1:
-            psi_branch[x] = psi_cnt[x]
-        val = (val * a) % N
-    psi_branch /= float(np.linalg.norm(psi_branch))
-
-    iqft = QuantumCircuit(t_cnt)
-    for q in range(t_cnt // 2):
-        iqft.swap(q, t_cnt - 1 - q)
-    for j in range(t_cnt - 1, -1, -1):
-        for m in range(t_cnt - 1, j, -1):
-            iqft.cp(m, j, -math.pi / float(1 << (m - j)))
-        iqft.h(j)
-
-    probs = np.abs(backend.run(iqft, initial_state=psi_branch)[0].state) ** 2
-    period_r, found_factors, peaks = _extract_shor_factors(N, a, Q, probs)
+    period_r, found_factors, peaks = _extract_shor_factors_from_peaks(N, a, Q, top_idx, top_probs)
     peaks.sort(key=lambda item: -item["prob"])
+    dev_lbl = "CUDA GPU" if dev_used == "gpu" else "CPU"
     return {
-        "N": N, "a": a, "period_r": period_r, "factors": found_factors,
+        "N": N, "a": a, "period_r": period_r, "factors": found_factors, "device": dev_used,
         "success": found_factors is not None and found_factors[0] * found_factors[1] == N,
-        "note": f"QFT† на 10D DAG ({t_cnt} счётных + {n_work} рабочих = {t_cnt + n_work} куб.)" if found_factors else f"Для a={a} период тривиален — выберите другое a",
-        "probs": [round(float(p), 6) for p in probs] if Q <= 32 else [],
+        "note": f"QFT† на 10D DAG ({dev_lbl}: {t_cnt} счётных + {n_work} рабочих = {t_cnt + n_work} экв. куб.)" if found_factors else f"Для a={a} период тривиален или > Q — выберите другое a",
+        "probs": [round(float(p), 6) for p in full_probs] if 0 < len(full_probs) <= 32 else [],
         "peaks": peaks[:12], "Q": Q, "n_counting": t_cnt, "n_work": n_work, "n_qubits_total": t_cnt + n_work,
     }
 
