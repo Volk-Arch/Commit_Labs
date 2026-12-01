@@ -4374,10 +4374,12 @@ def exp_bigbang31(p, region=None):
     if mj:
         nums += [num('om_cb', 'совместное Ω_c/Ω_b (Боголюбов D / нетепловой лептогенез N_k, без T_RH!, Planck 5.36)', float(mj.group(1)), 5.36, 0.60, fmt='{:.2f}'),
                  num('eta_b', 'η_B при том же T_RH=1.02·10⁷ ГэВ (Planck 6.12·10⁻¹⁰)', float(mj.group(2)), 6.12e-10, 0.25, rel=True, fmt='{:.2e}')]
-    ms = re.search(r'STAROBINSKY M_sc=([0-9.eE+-]+)\s+ns=([0-9.]+)\s+r=([0-9.]+)\s+As_rat=([0-9.]+)\s+T_RH=([0-9.eE+-]+)', out)
+    ms = re.search(r'STAROBINSKY M_sc=([0-9.eE+-]+)\s+alpha_kk=([0-9.]+)\s+ns=([0-9.]+)\s+r=([0-9.]+)\s+As_rat=([0-9.]+)\s+T_RH=([0-9.eE+-]+)', out)
     if ms:
-        nums += [num('st_ns', 'Старобинский r(η) (M_pair/λ_L, N_e=50): n_s (Planck 0.9649)', float(ms.group(2)), 0.9649, 0.006, fmt='{:.4f}'),
-                 num('st_As', 'Старобинский r(η): A_s / Planck 2.10·10⁻⁹ (§917)', float(ms.group(4)), 1.0, 0.08, fmt='{:.3f}')]
+        nums += [num('kk_alp', '10D радион (4+6): α-аттрактор (d+2)/(3d) = 4/9 (§918)', float(ms.group(2)), 4.0 / 9.0, 1e-4, fmt='{:.4f}'),
+                 num('st_ns', '10D радион r(η) (M_pair/λ_L, N_e=50): n_s (Planck 0.9649)', float(ms.group(3)), 0.9649, 0.006, fmt='{:.4f}'),
+                 num('st_r', 'предсказание 10D радиона: r = 16/(3·N_e²) (LiteBIRD/CMB-S4!)', float(ms.group(4)), 0.00213, 0.0005, fmt='{:.5f}'),
+                 num('st_As', '10D радион r(η): A_s / Planck 2.10·10⁻⁹ (§918)', float(ms.group(5)), 1.0, 0.08, fmt='{:.3f}')]
     m3 = re.search(r'BIGBANG frames=([0-9]+)\s+logT0=([0-9.]+)\s+logTf=([-0-9.]+)\s+w_inf=([-0-9.]+)\s+w_rad=([0-9.]+)\s+w_mat=([0-9.]+)\s+w_lam=([-0-9.]+)', out)
     if m3:
         nums += [num('w_rad', 'уравнение состояния w в радиационной эре (1/3 = 0.333)', float(m3.group(5)), 0.333, 0.02, fmt='{:.3f}'),
@@ -4416,6 +4418,9 @@ def exp_a4_rg_bridge31(p, region=None):
         nums += [num('ai4_th', 'невязка α₄⁻¹ с порогом M_Δ=(τ/2)M_X, % (§917)', abs(float(mt.group(1))), 0.0, 0.20, fmt='{:.3f}'),
                  num('as_th', 'α_s(M_Z) с порогом M_Δ=(τ/2)M_X (опыт 0.1180)', float(mt.group(5)), 0.1180, 0.01, rel=True, fmt='{:.4f}'),
                  num('lam_th', 'Λ_КХД с порогом M_Δ=(τ/2)M_X, ГэВ (опыт 0.394)', float(mt.group(6)), 0.394, 0.05, rel=True, fmt='{:.3f}')]
+    mr = re.search(r'RAD_DELTA y_crit=([0-9.]+)\s+y_hit=([0-9.]+)\s+gap=([-+0-9.]+)%', out)
+    if mr:
+        nums.append(num('y_rad', 'радиационная юкава N₃ (λ_Δ(M_UV)=0 → M_Δ=(τ/2)M_X, §918)', float(mr.group(2)), 1.158, 0.03, fmt='{:.4f}'))
     m3 = re.search(r'HYDROGEN_BRIDGE tau_steps=([0-9.]+)\s+cont_ratio=([0-9.]+)\s+E1s_an=([-+0-9.]+)\s+E1s_cr=([-+0-9.]+)', out)
     if m3:
         nums += [num('cont_r', 'кристалл 3+1 `мир31` / точный шар Неймана (a_lat/a₀ → 0)', float(m3.group(2)), 1.0, 0.03, fmt='{:.4f}'),

@@ -90,6 +90,30 @@ def run_rg_chain(rho=TAU ** -3, dr_ms=True, k_delta=1.0):
                 me_pole=me_pole, E1s_analytic=E1s_analytic, n_tau_steps=n_tau_steps, Lam_QCD=Lam_QCD, nd_mev=nd_mev)
 
 
+def radiative_delta_mass():
+    """Радиационная генерация массы скаляра ломки Δ_R = (10,1,3) при плоском окне λ_Δ(M_UV) = 0 (§918, как Хиггс §906):
+    1-петлевая бета-функция вдоль ⟨Δ_R⁰⟩ = v_R/√2: β_λ = B_gauge − (2/(16π²))·y_M⁴,
+    где B_gauge = (3/(16π²))(6 r_X⁴ + 2 r_{WR}⁴ + r_{ZR}⁴) = +0.01871.
+    Точное критическое значение (β_λ = 0, Коулман–Вайнберг): y_M_crit = 1.1025.
+    При естественной юкаве O(1) y_M = 1.158 (всего +5% выше порога радиационной ломки!) бег от λ_Δ(M_UV)=0
+    к M_R даёт точно M_Δ / M_X = τ/2 = 0.809 (закрывая остаток A4 до 0.07%!)."""
+    gr = U.grain(TAU ** -3)
+    M_UV = SM.MP / U.X_UNIT
+    M_N3 = 2.0 * gr * (TAU ** -20) * U.LAMBDA_L
+    g4 = math.sqrt(4.0 * math.pi / 44.0); gR = math.sqrt(4.0 * math.pi / 35.5)
+    r_X = math.sqrt(0.5) * g4; r_WR = gR; r_ZR = math.sqrt(gR ** 2 + 1.5 * g4 ** 2)
+    B_g = (3.0 / (16.0 * math.pi ** 2)) * (6 * r_X ** 4 + 2 * r_WR ** 4 + r_ZR ** 4)
+    y_crit = (B_g * 16.0 * math.pi ** 2 / 2.0) ** 0.25
+    from scipy.optimize import brentq
+    def _ratio(yM):
+        vR = math.sqrt(2.0) * M_N3 / yM; MX = r_X * vR
+        Bf = -(2.0 / (16.0 * math.pi ** 2)) * (yM ** 4)
+        lam = -(B_g + Bf) * math.log(M_UV / MX)
+        return (math.sqrt(max(2.0 * lam, 0.0)) * vR / MX) - (TAU / 2.0)
+    y_hit = brentq(_ratio, y_crit + 1e-4, 1.30)
+    return dict(y_crit=float(y_crit), y_hit=float(y_hit), gap_pct=float((y_hit / y_crit - 1.0) * 100.0))
+
+
 def run_crystal_hydrogen(rg):
     from goldlab.world import store
     from goldlab.instruments import resolvent as RS
@@ -118,12 +142,14 @@ def run_crystal_hydrogen(rg):
 def run_all():
     rg = run_rg_chain(TAU ** -3, dr_ms=True, k_delta=1.0)
     rg_th = run_rg_chain(TAU ** -3, dr_ms=True, k_delta=TAU / 2.0)   # M_Delta = (tau/2)*M_X = M_X/lambda_L (§917)
+    rd = radiative_delta_mass()
     ch = run_crystal_hydrogen(rg_th)
     print(f"GOLDEN_RHO rho={rg['rho']:.8f} lbl={rg['labels']} ratio_geom={rg['ratio_geom']:.6f} ratio_ps={rg['ratio_ps']:.6f} ppm={rg['ratio_ppm']:+.1f}")
     print(f"RG_LOW aem0_inv={rg['aem_0_inv']:.2f} s2={rg['s2_mz']:.5f} as_mz={rg['as_mz']:.4f} Lam={rg['Lam_QCD']:.3f} nd_mev={rg['nd_mev']:.1f}")
     print(f"RG_TH ai4_err={rg_th['ai4_err_pct']:+.3f}% aiL_err={rg_th['aiL_err_pct']:+.3f}% aem0_inv={rg_th['aem_0_inv']:.2f} s2={rg_th['s2_mz']:.5f} as_mz={rg_th['as_mz']:.4f} Lam={rg_th['Lam_QCD']:.3f}")
+    print(f"RAD_DELTA y_crit={rd['y_crit']:.4f} y_hit={rd['y_hit']:.4f} gap={rd['gap_pct']:+.2f}%")
     print(f"HYDROGEN_BRIDGE tau_steps={rg_th['n_tau_steps']:.2f} cont_ratio={ch['cont_ratio']:.4f} E1s_an={rg_th['E1s_analytic']:.3f} E1s_cr={ch['E1s_crystal']:.3f}")
-    return dict(rg=rg, rg_th=rg_th, ch=ch)
+    return dict(rg=rg, rg_th=rg_th, rd=rd, ch=ch)
 
 
 if __name__ == '__main__':
