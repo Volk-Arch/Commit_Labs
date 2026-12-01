@@ -107,7 +107,7 @@ def run_task(body: Dict[str, Any]) -> Dict[str, Any]:
         return {"task": task, "result": res, "stats": dict(b.stats)}
 
     if task == "scale":
-        n_q = max(10, min(5000, int(body.get("n_qubits", 3000))))
+        n_q = max(10, min(10000, int(body.get("n_qubits", 3000))))
         seed = int(body.get("seed", 2026))
         res = run_large_scale_3000q(n_qubits=n_q, seed=seed)
         return {"task": task, "result": res, "stats": dict(b.stats)}

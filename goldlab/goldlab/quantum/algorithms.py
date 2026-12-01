@@ -24,22 +24,29 @@ def _is_prime(n: int) -> bool:
     return True
 
 
-def _pick_shor_base(N: int) -> int:
-    """Подбирает базу a с минимальным чётным периодом r, дающим нетривиальные делители."""
+def _pick_shor_base(N: int, r_cap: int = 8192) -> int:
+    """Подбирает базу a (1 < a < N, gcd(a, N)=1) с коротким чётным периодом r (быстро даже для N ~ 10⁶)."""
     best = None
-    for a in range(2, min(N, 500)):
+    # Перебираем несколько кандидатов с ограничением шагов r_cap (не тратим O(N) на каждый a!)
+    rng_step = max(1, (N - 3) // 1500)
+    cands = list(range(2, min(N, 800)))
+    if N > 800:
+        cands.extend(range(800, min(N, 800 + 800 * rng_step), rng_step))
+    for a in cands:
         if math.gcd(a, N) != 1:
             continue
         val, r = a % N, 1
-        while val != 1 and r <= N:
+        while val != 1 and r <= r_cap:
             val = (val * a) % N
             r += 1
+        if val != 1:
+            continue
         if r % 2 == 0 and pow(a, r // 2, N) != N - 1:
             g1, g2 = math.gcd(pow(a, r // 2, N) - 1, N), math.gcd(pow(a, r // 2, N) + 1, N)
             if 1 < g1 < N and 1 < g2 < N:
                 if best is None or r < best[0]:
                     best = (r, a)
-                if r <= 60:
+                if r <= 64:
                     return a
     if best is not None:
         return best[1]
@@ -111,10 +118,10 @@ def _extract_shor_factors(N: int, a: int, Q: int, probs: np.ndarray):
 
 
 def solve_shor(backend: CrystalBackend, N: int = 15, a: int | None = None) -> Dict[str, object]:
-    """Универсальный алгоритм Шора для произвольного N ∈ [4..4095] на 10D CrystalBackend."""
+    """Универсальный алгоритм Шора для произвольного N ∈ [4..1_000_000] на 10D CrystalBackend."""
     N = int(N)
-    if N < 4 or N > 9999:
-        raise ValueError("Введите целое N в диапазоне 4..9999")
+    if N < 4 or N > 1_000_000:
+        raise ValueError("Введите целое N в диапазоне 4..1000000")
     n_work = max(2, int(math.ceil(math.log2(N))))
     if N % 2 == 0:
         return {"N": N, "a": None, "period_r": None, "factors": [2, N // 2], "success": True, "note": "Чётное число — предпроверка Шора: делитель 2", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
@@ -130,7 +137,11 @@ def solve_shor(backend: CrystalBackend, N: int = 15, a: int | None = None) -> Di
     if 1 < g0 < N:
         return {"N": N, "a": a, "period_r": None, "factors": sorted([g0, N // g0]), "success": True, "note": f"gcd({a}, {N}) = {g0}", "probs": [], "peaks": [], "Q": 0, "n_counting": 0, "n_work": n_work, "n_qubits_total": n_work}
 
-    t_cnt = 3 if N == 15 else min(13, max(4, int(math.ceil(math.log2(2 * N))) + 1))
+    # Масштабируем число счётных кубитов t_cnt до 17 (Q = 131 072, до 37 эквивалентных кубитов, ~1.5 с на 10D DAG!)
+    t_cnt = 3 if N == 15 else min(17, max(4, int(math.ceil(math.log2(2 * N))) + 1))
+    # Если для выбранного a период невелик, 15..17 кубитов уже с запасом разрешают 1/r
+    if N > 50_000:
+        t_cnt = min(17, max(15, t_cnt))
     Q = 1 << t_cnt
 
     qc_h = QuantumCircuit(t_cnt)

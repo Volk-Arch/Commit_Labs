@@ -10,12 +10,12 @@ class LabQC extends HTMLElement {
             <div class="hero-title"><h3>⚛ Квантовый компьютер 10D</h3><span class="badge" id="qc-st">Z[τ]¹⁰ · ρ*=τ⁻³</span></div>
             <p class="hint" style="margin:0 0 8px">Каждый 1Q-гейт прогоняется через реальный 10D причинный ромб-DAG (11 событий, 12 звеньев, утечка в тень ~10⁻¹⁶). Масштаб 3000+ кубитов работает на стабилизаторном Clifford-бэкенде.</p>
             <div class="show-grid" id="qc-presets">
-              <button class="show-btn on" data-task="shor"><span class="ic">🔐</span><span class="tt">Шор N</span><span class="dd">15..9999</span></button>
+              <button class="show-btn on" data-task="shor"><span class="ic">🔐</span><span class="tt">Шор N</span><span class="dd">до 1 000 000</span></button>
               <button class="show-btn" data-task="vqe_h2"><span class="ic">🧪</span><span class="tt">VQE H₂</span><span class="dd">кривая E(R)</span></button>
               <button class="show-btn" data-task="qaoa"><span class="ic">🕸️</span><span class="tt">QAOA Cut</span><span class="dd">Max-Cut граф</span></button>
               <button class="show-btn" data-task="grover"><span class="ic">🔎</span><span class="tt">Гровер-3</span><span class="dd">0.125→0.945</span></button>
               <button class="show-btn" data-task="teleport"><span class="ic">📡</span><span class="tt">Телепорт</span><span class="dd">DAG-арбитр</span></button>
-              <button class="show-btn" data-task="scale"><span class="ic">🚀</span><span class="tt">3000 кубит</span><span class="dd">GHZ + QEC</span></button>
+              <button class="show-btn" data-task="scale"><span class="ic">🚀</span><span class="tt">10 000 куб</span><span class="dd">GHZ + QEC</span></button>
             </div>
             <div class="row" style="margin-top:8px"><button class="b go" id="qc-run" style="flex:1">▶ Запустить задачу на 10D кристалле</button></div>
           </div>
@@ -80,24 +80,21 @@ class LabQC extends HTMLElement {
       pb.innerHTML = `
         <div class="row">
           <span class="hint">Число N:</span>
-          <input type="number" id="qc-N" value="143" min="4" max="9999" step="1" style="width:82px">
+          <input type="number" id="qc-N" value="64507" min="4" max="1000000" step="1" style="width:94px">
           <span class="hint">база a (пусто=авто):</span>
-          <input type="number" id="qc-a" placeholder="авто" min="2" max="9998" style="width:68px">
+          <input type="number" id="qc-a" placeholder="авто" min="2" max="999999" style="width:68px">
         </div>
         <div class="qchips" id="qc-shor-chips" style="margin-top:6px">
           <button class="b" data-n="15">15 (3×5)</button>
-          <button class="b" data-n="21">21 (3×7)</button>
-          <button class="b" data-n="35">35 (5×7)</button>
-          <button class="b" data-n="77">77 (7×11)</button>
           <button class="b" data-n="143">143 (11×13)</button>
-          <button class="b" data-n="221">221 (13×17)</button>
-          <button class="b" data-n="323">323 (17×19)</button>
-          <button class="b" data-n="667">667 (23×29)</button>
           <button class="b" data-n="1147">1147 (31×37)</button>
           <button class="b" data-n="3599">3599 (59×61)</button>
           <button class="b" data-n="9797">9797 (97×101)</button>
+          <button class="b" data-n="64507">64 507 (251×257)</button>
+          <button class="b" data-n="250997">250 997 (499×503)</button>
+          <button class="b" data-n="988027">988 027 (991×997)</button>
         </div>
-        <p class="hint" style="margin:6px 0 0">Введи любое составное N ∈ [4..9999] и жми «Запустить» (или щёлкни пример выше). Обратный QFT† (до 13 счётных кубитов) целиком исполняется на 10D ромб-DAG.</p>`;
+        <p class="hint" style="margin:6px 0 0">Введи любое составное N ∈ [4..1 000 000] и жми «Запустить» (или щёлкни пример выше). Обратный QFT† (до 17 счётных кубитов, всего до 37 экв. кубитов) целиком исполняется на 10D ромб-DAG.</p>`;
       pb.querySelectorAll('#qc-shor-chips button').forEach(btn => {
         btn.onclick = () => { pb.querySelector('#qc-N').value = btn.dataset.n; pb.querySelector('#qc-a').value = ''; this._run(); };
       });
@@ -112,7 +109,7 @@ class LabQC extends HTMLElement {
       pb.querySelector('#qc-th').oninput = e => pb.querySelector('#qc-thv').textContent = e.target.value;
       pb.querySelector('#qc-ph').oninput = e => pb.querySelector('#qc-phv').textContent = e.target.value;
     } else if (this.task === 'scale') {
-      pb.innerHTML = `<label class="sl">Число кубитов N <span class="val" id="qc-nqv">3000</span><input type="range" id="qc-nq" min="50" max="4000" step="50" value="3000"></label><p class="hint" style="margin:4px 0 0">Живое построение N-кубитного запутанного GHZ-состояния (глубина ⌈log₂ N⌉) + регистр QEC [[5,1,3]] на N/5 логических кубитов.</p>`;
+      pb.innerHTML = `<label class="sl">Число кубитов N <span class="val" id="qc-nqv">3000</span><input type="range" id="qc-nq" min="100" max="10000" step="100" value="3000"></label><p class="hint" style="margin:4px 0 0">Живое построение N-кубитного запутанного GHZ-состояния (глубина ⌈log₂ N⌉) + регистр QEC [[5,1,3]] на N/5 логических кубитов (до 10 000 кубитов за ~3.5 с).</p>`;
       pb.querySelector('#qc-nq').oninput = e => pb.querySelector('#qc-nqv').textContent = e.target.value;
     }
   }

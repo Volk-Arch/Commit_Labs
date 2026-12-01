@@ -278,19 +278,20 @@ def _test_qft_knill_qec(cell1: CrystalQubitChain, backend: CrystalBackend, resul
         f"worst(1-F)={qec_worst:.2e}, err(1/3/5 rep)={ro['repeats_1']:.2e}/{ro['repeats_3']:.2e}/{ro['repeats_5']:.2e}",
         results,
     )
-    # 13. Прикладные задачи: Shor (N=15, 143, 1147), VQE H₂, QAOA Max-Cut и масштаб 3000 кубитов
+    # 13. Прикладные задачи: Shor (N=15, 143, 64507, 988027), VQE H₂, QAOA Max-Cut и масштаб 3000 кубитов
     from goldlab.quantum import run_large_scale_3000q, solve_qaoa_maxcut, solve_shor, solve_vqe_h2
 
     sh15 = solve_shor(backend, N=15, a=7)
     sh143 = solve_shor(backend, N=143)
-    sh1147 = solve_shor(backend, N=1147)
+    sh64k = solve_shor(backend, N=64507)
+    sh988k = solve_shor(backend, N=988027)
     _check(
-        "13. Shor factoring N=15, 143, 1147",
-        sh15["factors"] == [3, 5] and sh143["factors"] == [11, 13] and sh1147["factors"] == [31, 37],
-        f"15={sh15['factors']}, 143={sh143['factors']}(r={sh143['period_r']}), 1147={sh1147['factors']}(r={sh1147['period_r']}, {sh1147['n_qubits_total']}q)",
+        "13. Shor N=15, 143, 64507, 988027",
+        sh15["factors"] == [3, 5] and sh143["factors"] == [11, 13] and sh64k["factors"] == [251, 257] and sh988k["factors"] == [991, 997],
+        f"15={sh15['factors']}, 64507={sh64k['factors']}, 988027={sh988k['factors']} ({sh988k['n_qubits_total']}q)",
         results,
     )
-    sh = sh143
+    sh = sh988k
 
     vq = solve_vqe_h2(backend)
     _check(
