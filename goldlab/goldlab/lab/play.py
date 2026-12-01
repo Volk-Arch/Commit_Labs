@@ -33,7 +33,7 @@ def _cat():
     for s, d in PARTICLES.items():                                                    # опытные массы W/Z/H/адроны/ядра — единый справочник physics/pdg (A9)
         out[s] = dict(name=s, kind=d['kind'], Q=float(d['Q']), colour=False, mass=d['mass'] * MEV, src=d['src'], gen=0, bits='—', spin=1.0 if d['kind'] == 'бозон' else 0.5, life=LIFE.get(s))
     out['D'] = dict(name='D', kind='тёмное', Q=0.0, colour=False, mass=dark_mass() * MEV,
-                    src='зерно кристалла; без индекса тени и вершин (§597)', gen=0, bits='—', spin=0.0, life=None)
+                    src='майорановский фермион 0-формы (1, s=½); P_R=−1, масса 2·MG·τ⁻²⁰ (§616, §914)', gen=0, bits='—', spin=0.5, life=None)
     # Выращенные квантовые составные объекты (A1 §909): живут в живом Sim вместе со свободными частицами и несут квантовое 3D-облако!
     mp = out['p']['mass']; me = out['e']['mass']; mhe = out['He']['mass']
     out['H_atom'] = dict(name='H_atom', kind='атом', Q=0.0, colour=False, mass=mp + me - 1.36e-5, src='выращен (resolvent K⁻²)', gen=0, bits='—', spin=0.5, life=None, cloud_kind='atom_H')

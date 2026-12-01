@@ -164,6 +164,19 @@ class H(BaseHTTPRequestHandler):
                         b_min=float(body.get('b_min', 2.0)), b_max=float(body.get('b_max', 11.0)),
                         r_drop=float(body.get('r_drop', 11.0)), L_drop=float(body.get('L_drop', 2.2)),
                         hawking=bool(body.get('hawking', True))))
+                if w == 'cosmo':
+                    from goldlab.lab import cosmo as CS
+                    op = body.get('op', 'expand')
+                    if op == 'lambda31':
+                        return self.send(CS.measure_lambda31(
+                            T=float(body.get('T', 5.5)), eta=float(body.get('eta', 0.8)),
+                            rho=float(body.get('rho', 1.0)), nworlds=int(body.get('nworlds', 18)),
+                            nseed=int(body.get('nseed', 25)), seed=int(body.get('seed', 20261118))))
+                    return self.send(CS.simulate_cosmo(
+                        preset=body.get('preset', 'lcdm'), n_b=int(body.get('n_b', 30)),
+                        n_d=int(body.get('n_d', 120)), omega_l=float(body.get('omega_l', 0.70)),
+                        R=float(body.get('R', 6.0)), T=float(body.get('T', 120.0)),
+                        frames=int(body.get('frames', 36)), seed=int(body.get('seed', 2))))
                 if w == 'universe':                                              # единый мир: сессия = конфигурация, операции над одним кристаллом
                     from goldlab.lab import universe as UN
                     op = body.get('op', 'new')

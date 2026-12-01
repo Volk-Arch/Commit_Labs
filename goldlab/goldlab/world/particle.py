@@ -37,9 +37,9 @@ def crystal_mass(sort):
     return MASSES[sort]
 
 LIGHT = 'γ'                                  # свет: не набор битов, а поворот кадра тени (калибровочное поле — часть геометрии, канон 09); вставляется как безмассовая амплитуда без заряда
-DARK = 'D'                                   # тёмный сорт вне FAMILY/SORTS: нет индекса тени ⇒ нет битов, зарядов и вершин; масса — ступень пары 2·MG·τ⁻²⁰ (вывод §477+§330, §616)
+DARK = 'D'                                   # тёмный майорановский фермион 0-формы (1, s=1/2) вне спинора 16 (§616+§914): нет битов тени ⇒ Q=0, цвет=0; R-чётность P_R=(−1)^{3(B−L)+2s}=−1 (точная симметрия SO(10)→PS-D) запрещает распад в СМ; масса = ступень пары 2·MG·τ⁻²⁰
 class Particle:
-    """Вставленная частица: сорт, место и импульс. γ — свет; D — тёмный вещественный скаляр без битов, сам себе античастица."""
+    """Вставленная частица: сорт, место и импульс. γ — свет; D — тёмный майорановский фермион 0-формы (1, s=½), сам себе античастица, P_R = −1."""
     def __init__(self, sort, x=0.0, k=0.0, anti=False, width=6.0):
         self.sort, self.anti, self.x, self.k, self.width = sort, anti, x, k, width
         if sort == LIGHT: self.gen, self.bits = 0, None; self.q = dict(kind='γ', Y=_F(0), T3=_F(0), Q=_F(0), colour=False); return
@@ -54,7 +54,15 @@ class Particle:
     @property
     def mass(self): return 0.0 if self.sort == LIGHT else crystal_mass(self.sort)
     @property
-    def boson(self): return self.sort in (LIGHT, DARK)
+    def spin(self): return 1.0 if self.sort == LIGHT else 0.5
+    @property
+    def r_parity(self):
+        """Точная материальная R-чётность P_R = (−1)^{3(B−L)+2s} ломки SO(10)→PS-D→СМ (§914):
+        все частицы СМ (фермионы 16 и бозоны 10/45/126) имеют +1; майорановский 0-форм фермион D имеет −1 (абсолютно устойчив)."""
+        if self.sort == DARK: return -1
+        return +1
+    @property
+    def boson(self): return self.sort == LIGHT
     def __repr__(self): return '%s%s(x=%s, k=%s, Q=%+.3g)' % ('анти-' if self.anti else '', self.sort, self.x, self.k, self.charge)
 
 def grid_masses(particles, top=0.3):

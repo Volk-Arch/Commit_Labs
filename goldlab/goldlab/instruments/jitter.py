@@ -70,7 +70,7 @@ def _diamond_2d(po, T, eta, r):
 
 def sign_jitter(T, eta=0.8, rho=1.0, nworlds=200, nseed=60, seed=20261118, k=16, eps=0.02, dim=2):
     """Дисперсия знака-кошки по зёрнам при фиксированном ромбе, затем по местам.
-    dim=2 — проверенная геометрия ТЗ; dim=4 — экспериментальный режим, спаривание осей не проверено."""
+    dim=2 — 1+1 кошка (§600); dim=4 — 3+1 4D-симплектическая кошка по всем 4 осям тени (§914, ν ≈ 1)."""
     from goldlab.world.sign import signs, action_sum
     r = r_for_density(rho, dim); rng = np.random.default_rng(seed); masks = []
     for _ in range(nworlds):
