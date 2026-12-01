@@ -22,6 +22,7 @@ from goldlab.quantum.entangle import (
 )
 from goldlab.quantum.qec import encode_513_statevectors, evaluate_513_readout_channel, lookup_decoder, syndrome
 from goldlab.quantum.stabilizer import CliffordTableau, run_large_scale_3000q
+from goldlab.quantum.crystal_factor import crystal_factor
 from goldlab.quantum.wave_mesh import CrystalWaveMesh, solve_pure_crystal_wave_demo
 
 __all__ = [
@@ -37,6 +38,7 @@ __all__ = [
     "FeedforwardArbiter",
     "QuantumCircuit",
     "analytic_u2_phases",
+    "crystal_factor",
     "deterministic_10d_exchange_cz_cnot",
     "encode_513_statevectors",
     "evaluate_513_readout_channel",
