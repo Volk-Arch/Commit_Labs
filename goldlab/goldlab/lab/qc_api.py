@@ -17,6 +17,7 @@ from goldlab.quantum import (
     solve_bb84_qkd,
     solve_grover_interactive,
     solve_ising_trotter,
+    solve_pure_crystal_wave_demo,
     solve_qaoa_maxcut,
     solve_qpe_phase,
     solve_shor,
@@ -175,6 +176,12 @@ def run_task(body: Dict[str, Any]) -> Dict[str, Any]:
         t_max = float(body.get("t_max", 2.5))
         steps = int(body.get("steps", 12))
         res = solve_ising_trotter(b, n_spins=n_spins, h_field=h_field, t_max=t_max, steps=steps)
+        return {"task": task, "result": res, "stats": dict(b.stats)}
+
+    if task == "wave_mesh":
+        n_modes = 8 if int(body.get("n_modes", 8)) >= 6 else 4
+        target = int(body.get("target", 5 if n_modes == 8 else 3))
+        res = solve_pure_crystal_wave_demo(n_modes=n_modes, target=target)
         return {"task": task, "result": res, "stats": dict(b.stats)}
 
     if task == "qec":

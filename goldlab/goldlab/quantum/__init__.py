@@ -22,6 +22,7 @@ from goldlab.quantum.entangle import (
 )
 from goldlab.quantum.qec import encode_513_statevectors, evaluate_513_readout_channel, lookup_decoder, syndrome
 from goldlab.quantum.stabilizer import CliffordTableau, run_large_scale_3000q
+from goldlab.quantum.wave_mesh import CrystalWaveMesh, solve_pure_crystal_wave_demo
 
 __all__ = [
     "ArbiterEvent",
@@ -31,6 +32,7 @@ __all__ = [
     "CliffordTableau",
     "CrystalBackend",
     "CrystalQubitChain",
+    "CrystalWaveMesh",
     "DiamondLayer",
     "FeedforwardArbiter",
     "QuantumCircuit",
@@ -48,6 +50,7 @@ __all__ = [
     "solve_bb84_qkd",
     "solve_grover_interactive",
     "solve_ising_trotter",
+    "solve_pure_crystal_wave_demo",
     "solve_qaoa_maxcut",
     "solve_qpe_phase",
     "solve_shor",

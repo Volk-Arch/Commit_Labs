@@ -19,6 +19,7 @@ class LabQC extends HTMLElement {
               <button class="show-btn" data-task="bb84"><span class="ic">🛡️</span><span class="tt">BB84 QKD</span><span class="dd">Алиса–Ева</span></button>
               <button class="show-btn" data-task="ising"><span class="ic">🧲</span><span class="tt">Изинг 1D</span><span class="dd">Троттер S(t)</span></button>
               <button class="show-btn" data-task="qpe"><span class="ic">🎯</span><span class="tt">QPE Фаза</span><span class="dd">точн. 2⁻ᵗ</span></button>
+              <button class="show-btn" data-task="wave_mesh" style="grid-column:span 3;flex-direction:row;align-items:center;justify-content:center;gap:8px;border-color:var(--gold)"><span class="ic">💎</span><span class="tt">100% Кристалл-волновод (без statevector!): M=4 / 8 рельсов Z[τ]¹⁰ — DFT, Haar, Гровер, Шор-15 на одном DAG</span></button>
             </div>
             <div class="row" style="margin-top:8px"><button class="b go" id="qc-run" style="flex:1">▶ Запустить задачу на 10D кристалле</button></div>
           </div>
@@ -162,6 +163,8 @@ class LabQC extends HTMLElement {
       pb.innerHTML = `<label class="sl">Истинная фаза φ ∈ [0,1) <span class="val" id="qc-qpphv">0.3125</span><input type="range" id="qc-qpph" min="0.02" max="0.98" step="0.0125" value="0.3125"></label><label class="sl">Бит точности t <span class="val" id="qc-qptv">8</span><input type="range" id="qc-qpt" min="4" max="10" step="1" value="8"></label><p class="hint" style="margin:4px 0 0">Квантовая оценка фазы U|ψ⟩=e^{2πiφ}|ψ⟩ через QFT† на 10D ромб-DAG (шаг 2⁻ᵗ).</p>`;
       pb.querySelector('#qc-qpph').oninput = e => pb.querySelector('#qc-qpphv').textContent = Number(e.target.value).toFixed(4);
       pb.querySelector('#qc-qpt').oninput = e => pb.querySelector('#qc-qptv').textContent = e.target.value;
+    } else if (this.task === 'wave_mesh') {
+      pb.innerHTML = `<div class="row"><span class="hint">Рельсов M в Z[τ]¹⁰:</span><select id="qc-wm"><option value="4">M = 4 рельса (67 соб., ~1.3 с)</option><option value="8" selected>M = 8 рельсов (295 соб., ~6 с)</option></select><span class="hint">цель</span><input type="number" id="qc-wt" value="5" min="0" max="7" style="width:54px"></div><p class="hint" style="margin:6px 0 0"><b>100% вычисление на кристалле (НОЛЬ statevector-симулятора!):</b> амплитуды живут только на причинных рёбрах единого 10D графа Z[τ]¹⁰ (полные полярные события V=AB†, 0 утечек в тень). За 1 проход считаются DFT_M, Haar U(M), волновой Гровер и Шор N=15!</p>`;
     }
   }
 
@@ -260,6 +263,10 @@ class LabQC extends HTMLElement {
     if (this.task === 'qpe') {
       body.phase = Number(this.querySelector('#qc-qpph').value);
       body.t_bits = Number(this.querySelector('#qc-qpt').value);
+    }
+    if (this.task === 'wave_mesh') {
+      body.n_modes = Number(this.querySelector('#qc-wm').value);
+      body.target = Number(this.querySelector('#qc-wt').value);
     }
 
     try {
@@ -408,6 +415,16 @@ class LabQC extends HTMLElement {
       this._barChart(ps.map(p => `${p.phase}`), ps.map(p => p.prob), ps.findIndex(p => p.x === r.best_x), 'P(φ̂)');
       tbl.innerHTML = `<table class="t"><tr><th>Индекс x</th><th>Оценка фазы x/${r.Q}</th><th>Вероятность</th></tr>`
         + r.peaks.map(p => `<tr><td>${p.x}</td><td><b>${p.phase}</b></td><td>${p.prob}</td></tr>`).join('') + `</table>`;
+    } else if (task === 'wave_mesh') {
+      title.textContent = `100% Кристалл-волновод Z[τ]¹⁰: M = ${r.n_modes} рельсов (${r.mesh_events} соб., ${r.mesh_edges} звеньев)`;
+      verd.textContent = `✓ БЕЗ STATEVECTOR: DFT_${r.n_modes} err=${r.dft_error.toExponential(2)} · Haar err=${r.haar_error.toExponential(2)} · утечка в тень ${r.max_shadow_leak.toExponential(2)} · Волновой Гровер P(рельс ${r.grover_target})=${r.grover_final_p}` + (r.shor15_wave ? ` · Шор 15=${r.shor15_wave.factors.join('×')}` : '');
+      this._barChart(r.grover_probs.map((_, i) => `рельс ${i}`), r.grover_probs, r.grover_target, 'P(рельс)');
+      tbl.innerHTML = `<table class="t">
+        <tr><td>Единый 10D граф Z[τ]¹⁰</td><td><b>${r.mesh_events}</b> реальных событий, <b>${r.mesh_edges}</b> причинных звеньев, <b>${r.n_2x2_blocks}</b> полярных 3-ромб блоков</td></tr>
+        <tr><td>Точность DFT_${r.n_modes} / Haar U(${r.n_modes})</td><td><b>${r.dft_error.toExponential(2)}</b> / <b>${r.haar_error.toExponential(2)}</b> (утечка в тень: ${r.max_shadow_leak.toExponential(2)})</td></tr>
+        <tr><td>Волновой Гровер (${r.grover_rounds} прохода)</td><td>${r.grover_history.map(h => `r${h.round}: ${h.p_target}`).join(' → ')}</td></tr>
+        ${r.shor15_wave ? `<tr><td>Волновой Шор N=15 на 8 рельсах</td><td><b>15 = 3 × 5</b> · спектр по 8 рельсам: [${r.shor15_wave.probs.join(', ')}]</td></tr>` : ''}
+      </table>`;
     }
   }
 }

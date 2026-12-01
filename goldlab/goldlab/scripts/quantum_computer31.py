@@ -343,6 +343,15 @@ def _test_qft_knill_qec(cell1: CrystalQubitChain, backend: CrystalBackend, resul
         f"max|Mz_tr - Mz_ex|={ising['max_mz_err']:.4f}, max S_vN={ising['max_entropy_bits']:.3f} bits",
         results,
     )
+
+    from goldlab.quantum import solve_pure_crystal_wave_demo
+    wm = solve_pure_crystal_wave_demo(n_modes=8, target=5)
+    _check(
+        "20. Pure 10D Crystal Wave Mesh (M=8)",
+        wm["dft_error"] < 1e-13 and wm["haar_error"] < 1e-13 and wm["max_shadow_leak"] < 1e-13 and abs(wm["grover_final_p"] - 0.9453125) < 1e-5 and wm["shor15_wave"]["factors"] == [3, 5],
+        f"{wm['mesh_events']} ev/{wm['mesh_edges']} ed, DFT={wm['dft_error']:.2e}, Haar={wm['haar_error']:.2e}, leak={wm['max_shadow_leak']:.2e}, Grover={wm['grover_final_p']}",
+        results,
+    )
     return {
         "qft3_err": qft_err,
         "knill_bell_err": bell_kn_err,
@@ -354,6 +363,7 @@ def _test_qft_knill_qec(cell1: CrystalQubitChain, backend: CrystalBackend, resul
         "bb84": {"safe": bb_safe["qber"], "eve": bb_eve["qber"]},
         "qpe": qpe,
         "ising": {"max_mz_err": ising["max_mz_err"], "max_entropy_bits": ising["max_entropy_bits"]},
+        "wave_mesh_8": {k: v for k, v in wm.items() if k != "grover_history"},
     }
 
 
