@@ -55,7 +55,7 @@ theorem einstein_plateau_identity (V0 om2 : Int) :
 /-- Theorem 5: Exact cancellation of `M_k` and `T_RH` in `Ω_c / Ω_b` (§916):
     if `ρ_D/s = A · T_RH` and `ρ_B/s = B · (M_k · T_RH / M_k)`, then
     `(ρ_D/s) · (B · M_k) = (ρ_B/s) · (A · M_k)` is independent of both `T_RH` and `M_k`. -/
-theorem joint_ratio_cancels_TRH_Mk (A B TRH Mk : Int) (hT : TRH ≠ 0) (hM : Mk ≠ 0) :
+theorem joint_ratio_cancels_TRH_Mk (A B TRH Mk : Int) (_hT : TRH ≠ 0) (_hM : Mk ≠ 0) :
     (A * TRH) * (B * Mk) = (B * TRH) * (A * Mk) := by
   calc (A * TRH) * (B * Mk) = A * (TRH * (B * Mk)) := Int.mul_assoc _ _ _
     _ = A * (B * (TRH * Mk)) := by rw [Int.mul_left_comm TRH B Mk]

@@ -41,13 +41,12 @@ theorem conj_involutive (x : ZTau) : conj (conj x) = x := by
 theorem mul_conj_eq_norm (x : ZTau) : mul x (conj x) = ⟨norm x, 0⟩ := by
   cases x with | mk a b =>
   simp [mul, conj, norm]
-  constructor
-  · omega
-  · have h1 : b * (a + b) = b * a + b * b := Int.mul_add b a b
-    have h2 : a * (-b) = -(a * b) := Int.mul_neg a b
-    have h3 : b * (-b) = -(b * b) := Int.mul_neg b b
-    have h4 : b * a = a * b := Int.mul_comm b a
-    omega
+  have h0 : a * (a + b) = a * a + a * b := Int.mul_add a a b
+  have h1 : b * (a + b) = b * a + b * b := Int.mul_add b a b
+  have h2 : a * (-b) = -(a * b) := Int.mul_neg a b
+  have h3 : b * (-b) = -(b * b) := Int.mul_neg b b
+  have h4 : b * a = a * b := Int.mul_comm b a
+  constructor <;> omega
 
 theorem four_mul_norm (x : ZTau) :
     4 * norm x = (2 * x.a + x.b) * (2 * x.a + x.b) - 5 * (x.b * x.b) := by
@@ -92,7 +91,7 @@ theorem norm_eq_zero_iff (a b : Int) :
         exact ⟨Int.natAbs_eq_zero.mp (by omega), Int.natAbs_eq_zero.mp (by omega)⟩
       · have h4 : (2 * x + y) * (2 * x + y) = 5 * (y * y) := by
           have e := four_mul_norm ⟨x, y⟩; simp [norm] at e; omega
-        have hdu : (2 * x + y) % 5 = 0 := mod5_zero_of_sq (2 * x + y) (by rw [h4]; omega)
+        have hdu : (2 * x + y) % 5 = 0 := mod5_zero_of_sq (2 * x + y) (by rw [h4]; exact Int.mul_emod_right 5 (y * y))
         let u := (2 * x + y) / 5
         have hu : 2 * x + y = 5 * u := by omega
         have h5 : 5 * (5 * (u * u)) = 5 * (y * y) := by
@@ -100,7 +99,8 @@ theorem norm_eq_zero_iff (a b : Int) :
                   rw [Int.mul_assoc, Int.mul_left_comm u 5 u, ← Int.mul_assoc]
             _ = (2 * x + y) * (2 * x + y) := by rw [← hu]
             _ = 5 * (y * y) := h4
-        have hdy : y % 5 = 0 := mod5_zero_of_sq y (by have : y * y = 5 * (u * u) := by omega; rw [this]; omega)
+        have hyy : y * y = 5 * (u * u) := by omega
+        have hdy : y % 5 = 0 := mod5_zero_of_sq y (by rw [hyy]; exact Int.mul_emod_right 5 (u * u))
         have hdx : x % 5 = 0 := by omega
         let x' := x / 5; let y' := y / 5
         have hx5 : x = 5 * x' := by omega

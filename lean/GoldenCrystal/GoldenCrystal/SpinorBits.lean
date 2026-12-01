@@ -33,13 +33,13 @@ def nColor (s : BitState) : Int := b2i s.r + b2i s.g + b2i s.b
 def nWeak  (s : BitState) : Int := b2i s.u + b2i s.d
 def isEven (s : BitState) : Bool := (nColor s + nWeak s) % 2 == 0
 
-/-- All 32 5-bit states. -/
+/-- All 32 5-bit states (using `List.bind`, standard across all Lean 4 versions). -/
 def all32 : List BitState :=
-  [false, true].flatMap fun r =>
-  [false, true].flatMap fun g =>
-  [false, true].flatMap fun b =>
-  [false, true].flatMap fun u =>
-  [false, true].map     fun d => ⟨r, g, b, u, d⟩
+  [false, true].bind fun r =>
+  [false, true].bind fun g =>
+  [false, true].bind fun b =>
+  [false, true].bind fun u =>
+  [false, true].map  fun d => ⟨r, g, b, u, d⟩
 
 /-- The 16 even-parity states of one SO(10) generation. -/
 def gen16 : List BitState := all32.filter isEven
