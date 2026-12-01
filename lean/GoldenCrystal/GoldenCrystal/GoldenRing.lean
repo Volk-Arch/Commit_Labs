@@ -44,7 +44,6 @@ theorem mul_conj_eq_norm (x : ZTau) : mul x (conj x) = ⟨norm x, 0⟩ := by
   have h0 : a * (a + b) = a * a + a * b := Int.mul_add a a b
   have h1 : b * (a + b) = b * a + b * b := Int.mul_add b a b
   have h2 : a * (-b) = -(a * b) := Int.mul_neg a b
-  have h3 : b * (-b) = -(b * b) := Int.mul_neg b b
   have h4 : b * a = a * b := Int.mul_comm b a
   constructor <;> omega
 

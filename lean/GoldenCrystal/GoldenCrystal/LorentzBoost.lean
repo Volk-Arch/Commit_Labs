@@ -36,12 +36,8 @@ private theorem mul_assoc_zt (x y z : ZTau) :
   cases z with | mk z1 z2 =>
   simp [mul]
   constructor
-  · rw [Int.add_mul, Int.add_mul, Int.add_mul, Int.mul_add, Int.mul_add, Int.mul_add]
-    simp only [Int.mul_assoc]
-    omega
-  · rw [Int.add_mul, Int.add_mul, Int.add_mul, Int.add_mul, Int.mul_add, Int.mul_add, Int.mul_add, Int.mul_add]
-    simp only [Int.mul_assoc]
-    omega
+  · simp only [Int.add_mul, Int.mul_add, Int.mul_assoc]; omega
+  · simp only [Int.add_mul, Int.mul_add, Int.mul_assoc]; omega
 
 private theorem mul_comm_zt (x y : ZTau) : mul x y = mul y x := by
   cases x with | mk x1 x2 =>
