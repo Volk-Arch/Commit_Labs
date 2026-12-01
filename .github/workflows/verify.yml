@@ -23,6 +23,7 @@ jobs:
           python-version: '3.12'
       - run: pip install numpy scipy matplotlib numba
       - run: python reproduce_paper.py --fast
+      - run: python goldlab/goldlab/scripts/quantum_computer31.py
 
   papers_pdf:
     runs-on: ubuntu-latest

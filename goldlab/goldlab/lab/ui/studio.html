@@ -133,6 +133,7 @@ svg text{fill:var(--ink2);font-size:11px}
 </header>
 <nav id="nav">
   <button data-t="uni" class="on">Вселенная</button>
+  <button data-t="qc">Квантовый ПК 10D</button>
   <button data-t="scenes">Сцены</button>
   <button data-t="exp">Опыты</button>
   <button data-t="nums">Числа мира</button>
@@ -431,6 +432,7 @@ svg text{fill:var(--ink2);font-size:11px}
 </section>
 
 
+<section class="tab full" id="t-qc"><lab-qc></lab-qc></section>
 <section class="tab full" id="t-exp"><lab-pult></lab-pult></section>
 <section class="tab full" id="t-scenes"><lab-scenes></lab-scenes></section>
 <section class="tab full" id="t-nums"><div class="card">
@@ -452,6 +454,7 @@ svg text{fill:var(--ink2);font-size:11px}
 <script src="/ui/vol3.js"></script>
 <script src="/ui/ctor-scenes.js"></script>
 <script src="/ui/pult.js"></script>
+<script src="/ui/qc.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();

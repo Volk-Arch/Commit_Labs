@@ -4445,3 +4445,35 @@ for _k in ('scatshow_crystal31', 'twoslit_crystal31', 'observer_crystal31', 'hom
 REG['ymtube_crystal31']['block'] = 'Показы 3+1 (кристалл)'   # трубка из динамики кристалла (§876–877), заменяет внешний Вильсон ymtube31 (удалён §877, G5)
 REG['ymtube_crystal31']['honesty'] = 'из порядка: динамика YM на причинном графе кристалла (самодействие), методика ymtube31 (§876)'
 REG['ymtube_crystal31']['showcase'] = REG['ymtube_crystal31']['title']
+
+
+@experiment(id='quantum10d', block='Кванты и Белл', title='Квантовый компьютер на 10D золотом кристалле Z[τ]¹⁰ (ρ*=τ⁻³): универсальный 1Q ромб-DAG (10⁻¹⁵, 0 утечек), HOM + Knill CSign, обменный CNOT, Shor N=15, VQE H₂, QAOA Max-Cut, Grover-3, QFT-3, QEC [[5,1,3]] и масштаб 3000 кубитов',
+    what='scripts/quantum_computer31.py + goldlab/quantum/: нативная теорема причинного ромб-каскада в полном 10D кристалле Z[τ]¹⁰ при ρ*=τ⁻³. '
+         'Проверяются 16 критериев: 100 Haar U(2), 5-гейтовый 10D DAG, HOM, Knill CSign (2/27), Exchange CZ/CNOT, CHSH=2√2, телепортация (80 веток + DAG-арбитр), Deutsch–Jozsa, Grover-3, QFT-3, Knill Bell, QEC [[5,1,3]], Shor N=15 (3×5), VQE H₂ (кривая E(R), 9e-15 Ha), QAOA Max-Cut (ratio 0.948) и 3000-кубитный GHZ + 600 логических QEC кубитов.',
+    params=[], presets={'как в документе': {}}, ref='docs/КВАНТОВЫЙ-КОМПЬЮТЕР.md (16/16 OK)', cost='~11 с')
+def exp_quantum10d(p, region=None):
+    import json as _json
+    out = _run_script(_S('quantum_computer31.py'), {'PYTHONIOENCODING': 'utf-8'})
+    rpt_path = _os_.path.join(_WORK, 'quantum_10d', 'results.json')
+    nums = []
+    if _os_.path.exists(rpt_path):
+        d = _json.loads(open(rpt_path, encoding='utf-8').read())
+        m1, m2, m3, m4 = d['metrics']['part1'], d['metrics']['part2'], d['metrics']['part3'], d['metrics']['part4']
+        nums.extend([
+            num('passed', 'пройдено приёмочных проверок (из 16)', float(d['passed']), 16.0, 0.1, fmt='{:.0f}'),
+            num('haar_err', '10D 1Q Haar U(2): худшая ошибка на 100 матрицах', m1['haar100_worst_err'], 0.0, 1e-13, fmt='{:.2e}'),
+            num('casc5_err', 'сквозной 5-гейтовый 10D DAG (без повтора событий)', m1['cascade5_err'], 0.0, 1e-13, fmt='{:.2e}'),
+            num('hom11', '10D HOM-провал P(1,1)', m2['hom']['P_11_coincidence'], 0.0, 1e-26, fmt='{:.2e}'),
+            num('knill_p', '10D нативный Knill CSign: p_succ (идеал 2/27)', m2['knill_p_succ'], 2.0 / 27.0, 1e-12, fmt='{:.12f}'),
+            num('chsh', 'Белл + CHSH S (идеал 2√2)', m2['S_chsh'], 2.0 * math.sqrt(2.0), 1e-12, fmt='{:.9f}'),
+            num('telep', 'телепортация с 10D DAG-арбитром (80 веток), min F', m3['teleport_min_fidelity'], 1.0, 1e-12, fmt='{:.12f}'),
+            num('qft3', 'QFT-3 против точной DFT₈, ошибка', m4['qft3_err'], 0.0, 1e-12, fmt='{:.2e}'),
+            num('vqe_err', 'VQE H₂: макс. ошибка кривой E(R), Ha', m4['vqe_h2']['max_err_Ha'], 0.0, 1e-6, fmt='{:.2e}'),
+            num('qaoa_r', 'QAOA Max-Cut: коэффициент аппроксимации', m4['qaoa_maxcut']['approx_ratio'], 0.948, 0.05, fmt='{:.3f}'),
+            num('q3000', 'масштаб 3000 кубитов (исправлено блоков QEC)', float(m4['scale_3000q']['qec_errors_corrected']), 600.0, 0.1, fmt='{:.0f}'),
+        ])
+    return {'numbers': nums, 'series': [], 'notes': [
+        'Все 1Q-гейты и 6 блоков разложения Река для Knill CSign реально исполняются через 10D кристаллический ромб-DAG (Z[τ]¹⁰, ρ*=τ⁻³, 0 утечек в тень).',
+        'Детерминированный CZ/CNOT сочетает физический обмен √SWAP (J=0.146 Ha из мир31) с нативными 10D 1Q-гейтами.',
+        'Подробности и границы модели: docs/КВАНТОВЫЙ-КОМПЬЮТЕР.md.']}
+

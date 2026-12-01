@@ -121,6 +121,9 @@ class H(BaseHTTPRequestHandler):
                 if 'H' in q or 'R' in q or 'rho' in q:
                     return self.send(CM.estimate_world(float(q.get('H', 12)), float(q.get('R', 4)), float(q.get('rho', 1.5)), float(q.get('box', 30)), q.get('backend')))
                 return self.send(CM.device_info())
+            if u.path == '/api/qc/info':
+                from goldlab.lab import qc_api as QC
+                return self.send(QC.info_json())
             if u.path == '/api/lab': return self.send(lab_meta())
             if u.path == '/api/scenes':
                 fn = os.path.join(store.ROOT, '..', 'work', 'scenes.json')
@@ -218,6 +221,10 @@ class H(BaseHTTPRequestHandler):
                     return self.send({'error': 'нет такой операции'}, 400)
             except Exception as ex:
                 return self.send({'error': f'{type(ex).__name__}: {ex}', 'trace': traceback.format_exc()[-800:]}, 400)
+        if u.path == '/api/qc/run':
+            from goldlab.lab import qc_api as QC
+            try: return self.send(QC.run_task(body))
+            except Exception as ex: return self.send({'error': f'{type(ex).__name__}: {ex}'}, 400)
         if u.path == '/api/compute':
             from goldlab.world import compute as CM
             try:

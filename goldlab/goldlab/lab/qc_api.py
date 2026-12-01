@@ -1,0 +1,154 @@
+"""API-слой 10D квантового компьютера для веб-студии Лаборатории τ (`/api/qc/...`)."""
+from __future__ import annotations
+
+import math
+import threading
+from typing import Any, Dict
+
+import numpy as np
+
+from goldlab.quantum import (
+    CrystalBackend,
+    CrystalQubitChain,
+    QuantumCircuit,
+    evaluate_513_readout_channel,
+    hong_ou_mandel_10d,
+    run_large_scale_3000q,
+    solve_grover_interactive,
+    solve_qaoa_maxcut,
+    solve_shor,
+    solve_shor_15,
+    solve_vqe_h2,
+)
+
+_LOCK = threading.Lock()
+_CACHE: Dict[str, Any] = {}
+
+
+def _get_backend() -> CrystalBackend:
+    with _LOCK:
+        if "backend" not in _CACHE:
+            cell = CrystalQubitChain(n_gates=1)
+            _CACHE["cell"] = cell
+            _CACHE["backend"] = CrystalBackend(cell=cell, entangle_mode="exchange")
+        return _CACHE["backend"]
+
+
+def info_json() -> Dict[str, Any]:
+    """Топология 10D кристаллической ячейки (узлы, рёбра, углы смешивания, HOM, Knill, Exchange)."""
+    b = _get_backend()
+    c = b.cell
+    nodes = [
+        {
+            "id": k,
+            "t": round(float(c.dag.X[k, 0]), 4),
+            "x": round(float(c.dag.X[k, 1]), 4),
+            "deg_in": int(len(li)),
+            "deg_out": int(len(lo)),
+            "kind": "source" if len(li) == 0 else ("sink" if len(lo) == 0 else ("coupler" if len(li) == 2 else "rail")),
+        }
+        for k, (li, lo, _) in enumerate(c.dag.legs)
+    ]
+    edges = [{"id": e, "a": int(a), "b": int(b_idx)} for e, (a, b_idx) in enumerate(c.dag.edges)]
+    hom = hong_ou_mandel_10d(c)
+    kn = b.knill_info
+    ex = b.exchange_info
+    return {
+        "dim": c.dim,
+        "rho": c.rho,
+        "window_radius": round(c.window_radius, 5),
+        "slice_events": c.crystal_slice_events,
+        "cell_events": c.dag.n,
+        "cell_edges": c.dag.E,
+        "stage_mixes": [round(m, 4) for m in c.block_mixes[0]],
+        "nodes": nodes,
+        "edges": edges,
+        "hom": hom,
+        "knill": {
+            "p_succ": kn["p_succ"],
+            "csign_error": kn["csign_error"],
+            "concurrence": kn["concurrence_on_plus_plus"],
+        },
+        "exchange": {
+            "J_Ha": ex["J_exchange_Ha"],
+            "CZ_error": ex["CZ_error"],
+            "CNOT_error": ex["CNOT_error"],
+            "concurrence": ex["bell_concurrence"],
+        },
+        "stats": dict(b.stats),
+    }
+
+
+def run_task(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Единый диспетчер интерактивных задач вкладки «Квантовый ПК»."""
+    b = _get_backend()
+    task = str(body.get("task", "grover"))
+
+    if task == "grover":
+        target = int(body.get("target", 5))
+        rounds = int(body.get("rounds", 2))
+        res = solve_grover_interactive(b, target=target, rounds=max(0, min(4, rounds)))
+        return {"task": task, "result": res, "stats": dict(b.stats)}
+
+    if task == "shor":
+        N = int(body.get("N", 15))
+        raw_a = body.get("a")
+        a = None if (raw_a is None or str(raw_a).strip() in ("", "0", "auto")) else int(raw_a)
+        res = solve_shor(b, N=N, a=a)
+        return {"task": task, "result": res, "stats": dict(b.stats)}
+
+    if task == "vqe_h2":
+        res = solve_vqe_h2(b)
+        return {"task": task, "result": res, "stats": dict(b.stats)}
+
+    if task == "qaoa":
+        p_layers = max(1, min(3, int(body.get("p_layers", 2))))
+        res = solve_qaoa_maxcut(b, p_layers=p_layers)
+        return {"task": task, "result": res, "stats": dict(b.stats)}
+
+    if task == "scale":
+        n_q = max(10, min(5000, int(body.get("n_qubits", 3000))))
+        seed = int(body.get("seed", 2026))
+        res = run_large_scale_3000q(n_qubits=n_q, seed=seed)
+        return {"task": task, "result": res, "stats": dict(b.stats)}
+
+    if task == "teleport":
+        theta = float(body.get("theta", 1.15))
+        phi = float(body.get("phi", 0.72))
+        psi = np.array([math.cos(theta / 2.0), math.sin(theta / 2.0) * np.exp(1j * phi)], dtype=complex)
+        init = np.kron(psi, np.array([1.0, 0.0, 0.0, 0.0], dtype=complex))
+        qc = QuantumCircuit(3, 2)
+        qc.h(1).cnot(1, 2).cnot(0, 1).h(0).measure(0, 0).measure(1, 1).x_if(2, 1).z_if(2, 0)
+        branches = b.run(qc, initial_state=init)
+        rows = []
+        for br in branches:
+            idx0 = (br.cbits[0] << 2) | (br.cbits[1] << 1)
+            bob = br.state[idx0 : idx0 + 2]
+            fid = float(abs(np.vdot(psi, bob)) ** 2)
+            rows.append({
+                "m0": br.cbits[0],
+                "m1": br.cbits[1],
+                "prob": round(br.probability, 6),
+                "fidelity": round(fid, 12),
+                "arbiter_events": br.arbiter_events,
+                "correction": ("X " if br.cbits[1] else "") + ("Z" if br.cbits[0] else "") or "I",
+            })
+        return {
+            "task": task,
+            "result": {
+                "theta": theta,
+                "phi": phi,
+                "input_probs": [round(float(abs(psi[0]) ** 2), 6), round(float(abs(psi[1]) ** 2), 6)],
+                "branches": rows,
+                "min_fidelity": min(r["fidelity"] for r in rows),
+            },
+            "stats": dict(b.stats),
+        }
+
+    if task == "qec":
+        p_data = float(body.get("p_data", 0.001))
+        p_ro = float(body.get("p_readout", 0.001))
+        ro = evaluate_513_readout_channel(p_data=p_data, p_readout=p_ro, repeats_list=(1, 3, 5))
+        return {"task": task, "result": ro, "stats": dict(b.stats)}
+
+    raise ValueError(f"Неизвестная квантовая задача: {task}")
