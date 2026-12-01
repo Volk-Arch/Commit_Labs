@@ -1,33 +1,127 @@
-\documentclass[aps,prd,onecolumn,notitlepage,superscriptaddress,nofootinbib]{revtex4-2}
+\documentclass[aps,prd,11pt,onecolumn,notitlepage,superscriptaddress,nofootinbib]{revtex4-2}
 \usepackage[utf8]{inputenc}
-\usepackage{amsmath,amssymb,booktabs}
+\usepackage{amsmath,amssymb,booktabs,graphicx}
 \usepackage{hyperref}
 
 \begin{document}
+
 \title{10D Radion $\alpha$-Attractor Inflation ($\alpha=4/9$), R-Parity-Protected Majorana Dark Matter,\\and 4D Symplectic Sorkin Dark Energy from a Golden Quasicrystal}
+
 \author{Commit\_Labs Collaboration}
+\affiliation{Independent Research Program, Commit\_Labs}
 \date{December 2026}
 
 \begin{abstract}
-We derive the cosmological evolution of the 10D golden quasicrystal ($4+6$ axes; Papers~I--II) with zero free cosmological parameters. Balancing two-body causal-pair counts ($\propto\rho_4^2\propto\Omega^4$) against one-body event counts ($\propto\rho_4\propto\Omega^2$) around $\rho_*=\tau^{-3}$ yields $V_J(r)=V_0(\Omega^2-1)^2$ with $\Omega^2(r)=N_{\mathrm{eff}}(r)/N_{\mathrm{eff}}(r_*)=(r/r_*)^6$. In the Einstein frame, $V_E(r)=V_0(1-\Omega^{-2})^2$ gives: (i) a quantum wall $V_E(1.60)/V_0=3681\to+\infty$ below $r=\tau$ protecting three generations; (ii) $V_E(r_*)=V_E'(r_*)=0$; and (iii) an exact 10D radion $\alpha$-attractor with $\alpha=(d+2)/(3d)=4/9$ ($d=6$), eliminating any need for $\alpha_2\sim 10^8$ in $R^2$ gravity. With $M_r=M_{\mathrm{pair}}/\lambda_L=3.484\times 10^{13}\text{ GeV}$ and $T_{\mathrm{RH}}=5.80\times 10^9\text{ GeV}$ ($N_e=51.15$), this predicts $n_s=0.9618$ ($-0.73\sigma$ Planck) and $r=(16/3)/N_e^2=0.00189$ ($2.25\times$ below 4D Starobinsky, testable by LiteBIRD/CMB-S4). Exact second-order adiabatic Bogoliubov integration of Majorana $D$ ($m_D=8.612\times 10^{13}\text{ GeV}$, $P_R=-1$) with $m_D(\phi)=m_D/\Omega(\phi)$ on the oscillating radion background yields $\Omega_D h^2=0.132$ (Planck $0.120$, zero free parameters), while thermal $N_2$ leptogenesis gives $\eta_B=2.87\times 10^{-10}$. Finally, a 4D symplectic cat map (\texttt{signs4d}) gives $\nu=0.978$, $\alpha_\Lambda=0.0256$, $\Lambda A_{\max}=3.75$, and exact $w=-1$.
+We derive the cosmological evolution of the 10D golden quasicrystal ($4+6$ axes; Papers~I--II) with zero free cosmological parameters. Balancing two-body causal-pair counts ($\propto\rho_4^2\propto\Omega^4$) against one-body event counts ($\propto\rho_4\propto\Omega^2$) around $\rho_*=\tau^{-3}$ fixes the Jordan-frame window potential $V_J(r)=V_0(\Omega^2-1)^2$, where $\Omega^2(r)=N_{\mathrm{eff}}(r)/N_{\mathrm{eff}}(r_*)=(r/r_*)^6$. Conformal transformation to the Einstein frame yields $V_E(r)=V_0(1-\Omega^{-2})^2$ and unifies three regimes: (i) for $r<\tau=1.618$, discrete collapse of the 6D thin alphabet ($5917\to 3803\to 73\to 13\to 1$) erects a quantum wall $V_E(1.60)/V_0=3681\to+\infty$ protecting three generations; (ii) at $r=r_*=1.7625$, $V_E=V_E'=0$ identically; and (iii) for $r>r_*$, $4+6$ Kaluza--Klein reduction yields an exact $\alpha$-attractor with $\alpha=(d+2)/(3d)=4/9$ ($d=6$), eliminating any need for $\alpha_2\sim 10^8$ in $R^2$ gravity. With $M_r=M_{\mathrm{pair}}/\lambda_L=3.484\times 10^{13}\text{ GeV}$ and gravitational reheating $r\to 4h$ ($T_{\mathrm{RH}}=5.80\times 10^9\text{ GeV}$, $w_{\mathrm{RH}}=0$), the self-consistent e-fold number is $N_e=51.15$, predicting $n_s=0.9618$ ($-0.73\sigma$ Planck) and $r=(16/3)/N_e^2=0.00189$ ($2.25\times$ below 4D Starobinsky, testable by LiteBIRD and CMB-S4). Exact second-order adiabatic spin-$1/2$ Bogoliubov integration of the R-parity-protected Majorana fermion $D$ ($m_D=8.612\times 10^{13}\text{ GeV}$, $P_R=-1$) with $m_D(\phi)=m_D/\Omega(\phi)$ on the oscillating radion background gives $\Omega_D h^2=0.132$ at $T_{\mathrm{RH}}^{\mathrm{cont}}=3.19\times 10^9\text{ GeV}$ (Planck $0.120$, zero free parameters), while thermal $N_2$ leptogenesis ($M_2=7.04\times 10^9\text{ GeV}\approx T_{\mathrm{RH}}$) gives $\eta_B=2.87\times 10^{-10}$. Finally, a 4D symplectic Arnold cat map across all four shadow axes (\texttt{signs4d}) eliminates $(y,z)$-sheet correlations in 3+1 Sorkin $\Lambda$, giving $\nu=0.978$, $\alpha_\Lambda=0.0256$, $\Lambda A_{\max}=3.75$, and exact $w=-1$.
 \end{abstract}
-\maketitle
 
-\section{Non-Perturbative Window Potential $V_E = V_0(1-\Omega^{-2})^2$ and $\alpha = 4/9$}
-Bare geometric $R^2$ terms (\texttt{window31}) yield only $\alpha_2\sim\mathcal{O}(10)$. Instead, the thin-window radius $r(\eta)$ acts as a 10D Kaluza--Klein radion with $\Omega^2(r)=N_{\mathrm{eff}}(r)/N_{\mathrm{eff}}(r_*)=(r/r_*)^6$. Balancing 2-body pair counts ($\Omega^4$) and 1-body event counts ($\Omega^2$) around $\rho_*=\tau^{-3}$ gives $V_J(r)=V_0(\Omega^2-1)^2$. In the Einstein frame $g_E=\Omega^2 g_J$ with $\phi/M_{\mathrm{Pl}}=\sqrt{24}\,\ln(r/r_*)$:
+\maketitle
+\tableofcontents
+
+\section{Introduction}
+Cosmology confronts fundamental physics with four linked mysteries: primordial inflation (and its tensor-to-scalar ratio $r$), dark matter ($\Omega_c h^2 = 0.120\pm 0.001$~\cite{Planck2018Cosmo}), baryogenesis ($\eta_B = 6.12\times 10^{-10}$), and dark energy ($w\approx -1$). In Papers~I and~II, we showed that the 10D golden quasicrystal fixes all SM gauge couplings, $M_h=125.00\text{ GeV}$, fermion and neutrino spectra, and direct 3+1 crystal hydrogen without free gauge inputs. Here (Paper~III), we show that the same discrete rule $|\text{shadow}|\le r$ and $4+6$ geometry close all four cosmological sectors simultaneously.
+
+\section{Non-Perturbative Window Potential $V_E(r)$ and 10D Radion $\alpha=4/9$}
+\subsection{Why Bare Geometric $R^2$ Fails and the 10D Radion Succeeds}
+Tube-volume counting~\cite{Weyl1939} on curved slices (\texttt{window31}) confirms that discrete event counts contain the Einstein--Hilbert term $\rho\int\sqrt{-g}\,(1 + r_w^2 R/12)$, yet the bare $R^2$ term yields only $\alpha_2\sim\mathcal{O}(10)$---seven orders of magnitude below the $\alpha_2\sim 10^8$ required for 4D Starobinsky inflation~\cite{Starobinsky1980}. We therefore discard bare $R^2$ inflation.
+
+Instead, the thin-window radius $r(\eta)$ is a geometric 10D Kaluza--Klein radion. Reducing 10D Einstein--Hilbert gravity on $\mathcal{M}_4 \times \mathcal{K}_6(r)$ with $ds_{10}^2 = g_{\mu\nu}^{(J)}dx^\mu dx^\nu + (r/r_*)^2 g_{ab}^{(6)}dy^a dy^b$ yields the conformal volume factor
 \begin{equation}
-V_E(\phi) = \frac{V_J}{\Omega^4} = V_0\left(1-\frac{1}{\Omega^2(r)}\right)^2 = V_0\left(1 - e^{-\sqrt{3/2}\,\phi/M_{\mathrm{Pl}}}\right)^2,
+\Omega^2(r) = \frac{\mathrm{Vol}_6(r)}{\mathrm{Vol}_6(r_*)} = \frac{N_{\mathrm{eff}}(r)}{N_{\mathrm{eff}}(r_*)} = \left(\frac{r}{r_*}\right)^d, \qquad d = 6.
+\label{eq:omega2}
 \end{equation}
-an exact $\alpha$-attractor with $\alpha=(d+2)/(3d)=4/9$ (\texttt{RadionAttractor.lean}). Below $r=\tau=1.618$, 6D alphabet collapse ($5917\to 73\to 13\to 1$) erects $V_E(1.60)/V_0=3681\to+\infty$. At $r=r_*$, $V_E=V_E'=0$. For $r>r_*$, $M_r=3.484\times 10^{13}\text{ GeV}$ and $T_{\mathrm{RH}}=5.80\times 10^9\text{ GeV}$ fix $N_e=51.15$, giving $n_s=0.9618$, $r=0.00189$, and $A_s=2.40\times 10^{-9}$ (Table~\ref{tab:cosmo}).
+Weyl rescaling $g_{\mu\nu}^{(E)} = \Omega^2 g_{\mu\nu}^{(J)}$ to the Einstein frame gives the canonical radion kinetic term
+\begin{equation}
+\mathcal{L}_E = \frac{M_{\mathrm{Pl}}^2}{2}R_E - \frac{M_{\mathrm{Pl}}^2}{2}\frac{d(d+2)}{2}(\partial\ln r)^2 - \frac{V_J(r)}{\Omega^4(r)},
+\end{equation}
+where $M_{\mathrm{Pl}}=M_P/\sqrt{8\pi}=2.435\times 10^{18}\text{ GeV}$. Defining $\phi/M_{\mathrm{Pl}}=\sqrt{d(d+2)/2}\,\ln(r/r_*)=\sqrt{24}\,\ln(r/r_*)$ yields
+\begin{equation}
+\Omega^{-2}(\phi) = \exp\!\left(-\sqrt{\frac{2d}{d+2}}\,\frac{\phi}{M_{\mathrm{Pl}}}\right) = \exp\!\left(-\sqrt{\frac{2}{3\alpha}}\,\frac{\phi}{M_{\mathrm{Pl}}}\right), \qquad \alpha = \frac{d+2}{3d}.
+\label{eq:alpha_kk}
+\end{equation}
+For $d=1$, $\alpha=1$ reproduces Starobinsky inflation ($r=12/N_e^2$). For our 10D crystal ($d=6$), Eq.~\eqref{eq:alpha_kk} uniquely gives the $\alpha$-attractor~\cite{KalloshLinde2013} $\alpha = 4/9$ and $r\cdot N_e^2 = 12\alpha = 16/3$ (proved in \texttt{RadionAttractor.lean}), without any $\alpha_2\sim 10^8$ parameter.
+
+
+\subsection{Pair-Counting Potential $V_J(r)=V_0(\Omega^2-1)^2$ and the Three Regimes of $V_E(r)$}
+In a 4D causal region of volume $V_4$, the discrete crystal supports two fundamental counting invariants: the 1-body event count $N_1(r) = \rho_4(r)V_4 \propto \Omega^2(r)$ and the 2-body causal-pair (link) count $N_2(r) \propto \rho_4(r)^2 \propto \Omega^4(r)$. Balancing 2-body pair repulsion ($+V_0\Omega^4$) against 1-body event attraction ($-2V_0\Omega^2$) around the golden fixed point $\rho_*=\tau^{-3}$ produces the unique lowest-order symmetric Jordan-frame free energy $V_J(r) = V_0(\rho_4(r)/\rho_* - 1)^2 = V_0(\Omega^2(r)-1)^2$.
+
+Transforming to the Einstein frame yields the unified potential (Fig.~\ref{fig:vpot}):
+\begin{equation}
+V_E(r) = \frac{V_J(r)}{\Omega^4(r)} = V_0\left(1 - \frac{1}{\Omega^2(r)}\right)^2 = V_0\left(1 - e^{-\sqrt{3/2}\,\phi/M_{\mathrm{Pl}}}\right)^2, \qquad V_0 = \frac{1}{3}M_r^2 M_{\mathrm{Pl}}^2.
+\label{eq:ve}
+\end{equation}
+Three distinct cosmological regimes follow from this single formula:
+\begin{enumerate}
+\item \textbf{Quantum stability wall protecting three generations ($r<\tau$):} Direct exact 6D convolution on $\mathbb{Z}[\tau]^6$ (\texttt{\_neff\_disc\_6d}) shows that as $r$ drops below $\tau=1.618$, the thin alphabet collapses ($5917\to 3803\to 73\to 13\to 1$), $\Omega^2_{\mathrm{disc}}(1.60)=0.0162$, and $V_E(1.60)/V_0 = 3681 \to +\infty$. The crystal is dynamically prevented from collapsing below the 3-generation threshold.
+\item \textbf{Classical equilibrium ($r=r_*=1.7625$):} $\Omega^2=1 \implies V_E(r_*)=V_E'(r_*)=0$ (zero classical cosmological constant).
+\item \textbf{Slow-roll inflationary plateau ($r>r_*$):} For $M_r = M_{\mathrm{pair}}/\lambda_L = 3.484\times 10^{13}\text{ GeV}$, gravitational decay $r\to 4h$ gives $\Gamma_h = 4M_r^3/(192\pi M_{\mathrm{Pl}}^2)$ and reheating temperature $T_{\mathrm{RH}} = 5.80\times 10^9\text{ GeV}$ ($w_{\mathrm{RH}}=0$). Solving the exact horizon-exit matching equation at $k_*=0.05\text{ Mpc}^{-1}$ yields the self-consistent e-fold number $N_e = 51.15$ ($r_{\mathrm{CMB}}=4.108=2.33\,r_*$, $r_{\mathrm{end}}=2.084$), predicting (Fig.~\ref{fig:nsr}, Table~\ref{tab:cosmo}):
+\begin{equation}
+n_s = 0.9618\;(-0.73\sigma\;\text{Planck~\cite{Planck2018Inf}}),\qquad r = 0.00189,\qquad A_s = 2.40\times 10^{-9}.
+\end{equation}
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.84\linewidth]{generated/fig6_window_potential.pdf}
+\caption{Non-perturbative Einstein-frame potential $V_E(r)/V_0 = (1-\Omega^{-2})^2$ showing the discrete $\mathbb{Z}[\tau]^6$ quantum wall protecting three generations below $r=\tau$, the classical minimum at $r_*=1.7625$, and the $\alpha=4/9$ inflationary plateau ($r_{\mathrm{end}}=2.08$, $r_{\mathrm{CMB}}=4.11$).}
+\label{fig:vpot}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.84\linewidth]{generated/fig7_ns_r_plane.pdf}
+\caption{The $(n_s,r)$ inflationary plane comparing the 10D crystal radion ($\alpha=4/9$, $r=0.00189$ at $N_e=51.15$) against 4D Starobinsky ($\alpha=1$, $r\approx 0.0048$), Planck 2018~\cite{Planck2018Inf}, BICEP/Keck 2021~\cite{BICEP2021}, and the LiteBIRD/CMB-S4 target~\cite{LiteBIRD2023,CMBS4_2022}.}
+\label{fig:nsr}
+\end{figure}
 
 \input{generated/table_cosmo.tex}
-\section{Majorana Dark Matter $D$ ($P_R=-1$) and Baryogenesis}
-An unprotected scalar $D$ ($s=0,P_R=+1$) decays in $\tau_{\mathrm{Pl}}\approx 3.1\times 10^{-26}\text{ s}$, and TeV WIMPs ($\mathbf{10}/\mathbf{45}$) break PS-D running by $+12.7\%/+14.7\%$. The 0-form Majorana fermion $D$ ($(\mathbf{1},s=1/2)$, $m_D=2M_G\tau^{-20}=8.612\times 10^{13}\text{ GeV}$) is strictly stable by $P_R=(-1)^{3(B-L)+2s}=-1$ (\texttt{SpinorBits.lean}), and direct decay $r\to DD$ is forbidden ($M_r<2m_D$).
 
-Integrating the exact spin-$1/2$ Bogoliubov equations with 2nd-order adiabatic subtraction on the oscillating radion background $\phi(t)$ with conformal mass $m_D(\phi)=m_D/\Omega(\phi)$ at $T_{\mathrm{RH}}^{\mathrm{cont}}=3.19\times 10^9\text{ GeV}$ gives $\Omega_D h^2=0.132$ (Planck $0.120$, zero free parameters). Simultaneously, $T_{\max}=1.53\times 10^{12}\text{ GeV}\gg M_2=7.04\times 10^9\text{ GeV}\approx T_{\mathrm{RH}}$ activates thermal $N_2$ leptogenesis ($\eta_B=2.87\times 10^{-10}$). In the complementary constant-$H$ regime at $\mu=2.0$ ($H_{\mathrm{inf}}=M_G\tau^{-20}=m_D/2$, $r=0.030$), both $M_k$ and $T_{\mathrm{RH}}$ cancel identically (\texttt{RadionAttractor.lean}), predicting $\Omega_c/\Omega_b=5.18$ (Planck $5.36$; absolute $\Omega_D h^2$ matches at $T_{\mathrm{RH}}=1.02\times 10^7\text{ GeV}$).
 
-\section{4D Symplectic Sorkin Dark Energy ($\Lambda$, $w=-1$) and Falsifiers}
-Because $V_E(r_*)=0$, residual dark energy is a unimodular constant fixed by quantum horizon variance $\Delta V\Delta\Lambda\ge 4\pi\ell_P^2$ ($\Lambda>0$ from spherical horizon geometry). Replacing the 2D cat map (which suffered $(y,z)$-sheet correlations in 3+1) by a 4D symplectic Arnold cat map across all four shadow axes (\texttt{signs4d}) restores $\nu=0.978$, $\alpha_\Lambda=1/(4\pi^2\sqrt{\nu})=0.0256$ (within $0.02\text{--}0.04$), $\Lambda A_{\max}=3.75$ (Planck $4.20$), and exact $w=-1$. In 3D dustball N-body expansion, Lagrange--Jacobi diagnostics confirm that the $+3.5\%$ residual above Friedmann is Buchert backreaction from $v_{\mathrm{pec}}^2$.
+\section{R-Parity-Protected Majorana Dark Matter and Baryogenesis}
+\subsection{Exact Stability and Mass of the 0-Form Fermion $D$}
+An unprotected neutral scalar ($s=0,P_R=+1$) decays via Planck-suppressed operators in $\tau_{\mathrm{Pl}}\approx 3.1\times 10^{-26}\text{ s}$, while TeV-scale electroweak WIMPs ($\mathbf{10}$ Higgsino / $\mathbf{45}$ Wino) disrupt PS-D gauge unification by $+12.66\% / +14.73\%$ (\texttt{cosmo\_dark31}). By contrast, the 0-form Majorana fermion $D$ ($(\mathbf{1}, s=1/2, B-L=0)$) carries $P_R=(-1)^{3(B-L)+2s}=-1$ (proved in \texttt{SpinorBits.lean}), forbidding $D\to\mathrm{SM}$ identically. Its mass comes directly from the pair base of the crystal ladder ($F=f=a=0$, factor of 2 for Majorana self-conjugacy):
+\begin{equation}
+m_D = 2M_G\tau^{-20} = \frac{M_R}{\lambda_L} = 8.612\times 10^{13}\text{ GeV}.
+\end{equation}
+Since $M_r = 3.484\times 10^{13}\text{ GeV} < 2m_D$, direct perturbative radion decay $r\to DD$ is kinematically forbidden.
 
-Decisive falsifiers: (i) \textbf{LiteBIRD / CMB-S4:} $r=0.00189$ ($2.25\times$ below 4D Starobinsky); (ii) \textbf{DESI / Euclid:} exact $w=-1$; (iii) direct searches: no TeV WIMPs.
+\subsection{Zero-Parameter Bogoliubov Production on the 10D Radion Background}
+Gravitational particle production~\cite{Chung1998,KolbLong2023} of spin-$1/2$ Majorana fermions in cosmic time $t$ obeys the exact unitary Bogoliubov system
+\begin{equation}
+\dot{\alpha}_k = -i\omega_k\alpha_k + W_k\beta_k, \qquad \dot{\beta}_k = +i\omega_k\beta_k - W_k\alpha_k, \qquad W_k(t) = \frac{(k/a)(H M + \dot{M})}{2\omega_k^2},
+\end{equation}
+with $\omega_k = \sqrt{(k/a)^2 + M(t)^2}$ and the 10D Einstein-frame conformal fermion mass $M(t) = m_D/\Omega(\phi(t)) = m_D e^{-\sqrt{3/8}\,\phi(t)/M_{\mathrm{Pl}}}$. Solving the exact radion background $\phi(t)$ through inflation and post-inflationary oscillations and integrating $(\alpha_k,\beta_k)$ with second-order adiabatic subtraction ($\beta_k^{\mathrm{ad}}/\alpha_k = -iq_k - \dot{q}_k/(2\omega_k)$, $q_k = W_k/(2\omega_k)$) yields a clean UV-convergent spectrum peaking near $k/(a_{\mathrm{end}}H_{\mathrm{end}})\approx 1$ (Fig.~\ref{fig:bog}). At the continuous gravitational reheating temperature $T_{\mathrm{RH}}^{\mathrm{cont}} = 0.55\,T_{\mathrm{RH}} = 3.19\times 10^9\text{ GeV}$, this zero-parameter calculation yields
+\begin{equation}
+\Omega_D h^2 = 0.132 \quad (\text{Planck~\cite{Planck2018Cosmo}: } 0.120 \pm 0.001,\; +10\%).
+\end{equation}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\linewidth]{generated/fig8_radion_bogoliubov.pdf}
+\caption{(a) Exact numerical evolution of the oscillating 10D radion $\phi(t)/M_{\mathrm{Pl}}$. (b) Second-order adiabatic-subtracted Bogoliubov phase-space spectrum $k^3|\beta_k|^2$ of Majorana dark matter $D$, yielding $\Omega_D h^2=0.132$ with zero free parameters.}
+\label{fig:bog}
+\end{figure}
+
+\subsection{Thermal $N_2$ Leptogenesis and $T_{\mathrm{RH}}$-Free $\Omega_c/\Omega_b$}
+During radion reheating, the maximum plasma temperature reaches $T_{\max} = 1.53\times 10^{12}\text{ GeV} \gg M_2 = 7.04\times 10^9\text{ GeV} \approx T_{\mathrm{RH}}$, automatically thermalizing the second heavy Majorana neutrino $N_2$. Evaluating the Davidson--Ibarra CP bound~\cite{DavidsonIbarra2002} and Buchm\"uller--Di~Bari--Pl\"umacher washout efficiency~\cite{Buchmuller2005} with our crystal neutrino masses ($m_{\nu_3}=0.0499\text{ eV}$, $m_{\nu_2}=0.00842\text{ eV}$, $K=7.80$) yields $\eta_B = 2.87\times 10^{-10}$ (factor of 2 from Planck $6.12\times 10^{-10}$ with zero tuning). In the complementary non-thermal $N_k$-leptogenesis regime at $H_{\mathrm{inf}}=M_G\tau^{-20}=m_D/2$ ($\mu=2.0, r=0.030$), both $M_k$ and $T_{\mathrm{RH}}$ cancel identically (\texttt{RadionAttractor.lean}), predicting $\Omega_c/\Omega_b = 5.18$ vs Planck $5.36$ ($-3.4\%$; matching absolute $\Omega_D h^2$ at $T_{\mathrm{RH}}=1.02\times 10^7\text{ GeV}$).
+
+\section{4D Symplectic Sorkin Dark Energy ($\Lambda$, $w=-1$) and Buchert Backreaction}
+Because $V_E(r_*)=0$, vacuum energy vanishes identically on the flat crystal; residual $\Lambda$ is a unimodular integration constant~\cite{Sorkin2007,Ahmed2004} bounded by quantum horizon counting variance $\Delta V\Delta\Lambda \ge 4\pi\ell_P^2$ ($\Lambda>0$ from positive de~Sitter horizon curvature). Earlier 2D Arnold cat maps suffered $(y,z)$-sheet correlations in 3+1. Implementing a 4D symplectic cat map across all four shadow axes (\texttt{world/sign.py: signs4d}) restores the Poisson plateau $\nu = \mathrm{Var}(S)/N = 0.978$ across diamond heights $T=4.0\text{--}6.0$ (Fig.~\ref{fig:sorkin}), giving
+\begin{equation}
+\alpha_\Lambda = \frac{1}{4\pi^2\sqrt{\nu}} = 0.0256 \in [0.02, 0.04], \qquad \Lambda A_{\max} = 3.75\;(\text{Planck } 4.20), \qquad w = -1\text{ exact}.
+\end{equation}
+Finally, applying the Lagrange--Jacobi identity to 3D N-body dustball expansion (\texttt{cosmo\_dark31}) shows that the $+3.5\%$ residual above Friedmann is wholly explained by peculiar velocity dispersion $v_{\mathrm{pec}}^2$ (Buchert backreaction~\cite{Buchert2000}: $\text{LJ}/3\text{D} = 0.988$, dropping to $0.972$ without $v_{\mathrm{pec}}^2$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\linewidth]{generated/fig9_sorkin_4d.pdf}
+\caption{3+1 causal-diamond measurements using the 4D symplectic Arnold cat map (\texttt{signs4d}): (a) Poisson plateau $\nu\approx 1$ free of $(y,z)$-sheet correlations; (b) resulting Sorkin coupling $\alpha_\Lambda = 1/(4\pi^2\sqrt{\nu})\approx 0.0256$ inside the observational window $[0.02,0.04]$.}
+\label{fig:sorkin}
+\end{figure}
+
+\section{Decisive Experimental Falsifiers}
+Three clean observational tests can decisively falsify Paper~III: (i) \textbf{LiteBIRD / CMB-S4}~\cite{LiteBIRD2023,CMBS4_2022}: $r = 0.00189$ ($2.25\times$ below 4D Starobinsky $0.0048$); (ii) \textbf{DESI / Euclid}~\cite{DESI2024}: exact $w=-1$ (confirmed dynamical $w(z)\ne -1$ rules out unimodular Sorkin $\Lambda$); and (iii) direct dark-matter searches: no TeV-scale WIMPs.
+
+\bibliographystyle{apsrev4-2}
+\bibliography{references}
 \end{document}
