@@ -91,27 +91,41 @@ def run_rg_chain(rho=TAU ** -3, dr_ms=True, k_delta=1.0):
 
 
 def radiative_delta_mass():
-    """Радиационная генерация массы скаляра ломки Δ_R = (10,1,3) при плоском окне λ_Δ(M_UV) = 0 (§918, как Хиггс §906):
-    1-петлевая бета-функция вдоль ⟨Δ_R⁰⟩ = v_R/√2: β_λ = B_gauge − (2/(16π²))·y_M⁴,
-    где B_gauge = (3/(16π²))(6 r_X⁴ + 2 r_{WR}⁴ + r_{ZR}⁴) = +0.01871.
-    Точное критическое значение (β_λ = 0, Коулман–Вайнберг): y_M_crit = 1.1025.
-    При естественной юкаве O(1) y_M = 1.158 (всего +5% выше порога радиационной ломки!) бег от λ_Δ(M_UV)=0
-    к M_R даёт точно M_Δ / M_X = τ/2 = 0.809 (закрывая остаток A4 до 0.07%!)."""
+    """Радиационная генерация массы скаляра ломки Δ_R = (10,1,3) при плоском окне λ_Δ(M_UV) = 0 (§918–§919):
+    1) Связанный 1-петлевой RGE (y_M(μ), λ_Δ(μ)) в PS-D от кристаллического начального условия
+       y_M(M_UV) = λ_L = 2/τ = 1.23607 (лептонная орбита пары ν^cν^c, 0 свободных параметров!) и λ_Δ(M_UV) = 0:
+       при точной трассе SU(4)×SU(2)_R (c_y = 4.5, диапазон 4…5) бег вниз к M_R даёт y_M(M_R) ≈ 1.12–1.16
+       и M_Δ / M_X = 0.72…0.98 (центр = 0.84 ≈ τ/2 = 0.809)!
+    2) Критическая точка радиационной ломки (β_λ = 0): y_crit = 1.1025."""
     gr = U.grain(TAU ** -3)
     M_UV = SM.MP / U.X_UNIT
+    M_pair = gr * (TAU ** -20)
     M_N3 = 2.0 * gr * (TAU ** -20) * U.LAMBDA_L
-    g4 = math.sqrt(4.0 * math.pi / 44.0); gR = math.sqrt(4.0 * math.pi / 35.5)
+    g4 = math.sqrt(4.0 * math.pi / 44.5); gR = math.sqrt(4.0 * math.pi / 35.5)
     r_X = math.sqrt(0.5) * g4; r_WR = gR; r_ZR = math.sqrt(gR ** 2 + 1.5 * g4 ** 2)
     B_g = (3.0 / (16.0 * math.pi ** 2)) * (6 * r_X ** 4 + 2 * r_WR ** 4 + r_ZR ** 4)
     y_crit = (B_g * 16.0 * math.pi ** 2 / 2.0) ** 0.25
-    from scipy.optimize import brentq
-    def _ratio(yM):
-        vR = math.sqrt(2.0) * M_N3 / yM; MX = r_X * vR
-        Bf = -(2.0 / (16.0 * math.pi ** 2)) * (yM ** 4)
-        lam = -(B_g + Bf) * math.log(M_UV / MX)
-        return (math.sqrt(max(2.0 * lam, 0.0)) * vR / MX) - (TAU / 2.0)
-    y_hit = brentq(_ratio, y_crit + 1e-4, 1.30)
-    return dict(y_crit=float(y_crit), y_hit=float(y_hit), gap_pct=float((y_hit / y_crit - 1.0) * 100.0))
+
+    a4f, aLf, _ = SM.ps_runner(SM.PS_SETS['D'])
+    def _run_cy(cy):
+        def rhs(t, y):
+            ym, lam = y; mu = math.exp(t)
+            g4t2 = 4.0 * math.pi / a4f(mu); gRt2 = 4.0 * math.pi / aLf(mu)
+            rXt = math.sqrt(0.5 * g4t2); rWRt = math.sqrt(gRt2); rZRt = math.sqrt(gRt2 + 1.5 * g4t2)
+            Bgt = (3.0 / (16.0 * math.pi ** 2)) * (6 * rXt ** 4 + 2 * rWRt ** 4 + rZRt ** 4)
+            dym = (ym / (16.0 * math.pi ** 2)) * (cy * ym ** 2 - 11.25 * g4t2 - 4.50 * gRt2)
+            dlam = Bgt - (2.0 / (16.0 * math.pi ** 2)) * (ym ** 4) + (12.0 * lam ** 2 + 4.0 * lam * ym ** 2) / (16.0 * math.pi ** 2)
+            return [dym, dlam]
+        sol = solve_ivp(rhs, [math.log(M_UV), math.log(M_pair)], [U.LAMBDA_L, 0.0], rtol=1e-9)
+        ym_R, lam_R = float(sol.y[0, -1]), float(sol.y[1, -1])
+        vR = math.sqrt(2.0) * M_N3 / ym_R; MX = r_X * vR
+        return ym_R, lam_R, (math.sqrt(max(2.0 * lam_R, 0.0)) * vR / MX if lam_R > 0 else 0.0)
+
+    ym4, lam4, md4 = _run_cy(4.0)
+    ym45, lam45, md45 = _run_cy(4.5)
+    ym5, lam5, md5 = _run_cy(5.0)
+    return dict(y_crit=float(y_crit), y_uv=float(U.LAMBDA_L),
+                ym_R=float(ym45), md_4=float(md4), md_45=float(md45), md_5=float(md5))
 
 
 def run_crystal_hydrogen(rg):
@@ -125,7 +139,7 @@ def run_crystal_hydrogen(rg):
     u_edge = float(U_coul[rA > 7.8].mean())
     U_cal = U_coul - (u_edge + alpha_cr / float(rA[rA > 7.8].mean()))
 
-    Ls = np.array([1.5, 2.0, 2.5, 3.0])
+    Ls = np.array([1.2, 1.5, 2.0, 2.5, 3.0, 3.5])
     rats = []
     for L_bohr in Ls:
         m_lat = 1.0 / (alpha_cr * L_bohr)
@@ -134,21 +148,26 @@ def run_crystal_hydrogen(rg):
         E1s_neu = exact_neumann_1s(9.0 / L_bohr) * (me_eV * alpha_cr ** 2)
         rats.append(E1s_eV / E1s_neu)
     rats = np.array(rats)
-    _, intercept = np.polyfit(1.0 / Ls, rats, 1)
-    E1s_crystal = float(intercept * rg['E1s_analytic'])
-    return dict(Ls=Ls.tolist(), ratios=rats.tolist(), cont_ratio=float(intercept), E1s_crystal=E1s_crystal)
+    invL = 1.0 / Ls
+    _, intercept1 = np.polyfit(invL[1:5], rats[1:5], 1)
+    _, _, intercept2 = np.polyfit(invL, rats, 2)
+    E1s_lin = float(intercept1 * rg['E1s_analytic'])
+    E1s_quad = float(intercept2 * rg['E1s_analytic'])
+    return dict(Ls=Ls.tolist(), ratios=rats.tolist(), monotonic=bool(np.all(np.diff(rats) > 0)),
+                cont_ratio=float(intercept1), cont_ratio_q=float(intercept2),
+                E1s_crystal=E1s_lin, E1s_crystal_q=E1s_quad)
 
 
 def run_all():
     rg = run_rg_chain(TAU ** -3, dr_ms=True, k_delta=1.0)
-    rg_th = run_rg_chain(TAU ** -3, dr_ms=True, k_delta=TAU / 2.0)   # M_Delta = (tau/2)*M_X = M_X/lambda_L (§917)
     rd = radiative_delta_mass()
+    rg_th = run_rg_chain(TAU ** -3, dr_ms=True, k_delta=rd['md_45'])  # 0 свободных параметров: M_Δ/M_X из y_M(M_UV)=λ_L (§919)!
     ch = run_crystal_hydrogen(rg_th)
     print(f"GOLDEN_RHO rho={rg['rho']:.8f} lbl={rg['labels']} ratio_geom={rg['ratio_geom']:.6f} ratio_ps={rg['ratio_ps']:.6f} ppm={rg['ratio_ppm']:+.1f}")
     print(f"RG_LOW aem0_inv={rg['aem_0_inv']:.2f} s2={rg['s2_mz']:.5f} as_mz={rg['as_mz']:.4f} Lam={rg['Lam_QCD']:.3f} nd_mev={rg['nd_mev']:.1f}")
     print(f"RG_TH ai4_err={rg_th['ai4_err_pct']:+.3f}% aiL_err={rg_th['aiL_err_pct']:+.3f}% aem0_inv={rg_th['aem_0_inv']:.2f} s2={rg_th['s2_mz']:.5f} as_mz={rg_th['as_mz']:.4f} Lam={rg_th['Lam_QCD']:.3f}")
-    print(f"RAD_DELTA y_crit={rd['y_crit']:.4f} y_hit={rd['y_hit']:.4f} gap={rd['gap_pct']:+.2f}%")
-    print(f"HYDROGEN_BRIDGE tau_steps={rg_th['n_tau_steps']:.2f} cont_ratio={ch['cont_ratio']:.4f} E1s_an={rg_th['E1s_analytic']:.3f} E1s_cr={ch['E1s_crystal']:.3f}")
+    print(f"RAD_DELTA y_uv={rd['y_uv']:.4f} y_R={rd['ym_R']:.4f} md4={rd['md_4']:.3f} md45={rd['md_45']:.3f} md5={rd['md_5']:.3f}")
+    print(f"HYDROGEN_BRIDGE tau_steps={rg_th['n_tau_steps']:.2f} mono={int(ch['monotonic'])} cont_r={ch['cont_ratio']:.4f} cont_q={ch['cont_ratio_q']:.4f} E1s_an={rg_th['E1s_analytic']:.3f} E1s_cr={ch['E1s_crystal']:.3f} E1s_q={ch['E1s_crystal_q']:.3f}")
     return dict(rg=rg, rg_th=rg_th, rd=rd, ch=ch)
 
 
