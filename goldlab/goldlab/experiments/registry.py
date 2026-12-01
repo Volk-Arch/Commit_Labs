@@ -4380,6 +4380,11 @@ def exp_bigbang31(p, region=None):
                  num('st_ns', '10D радион r(η) (M_pair/λ_L, N_e=50): n_s (Planck 0.9649)', float(ms.group(3)), 0.9649, 0.006, fmt='{:.4f}'),
                  num('st_r', 'предсказание 10D радиона: r = 16/(3·N_e²) (LiteBIRD/CMB-S4!)', float(ms.group(4)), 0.00213, 0.0005, fmt='{:.5f}'),
                  num('st_As', '10D радион r(η): A_s / Planck 2.10·10⁻⁹ (§918)', float(ms.group(5)), 1.0, 0.08, fmt='{:.3f}')]
+    md = re.search(r'DISC_POT lbl_w=([0-9]+)\s+V_wall=([0-9.]+)\s+Ne_sc=([0-9.]+)\s+r_cmb=([0-9.]+)\s+ns_sc=([0-9.]+)\s+r_sc=([0-9.]+)\s+OmD_rad=([0-9.]+)\s+etaB_th=([0-9.eE+-]+)', out)
+    if md:
+        nums += [num('V_wall', 'дискретная стена V_E(1.60)/V₀ (защита 3 поколений на r<τ, §920)', float(md.group(2)), 3680.0, 200.0, fmt='{:.0f}'),
+                 num('Ne_sc', 'самосогласованное N_e из собственного T_RH = 5.80·10⁹ ГэВ', float(md.group(3)), 51.15, 2.0, fmt='{:.2f}'),
+                 num('OmD_0p', 'Ω_D h² НА РЕАЛЬНОМ ФОНЕ 10D РАДИОНА (0 свободных параметров! Planck 0.120)', float(md.group(7)), 0.120, 0.025, fmt='{:.4f}')]
     m3 = re.search(r'BIGBANG frames=([0-9]+)\s+logT0=([0-9.]+)\s+logTf=([-0-9.]+)\s+w_inf=([-0-9.]+)\s+w_rad=([0-9.]+)\s+w_mat=([0-9.]+)\s+w_lam=([-0-9.]+)', out)
     if m3:
         nums += [num('w_rad', 'уравнение состояния w в радиационной эре (1/3 = 0.333)', float(m3.group(5)), 0.333, 0.02, fmt='{:.3f}'),

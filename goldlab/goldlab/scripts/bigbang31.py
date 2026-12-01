@@ -24,6 +24,7 @@ def run_all():
     rel43 = CS.wimpzilla_relic(mu=4.293, T_RH=6.9e12)
     jnt = CS.joint_dm_baryon_ratio(mu=2.0, f_cp=1.0 / 3.0, I_mu=b20['I_mu'])
     st = CS.starobinsky_window(Ne=50.0)
+    dw = CS.discrete_window_potential(n_k=18)
     bb = CS.simulate_bigbang()
 
     for b in (b05, b10, b15, b20):
@@ -33,8 +34,9 @@ def run_all():
     print(f"RELIC43 H={rel43['H_inf']:.3e} r={rel43['r_tens']:.4f} T_RH_req={rel43['T_RH_req']:.3e} om_h2={rel43['omega_h2']:.4f}")
     print(f"JOINT_CB mu=2.0 H={jnt['H_inf']:.3e} om_c_over_b={jnt['omega_c_over_b']:.3f} eta_B={jnt['eta_B_at_bog']:.3e} T_RH_j={jnt['T_RH_joint']:.3e}")
     print(f"STAROBINSKY M_sc={st['M_scal']:.3e} alpha_kk={st['alpha_kk']:.4f} ns={st['ns']:.4f} r={st['r_tens']:.5f} As_rat={st['A_s_ratio']:.3f} T_RH={st['T_RH']:.3e} T_over_M2={st['T_RH_over_M2']:.2f}")
+    print(f"DISC_POT lbl_w={dw['lbl_wall']} V_wall={dw['V_wall_ratio']:.1f} Ne_sc={dw['Ne_sc']:.2f} r_cmb={dw['r_cmb']:.3f} ns_sc={dw['ns_sc']:.4f} r_sc={dw['r_sc']:.5f} OmD_rad={dw['Om_D_radion']:.4f} etaB_th={dw['eta_B_th']:.3e}")
     print(f"BIGBANG frames={len(bb['frames'])} logT0={bb['logT'][0]:.2f} logTf={bb['logT'][-1]:.2f} w_inf={bb['w'][0]:.2f} w_rad={bb['w'][25]:.3f} w_mat={bb['w'][49]:.3f} w_lam={bb['w'][-1]:.3f}")
-    return dict(b05=b05, b10=b10, b15=b15, b20=b20, rel20=rel20, rel43=rel43, jnt=jnt, st=st, bb=bb)
+    return dict(b05=b05, b10=b10, b15=b15, b20=b20, rel20=rel20, rel43=rel43, jnt=jnt, st=st, dw=dw, bb=bb)
 
 
 if __name__ == '__main__':

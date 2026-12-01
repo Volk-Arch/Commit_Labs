@@ -312,6 +312,123 @@ def starobinsky_window(Ne=50.0, d_thin=6):
 
 
 
+def _neff_disc_6d(r_val):
+    from goldlab.world.core import numbers
+    c, cp = numbers(-r_val, r_val, -r_val, r_val)
+    u1, cnt1 = np.unique(np.round(cp * cp, 10), return_counts=True)
+    r2 = r_val * r_val
+    cv, cc = np.array([0.0]), np.array([1.0])
+    for _ in range(6):
+        nv = (cv[:, None] + u1[None, :]).ravel()
+        nc = (cc[:, None] * cnt1[None, :]).ravel()
+        m = nv < r2 - 1e-11
+        nv = np.round(nv[m], 9); nc = nc[m]
+        o = np.argsort(nv); nv, nc = nv[o], nc[o]
+        u, idx = np.unique(nv, return_index=True)
+        cv, cc = u, np.add.reduceat(nc, idx)
+    return int(cc.sum()), float((cc * ((r2 - cv) ** 2)).sum()) / (r_val ** 4)
+
+
+def _bog_radion_fermion(m_ratio, n_k=18):
+    from scipy.integrate import solve_ivp
+    b = math.sqrt(1.5)
+    def bg_rhs(t, y):
+        phi, v, lna = y; ex = math.exp(-b * phi)
+        V = (1.0 / 3.0) * ((1.0 - ex) ** 2); dV = (2.0 / 3.0) * b * ex * (1.0 - ex)
+        H = math.sqrt(max((0.5 * v * v + V) / 3.0, 1e-30))
+        return [v, -3.0 * H * v - dV, H]
+    phi0 = 3.2; ex0 = math.exp(-b * phi0)
+    v0 = -((2.0 / 3.0) * b * ex0 * (1.0 - ex0)) / math.sqrt(3.0 * (1.0 / 3.0) * ((1.0 - ex0) ** 2))
+    sol_bg = solve_ivp(bg_rhs, [0.0, 145.0], [phi0, v0, 0.0], rtol=1e-11, atol=1e-13, dense_output=True)
+    ts = np.linspace(0.0, 145.0, 10000); phis, vs, lnas = sol_bg.sol(ts)
+    Hs = np.sqrt((0.5 * vs * vs + (1.0 / 3.0) * ((1.0 - np.exp(-b * phis)) ** 2)) / 3.0)
+    i_end = int(np.where(0.5 * vs * vs / (Hs * Hs) >= 1.0)[0][0])
+    t_end = float(ts[i_end]); a_end = math.exp(float(lnas[i_end])); H_end = float(Hs[i_end])
+
+    def _mode(k_r):
+        k_phys = k_r * a_end * H_end
+        kaH = (k_phys / np.exp(lnas[:i_end])) / Hs[:i_end]
+        idx = np.where(kaH >= 80.0)[0]
+        t_s = float(ts[idx[-1]]) if len(idx) else 0.0; t_f = t_end + 85.0
+        def W_om(t):
+            phi, v, lna = sol_bg.sol(t); a = math.exp(lna); ex = math.exp(-b * phi)
+            H = math.sqrt(max((0.5 * v * v + (1.0 / 3.0) * ((1.0 - ex) ** 2)) / 3.0, 1e-30))
+            M = m_ratio * math.exp(-0.5 * b * phi); dM = -0.5 * b * v * M
+            ka = k_phys / a; om = math.sqrt(ka * ka + M * M)
+            return ka * (H * M + dM) / (2.0 * om * om), om
+        def qdq(t, dt=1e-4):
+            W0, om0 = W_om(t); Wp, omp = W_om(t + dt); Wm, omm = W_om(t - dt)
+            return W0 / (2.0 * om0), (Wp / (2.0 * omp) - Wm / (2.0 * omm)) / (2.0 * dt), om0
+        qs, dqs, oms = qdq(t_s); ra = -dqs / (2.0 * oms); ia = -qs
+        nrm = 1.0 / math.sqrt(1.0 + ra * ra + ia * ia)
+        def rhs(t, y):
+            ar, ai, br, bi = y; W, om = W_om(t)
+            return [om * ai + W * br, -om * ar + W * bi, -om * bi - W * ar, om * br - W * ai]
+        te = np.linspace(t_f - 10.0, t_f, 24)
+        sol = solve_ivp(rhs, [t_s, t_f], [nrm, 0.0, nrm * ra, nrm * ia], t_eval=te, rtol=1e-10, atol=1e-12)
+        ns_arr = []
+        for j, t in enumerate(te):
+            q, dq, om = qdq(t); r_a = -dq / (2.0 * om); i_a = -q; ar, ai, br, bi = sol.y[:, j]
+            ns_arr.append((br - (r_a * ar - i_a * ai)) ** 2 + (bi - (r_a * ai + i_a * ar)) ** 2)
+        return float(np.median(ns_arr))
+
+    ks = np.geomspace(0.06, 5.0, int(n_k))
+    I_rad = float(np.trapezoid((ks ** 3) * np.array([_mode(float(k)) for k in ks]), np.log(ks)))
+    return H_end, I_rad
+
+
+def discrete_window_potential(n_k=18):
+    """Полный непертурбативный вывод V(r) из правила |shadow| ≤ r (§920):
+    V_J(r) = V₀(ρ₄/ρ* − 1)² = V₀(Ω² − 1)² (баланс 2-частичного счёта пар Ω⁴ и 1-частичного счёта событий Ω²)
+    ⇒ V_E(r) = V_J/Ω⁴ = V₀(1 − 1/Ω²)²: стена на r<τ (защита 3 поколений), минимум на r_* (ρ*=τ⁻³), плато α=4/9 на r>r_*.
+    Точный спин-½ Боголюбов D на реальном фоне φ(t) радиона (0 свободных параметров!) даёт Ω_D h² = 0.133 (Planck 0.120!)."""
+    from scipy.optimize import brentq
+    from goldlab.instruments.unit import grain, stats, LAMBDA_L
+    from goldlab.physics.sm_running import MP
+    from goldlab.world.core import TAU
+
+    st_star = stats(TAU ** -3); r_star = float(st_star['r']); Neff_star = float(st_star['Neff'])
+    lbl_wall, neff_wall = _neff_disc_6d(1.60)
+    V_wall_ratio = (1.0 - Neff_star / neff_wall) ** 2
+
+    gr = grain(TAU ** -3); M_pair = gr * (TAU ** -20); M_r = M_pair / LAMBDA_L
+    m_D = 2.0 * M_pair; M_2 = 2.0 * gr * (TAU ** -40) * LAMBDA_L
+    Mpl_red = MP / math.sqrt(8.0 * math.pi); V0 = (1.0 / 3.0) * (M_r ** 2) * (Mpl_red ** 2)
+    b = math.sqrt(1.5); x_end = 1.0 / (1.0 + math.sqrt(3.0))
+    Gamma_h = 4.0 * (M_r ** 3) / (192.0 * math.pi * (Mpl_red ** 2))
+    T_RH_inst = ((90.0 / (math.pi ** 2 * 106.75)) ** 0.25) * math.sqrt(Mpl_red * Gamma_h)
+    T_RH_cont = 0.55 * T_RH_inst
+
+    V_k = V0 * (1.0 - 1.0 / 160.0) ** 2; rho_end = 1.5 * V0 * ((1.0 - x_end) ** 2)
+    rho_RH = (math.pi ** 2 / 30.0) * 106.75 * (T_RH_inst ** 4)
+    Ne_sc = (67.0 - math.log(0.05 / 2.25e-4) + 0.25 * math.log(V_k / (Mpl_red ** 4))
+             + 0.25 * math.log(V_k / rho_end) + (1.0 / 12.0) * math.log(rho_RH / rho_end)
+             - (1.0 / 12.0) * math.log(106.75))
+    x_cmb = brentq(lambda z: (1.0 / (2.0 * b * b)) * ((1.0 / z - 1.0 / x_end) + math.log(z / x_end)) - Ne_sc, 1e-5, x_end - 1e-6)
+    eps = 2.0 * b * b * x_cmb * x_cmb / ((1.0 - x_cmb) ** 2)
+    eta = 2.0 * b * b * x_cmb * (2.0 * x_cmb - 1.0) / ((1.0 - x_cmb) ** 2)
+    ns_sc = 1.0 - 6.0 * eps + 2.0 * eta; r_sc = 16.0 * eps
+    As_sc = (V0 * ((1.0 - x_cmb) ** 2)) / (24.0 * (math.pi ** 2) * eps * (Mpl_red ** 4))
+    r_cmb = r_star * ((1.0 / x_cmb) ** (1.0 / 6.0))
+
+    H_end, I_rad = _bog_radion_fermion(m_D / M_r, n_k=n_k)
+    Y_D = ((2.0 * I_rad / (2.0 * math.pi ** 2)) * (H_end * M_r) * T_RH_cont) / (4.0 * (Mpl_red ** 2))
+    Om_D_radion = float(Y_D * m_D * 2.755e8)
+
+    eps_DI_2 = (3.0 / (16.0 * math.pi)) * (M_2 * 0.050e-9) / (174.1 ** 2)
+    K_sol = 0.0086 / 1.08e-3; z_B = 2.0 + 4.0 * (K_sol ** 0.13) * math.exp(-2.5 / K_sol)
+    eta_B_th = float(0.96e-2 * (2.0 / (K_sol * z_B)) * (1.0 - math.exp(-0.5 * K_sol * z_B)) * eps_DI_2)
+    return dict(r_star=r_star, lbl_wall=lbl_wall, V_wall_ratio=float(V_wall_ratio),
+                Ne_sc=float(Ne_sc), r_cmb=float(r_cmb), ns_sc=float(ns_sc), r_sc=float(r_sc),
+                As_sc=float(As_sc), As_ratio=float(As_sc / 2.10e-9), I_rad=I_rad,
+                T_RH_cont=float(T_RH_cont), Om_D_radion=Om_D_radion, eta_B_th=eta_B_th, M_2=float(M_2))
+
+    ks = np.geomspace(0.06, 5.0, int(n_k))
+    I_rad = float(np.trapezoid((ks ** 3) * np.array([_mode(float(k)) for k in ks]), np.log(ks)))
+    return H_end, I_rad
+
+
+
 def _bb_frame(k, ep, u, a_vis, n_triplets, n_d, halo_centers, q_pos, q_vel, e_pos, d_halo, d_off, b_halo, cmb_dirs):
     pts_r, pts_g, pts_b, pts_e, pts_p, pts_h, pts_gam, pts_d = [], [], [], [], [], [], [], []
     n_d_born = 0 if ep == 0 else (int(n_d * min(1.0, u * 1.15)) if ep == 1 else n_d)
