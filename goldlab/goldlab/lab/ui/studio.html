@@ -36,15 +36,26 @@ nav{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--line)
 nav button{background:none;border:0;padding:9px 14px;font:inherit;color:var(--ink2);cursor:pointer;border-bottom:2px solid transparent}
 nav button.on{color:var(--ink);border-bottom-color:var(--gold);font-weight:600}
 main{padding:16px 24px 24px}
-.tab{display:none}.tab.on{display:grid;grid-template-columns:360px 1fr;gap:16px}
+.tab{display:none}.tab.on{display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start}
 .tab.full.on{display:block}
 lab-pult,lab-ctor,lab-scenes{display:block;width:100%}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
-.card h3{margin:0 0 8px;font-size:14px}
-.side{display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 140px);overflow:auto;padding-right:2px}
-.seg{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;background:var(--chip);border:1px solid var(--line);border-radius:9px;padding:3px}
-.seg button{background:none;border:0;border-radius:6px;padding:6px 2px;font:600 11.5px var(--body);color:var(--ink2);cursor:pointer;white-space:nowrap}
-.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.card h3{margin:0 0 8px;font-size:13.5px;letter-spacing:-.01em}
+.side{display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 128px);overflow:auto;padding-right:3px;scrollbar-width:thin}
+.hero-card{background:linear-gradient(145deg,color-mix(in srgb,var(--gold) 12%,var(--panel)),var(--panel));border:1px solid color-mix(in srgb,var(--gold) 36%,var(--line));border-radius:14px;padding:13px 14px;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+.hero-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.hero-title h3{margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px}
+.show-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 4px}
+.show-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:color-mix(in srgb,var(--panel) 88%,var(--chip));border:1px solid var(--line);border-radius:10px;padding:7px 8px;cursor:pointer;font:inherit;color:var(--ink);text-align:left;transition:transform .12s,border-color .15s,box-shadow .15s}
+.show-btn:hover{transform:translateY(-1px);border-color:var(--gold);box-shadow:0 4px 12px color-mix(in srgb,var(--gold) 18%,transparent)}
+.show-btn.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--panel));box-shadow:0 0 0 1px var(--gold) inset}
+.show-btn .ic{font-size:16px;line-height:1}
+.show-btn .tt{font-size:11.5px;font-weight:700;line-height:1.15}
+.show-btn .dd{font-size:10px;color:var(--ink3);line-height:1.15}
+.seg{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{background:none;border:0;border-radius:7px;padding:6px 2px;font:600 11px var(--body);color:var(--ink2);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--panel);color:var(--gold);box-shadow:0 1px 4px rgba(0,0,0,.1)}
 .pane{display:none;flex-direction:column;gap:10px}.pane.on{display:flex}
 .verdict{padding:8px 10px;border-radius:8px;background:var(--gold-soft);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);font-weight:600;font-size:12.5px;margin:6px 0}
 .qchips{display:flex;flex-wrap:wrap;gap:5px}
@@ -71,13 +82,26 @@ input[type=number]{width:64px}
 .pal .mm{font-size:10px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
 .grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);margin:10px 0 4px}
-.stage{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:560px;height:calc(100vh - 150px)}
+.stage{position:relative;background:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--accent) 9%,var(--canvas)),var(--canvas) 70%);border:1px solid var(--line);border-radius:14px;overflow:hidden;min-height:580px;height:calc(100vh - 134px);box-shadow:0 8px 30px rgba(0,0,0,.10)}
 .stage canvas{width:100%;height:100%;display:block;cursor:grab}
 .stage canvas.place{cursor:crosshair}
-.ov{position:absolute;left:12px;top:10px;font-size:12px;color:var(--ink2);pointer-events:none;max-width:60%}
-.ov2{position:absolute;right:12px;top:10px;font-size:12px;color:var(--ink2);text-align:right;pointer-events:none}
-.bar{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-.bar input[type=range]{flex:1}
+.hud-top{position:absolute;left:14px;right:14px;top:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.ov,.ov2{position:static;font-size:12px;color:var(--ink);background:color-mix(in srgb,var(--panel) 80%,transparent);border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:10px;padding:6px 11px;backdrop-filter:blur(8px);max-width:52%;line-height:1.35}
+.ov:empty,.ov2:empty{display:none}
+.ov{font-weight:600}
+.ov2{color:var(--ink2);text-align:right;font-size:11.5px}
+.stage-tools{position:absolute;right:14px;bottom:60px;display:flex;flex-direction:column;gap:5px;z-index:2}
+.stage-tools button{width:34px;height:34px;border-radius:10px;padding:0;display:grid;place-items:center;font-size:14px;background:color-mix(in srgb,var(--panel) 84%,transparent);border:1px solid var(--line);color:var(--ink);cursor:pointer;backdrop-filter:blur(6px)}
+.stage-tools button:hover{border-color:var(--gold);color:var(--gold)}
+.stage-tools button.on{background:var(--gold);color:#fff;border-color:var(--gold)}
+.bar{position:absolute;left:14px;right:14px;bottom:12px;display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--panel) 84%,transparent);border:1px solid var(--line);border-radius:11px;padding:7px 12px;backdrop-filter:blur(8px)}
+.bar input[type=range]{flex:1;accent-color:var(--gold)}
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:14px}
+.kpi{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .kl{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.kpi .kv{font-size:18px;font-weight:700;color:var(--gold);margin:2px 0;font-variant-numeric:tabular-nums}
+.kpi .ks{font-size:11px;color:var(--ink2)}
+.fbar{top:56px}
 .list{font-size:12px;max-height:180px;overflow:auto;border-top:1px solid var(--line);margin-top:6px}
 .list div{display:flex;justify-content:space-between;gap:6px;padding:3px 0;border-bottom:1px dashed var(--line)}
 .list button{background:none;border:0;color:var(--bad);cursor:pointer}
@@ -125,20 +149,27 @@ svg text{fill:var(--ink2);font-size:11px}
 <!-- РАСШИРЕНИЕ -->
 <section class="tab on" id="t-uni">
   <div class="side">
-    <div class="card">
-      <div class="row" style="justify-content:space-between;margin:0 0 8px"><h3 style="margin:0">Вселенная 3+1</h3><span class="badge" id="u-badge">сборка</span></div>
-      <div class="row" style="margin:0 0 8px"><button class="b go" id="u-go" style="flex:1">▶ Запустить мир</button><button class="b" id="u-step">Шаг</button><button class="b" id="u-play" disabled>⏸</button></div>
-      <div class="row" style="margin:0 0 6px"><button class="b" id="u-qeval" style="flex:1;border-color:var(--gold)">⚛ Квантовый расчёт (3+1)</button></div>
-      <div class="hint" id="u-info">Выбери пресет или кликни по сцене — потом жми «Запустить мир» или «Квантовый расчёт».</div>
+    <div class="hero-card">
+      <div class="hero-title"><h3>✨ Вселенная 3+1</h3><span class="badge" id="u-badge">сборка</span></div>
+      <div class="show-grid" id="u-showcase">
+        <button class="show-btn" data-show="bigbang"><span class="ic">💥</span><span class="tt">Большой взрыв</span><span class="dd">6 эпох → Λ</span></button>
+        <button class="show-btn" data-show="bh"><span class="ic">🕳️</span><span class="tt">Чёрная дыра</span><span class="dd">Хокинг + часы</span></button>
+        <button class="show-btn" data-show="proton"><span class="ic">⚛️</span><span class="tt">Протон R+G+B</span><span class="dd">кварки в КХД</span></button>
+        <button class="show-btn" data-show="atom"><span class="ic">💠</span><span class="tt">Атом H (3+1)</span><span class="dd">облако K⁻²</span></button>
+        <button class="show-btn" data-show="lhc"><span class="ic">⚡</span><span class="tt">Коллайдер БАК</span><span class="dd">Z / H→γγ / tt̄</span></button>
+        <button class="show-btn" data-show="lcdm"><span class="ic">🌌</span><span class="tt">Космос Λ+D</span><span class="dd">гало + Фридман</span></button>
+      </div>
+      <div class="row" style="margin:8px 0 6px"><button class="b go" id="u-go" style="flex:1">▶ Запустить мир</button><button class="b" id="u-step">Шаг</button><button class="b" id="u-play" disabled>⏸</button><button class="b" id="u-qeval" title="Квантовый расчёт текущей сборки на 3+1 кристалле">⚛ Кванты</button></div>
+      <div class="hint" id="u-info">Выбери любую карточку выше для мгновенного запуска 3D-сцены — или собери мир из частиц ниже.</div>
     </div>
 
     <div class="seg" id="u-modes">
-      <button class="on" data-m="build">Собрать</button>
+      <button class="on" data-m="build">Сборка</button>
       <button data-m="quantum">Кванты</button>
-      <button data-m="coll">Коллайдер</button>
-      <button data-m="bh">Ч. дыра</button>
+      <button data-m="coll">БАК</button>
+      <button data-m="bh">Дыра</button>
       <button data-m="cosmo">Космос</button>
-      <button data-m="world">Мир</button>
+      <button data-m="world">Кристалл</button>
     </div>
 
     <div class="pane on" id="p-build">
@@ -197,8 +228,8 @@ svg text{fill:var(--ink2);font-size:11px}
         </div>
       </div>
 
-      <details class="card" open>
-        <summary style="cursor:pointer;font-weight:600;font-size:13px">Силы, размер мира и память</summary>
+      <details class="card">
+        <summary style="cursor:pointer;font-weight:600;font-size:13px">⚙ Силы, размер мира и память</summary>
         <label class="sl">размер мира (box) <span class="val" id="u-boxv">30</span><input type="range" id="u-box" min="8" max="80" step="2" value="30"></label>
         <label class="sl">заряды α <span class="val" id="u-av">1</span><input type="range" id="u-a" min="0" max="3" step="0.1" value="1"></label>
         <label class="sl">нить цвета σ (КХД) <span class="val" id="u-sv">0.2</span><input type="range" id="u-s" min="0" max="1" step="0.05" value="0.2"></label>
@@ -375,7 +406,8 @@ svg text{fill:var(--ink2);font-size:11px}
       </div>
     </div>
   </div>
-  <div class="stage"><canvas id="cu" class="place"></canvas><div class="ov" id="u-ov"></div><div class="ov2" id="u-ov2"></div>
+  <div class="stage"><canvas id="cu" class="place"></canvas>
+    <div class="hud-top"><div class="ov" id="u-ov"></div><div class="ov2" id="u-ov2"></div></div>
     <div class="fbar" id="u-fbar" title="Живой рентген сцены (G29): выделяет нужные частицы, приглушает остальные">
       <span class="hint">Фильтр:</span>
       <button class="on" data-fk="all">Все</button>
@@ -390,13 +422,31 @@ svg text{fill:var(--ink2);font-size:11px}
       <button id="f-clr" title="Сбросить фильтр">✕</button>
       <span class="hint" id="f-cnt" style="margin-left:auto"></span>
     </div>
-    <div class="bar"><span class="hint">кадр</span><input type="range" id="u-f" min="0" max="0" value="0"></div></div>
+    <div class="stage-tools">
+      <button id="u-orbit-btn" title="Плавное автовращение камеры (3D обзор)">⟳</button>
+      <button id="u-cam-reset2" title="Сбросить камеру в центр (WASD+QE полёт)">⌖</button>
+      <button id="u-stars-btn" class="on" title="Звёздная глубина и свечение">✦</button>
+    </div>
+    <div class="bar"><button class="b" id="u-bar-play" style="padding:3px 9px;font-size:12px" title="Пауза / продолжить">⏯</button><span class="hint" id="u-frame-lbl">кадр</span><input type="range" id="u-f" min="0" max="0" value="0"><span class="hint" style="font-size:11px">ЛКМ крутить · ПКМ сдвиг · колесо зум · WASD полёт</span></div></div>
 </section>
 
 
 <section class="tab full" id="t-exp"><lab-pult></lab-pult></section>
 <section class="tab full" id="t-scenes"><lab-scenes></lab-scenes></section>
-<section class="tab full" id="t-nums"><div class="card"><h3>Числа мира — что выведено из кристалла</h3><div id="n-tab"></div><h3 style="margin-top:16px">Что задано руками</h3><div id="n-hand"></div></div></section>
+<section class="tab full" id="t-nums"><div class="card">
+  <div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><h3 style="margin:0;font-size:16px">Числа мира — всё выведено из одного 10D золотого кристалла</h3><span class="badge" style="color:var(--good);border-color:var(--good)">✓ План закрыт 100% (§§1–920)</span></div>
+  <div class="kpi-strip">
+    <div class="kpi"><div class="kl">Золотая плотность ρ*</div><div class="kv">τ⁻³ = 0.23607</div><div class="ks">16.4 ppm в α₄⁻¹/α_L⁻¹ · 5917 меток</div></div>
+    <div class="kpi"><div class="kl">Константы СМ (0 связей!)</div><div class="kv">α_s = 0.11805</div><div class="ks">Λ_КХД=0.395 · α_em⁻¹=137.06 (+0.02%)</div></div>
+    <div class="kpi"><div class="kl">Бозон Хиггса (λ(M_UV)=0)</div><div class="kv">125.00 ГэВ</div><div class="ks">опыт 125.25 ГэВ · PS-D + NNLO СМ</div></div>
+    <div class="kpi"><div class="kl">Атом H на 3+1 кристалле</div><div class="kv">−13.587 эВ</div><div class="ks">опыт −13.598 эВ (−0.08%, 0 связей!)</div></div>
+    <div class="kpi"><div class="kl">10D радион (α = 4/9)</div><div class="kv">r = 0.00189</div><div class="ks">n_s=0.9618 · тест LiteBIRD/CMB-S4</div></div>
+    <div class="kpi"><div class="kl">Тёмная материя D (0 пар.)</div><div class="kv">Ω_D h² = 0.132</div><div class="ks">m_D=8.61·10¹³ · P_R=−1 · Planck 0.120</div></div>
+  </div>
+  <div id="n-tab"></div>
+  <h3 style="margin-top:18px">Что задаётся как начальные условия (не параметры теории)</h3>
+  <div id="n-hand"></div>
+</div></section>
 </main>
 
 <script src="/ui/vol3.js"></script>
@@ -422,7 +472,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
 /* ---------- 3D без библиотек ---------- */
 const views = [];
 class View {
-  constructor(cv){ this.cv = cv; this.ctx = cv.getContext('2d'); this.yaw = -0.9; this.pitch = 0.45; this.dist = 26; this.tg = [0,0,0]; this.points = []; this.lines = []; this.balls = []; this.halos = []; this.labels = []; this.grid = null; this.onclick = null; this.onkick = null; this.volumetric = true; this.kickDrag = null; views.push(this);
+  constructor(cv){ this.cv = cv; this.ctx = cv.getContext('2d'); this.yaw = -0.9; this.pitch = 0.45; this.dist = 26; this.tg = [0,0,0]; this.points = []; this.lines = []; this.balls = []; this.halos = []; this.labels = []; this.grid = null; this.onclick = null; this.onkick = null; this.volumetric = true; this.starsOn = true; this.kickDrag = null; this._stars = Array.from({length:110}, (_, i) => { const a = (i * 2.39996) % 6.283; const b = Math.acos(1 - 2 * ((i + 0.5) / 110)); return [Math.sin(b)*Math.cos(a), Math.sin(b)*Math.sin(a), Math.cos(b), (i % 3 === 0 ? 1.5 : 0.9), 0.14 + (i % 5) * 0.05]; }); views.push(this);
     let drag = null, moved = 0;
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('mousedown', e => {
@@ -483,6 +533,12 @@ class View {
   nearest(e, pts){ const rc = this.cv.getBoundingClientRect(); const sx = e.clientX - rc.left, sy = e.clientY - rc.top; const B = this.basis(); let best = null, bd = 100;
     pts.forEach((p, i) => { const q = this.proj(p, B); if (!q) return; const d = Math.hypot(q[0]-sx, q[1]-sy); if (d < bd){ bd = d; best = i; } }); return bd < 10 ? best : null; }
   draw(){ const c = this.ctx; if (!this.W) return; c.clearRect(0, 0, this.W, this.H); const B = this.basis();
+    if (this.starsOn){ const F0 = Math.min(this.W, this.H) * 1.1; c.fillStyle = css('--ink2');
+      for (const s of this._stars){ const z = s[0]*B.f[0] + s[1]*B.f[1] + s[2]*B.f[2]; if (z < 0.05) continue;
+        const sx = this.W/2 + F0 * (s[0]*B.r[0] + s[1]*B.r[1] + s[2]*B.r[2]) / z;
+        const sy = this.H/2 - F0 * (s[0]*B.u[0] + s[1]*B.u[1] + s[2]*B.u[2]) / z;
+        if (sx < 0 || sx > this.W || sy < 0 || sy > this.H) continue;
+        c.globalAlpha = s[4]; c.beginPath(); c.arc(sx, sy, s[3], 0, 7); c.fill(); } c.globalAlpha = 1; }
     if (this.grid){ const g = this.grid; c.strokeStyle = css('--grid'); c.lineWidth = 1; c.globalAlpha = this.volumetric ? 0.55 : 1; c.beginPath();
       for (let k = -g.n; k <= g.n; k++){ const a = this.proj([k*g.s, -g.n*g.s, g.h], B), b = this.proj([k*g.s, g.n*g.s, g.h], B), a2 = this.proj([-g.n*g.s, k*g.s, g.h], B), b2 = this.proj([g.n*g.s, k*g.s, g.h], B);
         if (a && b){ c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } if (a2 && b2){ c.moveTo(a2[0], a2[1]); c.lineTo(b2[0], b2[1]); } } c.stroke(); c.globalAlpha = 1; }
@@ -514,7 +570,9 @@ class View {
     c.globalAlpha = 1;
     const bs = this.balls.map(b => ({b, q:this.proj(b.p, B)})).filter(x => x.q).sort((x, y) => y.q[2] - x.q[2]);
     const F = Math.min(this.W, this.H) * 1.1;
-    for (const {b, q} of bs){ const r = Math.max(2.5, F * b.r / q[2]); c.globalAlpha = b.dim ? 0.16 : 1; const gr = c.createRadialGradient(q[0] - r/3, q[1] - r/3, r/5, q[0], q[1], r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, b.c); gr.addColorStop(1, b.c);
+    for (const {b, q} of bs){ const r = Math.max(2.5, F * b.r / q[2]); c.globalAlpha = b.dim ? 0.16 : 1;
+      if (this.starsOn && !b.dim && r >= 3){ c.save(); c.globalAlpha = 0.20; const gw = c.createRadialGradient(q[0], q[1], r*0.4, q[0], q[1], r*2.5); gw.addColorStop(0, b.c); gw.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gw; c.beginPath(); c.arc(q[0], q[1], r*2.5, 0, 7); c.fill(); c.restore(); c.globalAlpha = 1; }
+      const gr = c.createRadialGradient(q[0] - r/3, q[1] - r/3, r/5, q[0], q[1], r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, b.c); gr.addColorStop(1, b.c);
       c.fillStyle = gr; c.beginPath(); c.arc(q[0], q[1], r, 0, 7); c.fill();
       if (b.anti){ c.strokeStyle = css('--canvas'); c.lineWidth = Math.max(1.5, r/3); c.beginPath(); c.arc(q[0], q[1], r*0.45, 0, 7); c.stroke(); }
       if (b.sel){ c.globalAlpha = 1; c.strokeStyle = css('--gold'); c.lineWidth = 2.4; c.beginPath(); c.arc(q[0], q[1], r + 4, 0, 7); c.stroke(); }
@@ -607,6 +665,29 @@ document.querySelectorAll('#u-tpresets button').forEach(b => b.onclick = () => {
 ['#u-R','#u-growth','#u-T','#u-a','#u-k','#u-s','#u-b','#u-r','#u-h','#u-aa','#u-am','#u-qas','#u-qmw','#u-qom','#bh-M','#bh-n','#bh-L','#u-box','#c-H','#c-R','#c-rho','#co-l','#co-nd','#co-T'].forEach((id, i) => slv(id, ['#u-Rv','#u-growthv','#u-Tv','#u-av','#u-kv','#u-sv','#u-bv','#u-rv','#u-hv','#u-aav','#u-amv','#u-qasv','#u-qmwv','#u-qomv','#bh-Mv','#bh-nv','#bh-Lv','#u-boxv','#c-Hv','#c-Rv','#c-rhov','#co-lv','#co-ndv','#co-Tv'][i]));
 $('#u-vol').onchange = () => { VU.volumetric = $('#u-vol').checked; uDraw(); };
 $('#u-cam-reset').onclick = () => { VU.tg = [0,0,0]; VU.dist = 26; VU.yaw = -0.9; VU.pitch = 0.55; uDraw(); };
+$('#u-cam-reset2').onclick = () => $('#u-cam-reset').click();
+$('#u-stars-btn').onclick = () => { VU.starsOn = !VU.starsOn; $('#u-stars-btn').classList.toggle('on', VU.starsOn); uDraw(); };
+let UORBIT = false;
+function uOrbitLoop(){ if (!UORBIT) return; VU.yaw += 0.0045; VU.draw(); requestAnimationFrame(uOrbitLoop); }
+$('#u-orbit-btn').onclick = () => { UORBIT = !UORBIT; $('#u-orbit-btn').classList.toggle('on', UORBIT); if (UORBIT) uOrbitLoop(); };
+$('#u-bar-play').onclick = () => {
+  if (UVIEW === 'bigbang') return $('#bb-play').click();
+  if (UVIEW === 'cosmo') return $('#co-play').click();
+  if (UVIEW === 'bh') return $('#bh-play').click();
+  if (UVIEW === 'coll') return $('#u-cplay').click();
+  if (URES) return $('#u-play').click();
+  $('#u-go').click();
+};
+document.querySelectorAll('#u-showcase button').forEach(b => b.onclick = async () => {
+  document.querySelectorAll('#u-showcase button').forEach(x => x.classList.toggle('on', x === b));
+  const s = b.dataset.show;
+  if (s === 'bigbang'){ uSetMode('cosmo'); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } $('#bb-go').click(); }
+  else if (s === 'bh'){ uSetMode('bh'); $('#bh-go').click(); }
+  else if (s === 'proton'){ uSetMode('build'); UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw(); $('#u-go').click(); }
+  else if (s === 'atom'){ uSetMode('quantum'); runQuantum('atom_H'); }
+  else if (s === 'lhc'){ uSetMode('coll'); document.querySelector('#u-cpresets button')?.click(); }
+  else if (s === 'lcdm'){ uSetMode('cosmo'); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } runCosmo('lcdm'); }
+});
 $('#u-box').onchange = async () => { if (UW) await api('/api/play/universe', {op:'set', world:UW, box:+$('#u-box').value}).catch(()=>{}); };
 /* ---------- GPU / CPU переключатель и калькулятор размера мира ---------- */
 let C_EST = null;

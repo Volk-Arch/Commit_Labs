@@ -50,10 +50,11 @@ def poisson31(rho=1.0, H=10.0, seed=3):
     P = rs.uniform(-hh, hh, (N, 4)); P = P[np.abs(P[:, 0]) + np.linalg.norm(P[:, 1:], axis=1) <= hh]
     return World(P, 'poisson31', rho, {'H': H, 'seed': seed})
 
-def world10(rho=0.24, thick=1.0):
+def world10(rho=None, thick=1.0):
     """канонический полный мир 10D (4 толстые + 6 тонкие оси) при t≈0: толстый куб ±thick, тонкий куб ±R0, R0=r_for_density(rho,10).
-    Та же формула ядра core.crystal на 10 осях; тонкий мир события в начале — 5917 меток при rho=0.24. Единая точка задания полного мира
-    (прежний единственный литеральный 10D-кристалл в exp_order10 с hardcoded R0 маршрутизирован сюда). Канонический 1+1 — gold11."""
+    Та же формула ядра core.crystal на 10 осях; тонкий мир события в начале — 5917 меток при ρ* = τ⁻³. Единая точка задания полного мира."""
+    from goldlab.world.core import RHO_STAR
+    rho = RHO_STAR if rho is None else rho
     R0 = r_for_density(rho, 10)
     X = crystal([(-1e-6, 1e-6)] + [(-thick, thick)] * 3 + [(-R0, R0)] * 6, R0)
     return World(X, 'world10', rho, {'thick': thick, 'window_r': R0})

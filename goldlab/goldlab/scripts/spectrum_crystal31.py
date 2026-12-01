@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 from goldlab.world.slice import slice_build, slice_cache
 
 T0 = time.time()
-WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+WORK = os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work'))
 
 def neumann_k(R, kmax, lmax=40):
     """точные k шара Неймана: j_l'(kR)=0, кратность 2l+1; нулевая мода и spurious корни при x<1 исключены."""

@@ -6,7 +6,7 @@
 Тонкий мир — самодуальный куб |y|, |y′| ≤ r по каждой оси и шар тени |y′|² < r² (r — радиус окна 10D при плотности ρ)."""
 import math
 import numpy as np
-from goldlab.world.core import TAU, numbers, r_for_density
+from goldlab.world.core import TAU, RHO_STAR, numbers, r_for_density
 
 def r_window(rho, d=10):
     """радиус шара окна тени, дающий ρ событий на единицу d-объёма — единая формула core.r_for_density (по умолчанию полный мир d=10)."""
@@ -22,8 +22,8 @@ def thin_enumerate(rax, rb=None, k=6, sort=True):
     m = len(c); I = np.indices((m,) * k).reshape(k, -1).T; I = I[(cp[I] ** 2).sum(1) < rb * rb]
     return c, cp, I
 
-def thin_labels(rho=0.24, k=6):
-    """тонкие метки: (мир Yw, тень Yp) — все y ∈ Z[τ]^k с |y_a| ≤ r, |y′_a| ≤ r и |y′|² < r²."""
+def thin_labels(rho=RHO_STAR, k=6):
+    """тонкие метки: (мир Yw, тень Yp) — все y ∈ Z[τ]^k с |y_a| ≤ r, |y′_a| ≤ r и |y′|² < r² (по умолчанию точная ρ* = τ⁻³)."""
     r = r_window(rho); c, cp, I = thin_enumerate(r, r, k, sort=False)
     return c[I], cp[I], r
 

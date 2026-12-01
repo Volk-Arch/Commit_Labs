@@ -15,7 +15,7 @@ rho = float(os.environ.get('RHO', '1')); h = float(os.environ.get('HH', '12')); 
 m = float(os.environ.get('MM', '1.0')); alpha = float(os.environ.get('AL', '0.8'))   # канон: m=1, α=0.8 → a₀=1/(mα)=1.25
 nb = int(os.environ.get('NB', '8')); Rt = float(os.environ.get('RT', '1.5'))
 Ng = int(os.environ.get('NG', '40')); HW = float(os.environ.get('HW', '6.0'))
-cache = slice_cache(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work'), rho, h, R, T)
+cache = slice_cache(os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')), rho, h, R, T)
 os.makedirs(os.path.dirname(cache), exist_ok=True)
 W = slice_build(rho, h, R, T, cache=cache if os.path.exists(cache) else None, dist=False)
 XA = W['XA']; xc = W['xc']

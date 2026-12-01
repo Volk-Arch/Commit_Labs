@@ -12,7 +12,7 @@ from goldlab.instruments import resolvent
 T0 = time.time()
 rho = float(os.environ.get('RHO', '1')); h = 12; R = 9; T = 3; alpha = float(os.environ.get('AL', '0.8')); m = float(os.environ.get('MM', '1.0'))   # α=0.8 канон; 2p связывается при достаточном разрешении (ρ/полоса), НЕ подгонкой α
 Ng = int(os.environ.get('NG', '40')); Rw = R - 1.0
-cache = slice_cache(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work'), rho, h, R, T)
+cache = slice_cache(os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')), rho, h, R, T)
 os.makedirs(os.path.dirname(cache), exist_ok=True)
 W = slice_build(rho, h, R, T, cache=cache if os.path.exists(cache) else None, dist=False)
 XA = W['XA']; xc = W['xc']; ic = int(W['ic'])

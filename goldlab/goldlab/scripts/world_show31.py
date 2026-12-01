@@ -19,7 +19,7 @@ fig, ax = plt.subplots(figsize=(8, 8))
 ax.scatter(sl[:, 1], sl[:, 2], s=2, c='black', linewidths=0)
 ax.set_aspect('equal'); ax.set_xlabel('x'); ax.set_ylabel('y')
 ax.set_title('золотой кристалл, срез t≈0,z≈0: %d точек (весь мир N=%d, H=%g)' % (len(sl), len(X), H))
-out = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'work', 'world_show31.png'))
+out = os.path.abspath(os.path.join(os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(__file__), '..', '..', 'work')), 'world_show31.png'))
 os.makedirs(os.path.dirname(out), exist_ok=True)
 fig.savefig(out, dpi=110, bbox_inches='tight'); plt.close(fig)
 t_plot = time.time() - t0

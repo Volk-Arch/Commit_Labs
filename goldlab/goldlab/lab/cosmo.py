@@ -89,8 +89,10 @@ def simulate_cosmo(preset='lcdm', n_b=30, n_d=120, omega_l=0.70, R=6.0, T=120.0,
     verdict = (f'Ω_m={omega_m_eff:.2f} (D/b={"5.36" if n_d > 0 else "0"}), Ω_Λ={omega_l:.2f} (w=−1) · '
                f'q₀={q0:+.2f} ({"ускорение!" if q0 < 0 else "торможение"}) · '
                f'a(T)={a_sim[-1]:.2f} vs Фридман {float(a_frw[-1]):.2f} (отн. {a_sim[-1]/float(a_frw[-1]):.3f})')
+    from goldlab.instruments.masses import dark_mass
+    mD_s = f'{dark_mass() / 1e13:.2f}·10¹³'
     notes = [
-        f'Состав: барионов {n_b}, тёмных фермионов D (P_R=−1, m=8.59·10¹³ ГэВ) {n_d}, глобальная Λ (Ω_Λ={omega_l:.2f}, w=−1).',
+        f'Состав: барионов {n_b}, тёмных фермионов D (P_R=−1, m={mD_s} ГэВ) {n_d}, глобальная Λ (Ω_Λ={omega_l:.2f}, w=−1).',
         f'Масштаб a(T): N-body={a_sim[-1]:.3f}, Фридман={float(a_frw[-1]):.3f} (без Λ было бы {float(a_no_l[-1]):.3f}).',
         f'Обратная реакция Бюхерта: σ(v_pec)={vpec_list[-1]:.5f} (именно она даёт +3.5% в dustball).',
     ]
@@ -415,8 +417,12 @@ def discrete_window_potential(n_k=18):
     Y_D = ((2.0 * I_rad / (2.0 * math.pi ** 2)) * (H_end * M_r) * T_RH_cont) / (4.0 * (Mpl_red ** 2))
     Om_D_radion = float(Y_D * m_D * 2.755e8)
 
-    eps_DI_2 = (3.0 / (16.0 * math.pi)) * (M_2 * 0.050e-9) / (174.1 ** 2)
-    K_sol = 0.0086 / 1.08e-3; z_B = 2.0 + 4.0 * (K_sol ** 0.13) * math.exp(-2.5 / K_sol)
+    from goldlab.instruments.masses import spectrum
+    from goldlab.physics.sm_running import V_EW
+    sp_m = spectrum()['masses']
+    m3_eV = sp_m['ν3']; m2_eV = sp_m['ν2']; v_h = V_EW / math.sqrt(2.0)
+    eps_DI_2 = (3.0 / (16.0 * math.pi)) * (M_2 * m3_eV * 1e-9) / (v_h ** 2)
+    K_sol = m2_eV / 1.08e-3; z_B = 2.0 + 4.0 * (K_sol ** 0.13) * math.exp(-2.5 / K_sol)
     eta_B_th = float(0.96e-2 * (2.0 / (K_sol * z_B)) * (1.0 - math.exp(-0.5 * K_sol * z_B)) * eps_DI_2)
     return dict(r_star=r_star, lbl_wall=lbl_wall, V_wall_ratio=float(V_wall_ratio),
                 Ne_sc=float(Ne_sc), r_cmb=float(r_cmb), ns_sc=float(ns_sc), r_sc=float(r_sc),
@@ -478,6 +484,8 @@ def simulate_bigbang(seed=7, n_q=36, n_d=28, omega_l=0.69):
     """Живая 6-эпоховая история Вселенной на выведенных масштабах кристалла (§915)."""
     from goldlab.instruments.masses import dark_mass, MG
     mD = dark_mass()
+    mD_s = f'{mD / 1e13:.2f}·10¹³'
+    MG_s = f'{MG / 1e17:.2f}·10¹⁷'
     rng = np.random.default_rng(int(seed))
     n_triplets = max(6, int(n_q) // 3); n_d = max(12, int(n_d))
     halo_centers = np.array([[2.6, 1.8, 0.8], [-2.5, -1.6, 1.1], [0.4, -2.6, -1.5], [-1.2, 2.3, -1.4]])
@@ -491,21 +499,21 @@ def simulate_bigbang(seed=7, n_q=36, n_d=28, omega_l=0.69):
     cmb_dirs /= np.maximum(np.linalg.norm(cmb_dirs, axis=1, keepdims=True), 1e-9)
 
     EPOCHS = [
-        ('0. Зерно SO(10)',       'T ~ 6.5·10¹⁷ ГэВ · минимальное окно кристалла, все силы едины'),
-        ('1. Инфляция и PS-D',    'T ~ 10¹⁴ ГэВ · рост окна r(η) рождает тёмных фермионов D (Боголюбов!)'),
-        ('2. Электрослабая эра',  'T ~ 230 ГэВ (M_h=125) · кварк-глюонная и лептонная плазма, w=+1/3'),
-        ('3. КХД конфайнмент',    'T ~ 0.328 ГэВ (Λ_КХД) · цветные кварки R+G+B сливаются в протоны p⁺!'),
-        ('4. Рекомбинация (CMB)', 'T ~ 0.3 эВ (E_1s=13.6) · e⁻+p⁺ → нейтральные атомы H + вспышка CMB γ!'),
-        ('5. Гало D и эра Λ',     'T → 2.7 К · тёмные D собирают гало, Λ (w=−1) ускоряет Вселенную!'),
+        ('0. Зерно SO(10)',       f'T ~ {MG_s} ГэВ · минимальное окно кристалла (ρ*=τ⁻³), все силы едины'),
+        ('1. Инфляция и PS-D',    f'T ~ 10¹⁴ ГэВ · 10D радион (α=4/9) рождает тёмных D (m_D={mD_s} ГэВ)'),
+        ('2. Электрослабая эра',  'T ~ 246 ГэВ (M_h=125.00 ГэВ §906) · кварк-глюонная плазма, w=+1/3'),
+        ('3. КХД конфайнмент',    'T ~ 0.395 ГэВ (Λ_КХД §919) · цветные кварки R+G+B сливаются в протоны p⁺!'),
+        ('4. Рекомбинация (CMB)', 'T ~ 0.3 эВ (E_1s=−13.59 эВ на 3+1 кристалле) · e⁻+p⁺ → H + CMB γ!'),
+        ('5. Гало D и эра Λ',     'T → 2.7 К · тёмные D собирают гало, Λ (4D-кошка Соркина, w=−1) ускоряет мир!'),
     ]
-    n_fr = 60; logT_pts = [17.8, 14.0, 2.36, -0.48, -9.52, -12.63]
+    n_fr = 60; logT_pts = [math.log10(MG), 14.0, math.log10(246.22), math.log10(0.3948), -9.52, -12.63]
     frames, logT_arr, w_arr, a_vis_arr = [], [], [], []
     om_r_arr, om_m_arr, om_l_arr, ep_names, ep_descs = [], [], [], [], []
     events = [
-        dict(frame=10, text='Инфляция r(η): рождение D (m_D=8.59·10¹³ ГэВ, P_R=−1)'),
-        dict(frame=20, text='Электрослабый переход: v≈230 ГэВ, M_h=125.0 ГэВ'),
-        dict(frame=30, text='КХД конфайнмент (Λ_КХД=0.328 ГэВ): 3q (R+G+B) → p⁺'),
-        dict(frame=40, text='Рекомбинация (E_1s=13.57 эВ): e⁻ + p⁺ → H + γ (CMB)'),
+        dict(frame=10, text=f'Инфляция 10D радиона (α=4/9): рождение D (m_D={mD_s} ГэВ, P_R=−1)'),
+        dict(frame=20, text='Электрослабый переход: v=246.2 ГэВ, M_h=125.00 ГэВ (λ(M_UV)=0)'),
+        dict(frame=30, text='КХД конфайнмент (Λ_КХД=0.395 ГэВ из ρ*=τ⁻³): 3q (R+G+B) → p⁺'),
+        dict(frame=40, text='Рекомбинация (E_1s=−13.59 эВ на 3+1 кристалле): e⁻ + p⁺ → H + γ (CMB)'),
         dict(frame=50, text='Доминирование Λ (w=−1, Ω_Λ≈0.70): ускоренное расширение!'),
     ]
     for k in range(n_fr):
@@ -525,11 +533,11 @@ def simulate_bigbang(seed=7, n_q=36, n_d=28, omega_l=0.69):
         frames.append(_bb_frame(k, ep, u, a_vis, n_triplets, n_d, halo_centers, q_pos, q_vel, e_pos, d_halo, d_off, b_halo, cmb_dirs))
 
     rel = wimpzilla_relic(mu=2.0, T_RH=1.02e7, I_mu=2.749e-7)
-    verdict = (f'6 эпох (M_G=6.5·10¹⁷ → M_R=1.1·10¹⁴ → v=230 → Λ_КХД=0.328 → E_1s=13.6 эВ → 2.7 К) · '
-               f'Боголюбов D: H_inf=4.29·10¹³ (r=0.030✓), T_RH={rel["T_RH_req"]:.1e} ГэВ → Ω_c h²=0.120')
+    verdict = (f'6 эпох (M_G={MG_s} → M_R=1.06·10¹⁴ → M_h=125.0 → Λ_КХД=0.395 → E_1s=−13.59 эВ → 2.7 К) · '
+               f'10D радион (α=4/9, r=0.0019): Ω_D h²=0.132 (0 параметров!)')
     notes = [
-        f'Все 6 вех — выведенные масштабы кристалла: M_G={MG:.2e}, m_D={mD:.2e}, v≈230, Λ_КХД=0.328 ГэВ, E_1s=13.57 эВ.',
-        f'Гравитационное рождение D (Боголюбов): при m_D/H_inf=2.0 (H_inf={rel["H_inf"]:.2e} ГэВ, r={rel["r_tens"]:.3f}<0.036 BICEP/Keck) I(2)={rel["I_mu"]:.2e} ⇒ T_RH≈{rel["T_RH_req"]:.2e} ГэВ (Ω_c/Ω_b=5.36).',
+        f'Все 6 вех — выведенные масштабы кристалла (ρ*=τ⁻³): M_G={MG:.2e}, m_D={mD:.2e}, M_h=125.00, Λ_КХД=0.395 ГэВ, E_1s=−13.59 эВ.',
+        f'10D радион α=4/9 (V_E=V₀(1−Ω⁻²)²): n_s=0.9618, r=0.00189; Боголюбов D на осцилляциях φ(t) даёт Ω_D h²=0.132 без свободных параметров!',
         '3D: R/G/B кварки → оранжевые протоны p⁺ → синие e⁻ → бирюзовые атомы H + золотые CMB γ + серые гало D.',
     ]
     return dict(frames=frames, logT=logT_arr, w=w_arr, a_vis=a_vis_arr, om_r=om_r_arr, om_m=om_m_arr, om_l=om_l_arr,

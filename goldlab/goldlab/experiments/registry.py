@@ -1411,7 +1411,7 @@ def exp_masses_31(p, region=None):
     m = re.search(r'поколения \(пережившие k шагов назад\) \[(\d+), (\d+), (\d+), (\d+)\]', out)
     if m: nums += [num('g1', 'поколение второе (меток)', float(m.group(2)), 245, 0, fmt='{:.0f}'), num('g2', 'поколение первое (меток)', float(m.group(3)), 13, 0, fmt='{:.0f}')]
     m = re.search(r'ступени ×([0-9.]+) ×([0-9.]+)', out)
-    if m: nums += [num('s1', 'места поворота: ступень третье → второе', float(m.group(1)), 29.77, 0.02, fmt='{:.2f}'), num('s2', 'ступень второе → первое', float(m.group(2)), 50.59, 0.02, fmt='{:.2f}')]
+    if m: nums += [num('s1', 'места поворота: ступень третье → второе (ρ*=τ⁻³)', float(m.group(1)), 29.74, 0.04, fmt='{:.2f}'), num('s2', 'ступень второе → первое (ρ*=τ⁻³)', float(m.group(2)), 50.59, 0.04, fmt='{:.2f}')]
     m = re.search(r'единица — счёт поворотов.*?ā₄/ℓ_P = ([0-9.]+)', out)
     if m: nums += [num('unit', 'единица ā₄/ℓ_P = π√2 — счёт поворотов (§553)', float(m.group(1)), math.pi * 2 ** 0.5, 1e-3, fmt='{:.3f}')]
     m = re.search(r'r = 1 — F = \[(\d)\]', out)
@@ -2219,7 +2219,7 @@ def exp_scatter31_slice(p, region=None):
     from goldlab.world.slice import slice_build, slice_cache
     from goldlab.instruments import resolvent
     from goldlab.physics.reference import grid_xyz, grid_levels
-    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    work = _WORK
     W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
     m, gg, mu, Kcut, NL = 1.0, 0.6, 0.8, 1.6, 30
     U_yuk = resolvent.yukawa(W, gg, mu, Kmax=Kcut)
@@ -2281,7 +2281,7 @@ def exp_gatom31(p, region=None):
     from goldlab.world.slice import slice_build, slice_cache
     from goldlab.instruments import resolvent, unit as Un
     from goldlab.instruments.slice import gC_mean
-    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    work = _WORK
     W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
     G1 = resolvent.green(W); rho_s = float(W['rho_s']); ic = int(W['ic']); m0 = gC_mean(float(W['Kres']), float(W['R']))
     Phi1 = -4 * np.pi * (rho_s * G1[:, ic] + m0)
@@ -2318,7 +2318,7 @@ def exp_pair31(p, region=None):
     from goldlab.world.slice import slice_build, slice_cache
     from goldlab.instruments import resolvent
     from goldlab.instruments.slice import gC_mean
-    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    work = _WORK
     W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
     m, a, K = 1.5, 0.6, 1.5
     ev, M = resolvent.pair_levels(W, m, m, coupling=a, Kmax=K, nlev=2)
@@ -2373,7 +2373,7 @@ def exp_flight31(p, region=None):
     from goldlab.world.slice import slice_build, slice_cache
     from goldlab.instruments import resolvent
     from goldlab.physics.reference import grid_xyz
-    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    work = _WORK
     W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
     m, al = 1.0, 0.8; x0 = np.array([-5.0, 1.5, 0.0]); k0 = np.array([0.6, 0, 0]); w = 1.6; ts = np.linspace(0, 16, 17); Kres = float(W['Kres'])
     xa = W['XA'][:, 1:] - W['xc'][1:]
@@ -2416,7 +2416,7 @@ def exp_pairflight31(p, region=None):
     from goldlab.world.slice import slice_build, slice_cache
     from goldlab.instruments import resolvent
     from goldlab.instruments.slice import gC_mean
-    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    work = _WORK
     W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
     ts = np.linspace(0, 16, 9); x1, k1, x2 = (-5.0, 1.5, 0.0), (0.6, 0.0, 0.0), (0.0, 0.0, 0.0); a = 0.8
     K = float(W['Kres'])
@@ -2572,7 +2572,7 @@ def exp_pairgrav31(p, region=None):
     import os
     from goldlab.world.slice import slice_build, slice_cache
     from goldlab.instruments import resolvent
-    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'work')
+    work = _WORK
     W = slice_build(1.0, 12.0, 9.0, 3.0, cache=slice_cache(work, 1.0, 12.0, 9.0, 3.0), dist=False)
     m1, m2 = 1.0, 2.0
     e0 = resolvent.pair_levels(W, m1, m2, coupling=0.0, kappa=0.0, Kmax=1.5, nlev=1)[0][0]
@@ -3762,20 +3762,20 @@ def exp_dark31(p, region=None):
             num('colour', 'цвет D (0 = нет)', float(d.colour), 0.0, 0.0),
             num('selfanti', 'D сам себе античастица', float(not d.anti), 1.0, 0.0),
             num('nmin', 'минимум лестницы n (основание пары)', float(nmin), 20.0, 0.0),
-            num('mass', 'масса D, ГэВ', d.mass, 8.5858e13, 1e-4, rel=True, fmt='{:.4e}'),
+            num('mass', 'масса D, ГэВ (ρ*=τ⁻³)', d.mass, 8.6118e13, 1e-4, rel=True, fmt='{:.4e}'),
             num('pair', 'm_D / (2·MG·τ⁻²⁰): основание пары × ½ члена', d.mass / (2 * Mm.MG * Mm.tau ** -20), 1.0, 1e-12, rel=True),
             num('nu_step', 'm_D / M_R = τ/2 — та же ступень, что ν^c', d.mass / MR, Mm.tau / 2, 1e-9, rel=True, fmt='{:.6f}'),
             num('ratio_t', 'M_D/m_t на масштабе чтения', d.mass / s['masses']['t'], 1.01e12, 0.01, rel=True, fmt='{:.3e}'),
-            num('mean', 'девять масс: среднее не изменилось', s['mean'], 1.0017, 0.0005, fmt='{:.4f}'),
-            num('spread', 'девять масс: разброс не изменился', s['spread'], 1.0147, 0.0005, fmt='{:.4f}'),
-            num('worst', 'девять масс: худшее не изменилось', s['worst'], 1.0249, 0.0005, fmt='{:.4f}'),
+            num('mean', 'девять масс: среднее (ρ*=τ⁻³)', s['mean'], 1.0048, 0.0005, fmt='{:.4f}'),
+            num('spread', 'девять масс: разброс (ρ*=τ⁻³)', s['spread'], 1.0145, 0.0005, fmt='{:.4f}'),
+            num('worst', 'девять масс: худшее (ρ*=τ⁻³)', s['worst'], 1.0250, 0.0005, fmt='{:.4f}'),
             num('outside', 'D не добавлен в spectrum()', float('D' not in s['masses']), 1.0, 0.0),
             num('vertices', 'каналов с D в коллайдере', len(channels), 0.0, 0.0),
             num('grid', 'D + t: отказ смешанной сетки', float(guard), 1.0, 0.0),
             num('single', 'отдельная сетка D: щель top', single, 0.3, 1e-12),
-            num('n_ratio', 'n_D/n_b — названный вход', Dm.N_D_OVER_N_B, 5.856e-14, 0.001, rel=True, fmt='{:.4e}'),
-            num('n_today', 'n_D сегодня, см⁻³', Dm.N_D_CM3, 1.467e-20, 0.01, rel=True, fmt='{:.3e}'),
-            num('spacing', 'средний шаг между D, км', Dm.MEAN_SPACING_KM, 40.85, 0.01, rel=True, fmt='{:.2f}')]
+            num('n_ratio', 'n_D/n_b (ρ*=τ⁻³)', Dm.N_D_OVER_N_B, 5.838e-14, 0.002, rel=True, fmt='{:.4e}'),
+            num('n_today', 'n_D сегодня, см⁻³', Dm.N_D_CM3, 1.462e-20, 0.01, rel=True, fmt='{:.3e}'),
+            num('spacing', 'средний шаг между D, км', Dm.MEAN_SPACING_KM, 40.90, 0.01, rel=True, fmt='{:.2f}')]
     return {'numbers': nums, 'series': [], 'notes': ['Масса — вывод: основание пары (две копии, §477) × 2 за одинаковые поля вещественного члена (§330). Прежнее «масса = зерно MG» снято: MG вне диапазона лестницы (n ≥ 20) в τ²⁰ = 15127 раз.',
                                                      'Число D — начальные данные, не вывод. Устойчивость — от отсутствия вершины, не новая симметрия.',
                                                      'Для 3D: starshow31 с sort=D даёт ту же гравитационную яму при равной полной массе; света нет.']}

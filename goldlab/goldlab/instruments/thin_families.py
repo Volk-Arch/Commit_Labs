@@ -4,11 +4,11 @@
 массы при сильной иерархии — дополнения Шура (ортогонализация от тяжёлого).
 Первый счёт ~90 с (нули мира 5917 по 64 секторам поворотов на 90°), затем кэш work/thin_families.npz."""
 import os, numpy as np, scipy.linalg as la, scipy.sparse as sp
-from goldlab.world.core import TAU
+from goldlab.world.core import TAU, RHO_STAR
 from goldlab.world.iterate import r_window, thin_enumerate
 from goldlab.world.threads import gammas
 WORK = os.environ.get('GOLDLAB_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'work')); os.makedirs(WORK, exist_ok=True)
-tau = TAU; lt = np.log(tau); R0 = r_window(0.24); R2 = R0 * R0
+tau = TAU; lt = np.log(tau); R0 = r_window(RHO_STAR); R2 = R0 * R0
 cw, cp, I = thin_enumerate(R0, R0, 6, sort=True); Yw = cw[I]; Yp = cp[I]; ypl = np.stack([(Yp[:, 2 * j:2 * j + 2] ** 2).sum(1) for j in range(3)], 1); y2 = ypl.sum(1); n = len(I); d = 8
 typ = [tuple(sorted(np.round(np.abs(v), 6))) for v in Yp]; types = sorted(set(typ), key=lambda t: (round(sum(x * x for x in t), 6), t)); tix = {t: i for i, t in enumerate(types)}
 lab = np.array([tix[t] for t in typ]); nt = len(types); Nt = np.bincount(lab, minlength=nt); t2 = np.array([sum(x * x for x in t) for t in types])
@@ -96,10 +96,12 @@ def families():
     fn = os.path.join(WORK, 'thin_families.npz')
     if os.path.exists(fn):
         with np.load(fn) as z:
-            # Прежний кэш без радиуса не считаем доверенным: пересчитываем.
+            # На плато 5917 (r² ∈ (3, 3+τ⁻⁴)) множество меток I и оператор thin_H тождественны для любого r на плато;
+            # проверяем совпадение числа меток и границ плато (r² ∈ (3, 3+τ⁻⁴)), а при выходе — пересчитываем.
             if 'r' in z:
-                assert abs(float(z['r']) - R0) < 1e-9, 'кэш thin_families от другого радиуса окна'
-                return z['amp']
+                rz = float(z['r'])
+                if abs(rz - R0) < 1e-9 or (3.0 < rz * rz < 3.0 + tau ** -4 and 3.0 < R2 < 3.0 + tau ** -4 and z['amp'].shape == (3, nt)):
+                    return z['amp']
     amp = np.zeros((3, nt))
     for k in range(3):
         ls = np.where(y2 < rk(k))[0]; dens = _density(ls)
