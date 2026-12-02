@@ -30,23 +30,22 @@ def simulate_cosmo(preset='lcdm', n_b=30, n_d=120, omega_l=0.70, R=6.0, T=120.0,
     n_d = int(max(0, min(n_d, 200)))
     n_tot = max(n_b + n_d, 1)
     omega_l = float(np.clip(omega_l, 0.0, 0.95))
-    omega_m = max(1.0 - omega_l, 0.05) if (n_b + n_d) > 0 else 0.05
     H0 = 0.014
 
-    GM_tot = 0.5 * omega_m * (H0 ** 2) * (R ** 3)
-    if n_b > 0 and n_d > 0:
-        f_b = 1.0 / (1.0 + 5.36); f_d = 1.0 - f_b
-    elif n_b > 0:
-        f_b, f_d = 1.0, 0.0
-    else:
-        f_b, f_d = 0.0, 1.0
+    # Реальная физика влияния тёмной материи D:
+    # барионная плотность фиксирована (Ω_b ≈ 0.049), а добавление тёмных фермионов D
+    # РЕАЛЬНО добавляет гравитационную массу Ω_c = 0.264 · (n_d / 120) — меняя торможение a(t) и рождая гало!
+    omega_b_phys = 0.049 if n_b > 0 else 0.0
+    omega_c_phys = 0.264 * (n_d / 120.0) if n_d > 0 else 0.0
+    if preset == 'desitter':
+        omega_b_phys, omega_c_phys = 0.02, 0.08
+    omega_m_eff = max(omega_b_phys + omega_c_phys, 0.005)
 
-    m_b = (GM_tot * f_b) / max(n_b, 1); m_d = (GM_tot * f_d) / max(n_d, 1)
-    omega_m_eff = omega_m
-    if preset == 'baryon_only':
-        omega_m_eff = 0.049
-        GM_tot = 0.5 * omega_m_eff * (H0 ** 2) * (R ** 3)
-        m_b = GM_tot / max(n_b, 1)
+    GM_tot = 0.5 * omega_m_eff * (H0 ** 2) * (R ** 3)
+    f_b = omega_b_phys / omega_m_eff if n_b > 0 else 0.0
+    f_d = omega_c_phys / omega_m_eff if n_d > 0 else 0.0
+    m_b = (GM_tot * f_b) / max(n_b, 1)
+    m_d = (GM_tot * f_d) / max(n_d, 1)
 
     rng = np.random.default_rng(int(seed))
     X = np.zeros((n_tot, 3)); sorts = []; masses = np.zeros(n_tot)
@@ -85,22 +84,26 @@ def simulate_cosmo(preset='lcdm', n_b=30, n_d=120, omega_l=0.70, R=6.0, T=120.0,
 
     ts, a_frw, _ = _solve_friedmann_cosmo(omega_m_eff, omega_l, T=T, frames=frames, H0_sim=H0)
     _, a_no_l, _ = _solve_friedmann_cosmo(omega_m_eff, 0.0, T=T, frames=frames, H0_sim=H0)
+    _, a_no_d, _ = _solve_friedmann_cosmo(max(omega_b_phys, 0.005), omega_l, T=T, frames=frames, H0_sim=H0)
     q0 = 0.5 * omega_m_eff - omega_l
-    verdict = (f'Ω_m={omega_m_eff:.2f} (D/b={"5.36" if n_d > 0 else "0"}), Ω_Λ={omega_l:.2f} (w=−1) · '
-               f'q₀={q0:+.2f} ({"ускорение!" if q0 < 0 else "торможение"}) · '
-               f'a(T)={a_sim[-1]:.2f} vs Фридман {float(a_frw[-1]):.2f} (отн. {a_sim[-1]/float(a_frw[-1]):.3f})')
+    dm_ratio = (omega_c_phys / omega_b_phys) if omega_b_phys > 0 else 0.0
+    verdict = (f'Ω_b={omega_b_phys:.3f}, Ω_D={omega_c_phys:.3f} (D/b={dm_ratio:.2f}), Ω_Λ={omega_l:.2f} · '
+               f'q₀={q0:+.2f} ({"ускорение" if q0 < 0 else "торможение"}) · '
+               f'a(T)={a_sim[-1]:.2f} vs без D={float(a_no_d[-1]):.2f} (Δ={a_sim[-1]-float(a_no_d[-1]):+.2f})')
     from goldlab.instruments.masses import dark_mass
     mD_s = f'{dark_mass() / 1e13:.2f}·10¹³'
     notes = [
-        f'Состав: барионов {n_b}, тёмных фермионов D (P_R=−1, m={mD_s} ГэВ) {n_d}, глобальная Λ (Ω_Λ={omega_l:.2f}, w=−1).',
-        f'Масштаб a(T): N-body={a_sim[-1]:.3f}, Фридман={float(a_frw[-1]):.3f} (без Λ было бы {float(a_no_l[-1]):.3f}).',
-        f'Обратная реакция Бюхерта: σ(v_pec)={vpec_list[-1]:.5f} (именно она даёт +3.5% в dustball).',
+        f'Состав: барионов {n_b} (Ω_b={omega_b_phys:.3f}), тёмных фермионов D {n_d} (Ω_D={omega_c_phys:.3f}, P_R=−1, m={mD_s} ГэВ), Λ (Ω_Λ={omega_l:.2f}, w=−1).',
+        f'Живой эффект D: с D масштаб a(T)={a_sim[-1]:.3f} (Фридман {float(a_frw[-1]):.3f}); БЕЗ тёмной материи D было бы a(T)={float(a_no_d[-1]):.3f} (без Λ: {float(a_no_l[-1]):.3f}).',
+        f'Обратная реакция Бюхерта: σ(v_pec)={vpec_list[-1]:.5f} (вириальная дисперсия при сгущении гало).',
     ]
     bodies = [dict(id=i, sort=sorts[i], label=('D (P_R=−1)' if sorts[i] == 'D' else 'p (барион)'),
                    dark=(sorts[i] == 'D')) for i in range(n_tot)]
     return dict(preset=preset, bodies=bodies, frames=frames_out, times=np.round(ts, 2).tolist(),
                 a_sim=a_sim, a_frw=np.round(a_frw, 4).tolist(), a_no_l=np.round(a_no_l, 4).tolist(),
-                vpec=vpec_list, omega_m=round(omega_m_eff, 3), omega_l=round(omega_l, 3),
+                a_no_d=np.round(a_no_d, 4).tolist(),
+                vpec=vpec_list, omega_m=round(omega_m_eff, 3), omega_b=round(omega_b_phys, 3),
+                omega_c=round(omega_c_phys, 3), omega_l=round(omega_l, 3),
                 q0=round(q0, 3), verdict=verdict, notes=notes)
 
 

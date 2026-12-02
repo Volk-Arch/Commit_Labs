@@ -364,6 +364,15 @@ svg text{fill:var(--ink2);font-size:11px}
         <div id="co-notes" class="hint"></div>
       </div>
       <div class="card">
+        <h3>Гравитационное рождение тёмной материи D (Боголюбов)</h3>
+        <p class="hint" style="margin:0 0 6px">Живой расчёт рождения майорановских фермионов <b>D</b> (P_R=−1, m_D=8.59·10¹³ ГэВ) при выходе из инфляции: меняй отношение <b>μ = m_D / H_inf</b> и температуру разогрева <b>T_RH</b> — и смотри, как рождается Ω_D h² (планк 0.120) и спектр |β_k|².</p>
+        <label class="sl">μ = m_D / H_inf <span class="val" id="bog-muv">2.00</span><input type="range" id="bog-mu" min="0.8" max="2.3" step="0.1" value="2.0"></label>
+        <label class="sl">log₁₀(T_RH / ГэВ) <span class="val" id="bog-trhv">7.0</span><input type="range" id="bog-trh" min="4.0" max="11.0" step="0.2" value="7.0"></label>
+        <div class="row"><button class="b go" id="bog-go" style="flex:1">🌑 Родить D из инфляции (Боголюбов)</button></div>
+        <div class="verdict" id="bog-verd" hidden></div>
+        <div id="bog-chart"></div>
+      </div>
+      <div class="card">
         <h3>Прибор измерения Λ на 3+1 кристалле (4D-кошка Соркина)</h3>
         <p class="hint" style="margin:0 0 6px">Строит причинный ромб 3+1, вешает детерминированные знаки ±ħ по всем 4 осям тени (<code>signs4d</code>), меряет ν=Var(S)/N и α=1/(4π²√ν) прямо в окне 0.02–0.04.</p>
         <label class="sl">размер ромба T <span class="val" id="co-Tv">5.5</span><input type="range" id="co-T" min="4.0" max="7.0" step="0.5" value="5.5"></label>
@@ -822,19 +831,20 @@ async function runCosmo(preset){
     $('#co-play').disabled = false; UCOSPLAY = true; $('#co-play').textContent = '⏸';
     $('#co-verd').hidden = false; $('#co-verd').textContent = UCOS.verdict;
     $('#co-notes').innerHTML = UCOS.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join('');
-    // График a(t): N-body (золото), точный Фридман (пунктир), без Λ (серый)
-    const el = $('#co-chart'), ts = UCOS.times, y1 = UCOS.a_sim, y2 = UCOS.a_frw, y3 = UCOS.a_no_l;
-    const W = 310, H = 120, L = 36, R = 10, T = 12, B = 22;
-    const allY = y1.concat(y2, y3), y0 = Math.min(...allY), yM = Math.max(...allY, y0 + 0.2);
+    // График a(t): N-body (золото), точный Фридман (пунктир), без D (красный пунктир), без Λ (серый)
+    const el = $('#co-chart'), ts = UCOS.times, y1 = UCOS.a_sim, y2 = UCOS.a_frw, y3 = UCOS.a_no_l, y4 = UCOS.a_no_d || y2;
+    const W = 310, H = 122, L = 36, R = 10, T = 12, B = 22;
+    const allY = y1.concat(y2, y3, y4), y0 = Math.min(...allY), yM = Math.max(...allY, y0 + 0.2);
     const X = v => L + (v - ts[0]) / Math.max(ts[ts.length-1] - ts[0], 1) * (W - L - R);
     const Y = v => H - B - (v - y0) / (yM - y0) * (H - T - B);
     const pt = arr => arr.map((v, i) => (i ? 'L' : 'M') + X(ts[i]).toFixed(1) + ',' + Y(v).toFixed(1)).join('');
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:var(--canvas);border:1px solid var(--line);border-radius:8px;margin:6px 0">`+
       `<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="currentColor" opacity=".3"/><text x="4" y="${Y(yM)+4}">${yM.toFixed(1)}</text><text x="4" y="${Y(y0)+4}">${y0.toFixed(1)}</text>`+
       `<path d="${pt(y3)}" fill="none" stroke="${css('--ink3')}" stroke-width="1.2" stroke-dasharray="2 3"/>`+
-      `<path d="${pt(y2)}" fill="none" stroke="${css('--accent')}" stroke-width="1.6" stroke-dasharray="4 3"/>`+
+      `<path d="${pt(y4)}" fill="none" stroke="${css('--bad')}" stroke-width="1.4" stroke-dasharray="3 2"/>`+
+      `<path d="${pt(y2)}" fill="none" stroke="${css('--accent')}" stroke-width="1.5" stroke-dasharray="4 3"/>`+
       `<path d="${pt(y1)}" fill="none" stroke="${css('--gold')}" stroke-width="2.2"/>`+
-      `<text x="${W-R}" y="${H-5}" text-anchor="end">a(t): золото=3D N-body, синий=Фридман, серый=без Λ</text></svg>`;
+      `<text x="${W-R}" y="${H-5}" text-anchor="end">золото=D+b, красный=без D, синий=Фридман, серый=без Λ</text></svg>`;
     $('#u-info').textContent = UCOS.verdict;
     uDraw(); cosmoTick();
   }catch(e){ $('#u-info').textContent = e.message; }
@@ -850,6 +860,31 @@ document.querySelectorAll('#co-presets button').forEach(b => b.onclick = () => {
   $('#co-lv').textContent = (+$('#co-l').value).toFixed(2); $('#co-ndv').textContent = $('#co-nd').value;
   runCosmo(cp);
 });
+$('#bog-mu').oninput = e => $('#bog-muv').textContent = (+e.target.value).toFixed(2);
+$('#bog-trh').oninput = e => $('#bog-trhv').textContent = (+e.target.value).toFixed(1);
+$('#bog-go').onclick = async () => {
+  $('#bog-go').classList.add('busy'); $('#u-info').textContent = 'Интегрирую уравнения Боголюбова рождения тёмного фермиона D…';
+  try{
+    const mu = +$('#bog-mu').value, tr = Math.pow(10, +$('#bog-trh').value);
+    const r = await api('/api/play/cosmo', {op:'bogoliubov', mu, T_RH:tr});
+    const rel = r.relic, bog = r.bog;
+    $('#bog-verd').hidden = false;
+    $('#bog-verd').textContent = `Ω_D h² = ${rel.omega_h2.toExponential(2)} (Planck 0.120) · D/b = ${rel.omega_c_over_b.toFixed(2)} · r = ${rel.r_tens.toFixed(4)} (${rel.bicek_ok ? 'BICEP ✓' : 'BICEP ✗'}) · нужно T_RH=${rel.T_RH_req.toExponential(1)} ГэВ`;
+    if (bog.k && bog.k.length){
+      const el = $('#bog-chart'), ks = bog.k, ys = bog.beta2.map((b, i) => b * ks[i] * ks[i]);
+      const W = 310, H = 105, L = 34, R = 10, T = 10, B = 20;
+      const x0 = ks[0], x1 = ks[ks.length-1], ym = Math.max(...ys, 1e-12);
+      const X = v => L + (v - x0) / Math.max(x1 - x0, 1e-6) * (W - L - R), Y = v => H - B - (v / ym) * (H - T - B);
+      const pth = ks.map((v, i) => (i ? 'L' : 'M') + X(v).toFixed(1) + ',' + Y(ys[i]).toFixed(1)).join('');
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:var(--canvas);border:1px solid var(--line);border-radius:8px;margin:6px 0"><line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="currentColor" opacity=".3"/><path d="${pth}" fill="none" stroke="${css('--gold')}" stroke-width="2"/><text x="${W-R}" y="${H-5}" text-anchor="end">спектр рождения k²|β_k|² (I(μ)=${bog.I_mu.toExponential(2)})</text></svg>`;
+    }
+    // Автоматически переносим рождённое количество D в ползунок 3D-космоса (120 ≈ Planck 0.120)!
+    const nd_born = Math.max(0, Math.min(180, Math.round(120 * Math.min(1.5, rel.omega_h2 / 0.120))));
+    $('#co-nd').value = nd_born; $('#co-ndv').textContent = nd_born;
+    $('#u-info').textContent = `Рождено D: Ω_D h² = ${rel.omega_h2.toExponential(2)} → выставлено ${nd_born} фермионов D в 3D-космосе!`;
+  }catch(e){ $('#u-info').textContent = e.message; }
+  $('#bog-go').classList.remove('busy');
+};
 $('#co-lam').onclick = async () => {
   upause(); uAutoStop(); UBHPLAY = false; UCOSPLAY = false; UBBPLAY = false;
   $('#co-lam').classList.add('busy'); $('#u-info').textContent = 'Меряю Λ на 3+1 кристалле (4D-кошка Соркина)…';
