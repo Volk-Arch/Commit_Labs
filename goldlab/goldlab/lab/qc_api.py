@@ -180,6 +180,12 @@ def run_task(body: Dict[str, Any]) -> Dict[str, Any]:
         raw_t = body.get("t_counting")
         t_cnt = None if (raw_t is None or str(raw_t).strip() in ("", "0", "auto")) else int(raw_t)
         res = solve_shor(b, N=N, a=a, t_counting=t_cnt)
+        if res.get("oracle_mode") == "unitary_full":
+            honesty = {
+                "tier": "dag_gate",
+                "badge": "🔷 10D DAG + честный 2-рег. оракул (0 подглядывания r)",
+                "detail": "Полный 2-регистровый оракул |x⟩|1⟩→|x⟩|a^x mod N⟩, проективный замер y по Борну и полный QFT† (все H, CP, SWAP) через 10D ромб-DAG!",
+            }
         return _wrap(res)
 
     if task == "vqe_h2":

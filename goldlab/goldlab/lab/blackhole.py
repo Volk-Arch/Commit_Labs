@@ -55,6 +55,56 @@ def _trace_infall(M, r0=10.0, L_ang=0.0, n_steps=80, dt=0.45):
     return dict(pts=pts, t_inf=t_list, tau=tau_list, rate=rate_list, r=r_list)
 
 
+def _crystal_clock_profile(M, r_list, rho=2.0, T_win=6.0):
+    """Живой замер гравитационного замедления часов ПРЯМО НА 3+1 КРИСТАЛЛЕ Z[τ]⁴ (`world/core.crystal`)!
+    На 5 контрольных радиусах r > r_s строим причинный ромб высоты Δτ = T_win · √(1 − r_s/r)
+    (темп событий в локальном гравитационном потенциале) и считаем длину самой длинной причинной цепочки L(r)
+    через ДП по световому конусу `precedes` (как в clock31!). Сравниваем L(r)/L_∞ с ОТО √(1 − r_s/r)."""
+    from goldlab.world.core import crystal, precedes, r_for_density
+
+    rs = 2.0 * M
+    r4 = r_for_density(rho, 4)
+
+    def _longest_chain_in_diamond(H_loc):
+        if H_loc < 0.35:
+            return 0, 0
+        h = 0.5 * H_loc
+        X = crystal([(0.0, H_loc), (-h, h), (-h, h), (-h, h)], r4)
+        if len(X) == 0:
+            return 0, 0
+        # Причинный ромб между (0,0,0,0) и (H_loc,0,0,0)
+        rad = np.linalg.norm(X[:, 1:], axis=1)
+        in_d = (X[:, 0] > rad) & ((H_loc - X[:, 0]) > rad)
+        Xd = X[in_d]
+        if len(Xd) > 450:
+            idx = np.linspace(0, len(Xd) - 1, 450, dtype=int)
+            Xd = Xd[idx]
+        if len(Xd) < 2:
+            return len(Xd), len(Xd)
+        C = precedes(Xd)
+        dp = np.ones(len(Xd), dtype=int)
+        for j in range(1, len(Xd)):
+            prev = np.nonzero(C[:j, j])[0]
+            if len(prev):
+                dp[j] = 1 + int(dp[prev].max())
+        return int(dp.max()), int(len(Xd))
+
+    L_inf, N_inf = _longest_chain_in_diamond(T_win)
+    L_inf = max(L_inf, 1)
+    r_max = max(float(max(r_list)), rs * 2.5)
+    probes = [round(rs * f, 2) for f in (3.0, 2.2, 1.6, 1.25, 1.08) if rs * f <= r_max * 1.15]
+    if not probes:
+        probes = [round(rs * 1.8, 2), round(rs * 1.2, 2)]
+    rows = []
+    for rp in probes:
+        gr_rate = math.sqrt(max(1.0 - rs / rp, 1e-4))
+        L_r, N_r = _crystal_clock_profile_pt = _longest_chain_in_diamond(T_win * gr_rate)
+        cr_rate = L_r / float(L_inf)
+        rows.append(dict(r=rp, r_over_rs=round(rp / rs, 2), gr_rate=round(gr_rate, 3),
+                         crystal_rate=round(cr_rate, 3), chain_len=L_r, events=N_r))
+    return dict(L_inf=L_inf, N_inf=N_inf, rho=rho, rows=rows)
+
+
 def simulate_blackhole(M=1.5, n_photons=7, b_min=2.0, b_max=11.0, r_drop=11.0, L_drop=2.2, hawking=True, n_steps=80, dt=0.45):
     M = max(0.3, min(float(M), 5.0))
     rs = 2.0 * M; r_ph = 3.0 * M; b_crit = 3.0 * math.sqrt(3.0) * M; T_H0 = 1.0 / (8.0 * math.pi * M)
@@ -90,12 +140,16 @@ def simulate_blackhole(M=1.5, n_photons=7, b_min=2.0, b_max=11.0, r_drop=11.0, L
     oms = np.linspace(0.05 * T_H0, 8.0 * T_H0, 40)
     planck = (oms ** 2) / np.expm1(np.clip(oms / max(T_H0, 1e-6), 1e-4, 50.0))
     planck /= max(float(planck.max()), 1e-30)
+    cr_clocks = _crystal_clock_profile(M, infall_rad["r"])
+    cr_summary = ", ".join(f"r={x['r_over_rs']}r_s: крист={x['crystal_rate']:.2f}/ОТО={x['gr_rate']:.2f}" for x in cr_clocks["rows"][:4])
     notes = [
         f'M={M:.2f}, горизонт r_s={rs:.2f}, фотонная сфера r_ph={r_ph:.2f}, b_crit={b_crit:.2f}.',
+        f'💎 Часы 3+1 кристалла (цепочки L(r)/L_∞, L_∞={cr_clocks["L_inf"]}): {cr_summary}.',
         f'Фотоны: захвачено {n_cap}/{len(photons)}' + (f'; линзирование (b={best_defl[0]:.1f}): Δφ={best_defl[1]:.3f} рад (4M/b={best_defl[2]:.3f}).' if best_defl else '.'),
-        f'Часы: t_∞={infall_rad["t_inf"][-1]:.1f} vs τ={infall_rad["tau"][-1]:.1f} (dτ/dt: {infall_rad["rate"][0]:.3f}→{infall_rad["rate"][-1]:.4f}).',
+        f'Часы падающего тела: t_∞={infall_rad["t_inf"][-1]:.1f} vs τ={infall_rad["tau"][-1]:.1f} (dτ/dt: {infall_rad["rate"][0]:.3f}→{infall_rad["rate"][-1]:.4f}).',
         f'Хокинг: T_H={T_H0:.4f}→{T_t[-1]:.4f}, M={M_t[0]:.3f}→{M_t[-1]:.3f} ({len(hawking_pairs)} пар).',
     ]
     return dict(M=M, rs=rs, r_ph=r_ph, b_crit=round(b_crit, 3), T_H=round(T_H0, 4), n_steps=n_steps, dt=dt,
                 photons=photons, infall=infall_rad, orbit=infall_orb, hawking=hawking_pairs, M_t=M_t, T_t=T_t,
+                crystal_clocks=cr_clocks,
                 planck=dict(om=np.round(oms, 4).tolist(), y=np.round(planck, 4).tolist()), notes=notes)

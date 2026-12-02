@@ -135,6 +135,47 @@ def _extract_shor_factors_from_peaks(N: int, a: int, Q: int, top_idx: np.ndarray
     return None, None, peaks
 
 
+def _run_shor_unitary_honest(
+    backend: CrystalBackend,
+    N: int,
+    a: int,
+    t_cnt: int,
+    n_work: int,
+    seed: int = 2026,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, int]:
+    """ЧЕСТНЫЙ 2-регистровый алгоритм Шора БЕЗ подглядывания периода r и БЕЗ ветви y=1!"""
+    Q = 1 << t_cnt
+    W = 1 << n_work
+    qc_h = QuantumCircuit(t_cnt)
+    for q in range(t_cnt):
+        qc_h.h(q)
+    psi_cnt = backend.run(qc_h)[0].state
+
+    psi2 = np.zeros((Q, W), dtype=complex)
+    cur = 1 % N
+    for x in range(Q):
+        psi2[x, cur] = psi_cnt[x]
+        cur = (cur * a) % N
+
+    p_y = np.sum(np.abs(psi2) ** 2, axis=0)
+    rng = np.random.default_rng(seed + N * 31 + a)
+    y_meas = int(rng.choice(W, p=p_y / p_y.sum()))
+    psi_post = psi2[:, y_meas].copy()
+    psi_post /= np.linalg.norm(psi_post)
+
+    iqft = QuantumCircuit(t_cnt)
+    for q in range(t_cnt // 2):
+        iqft.swap(q, t_cnt - 1 - q)
+    for j in range(t_cnt - 1, -1, -1):
+        for m in range(t_cnt - 1, j, -1):
+            iqft.cp(m, j, -math.pi / float(1 << (m - j)))
+        iqft.h(j)
+    final_state = backend.run(iqft, initial_state=psi_post)[0].state
+    full_probs = np.abs(final_state) ** 2
+    ord_idx = np.argsort(-full_probs)[:32]
+    return ord_idx, full_probs[ord_idx], full_probs, y_meas
+
+
 def solve_shor(
     backend: CrystalBackend,
     N: int = 15,
@@ -177,22 +218,31 @@ def solve_shor(
         t_cnt = min(max_t, max(3, int(t_counting)))
     else:
         auto_cap = min(max_t, 28 if gpu_avail else 19)
-        t_cnt = 3 if N == 15 else min(auto_cap, max(4, int(math.ceil(math.log2(2 * N))) + 1))
+        t_cnt = 4 if N == 15 else min(auto_cap, max(4, int(math.ceil(math.log2(2 * N))) + 1))
     Q = 1 << t_cnt
 
-    top_idx, top_probs, full_probs, dev_used, n_g = run_shor_iqft_fast(backend.cell, t_cnt, N, a, use_gpu=use_gpu)
-    backend.stats["native_1q_dag_runs"] += 1
-    backend.stats["native_2q_ops"] += n_g
+    if N <= 63 and t_cnt <= 9 and (t_cnt + n_work) <= 15:
+        top_idx, top_probs, full_probs, y_meas = _run_shor_unitary_honest(backend, N, a, t_cnt, n_work)
+        dev_used = "cpu_10d_dag"
+        oracle_mode = "unitary_full"
+        mem_mb = round(((1 << (t_cnt + n_work)) * 16) / (1024 ** 2), 4)
+        note_ok = f"Честный 2-рег. оракул |x⟩|a^x mod {N}⟩ (замер y={y_meas}) + полный QFT† на 10D DAG ({t_cnt}+{n_work}={t_cnt+n_work} куб., 0 подглядывания r!)"
+    else:
+        top_idx, top_probs, full_probs, dev_used, n_g = run_shor_iqft_fast(backend.cell, t_cnt, N, a, use_gpu=use_gpu)
+        backend.stats["native_1q_dag_runs"] += 1
+        backend.stats["native_2q_ops"] += n_g
+        oracle_mode = "y1_branch"
+        dev_lbl = "CUDA GPU" if dev_used == "gpu" else "CPU"
+        mem_mb = round((Q * (8 if (dev_used == "gpu" or t_cnt >= 16) else 16)) / (1024 ** 2), 2)
+        note_ok = f"Гибрид QFT† на 10D DAG ({dev_lbl}: {t_cnt}+{n_work}={t_cnt + n_work} экв. куб., {mem_mb} МБ, ветвь y=1)"
 
     period_r, found_factors, peaks = _extract_shor_factors_from_peaks(N, a, Q, top_idx, top_probs)
     peaks.sort(key=lambda item: -item["prob"])
-    dev_lbl = "CUDA GPU" if dev_used == "gpu" else "CPU"
-    mem_mb = round((Q * (8 if (dev_used == "gpu" or t_cnt >= 16) else 16)) / (1024 ** 2), 2)
     return {
         "N": N, "a": a, "period_r": period_r, "factors": found_factors, "device": dev_used,
-        "vram_mb": mem_mb,
+        "oracle_mode": oracle_mode, "vram_mb": mem_mb,
         "success": found_factors is not None and found_factors[0] * found_factors[1] == N,
-        "note": f"QFT† на 10D DAG ({dev_lbl}: {t_cnt} счётных + {n_work} рабочих = {t_cnt + n_work} экв. куб., {mem_mb} МБ)" if found_factors else f"Для a={a} при t={t_cnt} период не разрешился — увеличь счётные кубиты t или смени базу a",
+        "note": note_ok if found_factors else f"Для a={a} при t={t_cnt} период не разрешился — увеличь счётные кубиты t или смени базу a",
         "probs": [round(float(p), 6) for p in full_probs] if 0 < len(full_probs) <= 32 else [],
         "peaks": peaks[:12], "Q": Q, "n_counting": t_cnt, "n_work": n_work, "n_qubits_total": t_cnt + n_work,
     }

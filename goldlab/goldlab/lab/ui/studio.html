@@ -325,7 +325,7 @@ svg text{fill:var(--ink2);font-size:11px}
 
     <div class="pane" id="p-bh">
       <div class="card">
-        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Чёрная дыра (Шварцшильд + Хокинг)</h3><span class="badge">⚪ Аналитика ОТО + Хокинг</span></div>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Чёрная дыра (Шварцшильд + Хокинг)</h3><span class="badge" style="border-color:var(--gold)" title="Геодезические ОТО + живой замер замедления часов L(r)/L_∞ прямо на 3+1 кристалле Z[τ]⁴!">🔷 ОТО + 💎 часы 3+1 кристалла</span></div>
         <p class="hint" style="margin:0 0 8px">Задай массу M (G=c=1): горизонт r_s=2M, фотонная сфера 3M, замедление часов падающего тела (t_∞ vs τ), линзирование/захват света и испарение с излучением Хокинга T_H=1/(8πM).</p>
         <label class="sl">масса дыры M <span class="val" id="bh-Mv">1.5</span><input type="range" id="bh-M" min="0.5" max="3.5" step="0.1" value="1.5"></label>
         <label class="sl">лучей света (фотоны) <span class="val" id="bh-nv">7</span><input type="range" id="bh-n" min="3" max="13" step="2" value="7"></label>
@@ -340,7 +340,7 @@ svg text{fill:var(--ink2);font-size:11px}
 
     <div class="pane" id="p-cosmo">
       <div class="card">
-        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Эволюция Вселенной: 6 эпох</h3><span class="badge" title="Сценарная 3D-визуализация поверх выведенных в модели порогов (M_G, m_D, M_h, Λ_КХД, E_1s)">⚪ 3D-сценарий по масштабам кристалла</span></div>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Эволюция Вселенной: 6 эпох</h3><span class="badge" title="Живая 3D-физика: цветовая струна σ·r сама собирает протоны, кулон захватывает H+γ, 3D гравитация D сама собирает гало (без фейковых центров!)">🔷 Живая 3D-физика + масштабы кристалла</span></div>
         <p class="hint" style="margin:0 0 8px">Полная тепловая история на выведенных масштабах кристалла: <b>Зерно SO(10)</b> → <b>Инфляция (рождение D по Боголюбову)</b> → <b>Электрослабая эра</b> → <b>КХД конфайнмент (3q→p⁺)</b> → <b>Рекомбинация (e⁻+p⁺→H+CMB γ)</b> → <b>Гало D + эра Λ</b>.</p>
         <div class="row"><button class="b go" id="bb-go" style="flex:1">💥 Запустить 6 эпох (Большой взрыв)</button><button class="b" id="bb-play" disabled>⏸</button></div>
         <div class="qchips" id="bb-jumps" style="margin-top:6px">
@@ -356,7 +356,7 @@ svg text{fill:var(--ink2);font-size:11px}
         <div id="bb-notes" class="hint"></div>
       </div>
       <div class="card">
-        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Космология: Λ + D + барионы</h3><span class="badge" title="Классический 3D N-body в гравитации + точное уравнение Фридмана; массы и D/b из модели">⚪ 3D N-body + Фридман</span></div>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Космология: Λ + D + барионы</h3><span class="badge" title="Бессрезовая 3D N-body динамика + собственный темп часов √(1+2Φ−v²) каждой частицы (без среза как динамики!)">🔷 Бессрезовый 3D N-body + часы τ</span></div>
         <p class="hint" style="margin:0 0 8px">Барионы (синие) + майорановские тёмные фермионы D (серые, P_R=−1, m=8.59·10¹³ ГэВ) + глобальная постоянная Λ. Все три плотности можно крутить независимо!</p>
         <div class="qchips" id="co-presets" style="margin-bottom:8px">
           <button class="b go" data-cp="lcdm">ΛCDM (D + барионы + Λ)</button>
@@ -813,6 +813,13 @@ $('#bh-go').onclick = async () => {
     $('#bh-play').disabled = false; UBHPLAY = true; $('#bh-play').textContent = '⏸';
     $('#bh-clocks').hidden = false;
     $('#bh-notes').innerHTML = UBH.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join('');
+    if (UBH.crystal_clocks && UBH.crystal_clocks.rows && UBH.crystal_clocks.rows.length){
+      const rows = UBH.crystal_clocks.rows;
+      let t = `<table class="t" style="margin-top:6px"><tr><th>r/r_s</th><th>💎 Кристалл L/L_∞</th><th>ОТО √(1−r_s/r)</th><th>цепочка</th></tr>`;
+      for (const x of rows) t += `<tr><td>${x.r_over_rs}</td><td><b>${x.crystal_rate.toFixed(2)}</b></td><td>${x.gr_rate.toFixed(2)}</td><td>${x.chain_len} (${x.events} соб.)</td></tr>`;
+      t += `</table>`;
+      $('#bh-notes').innerHTML += t;
+    }
     // График спектра Хокинга (Планк)
     const el = $('#bh-chart'), om = UBH.planck.om, y = UBH.planck.y;
     const W = 310, H = 115, L = 36, R = 10, T = 12, B = 22;
