@@ -8,18 +8,18 @@ class LabQC extends HTMLElement {
         <div class="side">
           <div class="hero-card">
             <div class="hero-title"><h3>⚛ Квантовый компьютер 10D</h3><span class="badge" id="qc-st">Z[τ]¹⁰ · ρ*=τ⁻³</span></div>
-            <p class="hint" style="margin:0 0 8px">Каждый 1Q-гейт прогоняется через реальный 10D причинный ромб-DAG (11 событий, 12 звеньев, утечка в тень ~10⁻¹⁶). Масштаб 3000+ кубитов работает на стабилизаторном Clifford-бэкенде.</p>
+            <p class="hint" style="margin:0 0 8px">У каждой задачи ниже указан честный уровень кристалла: <b>💎 100% 10D DAG</b> (0 statevector) · <b>🔷 10D DAG-гейты</b> · <b>🟡 гибрид GPU/CPU</b> · <b>⚪ классический симулятор</b>.</p>
             <div class="show-grid" id="qc-presets">
-              <button class="show-btn on" data-task="shor"><span class="ic">🔐</span><span class="tt">Шор N</span><span class="dd">до 2·10⁹ (GPU)</span></button>
-              <button class="show-btn" data-task="vqe_h2"><span class="ic">🧪</span><span class="tt">VQE H₂</span><span class="dd">кривая E(R)</span></button>
-              <button class="show-btn" data-task="qaoa"><span class="ic">🕸️</span><span class="tt">QAOA Cut</span><span class="dd">Max-Cut граф</span></button>
-              <button class="show-btn" data-task="grover"><span class="ic">🔎</span><span class="tt">Гровер Nq</span><span class="dd">2..24 куб</span></button>
-              <button class="show-btn" data-task="teleport"><span class="ic">📡</span><span class="tt">Телепорт</span><span class="dd">DAG-арбитр</span></button>
-              <button class="show-btn" data-task="scale"><span class="ic">🚀</span><span class="tt">Clifford</span><span class="dd">до 120K куб</span></button>
-              <button class="show-btn" data-task="bb84"><span class="ic">🛡️</span><span class="tt">BB84 QKD</span><span class="dd">Алиса–Ева</span></button>
-              <button class="show-btn" data-task="ising"><span class="ic">🧲</span><span class="tt">Изинг 1D</span><span class="dd">Троттер S(t)</span></button>
-              <button class="show-btn" data-task="qpe"><span class="ic">🎯</span><span class="tt">QPE Фаза</span><span class="dd">точн. 2⁻ᵗ</span></button>
-              <button class="show-btn" data-task="wave_mesh" style="grid-column:span 3;flex-direction:row;align-items:center;justify-content:center;gap:8px;border-color:var(--gold)"><span class="ic">💎</span><span class="tt">100% Кристалл-волновод (0 statevector): M = 4..128 рельсов Z[τ]¹⁰ — DFT, Haar, Гровер, Шор на одном DAG</span></button>
+              <button class="show-btn on" data-task="wave_mesh" style="grid-column:span 3;flex-direction:row;align-items:center;justify-content:center;gap:8px;border-color:var(--gold)"><span class="ic">💎</span><span class="tt">100% 10D Кристалл-волновод (0 statevector): M = 4..128 рельсов Z[τ]¹⁰ — DFT, Haar, Гровер, Шор</span></button>
+              <button class="show-btn" data-task="vqe_h2"><span class="ic">🔷</span><span class="tt">VQE H₂</span><span class="dd">10D DAG-гейты</span></button>
+              <button class="show-btn" data-task="qaoa"><span class="ic">🔷</span><span class="tt">QAOA Cut</span><span class="dd">10D DAG-гейты</span></button>
+              <button class="show-btn" data-task="teleport"><span class="ic">🔷</span><span class="tt">Телепорт</span><span class="dd">10D DAG-арбитр</span></button>
+              <button class="show-btn" data-task="ising"><span class="ic">🔷</span><span class="tt">Изинг 1D</span><span class="dd">10D DAG-гейты</span></button>
+              <button class="show-btn" data-task="bb84"><span class="ic">🔷</span><span class="tt">BB84 QKD</span><span class="dd">10D H/X фотоны</span></button>
+              <button class="show-btn" data-task="qpe"><span class="ic">🔷</span><span class="tt">QPE Фаза</span><span class="dd">10D QFT† + оракул</span></button>
+              <button class="show-btn" data-task="grover"><span class="ic">🟡</span><span class="tt">Гровер Nq</span><span class="dd">n=3 DAG / GPU</span></button>
+              <button class="show-btn" data-task="shor"><span class="ic">🟡</span><span class="tt">Шор N</span><span class="dd">гибрид y=1 GPU</span></button>
+              <button class="show-btn" data-task="scale"><span class="ic">⚪</span><span class="tt">Clifford</span><span class="dd">симулятор RAM</span></button>
             </div>
             <div class="row" style="margin-top:8px"><button class="b go" id="qc-run" style="flex:1">▶ Запустить задачу на 10D кристалле</button></div>
           </div>
@@ -60,14 +60,15 @@ class LabQC extends HTMLElement {
               <h3 style="margin:0" id="qc-rtitle">Результат вычисления</h3>
               <span class="badge" id="qc-rbadge">готов</span>
             </div>
-            <div id="qc-verdict" class="verdict" style="margin-top:8px">Выбери задачу слева и нажми «Запустить» — она прогонится прямо на 10D кристалле.</div>
+            <div id="qc-honesty" class="verdict" style="margin-top:8px;font-size:12px;border-left:3px solid var(--gold);padding-left:10px"></div>
+            <div id="qc-verdict" class="verdict" style="margin-top:6px">Выбери задачу слева и нажми «Запустить» — она прогонится с честной маркировкой роли 10D кристалла.</div>
             <svg id="qc-chart" viewBox="0 0 760 250" style="width:100%;height:250px;background:var(--canvas);border:1px solid var(--line);border-radius:10px;margin-top:8px"></svg>
             <div id="qc-table" style="margin-top:10px"></div>
           </div>
         </div>
       </div>`;
 
-    this.task = 'shor';
+    this.task = 'wave_mesh';
     this.querySelectorAll('#qc-presets .show-btn').forEach(btn => {
       btn.onclick = () => {
         this.querySelectorAll('#qc-presets .show-btn').forEach(b => b.classList.toggle('on', b === btn));
@@ -296,7 +297,14 @@ class LabQC extends HTMLElement {
       const resp = await api('/api/qc/run', body);
       const st = resp.stats;
       this.querySelector('#qc-stats').textContent = `10D DAG: ${st.native_1q_dag_runs} · 2Q: ${st.native_2q_ops} · leak ≤ ${st.max_shadow_leak.toExponential(1)}`;
-      badge.textContent = '✓ готово';
+      badge.textContent = (resp.honesty && resp.honesty.badge) || '✓ готово';
+      const hBox = this.querySelector('#qc-honesty');
+      if (resp.honesty && resp.honesty.detail) {
+        hBox.innerHTML = `<b>Честность реализации:</b> ${resp.honesty.badge} — ${resp.honesty.detail}`;
+        hBox.style.display = '';
+      } else {
+        hBox.style.display = 'none';
+      }
       this._renderResult(resp.task, resp.result);
     } catch (e) {
       badge.textContent = 'ошибка';
