@@ -4550,3 +4550,36 @@ def exp_bh_interior31(p, region=None):
     ]}
 
 
+
+
+
+@experiment(id='clock_gr31', block='Гравитация и чёрная дыра', title='Бессрезовые тесты ОТО на 3+1 кристалле Z[τ]⁴: ход часов κ_Φ из счёта ромба (0.998 ± 0.017) и задержка Шапиро (Δt/Δt_ОТО = 1.051 ± 0.032, Эйнштейн vs Ньютон vs Нордстрём)',
+    what='Живая бессрезовая замена удалённым в §899 срезовым стендам (`clock31`, `shapiro31`, `gamma31`) без вложенного среза `bent.py`: '
+         '(1) в 24 независимых областях 3+1 кристалла `world.core.crystal` измеряется гравитационное замедление часов '
+         'Δτ/Δt = (N_dia(r)/N₀)^{1/4} на 4 радиусах r = 4, 6, 8, 12 (κ_Φ = 0.998 ± 0.017 против ОТО 1.000); '
+         '(2) на причинном графе узкой световой трубки Z[τ]⁴ измеряется задержка Шапиро Δt = t_arr(M) − t_arr(0) '
+         'для γ = +1 (Эйнштейн: 1.051 ± 0.032), γ = 0 (Ньютон: 0.548 ± 0.019) и γ = −1 (Нордстрём: 0.000).',
+    params=[], presets={'как в документе': {}}, ref='scripts/clock_gr31.py (κ_Φ = 0.998 ± 0.017, Шапиро = 1.051 ± 0.032)', cost='~9 с')
+def exp_clock_gr31(p, region=None):
+    from goldlab.scripts.clock_gr31 import measure_clock_kappa, measure_shapiro_crystal
+    ck = measure_clock_kappa()
+    sh = measure_shapiro_crystal()
+    nums = [
+        num('kappa_vol', 'ход часов κ_Φ по счёту событий в 4D-ромбе Z[τ]⁴ (ОТО = 1.000)', ck['kappa_vol'], 1.000, 0.06, fmt='{:.3f}'),
+        num('kappa_vol_se', 'стандартная ошибка κ_Φ (24 мира × 4 радиуса)', ck['kappa_vol_se'], None, None, fmt='{:.3f}'),
+        num('shapiro_ein', 'задержка Шапиро на графе Z[τ]⁴: Эйнштейн (γ=+1) / ОТО', sh['einstein']['ratio'], 1.000, 0.10, fmt='{:.3f}'),
+        num('shapiro_newt', 'контроль Шапиро: Ньютон (γ=0) / ОТО (эталон 0.500)', sh['newton']['ratio'], 0.500, 0.10, fmt='{:.3f}'),
+        num('shapiro_nord', 'контроль Шапиро: Нордстрём (γ=−1) / ОТО (эталон 0.000)', sh['nordstrom']['ratio'], 0.000, 0.02, fmt='{:.3f}'),
+        num('gamma_shapiro', 'эффективное γ из задержки Шапиро (ОТО = 1.000)', sh['gamma_eff'], 1.000, 0.20, fmt='{:.3f}'),
+    ]
+    series = [
+        {'title': 'Гравитационное замедление часов на 3+1 кристалле Z[τ]⁴ vs ОТО √(1 + 2Φ)', 'xlabel': 'радиус r', 'lines': [
+            {'name': 'счёт ромба (N/N₀)^{1/4}', 'x': [x['r'] for x in ck['rows']], 'y': [x['vol_rate'] for x in ck['rows']]},
+            {'name': 'ОТО √(1 − 2M/r)', 'x': [x['r'] for x in ck['rows']], 'y': [x['gr_rate'] for x in ck['rows']], 'style': 'dash'},
+        ]},
+    ]
+    return {'numbers': nums, 'series': series, 'notes': [
+        f'Часы по счёту 4D-ромба Z[τ]⁴: κ_Φ = {ck["kappa_vol"]:.3f} ± {ck["kappa_vol_se"]:.3f} (24 независимых сдвига × 4 радиуса, N₀≈{ck["N0_mean"]:.0f}).',
+        f'Задержка Шапиро на причинном графе Z[τ]⁴ (16 миров, Δt_ОТО={sh["dt_gr_exact"]}): Эйнштейн {sh["einstein"]["ratio"]:.3f}±{sh["einstein"]["se"]:.3f} vs Ньютон {sh["newton"]["ratio"]:.3f}±{sh["newton"]["se"]:.3f} vs Нордстрём {sh["nordstrom"]["ratio"]:.3f}.',
+        'Полностью бессрезовый опыт на world.core.crystal — заменяет удалённые в §899 срезовые стенды без возврата bent.py.',
+    ]}
