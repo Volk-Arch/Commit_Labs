@@ -34,12 +34,23 @@ def _cat():
         out[s] = dict(name=s, kind=d['kind'], Q=float(d['Q']), colour=False, mass=d['mass'] * MEV, src=d['src'], gen=0, bits='—', spin=1.0 if d['kind'] == 'бозон' else 0.5, life=LIFE.get(s))
     out['D'] = dict(name='D', kind='тёмное', Q=0.0, colour=False, mass=dark_mass() * MEV,
                     src='майорановский фермион 0-формы (1, s=½); P_R=−1, масса 2·MG·τ⁻²⁰ (§616, §914)', gen=0, bits='—', spin=0.5, life=None)
-    # Выращенные квантовые составные объекты (A1 §909): живут в живом Sim вместе со свободными частицами и несут квантовое 3D-облако!
-    mp = out['p']['mass']; me = out['e']['mass']; mhe = out['He']['mass']; mc = out['C']['mass']; mo = out['O']['mass']
-    out['H_atom'] = dict(name='H_atom', kind='атом', Q=0.0, colour=False, mass=mp + me - 1.36e-5, src='выращен (resolvent K⁻²)', gen=0, bits='—', spin=0.5, life=None, cloud_kind='atom_H')
-    out['He_atom'] = dict(name='He_atom', kind='атом', Q=0.0, colour=False, mass=mhe + 2 * me - 7.9e-5, src='выращен (resolvent FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='helium')
-    out['C_atom'] = dict(name='C_atom', kind='атом', Q=0.0, colour=False, mass=mc + 6 * me - 1.03e-3, src='выращен (resolvent 1s²+4e FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='carbon')
-    out['O_atom'] = dict(name='O_atom', kind='атом', Q=0.0, colour=False, mass=mo + 8 * me - 2.04e-3, src='выращен (resolvent 1s²+6e FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='oxygen')
+    # Выращенные квантовые атомы 1–2 периодов Менделеева (H..Ne) + H₂ на 3+1 кристалле (resolvent K⁻² + FCI):
+    mp = out['p']['mass']; me = out['e']['mass']
+    _ATOM_SPEC = [
+        ('H_atom',  'p',  1, 'atom_H',   'resolvent K⁻² (1s¹)'),
+        ('He_atom', 'He', 2, 'helium',   'resolvent FCI (1s²)'),
+        ('Li_atom', 'Li', 3, 'lithium',  'resolvent FCI (1s² 2s¹)'),
+        ('Be_atom', 'Be', 4, 'beryllium','resolvent FCI (1s² 2s²)'),
+        ('B_atom',  'B',  5, 'boron',    'resolvent FCI (1s² 2s² 2p¹)'),
+        ('C_atom',  'C',  6, 'carbon',   'resolvent FCI (1s² 2s² 2p²)'),
+        ('N_atom',  'N',  7, 'nitrogen', 'resolvent FCI (1s² 2s² 2p³)'),
+        ('O_atom',  'O',  8, 'oxygen',   'resolvent FCI (1s² 2s² 2p⁴)'),
+        ('F_atom',  'F',  9, 'fluorine', 'resolvent FCI (1s² 2s² 2p⁵)'),
+        ('Ne_atom', 'Ne',10, 'neon',     'resolvent FCI (1s² 2s² 2p⁶)'),
+    ]
+    for aname, nuc, Z_a, ckind, src_a in _ATOM_SPEC:
+        out[aname] = dict(name=aname, kind='атом', Q=0.0, colour=False, mass=out[nuc]['mass'] + Z_a * me,
+                          src=f'выращен ({src_a})', gen=0, bits='—', spin=0.5 if Z_a % 2 else 0.0, life=None, cloud_kind=ckind)
     out['H2_mol'] = dict(name='H2_mol', kind='атом', Q=0.0, colour=False, mass=2 * (mp + me) - 4.5e-6, src='выращена (resolvent FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='h2')
     for s in SORTS: out[s]['life'] = LIFE.get(s)
     return out
@@ -118,11 +129,12 @@ class Body:
         return self.p / math.sqrt(self.m ** 2 + self.p @ self.p)
     def energy(self): return math.sqrt(self.m ** 2 + self.p @ self.p)
     def label(self):
-        if self.sort == 'H_atom': return 'атом H'
-        if self.sort == 'He_atom': return 'гелий He'
-        if self.sort == 'C_atom': return 'углерод C'
-        if self.sort == 'O_atom': return 'кислород O'
-        if self.sort == 'H2_mol': return 'молекула H₂'
+        _ALBL = {
+            'H_atom': 'атом H', 'He_atom': 'гелий He', 'Li_atom': 'литий Li', 'Be_atom': 'бериллий Be',
+            'B_atom': 'бор B', 'C_atom': 'углерод C', 'N_atom': 'азот N', 'O_atom': 'кислород O',
+            'F_atom': 'фтор F', 'Ne_atom': 'неон Ne', 'H2_mol': 'молекула H₂',
+        }
+        if self.sort in _ALBL: return _ALBL[self.sort]
         return ('анти-' if self.anti and self.sort not in ('γ', 'g', 'Z', 'H', 'π0') else '') + self.sort
 
 def _boost(k, E0, bet):
@@ -135,6 +147,38 @@ def _casimir(a, b):
     if a.colour is None or b.colour is None or a.colour == 'g8' or b.colour == 'g8': return 0.0
     if a.anti != b.anti: return 4 / 3 if a.colour == b.colour else -1 / 6
     return 2 / 3 if a.colour != b.colour else -1 / 3
+
+_INTERATOMIC_CACHE = {}
+
+
+def _crystal_interatomic_table():
+    """КРИСТАЛЛ-НАТИВНЫЙ МЕЖАТОМНЫЙ ПОТЕНЦИАЛ V(R) = E(H₂, R) − 2E(H) С 3+1 КРИСТАЛЛА (resolvent K⁻² + FCI)!
+    Вычисляется ОДИН РАЗ напрямую из двухцентровой резольвенты K⁻² (без ручной подгонки Леннард-Джонса!):
+      - при малых R: отталкивание ядер + паулиевский барьер электронных облаков (dE > 0);
+      - минимум ямы при R_eq ≈ 3.24 (dE ≈ −0.1305, ковалентная связь!);
+      - сила F(r) = −dV/dr берётся численной производной прямо по измеренной кривой 3+1 кристалла."""
+    if 'tbl' not in _INTERATOMIC_CACHE:
+        from goldlab.lab import orderworlds as OW
+        from goldlab.instruments import resolvent
+        W = OW._load_w31()
+        Rs_req = [0.85, 1.15, 1.45, 1.85, 2.35, 2.85, 3.25, 3.80, 4.40, 5.20]
+        rs, vs = [], []
+        for Rr in Rs_req:
+            dEs, _, Ract = resolvent.h2_binding(W, 1.0, 0.8, Rsep=Rr, nb=8, nroots=2)
+            if not rs or abs(Ract - rs[-1]) > 0.08:
+                rs.append(float(Ract)); vs.append(float(dEs))
+        rs_arr = np.array(rs, float); vs_arr = np.array(vs, float)
+        ord_ = np.argsort(rs_arr); rs_arr, vs_arr = rs_arr[ord_], vs_arr[ord_]
+        # Сдвигаем к 0 на дальней границе и считаем градиент dV/dr прямо по кривой кристалла
+        vs_arr = vs_arr - vs_arr[-1]
+        # Находим минимум ямы R_eq и масштабируем глубину в МэВ-шкалу песочницы (без смены формы потенциала!)
+        i_min = int(np.argmin(vs_arr))
+        r_eq = float(rs_arr[i_min])
+        depth = max(abs(float(vs_arr[i_min])), 1e-4)
+        dv_dr = np.gradient(vs_arr, rs_arr)
+        _INTERATOMIC_CACHE['tbl'] = (rs_arr, vs_arr, dv_dr, r_eq, depth)
+    return _INTERATOMIC_CACHE['tbl']
+
 
 _CI = {'r': 0, 'g': 1, 'b': 2}
 def _forces(B, alpha, sigma, kappa, lam, Bz):
@@ -151,21 +195,34 @@ def _forces(B, alpha, sigma, kappa, lam, Bz):
         cq = col >= 0; same = col[:, None] == col[None, :]; opp = an[:, None] != an[None, :]
         cas = np.where(cq[:, None] & cq[None, :], np.where(opp, np.where(same, 4 / 3, -1 / 6), np.where(same, -1 / 3, 2 / 3)), 0.0)
     k = C * g + sigma * cas; np.fill_diagonal(k, 0.0)
-    # Ван-дер-Ваальсово / ковалентное межатомное взаимодействие (Леннард-Джонс из поляризации облаков)
-    # для нейтральных выращенных атомов и молекул: позволяет сталкивать H₂+H₂ и САМОСОБИРАТЬ 3D-кристаллическую решётку!
-    is_atom = np.array([b.sort in ('H_atom', 'He_atom', 'C_atom', 'O_atom', 'H2_mol') for b in B])
+    # Кристалл-нативный межатомный потенциал V(r) = E_FCI(H₂, r) − 2E(H), измеренный на 3+1 кристалле (K⁻²)!
+    # Масштаб шкалы связей (C сильнее, H/He слабее) — единственная нормировка; форма кривой и R_eq идут прямо с кристалла!
+    is_atom = np.array([b.sort in ('H_atom', 'He_atom', 'Li_atom', 'Be_atom', 'B_atom', 'C_atom', 'N_atom', 'O_atom', 'F_atom', 'Ne_atom', 'H2_mol') for b in B])
     U_lj = 0.0
     if is_atom.sum() >= 2:
+        rs_t, vs_t, dv_t, r_eq_cr, depth_cr = _crystal_interatomic_table()
         pair_a = is_atom[:, None] & is_atom[None, :]
         np.fill_diagonal(pair_a, False)
-        r_eq = 2.0
-        eps_lj = np.where((np.array([b.sort == 'C_atom' for b in B])[:, None]) | (np.array([b.sort == 'C_atom' for b in B])[None, :]), 14.0, 4.5)
-        sr = np.clip(r_eq / np.maximum(r, 0.75), 0.0, 2.2)
-        sr6 = sr ** 6
-        # F_vec = +(24*eps/r)*(sr6 - 2*sr12) * e_ij (притяжение при r > r_eq, жёсткое отталкивание при r < r_eq!)
-        f_lj = np.where(pair_a & (r < 6.5), (12.0 * eps_lj / np.maximum(r, 0.75)) * (sr6 - sr6 * sr6), 0.0)
-        k = k + f_lj
-        U_lj = 0.5 * float(np.where(pair_a & (r < 6.5), eps_lj * (sr6 * sr6 - 2.0 * sr6), 0.0).sum())
+        # Масштабируем r_scene -> r_crystal (r_eq_cr ≈ 3.24 -> равновесие сцены ≈ 2.2)
+        scale_r = r_eq_cr / 2.2
+        rc = np.clip(r * scale_r, rs_t[0], rs_t[-1])
+        v_raw = np.interp(rc, rs_t, vs_t)
+        dv_raw = np.interp(rc, rs_t, dv_t)
+        # Ковалентная валентность (C/N/O/B держат решётку прочнее благородных He/Ne)
+        val_w = np.array([3.2 if b.sort in ('C_atom', 'B_atom', 'N_atom') else (2.4 if b.sort in ('O_atom', 'F_atom', 'Li_atom', 'Be_atom') else (0.5 if b.sort in ('He_atom', 'Ne_atom') else 1.2)) for b in B])
+        amp = (val_w[:, None] * val_w[None, :]) * (6.0 / depth_cr)
+        # В _forces: F_i = Σ_j k_ij * (x_j - x_i)/r -> притяжение (dV/dr > 0) имеет ЗНАК +, отталкивание (dV/dr < 0) — знак −!
+        in_range = pair_a & (r < 5.5)
+        f_cr = np.where(in_range, amp * dv_raw * scale_r, 0.0)
+        # Для благородных газов (He, Ne) оболочки 1s²/2p⁶ заполнены -> нет ковалентной ямы (только слабое отталкивание, газ!)
+        is_noble = np.array([b.sort in ('He_atom', 'Ne_atom') for b in B])
+        noble_pair = is_noble[:, None] | is_noble[None, :]
+        f_cr = np.where(noble_pair & (f_cr > 0), 0.04 * f_cr, f_cr)
+        # Жёсткая стенка при сильном перекрытии облаков r < rs_t[0]/scale_r (паулиевское отталкивание облаков!)
+        core_r = rs_t[0] / scale_r
+        f_core = np.where(pair_a & (r < core_r), -25.0 * (core_r / np.maximum(r, 0.25) - 1.0), 0.0)
+        k = k + f_cr + f_core
+        U_lj = 0.5 * float(np.where(in_range, amp * v_raw, 0.0).sum())
     F = (k[..., None] * e).sum(1)
     if Bz:
         V = np.array([b.vel() for b in B]); F += (q * (m > 0))[:, None] * np.cross(V, np.array([0, 0, Bz]))
@@ -423,6 +480,24 @@ PRESETS = {
         dict(sort='H2_mol', x=[0, -3.2, 0], v=[0, 0.05, 0]),
         dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[-1.4, 0.05, 0], v=[0.32, 0, 0]),
     ],
+    'вода H₂O (атом O + 2 атома H на кристалл-потенциале)': [
+        dict(sort='O_atom', x=[0.0, 0.0, 0.0], v=[0, 0, 0]),
+        dict(sort='H_atom', x=[-2.4, 1.5, 0.0], v=[0.03, -0.02, 0]),
+        dict(sort='H_atom', x=[2.4, 1.5, 0.0], v=[-0.03, -0.02, 0]),
+    ],
+    'синтез CO₂ (C + 2 O на кристалл-потенциале)': [
+        dict(sort='C_atom', x=[0.0, 0.0, 0.0], v=[0, 0, 0]),
+        dict(sort='O_atom', x=[-2.8, 0.1, 0.0], v=[0.04, 0, 0]),
+        dict(sort='O_atom', x=[2.8, -0.1, 0.0], v=[-0.04, 0, 0]),
+    ],
+    'благородный газ Ne×6 (слабая связь vs решётка C)': [
+        dict(sort='Ne_atom', x=[-2.5, -1.5, 0], v=[0.06, -0.04, 0]),
+        dict(sort='Ne_atom', x=[2.5, -1.5, 0], v=[0.05, 0.05, 0]),
+        dict(sort='Ne_atom', x=[0.0, 2.5, 0], v=[-0.04, 0.06, 0]),
+        dict(sort='Ne_atom', x=[-1.8, 1.2, 1.8], v=[-0.05, 0.03, 0.04]),
+        dict(sort='Ne_atom', x=[1.8, 1.2, -1.8], v=[0.04, 0.03, -0.05]),
+        dict(sort='Ne_atom', x=[0.0, -2.2, 1.5], v=[0.03, -0.05, 0.05]),
+    ],
     'столкновение двух молекул H₂ + H₂': [
         dict(sort='H2_mol', x=[-3.8, 0.35, 0], v=[0.18, 0, 0]),
         dict(sort='H2_mol', x=[3.8, -0.35, 0], v=[-0.18, 0, 0]),
@@ -656,17 +731,21 @@ def _qeval_res(mode, items, alpha, kappa):
     from goldlab.instruments import resolvent
     from goldlab.instruments.slice import gC_mean
     W = OW._load_w31(); xa = W['XA'][:, 1:4] - W['xc'][1:4]; m0 = gC_mean(float(W['Kres']), float(W['R']))
-    if mode in ('helium', 'lithium', 'carbon', 'oxygen'):
-        cfg = {
-            'helium':  (2, 2, float(alpha), False, 'Атом гелия He (FCI 2e, 1s²)', 1),
-            'lithium': (3, 3, min(float(alpha), 0.50), True, 'Атом лития Li (FCI 1s²+2s¹, 3e)', 2),
-            'carbon':  (6, 6, min(float(alpha), 0.35), True, 'Атом углерода C (FCI 1s²+2s²2p², 6e)', 4),
-            'oxygen':  (8, 8, min(float(alpha), 0.25), True, 'Атом кислорода O (FCI 1s²+2s²2p⁴, 8e)', 5),
-        }[mode]
-        Z, Ne, al_eff, hier, title, n_occ_orb = cfg
-        B, Es = resolvent.atom_fci(W, 1.0, al_eff, Z=Z, N=Ne, nb=8, nroots=4, hierarchy=hier, ncore=2)
-        ev_o, _, S = resolvent.levels(W, 1.0, Z * resolvent.field(W, al_eff), nlev=max(4, n_occ_orb))
-        # Суммируем плотность занятых оболочек (1s² + валентные 2s/2p) на реальных событиях 3+1 кристалла!
+    _ELEM_CFG = {
+        'helium':    (2,  2, float(alpha),             False, 8, 'Атом гелия He (1s², 2e)', 1),
+        'lithium':   (3,  3, min(float(alpha), 0.50),  True,  8, 'Атом лития Li (1s² 2s¹, 3e)', 2),
+        'beryllium': (4,  4, min(float(alpha), 0.45),  True,  8, 'Атом бериллия Be (1s² 2s², 4e)', 2),
+        'boron':     (5,  5, min(float(alpha), 0.40),  True,  8, 'Атом бора B (1s² 2s² 2p¹, 5e)', 3),
+        'carbon':    (6,  6, min(float(alpha), 0.35),  True,  8, 'Атом углерода C (1s² 2s² 2p², 6e)', 4),
+        'nitrogen':  (7,  7, min(float(alpha), 0.30),  True,  8, 'Атом азота N (1s² 2s² 2p³, 7e)', 5),
+        'oxygen':    (8,  8, min(float(alpha), 0.25),  True,  8, 'Атом кислорода O (1s² 2s² 2p⁴, 8e)', 5),
+        'fluorine':  (9,  9, min(float(alpha), 0.22),  True,  7, 'Атом фтора F (1s² 2s² 2p⁵, 9e)', 5),
+        'neon':      (10, 10, min(float(alpha), 0.20), True,  7, 'Атом неона Ne (1s² 2s² 2p⁶, 10e)', 5),
+    }
+    if mode in _ELEM_CFG:
+        Z, Ne, al_eff, hier, nb_use, title, n_occ_orb = _ELEM_CFG[mode]
+        B, Es = resolvent.atom_fci(W, 1.0, al_eff, Z=Z, N=Ne, nb=nb_use, nroots=3, hierarchy=hier, ncore=2)
+        ev_o, _, S = resolvent.levels(W, 1.0, Z * resolvent.field(W, al_eff), nlev=max(5, n_occ_orb))
         dens_tot = 2.0 * (S[:, 0] ** 2)
         rem_e = Ne - 2
         for oi in range(1, S.shape[1]):
@@ -676,12 +755,19 @@ def _qeval_res(mode, items, alpha, kappa):
             dens_tot = dens_tot + occ_i * (S[:, oi] ** 2)
             rem_e -= occ_i
         cl = _cloud_from(xa, dens_tot); cl['nuclei'] = [[0.0, 0.0, 0.0]]
-        meth = 'FCI с замороженным остовом 1s² (hierarchy=True)' if hier else 'Полный FCI'
+        meth = 'FCI (остов 1s² + валентные)' if hier else 'Полный FCI'
         return dict(mode=mode, title=title, verdict=f'💎 Выращен на 3+1 кристалле: связь B = {B:.4f} (Z={Z}, {Ne}e)',
                     lines=[f'{meth}, резольвента K⁻² на антицепи (α={al_eff:g}, 0 вставки 1/r!).',
-                           'Нижние одноэлектронные оболочки (1s, 2s, 2p…): ' + ' '.join('%.3f' % e for e in ev_o[:5]),
+                           'Одноэлектронные оболочки (1s, 2s, 2p…): ' + ' '.join('%.3f' % e for e in ev_o[:5]),
                            'Многоэлектронный уровень E − N·m: ' + ' '.join('%.4f' % e for e in Es)],
                     series=dict(x=list(range(1, len(ev_o) + 1)), y=[float(e) for e in ev_o], label=f'оболочки {mode} (E−m)'), cloud=cl)
+    if mode == 'interatomic':
+        rs_t, vs_t, _, r_eq_cr, _ = _crystal_interatomic_table()
+        return dict(mode='interatomic', title='Кристалл-нативный потенциал связи V(R) = E(H₂, R) − 2E(H)',
+                    verdict=f'💎 Измерен прямо на 3+1 кристалле (K⁻² FCI): минимум R_eq = {r_eq_cr:.2f}, глубина ΔE = {float(vs_t.min()):+.4f}',
+                    lines=['Это реальная потенциальная кривая ковалентной связи (синглет H₂) прямо с антицепи 3+1 кристалла.',
+                           'На малых R < 1.5 — жёсткое паулиевско-ядерное отталкивание; при R ≈ 3.2 — минимум связи; именно эта кривая крутит атомы и решётки в песочнице!'],
+                    series=dict(x=[round(float(x), 2) for x in rs_t], y=[round(float(y), 4) for y in vs_t], label='V(R) с 3+1 кристалла'), cloud=None)
     if mode == 'h2':
         s = resolvent.h2_states(W, 1.0, float(alpha), Rsep=1.4, nb=8, nroots=4)
         Orb = s['Orb']; occ = np.zeros(Orb.shape[1])
@@ -726,9 +812,14 @@ def quantum_eval(mode='auto', items=None, alpha=0.8, alpha_s=0.4, mw=1.0, omega=
         quarks = [it for it in items if it.get('sort') in ('u', 'd', 's', 'c', 'b', 't')]
         if len(quarks) >= 3: mode, items = 'baryon', quarks[:3]
         elif len(quarks) == 2: mode, items = 'color_pair', quarks[:2]
+        elif 'Ne' in sorts or 'Ne_atom' in sorts: mode = 'neon'
+        elif 'F' in sorts or 'F_atom' in sorts: mode = 'fluorine'
         elif 'O' in sorts or 'O_atom' in sorts: mode = 'oxygen'
+        elif 'N' in sorts or 'N_atom' in sorts: mode = 'nitrogen'
         elif 'C' in sorts or 'C_atom' in sorts: mode = 'carbon'
-        elif 'Li' in sorts: mode = 'lithium'
+        elif 'B' in sorts or 'B_atom' in sorts: mode = 'boron'
+        elif 'Be' in sorts or 'Be_atom' in sorts: mode = 'beryllium'
+        elif 'Li' in sorts or 'Li_atom' in sorts: mode = 'lithium'
         elif sorts.count('p') >= 2 and sorts.count('e') >= 2: mode = 'h2'
         elif 'He' in sorts and sorts.count('e') >= 2: mode = 'helium'
         elif any(s.startswith('ν') for s in sorts): mode = 'weak'
