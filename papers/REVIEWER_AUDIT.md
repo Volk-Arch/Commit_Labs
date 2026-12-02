@@ -1,12 +1,13 @@
 # Критический аудит рецензента (в духе `que.txt`) по серии статей `papers/` (P5)
 
-> Предпубликационная проверка всех 3 статей (`paper1`, `paper2`, `paper3`) и обзора (`overview_whitepaper`) на самые острые вопросы, которые задаст строгий рецензент arXiv / PRD / JHEP.
+> Предпубликационная проверка статей `paper1`, `paper2`, `paper3` и обзора (`overview_whitepaper`) на самые острые вопросы, которые задаст строгий рецензент arXiv / PRD / JHEP.
+> **Объём аудита:** Paper IV (`paper4_yang_mills_crystal`) добавлен позже и здесь **не аудирован** — перед подачей провести по нему отдельный проход.
 
 ## 1. Проверка Paper I (`hep-th` / `gr-qc`)
 - **Вопрос рецензента:** *«Почему именно 4 толстых + 6 тонких осей, а не 4 + 4 или 4 + 8?»*
   - **Честный ответ в тексте:** размерность 4+6 — **структурный выбор ядра** (дающий минимальную спинорную алгебру `Spin(10)` с 5 битами = 16 состояний одного поколения и 3 цветовыми плоскостями); динамический отбор `4+6` из `Z[τ]^N` не утверждается.
 - **Вопрос рецензента:** *«Все ли теоремы действительно доказаны без `sorry`?»*
-  - **Статус:** `lean/GoldenCrystal/` содержит 5 полностью самодостаточных модулей без внешних зависимостей и без единого `sorry` (норма `a²+ab−b²=0 ↔ a=b=0` через спуск mod 5, биекция `boost`, точные тождества `ρ*=τ⁻³`, `λ_L=2/τ`, аномалии `16`, R-чётность `P_R=−1`, `α(6)=4/9`). *(Примечание: на текущей Windows-машине `lean`/`lake` не установлены — перед подачей на arXiv обязательно прогнать `lake build` в CI / Linux / WSL!)*
+  - **Статус:** на момент аудита `lean/GoldenCrystal/` содержал 5 полностью самодостаточных модулей без внешних зависимостей и без единого `sorry` (норма `a²+ab−b²=0 ↔ a=b=0` через спуск mod 5, биекция `boost`, точные тождества `ρ*=τ⁻³`, `λ_L=2/τ`, аномалии `16`, R-чётность `P_R=−1`, `α(6)=4/9`); **сейчас 9 модулей, `0 sorry` и `0 axiom`** (добавлены `SymmetryProtection`, `YangMillsGap`, `CrystalYangMills`, `GoldenRGAttack`). *(Примечание о неустановленных `lean`/`lake` снято: `lake build` прогоняется в CI — `.github/workflows/verify.yml`, job `lean4` на `ubuntu-latest` через `leanprover/lean-action@v1`.)*
 
 ## 2. Проверка Paper II (`hep-ph`)
 - **Вопрос рецензента:** *«Не является ли выбор `y_M(M_UV) = λ_L` и коэффициента трассы `c_y = 4.5` скрытой подгонкой под `α_s = 0.118`?»*
@@ -27,6 +28,7 @@
   - **Проверено:** при `ε ≥ 0.02, k ≥ 12` плато `ν ≈ 0.98–1.00` универсально и не зависит от seed (`cosmo_dark31`); знак `Λ > 0` и `w = −1` прямо фальсифицируются DESI.
 
 ## 4. Чеклист перед заливкой на arXiv
-1. Прогнать `cd lean/GoldenCrystal && lake build` (на машине с установленным `elan`/Lean 4, либо добавить GitHub Actions workflow).
-2. Скомпилировать `papers/paper1_crystal_core.tex`, `paper2_sm_hydrogen.tex`, `paper3_cosmology_dark.tex`, `overview_whitepaper.tex` через `pdflatex` (или Overleaf) вместе с `papers/generated/table_*.tex`.
-3. Выложить релиз репозитория на Zenodo для получения DOI и вставить DOI в `CITATION.cff` и преамбулы статей.
+1. **Настроено в CI:** `lake build` прогоняется job'ом `lean4` (`.github/workflows/verify.yml`, `leanprover/lean-action@v1`, `ubuntu-latest`). Локально — `cd lean/GoldenCrystal && lake build` при установленном `elan`/Lean 4.12. Перед подачей убедиться, что последний прогон зелёный.
+2. **Настроено в CI:** PDF всех **5** источников собирает job `papers_pdf` (`xu-cheng/latex-action@v3`) вместе с `papers/generated/table_*.tex` — `paper1_crystal_core.tex`, `paper2_sm_hydrogen.tex`, `paper3_cosmology_dark.tex`, `paper4_yang_mills_crystal.tex`, `overview_whitepaper.tex`; результат — артефакт `goldencrystal-papers-pdf`.
+3. ☐ Выложить релиз репозитория + 5 PDF на Zenodo для получения официального DOI и вставить DOI в `CITATION.cff` (сейчас DOI отсутствует) и преамбулы статей — **единственный открытый шаг плана** (`docs/00-ПЛАН.md`).
+4. ☐ Отдельный аудит Paper IV (`paper4_yang_mills_crystal`) — в объём этого документа не входил.
