@@ -9,6 +9,8 @@ Zero-dependency, zero-`sorry` Lean 4 formalization of the exact algebraic theore
 | `GoldenCrystal/GoldenWindow.lean` | Exact `p = 1 − τ⁻² = τ⁻¹`, golden density `ρ* = p(1−p) = τ⁻³`, lepton orbit weight `p³ + (1−p)³ = 1 − 3ρ*`, exact shift `λ_L = τ³ − 3 = 2τ⁻¹`, and `λ_L · τ = 2` |
 | `GoldenCrystal/SpinorBits.lean` | 5 shadow bits → exactly `16` even-parity states of `SO(10)`, exact anomaly cancellation (`Tr Y = Tr Y³ = Tr T₃² Y = Tr T_a² Y = 0`), **R-parity theorem** (`P_R = −1` for Majorana 0-form dark fermion `D`, `P_R = +1` for all SM states, conserved under `Δ(B−L) = ±2`) |
 | `GoldenCrystal/RadionAttractor.lean` | `4 + d` KK reduction `α(d) = (d+2)/(3d)` (`α(1) = 1`, **`α(6) = 4/9`**, `12α(6) = 16/3`), Einstein-frame plateau identity, and exact cancellation of `M_k` and `T_RH` in `Ω_c / Ω_b` |
+| `GoldenCrystal/YangMillsGap.lean` | Exact non-abelian Wilson plaquette gauge invariance (`U'_□ = g_x U_□ g_x⁻¹`), `SU(N_c)` asymptotic freedom (`11 N_c − 2 N_f > 0`), transfer-matrix exponential decay & discrete strong-coupling mass gap (`Δ > 0`), canonical golden RG step `× τ`, and explicit conditional Clay Millennium theorem (`ClayContinuumBridge`) |
+| `GoldenCrystal/GoldenRGAttack.lean` | Constructive RG-flow reduction (`rg_flow_reaches_strong_coupling`, exact `L^{K(β₀)}` cancellation via `dimensional_transmutation_floor`, and `golden_rg_implies_mass_gap`), isolating the Millennium continuum wall to two explicit analytic lemmas |
 
 ## Build & Verify
 ```bash
