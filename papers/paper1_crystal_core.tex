@@ -59,6 +59,10 @@ Multiplying Eq.~\eqref{eq:norm} by $4$ gives $4N(a+b\tau) = (2a+b)^2 - 5b^2$. If
 In light-cone coordinates $(u,v)\in\mathbb{Z}[\tau]^2$ with interval $s^2=uv$, the golden boost $\Lambda_\tau:(u,v)\mapsto(\tau u,\tau^{-1}v)$ ($\cosh\eta_0=\tau$, $v/c=1/\sqrt{\tau}\approx 0.786$) is an exact bijection of $\mathbb{Z}[\tau]^2$ onto itself ($\Lambda_\tau^{-1}\circ\Lambda_\tau=\mathrm{id}$) satisfying $s^2(\Lambda_\tau e)=s^2(e)$ identically.
 \end{theorem}
 
+\begin{theorem}[Strict Aperiodicity and Absence of a Periodic Brillouin Torus; \texttt{SymmetryProtection.lean}]
+For every nonzero shift $T \in \mathbb{Z}[\tau]$ ($T\ne 0$) and every finite window bound $R \in \mathbb{N}$, the scaled shift $(R+1)T$ obeys $|N((R+1)T)| > R^2$. Consequently, no nonzero lattice period can preserve a bounded Galois shadow window $|\mathbf{x}'|\le r$; the quasicrystal admits no compact periodic Brillouin torus $\mathbb{T}^4$, bypassing the topological hypothesis of the Nielsen--Ninomiya fermion-doubling theorem.
+\end{theorem}
+
 In $3+1$ dimensions, the arithmetic group $\Gamma=O(Q,\mathbb{Z}[\tau])$ is a cocompact lattice in $\mathrm{SO}(3,1)$ whose Zariski closure is the entire Lorentz group. Because its Galois image acts by Euclidean rotations in shadow space, a $\Gamma$-invariant window must be spherical. Direct 3+1 enumeration (\texttt{whytau}, \texttt{bd6\_31}) verifies $17\,497/17\,497$ event-to-event invariance under $\Lambda_\tau$, causal dimension $\hat{d}=3.97\text{--}4.03$ (\texttt{same31}), exact self-similarity $\tau\cdot\mathcal{W}_r=\mathcal{W}_{r/\tau}$ (\texttt{lupa11}), and absence of vacuum photon/gravitational-wave dispersion to all derivative orders (consistent with GW170817~\cite{GW170817}).
 
 \begin{figure}[t]
@@ -127,14 +131,15 @@ Over the 16 even-parity states $\mathrm{gen}_{16}$ with scaled hypercharge $6Y =
 \item $|\mathrm{gen}_{16}| = 16$, and $\sum Y = \sum Y^3 = \sum_{\mathrm{doublets}} Y = \sum_{\mathrm{colored}} Y = 0$ identically;
 \item every SM fermion ($2s=1$) and SM boson ($B-L=0, 2s\in\{0,2\}$) has $P_R = (-1)^{3(B-L)+2s} = +1$;
 \item breaking $\mathrm{SO}(10)\to\mathrm{SU}(4)_C\times\mathrm{SU}(2)_L\times\mathrm{SU}(2)_R\to\mathrm{SM}$ by $\Delta_R=(\mathbf{10},1,3)$ ($\Delta(B-L)=\pm 2$) conserves $3(B-L)+2s \pmod 2$;
-\item the 0-form Majorana singlet fermion $D$ ($B-L=0, s=1/2$) has $P_R=-1$, so decay $D\to\mathrm{SM}$ is algebraically forbidden to all orders.
+\item the 0-form Majorana singlet fermion $D$ ($B-L=0, s=1/2$) has $P_R=-1$, so decay $D\to\mathrm{SM}$ is algebraically forbidden to all orders;
+\item (\texttt{SymmetryProtection.lean}) every state in $\mathrm{gen}_{16}$ obeys exact third-integer charge quantization $Q\in\frac{1}{3}\mathbb{Z}$ (\texttt{gen16\_charge\_quantized}), yielding exact hydrogen neutrality $Q(p)+Q(e^-)=0$, exact neutron neutrality $Q(n)=0$, and charge protection of the electron ($Q(e^-)=-1\ne 0=Q(\nu)$; \texttt{hydrogen\_and\_neutron\_exact\_neutrality}).
 \end{enumerate}
 \end{theorem}
 
 On the thin window, the thread Dirac operator $H = \sum_{a=1}^6 \Gamma_a\otimes iD_a$ (using exact sinc-derivatives along coordinate threads) possesses exactly 8 zero modes ($\mathbf{4}\oplus\bar{\mathbf{4}}$) without fermion doublers or Wilson mass terms.
 
 \section{Honest Scope, Discarded Dead Ends, and Formal Verification}
-To maintain strict referee transparency, we explicitly record what is \emph{not} derived in Paper~I: the $4+6$ dimensional split is selected by phenomenological consistency (unique minimal split giving 4D Lorentz symmetry plus $\mathrm{Spin}(10)$ matter) rather than derived from a higher dynamical principle. Furthermore, several earlier hypotheses were tested numerically and honestly discarded: (i) deriving $\mathrm{SU}(3)_C$ from 4D internal shadow rotations, fermion doublers, icosians, or mod-2 arithmetic ($A_4\times\mathbb{Z}_2^2$); (ii) generating three generations from dynamical sea overlaps (bounded by $\times 1.6$) or Bellissard gap widths; and (iii) setting $G$ via horizon molecules or vacuum-energy loops. All five Lean~4 modules in \texttt{lean/GoldenCrystal/} build cleanly under Lean~4.12 with zero \texttt{sorry}.
+To maintain strict referee transparency, we explicitly record what is \emph{not} derived in Paper~I: the $4+6$ dimensional split is selected by phenomenological consistency (unique minimal split giving 4D Lorentz symmetry plus $\mathrm{Spin}(10)$ matter) rather than derived from a higher dynamical principle. Furthermore, several earlier hypotheses were tested numerically and honestly discarded: (i) deriving $\mathrm{SU}(3)_C$ from 4D internal shadow rotations, fermion doublers, icosians, or mod-2 arithmetic ($A_4\times\mathbb{Z}_2^2$); (ii) generating three generations from dynamical sea overlaps (bounded by $\times 1.6$) or Bellissard gap widths; and (iii) setting $G$ via horizon molecules or vacuum-energy loops. All nine Lean~4 modules in \texttt{lean/GoldenCrystal/} build cleanly under Lean~4.12 with zero \texttt{sorry} and zero \texttt{axiom}.
 
 \bibliographystyle{apsrev4-2}
 \bibliography{references}

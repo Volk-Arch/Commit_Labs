@@ -39,7 +39,7 @@ where $M_{\mathrm{Pl}}=M_P/\sqrt{8\pi}=2.435\times 10^{18}\text{ GeV}$. Defining
 \Omega^{-2}(\phi) = \exp\!\left(-\sqrt{\frac{2d}{d+2}}\,\frac{\phi}{M_{\mathrm{Pl}}}\right) = \exp\!\left(-\sqrt{\frac{2}{3\alpha}}\,\frac{\phi}{M_{\mathrm{Pl}}}\right), \qquad \alpha = \frac{d+2}{3d}.
 \label{eq:alpha_kk}
 \end{equation}
-For $d=1$, $\alpha=1$ reproduces Starobinsky inflation ($r=12/N_e^2$). For our 10D crystal ($d=6$), Eq.~\eqref{eq:alpha_kk} uniquely gives the $\alpha$-attractor~\cite{KalloshLinde2013} $\alpha = 4/9$ and $r\cdot N_e^2 = 12\alpha = 16/3$ (proved in \texttt{RadionAttractor.lean}), without any $\alpha_2\sim 10^8$ parameter.
+For $d=1$, $\alpha=1$ reproduces Starobinsky inflation ($r=12/N_e^2$). For our 10D crystal ($d=6$), Eq.~\eqref{eq:alpha_kk} uniquely gives the $\alpha$-attractor~\cite{KalloshLinde2013} $\alpha = 4/9$ and $r\cdot N_e^2 = 12\alpha = 16/3$ (proved in \texttt{RadionAttractor.lean}, with exact $9/4 = 2.25\times$ tensor suppression vs 4D Starobinsky verified in \texttt{SymmetryProtection.lean: tensor\_ratio\_starobinsky\_vs\_crystal}), without any $\alpha_2\sim 10^8$ parameter.
 
 
 \subsection{Pair-Counting Potential $V_J(r)=V_0(\Omega^2-1)^2$ and the Three Regimes of $V_E(r)$}

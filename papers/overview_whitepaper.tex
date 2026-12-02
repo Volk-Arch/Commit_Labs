@@ -5,13 +5,13 @@
 
 \begin{document}
 
-\title{Overview: From a 10D Golden Quasicrystal to Standard Model Couplings,\\Crystal Hydrogen, $\alpha=4/9$ Inflation, and Majorana Dark Matter}
+\title{Overview: From a 10D Golden Quasicrystal to Standard Model Couplings,\\Crystal Chemistry, $\alpha=4/9$ Inflation, Majorana Dark Matter, and Yang--Mills Mass Gap}
 
 \author{Commit\_Labs Collaboration}
 \date{December 2026}
 
 \begin{abstract}
-We present a concise executive map of the Commit\_Labs research program, summarizing Papers~I--III, the machine-checked Lean~4 algebraic core (\texttt{lean/GoldenCrystal/}), the reproducible numerical suite (\texttt{reproduce\_paper.py}, 204 registered experiments), and the interactive 3D Studio (\texttt{goldlab}). We explicitly separate zero-parameter predictions, consistency agreements, honestly discarded dead ends, and decisive upcoming experimental falsifiers.
+We present a concise executive map of the Commit\_Labs research program, summarizing Papers~I--IV, the 9-module machine-checked Lean~4 formal core (\texttt{lean/GoldenCrystal/}, zero \texttt{sorry}, zero \texttt{axiom}), the reproducible numerical suite (\texttt{reproduce\_paper.py}, 200+ registered experiments), and the interactive 3D Studio (\texttt{goldlab}). We explicitly separate machine-proved theorems, zero-parameter predictions, honestly discarded dead ends, open mathematical walls, and decisive upcoming experimental falsifiers.
 \end{abstract}
 
 \maketitle
@@ -19,22 +19,23 @@ We present a concise executive map of the Commit\_Labs research program, summari
 \section{Architecture of the Program}
 The entire framework rests on a single deterministic discrete structure---the 10D golden quasicrystal $\mathbb{Z}[\tau]^{10} = \mathbb{Z}[\tau]^4_{\mathrm{thick}}\times\mathbb{Z}[\tau]^6_{\mathrm{thin}}$ with spherical shadow window $|\mathbf{x}'|^2\le r^2$ and Minkowski light-cone order:
 \begin{itemize}
-\item \textbf{Paper~I (\texttt{paper1\_crystal\_core.tex}):} Exact discrete Lorentz symmetry ($\cosh\eta_0=\tau$), absence of null intervals, 3-generation threshold at $r=\tau$ ($5917\to 245\to 13\to 1$), $\rho_* = \tau^{-3}$ ($-16.4\text{ ppm}$ in $y_2/x_2$), $\mathrm{SO}(10)$ from five shadow bits, $\lambda_L=2/\tau$, and exact R-parity $P_R=(-1)^{3(B-L)+2s}$.
-\item \textbf{Paper~II (\texttt{paper2\_sm\_hydrogen.tex}):} Radiative $\Delta_R$ threshold from $y_M(M_{\mathrm{UV}})=\lambda_L$, $\lambda_\Delta(M_{\mathrm{UV}})=0$ yielding all four SM couplings ($\alpha_s=0.11805$, $\Lambda_{\mathrm{QCD}}=0.3948\text{ GeV}$, $\alpha_{\mathrm{em}}^{-1}=137.059$, $\sin^2\theta_W=0.23148$), $M_h = 125.00\text{ GeV}$, 9 charged fermions ($1.45\%$ RMS), $m_{\nu_3}=0.0499\text{ eV}$, and direct 3+1 crystal hydrogen $E_{1s}=-13.587\text{ eV}$ ($-0.08\%$).
-\item \textbf{Paper~III (\texttt{paper3\_cosmology\_dark.tex}):} Non-perturbative pair-counting potential $V_E=V_0(1-\Omega^{-2})^2$, quantum wall $V_E(1.60)/V_0=3681$, 10D radion $\alpha=4/9$ inflation ($n_s=0.9618$, $r=0.00189$), zero-parameter Bogoliubov production of Majorana $D$ ($\Omega_D h^2=0.132$), thermal $N_2$ leptogenesis, and 4D symplectic Sorkin $\Lambda$ ($\alpha_\Lambda=0.0256$, $w=-1$).
+\item \textbf{Paper~I (\texttt{paper1\_crystal\_core.tex}):} Exact discrete Lorentz symmetry ($\cosh\eta_0=\tau$), absence of null intervals, strict aperiodicity bypassing the periodic Brillouin torus $\mathbb{T}^4$ (\texttt{SymmetryProtection.lean}), 3-generation threshold at $r=\tau$ ($5917\to 245\to 13\to 1$), $\rho_* = \tau^{-3}$ ($-16.4\text{ ppm}$ in $y_2/x_2$), $\mathrm{SO}(10)$ from five shadow bits with exact charge quantization, H/n neutrality, $\lambda_L=2/\tau$, and exact R-parity $P_R=(-1)^{3(B-L)+2s}$.
+\item \textbf{Paper~II (\texttt{paper2\_sm\_hydrogen.tex}):} Radiative $\Delta_R$ threshold from $y_M(M_{\mathrm{UV}})=\lambda_L$, $\lambda_\Delta(M_{\mathrm{UV}})=0$ yielding all four SM couplings ($\alpha_s=0.11805$, $\Lambda_{\mathrm{QCD}}=0.3948\text{ GeV}$, $\alpha_{\mathrm{em}}^{-1}=137.059$, $\sin^2\theta_W=0.23148$), $M_h = 125.00\text{ GeV}$, 9 charged fermions ($1.45\%$ RMS), $m_{\nu_3}=0.0499\text{ eV}$, and direct 3+1 crystal hydrogen $E_{1s}=-13.587\text{ eV}$ ($-0.08\%$), extended in \texttt{periodic31} to the full 1st--2nd periodic table ($\mathrm{H}\ldots\mathrm{Ne}$, $10/10$) with crystal-native interatomic potential $V(R)$.
+\item \textbf{Paper~III (\texttt{paper3\_cosmology\_dark.tex}):} Non-perturbative pair-counting potential $V_E=V_0(1-\Omega^{-2})^2$, quantum wall $V_E(1.60)/V_0=3681$, 10D radion $\alpha=4/9$ inflation ($n_s=0.9618$, $r=0.00189$, exact $9/4$ suppression vs 4D Starobinsky), zero-parameter Bogoliubov production of Majorana $D$ ($\Omega_D h^2=0.132$), thermal $N_2$ leptogenesis, and 4D symplectic Sorkin $\Lambda$ ($\alpha_\Lambda=0.0256$, $w=-1$).
+\item \textbf{Paper~IV (\texttt{paper4\_yang\_mills\_crystal.tex}):} Exact non-abelian Wilson diamond gauge invariance, $\mathrm{SU}(N_c)$ asymptotic freedom, bare $\theta_{\mathrm{QCD}}=0$, \emph{unconditional} Doeblin--Dobrushin mass gap on every finite causal slice of $\mathbb{Z}[\tau]^{10}$ at any $\beta\ge 0$, unconditional 2D continuum mass gap, constructive golden-RG reduction isolating the 4D Clay continuum wall into two explicit open analytic lemmas, and 3+1 $\mathrm{SU}(3)$ Monte Carlo showing that the local action ($\mathrm{span}<1.65$, $4.6$ diamonds/link) yields a smooth crossover ($\chi_{\max}=0.44$, hysteresis $0.0010$), $9/9$ positive MCRG steps ($\min\Delta\beta=+0.3926$), and a positive $0^{++}$ glueball gap.
 \end{itemize}
 
 \section{Honest Accounting: Predictions vs.\ Agreements vs.\ Discarded Paths}
 Following strict referee standards (see \texttt{papers/REVIEWER\_AUDIT.md} and the repository's discarded-hypotheses ledger in \texttt{docs/}), we distinguish:
 \begin{enumerate}
+\item \textbf{Machine-proved in Lean~4 (9 modules, 0 \texttt{sorry}, 0 \texttt{axiom}):} absence of null pairs, exact boost $\Lambda_\tau$, strict aperiodicity, $\rho_*=\tau^{-3}$, $\lambda_L=2/\tau$, $\mathrm{SO}(10)$ anomalies, charge quantization, H/n neutrality, $P_R=-1$, $\alpha=4/9$ ($9/4$ ratio), Wilson gauge invariance, asymptotic freedom, bare $\theta_{\mathrm{QCD}}=0$, finite-slice Doeblin mass gap, 2D continuum YM gap, and golden-RG dimensional transmutation.
 \item \textbf{Zero-parameter predictions:} $y_2/x_2$ ($-16.4\text{ ppm}$), $\alpha_s(M_Z)=0.11805$, $\Lambda_{\mathrm{QCD}}=0.3948\text{ GeV}$, $\alpha_{\mathrm{em}}(0)^{-1}=137.059$, $\sin^2\theta_W=0.23148$, $M_h=125.00\text{ GeV}$, $E_{1s}(\mathrm{H})=-13.587\text{ eV}$ on \texttt{mir31}, $\alpha_{\mathrm{KK}}=4/9$, $n_s=0.9618$, $r=0.00189$, radion-background $\Omega_D h^2=0.132$, and $T_{\mathrm{RH}}$-free $\Omega_c/\Omega_b=5.18$.
-\item \textbf{Semi-derived / structural inputs:} CKM edge rule ($2\text{--}13\%$), PMNS angles ($\sim 3^\circ$), seed of the 4D symplectic Sorkin cat map (universal plateau $\nu\approx 1$ for $\varepsilon\ge 0.02, k\ge 12$), and $T_{\mathrm{RH}}$-dependent absolute densities in the constant-$H$ regime.
-\item \textbf{Explicitly discarded hypotheses:} vacuum-energy / horizon-molecule unit of $G$; color from 4D internal geometry; unprotected scalar dark matter; 2D cat map in 3+1; bare $R^2$ Starobinsky inflation ($\alpha_2\sim\mathcal{O}(10)$); and TeV-scale WIMPs.
+\item \textbf{Explicitly open / discarded hypotheses:} 4D continuous $\mathbb{R}^4$ Clay continuum limit (Open Lemmas~1--2 in Paper~IV); discarded vacuum-energy / horizon-molecule $G$, 4D internal color, unprotected scalar DM, 2D cat map in 3+1, bare $R^2$ inflation ($\alpha_2\sim\mathcal{O}(10)$), TeV WIMPs, and the non-local 131-diamond mean-field YM action ($\chi_P=922.7$).
 \end{enumerate}
 
 \section{Decisive Experimental Falsifiers}
 \begin{itemize}
-\item \textbf{LiteBIRD / CMB-S4:} $r = 0.00189$ (distinct from 4D Starobinsky $0.0048$).
+\item \textbf{LiteBIRD / CMB-S4:} $r = 0.00189$ (exact $9/4$ below 4D Starobinsky $0.0048$).
 \item \textbf{DESI / Euclid:} $w = -1$ exact (confirmed $w(z)\ne -1$ rules out unimodular Sorkin $\Lambda$).
 \item \textbf{JUNO / DESI / Euclid:} normal neutrino hierarchy with $\Sigma m_\nu \approx 59\text{ meV}$.
 \item \textbf{Hyper-K / DUNE:} no proton decay ($\tau_p \sim 10^{43}\text{ yr}$).

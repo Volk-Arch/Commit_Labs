@@ -136,9 +136,12 @@ Lean~4 Module & Core Proved Theorems & Logical Status \\
 \texttt{CrystalYangMills.lean} & \texttt{doeblin\_row\_oscillation\_bound}, \texttt{crystal\_slice\_unconditional\_gap} & \textbf{Unconditional} (any finite $\Sigma, \beta\ge 0$) \\
                                & \texttt{ym2d\_unconditional\_continuum\_gap} & \textbf{Unconditional} (2D continuum) \\
                                & \texttt{smooth\_crossover\_forbids\_first\_order} & Unconditional (FSS $\chi_P$ bound) \\
+\texttt{SymmetryProtection.lean} & \texttt{strong\_cp\_theta\_zero}, \texttt{aperiodic\_no\_window\_period} & Unconditional ($\theta_{\mathrm{QCD}}=0$, no $\mathbb{T}^4$) \\
 \hline\hline
 \end{tabular}
 \end{table}
+
+In addition, \texttt{SymmetryProtection.lean} proves that because the real causal-diamond Wilson action Eq.~\eqref{eq:wilson_diamond} is strictly CP-even under link reversal $U \mapsto U^{-1}$ ($W(U^{-1}) = W(U)$), the expectation value of any CP-odd topological observable ($Q(U^{-1}) = -Q(U)$) vanishes identically on every CP-paired ensemble (\texttt{strong\_cp\_theta\_zero}), fixing bare $\theta_{\mathrm{QCD}} = 0$ without introducing a Peccei--Quinn axion.
 
 \section{Direct 3+1 $\mathrm{SU}(3)$ Monte Carlo on $\mathbb{Z}[\tau]^4$}
 All 3+1 dynamical gauge simulations use the Cabibbo--Marinari~\cite{CabibboMarinari1982} pseudo-heatbath engine on conflict-colored causal diamonds (\texttt{goldlab/physics/ymcrystal.py}), where links sharing a diamond are never updated simultaneously, preserving exact detailed balance.
