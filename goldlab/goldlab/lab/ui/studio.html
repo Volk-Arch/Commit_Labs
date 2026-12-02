@@ -175,7 +175,7 @@ svg text{fill:var(--ink2);font-size:11px}
 
     <div class="pane on" id="p-build">
       <div class="card">
-        <h3>Готовые сборки и заселения</h3>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Готовые сборки и заселения</h3><span class="badge" title="Частицы прыгают по событиям 3+1 кристалла (on_crystal), но силы эффективные; для точного квантового расчёта жми «⚛ Кванты»">🔷 Гибрид: 3+1 цепочки + эфф. силы</span></div>
         <div class="qchips" id="u-quick">
           <button class="b" data-pr="протон из трёх кварков">протон (R+G+B)</button>
           <button class="b" data-pr="отталкивание кварков R+R+R (не синглет!)">кварки R+R+R ✗</button>
@@ -270,7 +270,7 @@ svg text{fill:var(--ink2);font-size:11px}
     </div>
     <div class="pane" id="p-quantum">
       <div class="card">
-        <h3>Квантовый движок 3+1 (GPU)</h3>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Квантовый движок 3+1 (GPU)</h3><span class="badge" style="border-color:var(--gold)" title="Прямой расчёт на событиях 3+1 кристалла: ExchangeWorld и резольвента K⁻²">💎 100% 3+1 кристалл</span></div>
         <p class="hint" style="margin:0 0 8px">Считает положенные на сцене частицы (или любой выбранный сектор) на едином движке <b>ExchangeWorld</b> + <b>resolvent</b>.</p>
         <div class="qchips">
           <button class="b go" data-qm="auto">⚛ Посчитать сборку</button>
@@ -298,7 +298,7 @@ svg text{fill:var(--ink2);font-size:11px}
 
     <div class="pane" id="p-coll">
       <div class="card">
-        <h3>Коллайдер — БАК / LEP и каналы из битов</h3>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Коллайдер — БАК / LEP</h3><span class="badge" title="Вероятности каналов считаются аналитически (биты и массы фермионов с кристалла + PDG W/Z/H); треки — классические в поле B_z">⚪ Монте-Карло (биты кристалла)</span></div>
         <div class="qchips" style="margin-bottom:8px" id="u-cpresets">
           <button class="b" data-ca="e" data-cb="e" data-anti="1" data-e="1.66">LEP: Z-бозон (91.2 ГэВ)</button>
           <button class="b" data-ca="p" data-cb="p" data-anti="0" data-e="2.0">БАК: H→γγ (125 ГэВ)</button>
@@ -308,16 +308,24 @@ svg text{fill:var(--ink2);font-size:11px}
         <div class="row">пучок A <select id="u-ca"></select> пучок B <select id="u-cb"></select><label><input type="checkbox" id="u-canti" checked> анти</label></div>
         <label class="sl">энергия пучка, ГэВ <span class="val" id="u-cEv">5</span><input type="range" id="u-cE" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
         <label class="sl">поле детектора B <span class="val" id="u-cBv">0.6</span><input type="range" id="u-cB" min="0" max="2" step="0.1" value="0.6"></label>
-        <div class="row">событий <select id="u-cn"><option>60</option><option selected>200</option><option>1000</option></select><button class="b go" id="u-cgo">Столкнуть</button><button class="b" id="u-cplay" disabled>▶</button></div>
+        <div class="row">событий <select id="u-cn"><option>60</option><option selected>200</option><option>1000</option></select><button class="b go" id="u-cgo">Столкнуть (МК)</button><button class="b" id="u-cplay" disabled>▶</button></div>
         <div class="row"><span class="hint">событие</span><span id="u-cevs"></span><input type="range" id="u-cf" min="0" max="0" value="0" style="flex:1"></div>
         <div id="u-csum" class="hint">Выбери пресет БАК/LEP или свои пучки — увидишь треки в детекторе, каналы и R.</div>
         <div id="u-cr"></div>
+      </div>
+      <div class="card" style="border-color:color-mix(in srgb,var(--gold) 45%,var(--line))">
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Честное столкновение на 3+1 кристалле</h3><span class="badge" style="border-color:var(--gold)">💎 100% 3+1 кристалл (GPU)</span></div>
+        <p class="hint" style="margin:0 0 6px">Без кубика вероятностей: две квантовые частицы летят одной 2-частичной амплитудой прямо по антицепи 3+1 кристалла (<code>resolvent.pair_evolve</code>, поле <code>K⁻²</code>) и реально рассеиваются друг о друга!</p>
+        <label class="sl">прицельный параметр b <span class="val" id="cf-bv">1.5</span><input type="range" id="cf-b" min="0.5" max="3.0" step="0.25" value="1.5"></label>
+        <label class="sl">импульс пучка k <span class="val" id="cf-kv">0.60</span><input type="range" id="cf-k" min="0.3" max="1.2" step="0.1" value="0.6"></label>
+        <label class="sl">связь α <span class="val" id="cf-av">0.80</span><input type="range" id="cf-a" min="0.2" max="1.4" step="0.1" value="0.8"></label>
+        <div class="row"><button class="b go" id="u-cflight" style="flex:1">💎 Столкнуть 2 волновых пакета на 3+1 кристалле</button></div>
       </div>
     </div>
 
     <div class="pane" id="p-bh">
       <div class="card">
-        <h3>Чёрная дыра (Шварцшильд + Хокинг)</h3>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Чёрная дыра (Шварцшильд + Хокинг)</h3><span class="badge">⚪ Аналитика ОТО + Хокинг</span></div>
         <p class="hint" style="margin:0 0 8px">Задай массу M (G=c=1): горизонт r_s=2M, фотонная сфера 3M, замедление часов падающего тела (t_∞ vs τ), линзирование/захват света и испарение с излучением Хокинга T_H=1/(8πM).</p>
         <label class="sl">масса дыры M <span class="val" id="bh-Mv">1.5</span><input type="range" id="bh-M" min="0.5" max="3.5" step="0.1" value="1.5"></label>
         <label class="sl">лучей света (фотоны) <span class="val" id="bh-nv">7</span><input type="range" id="bh-n" min="3" max="13" step="2" value="7"></label>
@@ -332,7 +340,7 @@ svg text{fill:var(--ink2);font-size:11px}
 
     <div class="pane" id="p-cosmo">
       <div class="card">
-        <h3>Эволюция Вселенной: 6 эпох от Большого взрыва</h3>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Эволюция Вселенной: 6 эпох</h3><span class="badge" title="Сценарная 3D-визуализация поверх выведенных в модели порогов (M_G, m_D, M_h, Λ_КХД, E_1s)">⚪ 3D-сценарий по масштабам кристалла</span></div>
         <p class="hint" style="margin:0 0 8px">Полная тепловая история на выведенных масштабах кристалла: <b>Зерно SO(10)</b> → <b>Инфляция (рождение D по Боголюбову)</b> → <b>Электрослабая эра</b> → <b>КХД конфайнмент (3q→p⁺)</b> → <b>Рекомбинация (e⁻+p⁺→H+CMB γ)</b> → <b>Гало D + эра Λ</b>.</p>
         <div class="row"><button class="b go" id="bb-go" style="flex:1">💥 Запустить 6 эпох (Большой взрыв)</button><button class="b" id="bb-play" disabled>⏸</button></div>
         <div class="qchips" id="bb-jumps" style="margin-top:6px">
@@ -348,8 +356,8 @@ svg text{fill:var(--ink2);font-size:11px}
         <div id="bb-notes" class="hint"></div>
       </div>
       <div class="card">
-        <h3>Космология: Λ (w=−1) + Тёмная материя D</h3>
-        <p class="hint" style="margin:0 0 8px">Барионы (синие) + майорановские тёмные фермионы D (серые, P_R=−1, m=8.59·10¹³ ГэВ) + глобальная постоянная Λ. Сравнение 3D N-body с точным Фридманом и диагностикой обратной реакции Бюхерта.</p>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Космология: Λ + D + барионы</h3><span class="badge" title="Классический 3D N-body в гравитации + точное уравнение Фридмана; массы и D/b из модели">⚪ 3D N-body + Фридман</span></div>
+        <p class="hint" style="margin:0 0 8px">Барионы (синие) + майорановские тёмные фермионы D (серые, P_R=−1, m=8.59·10¹³ ГэВ) + глобальная постоянная Λ. Все три плотности можно крутить независимо!</p>
         <div class="qchips" id="co-presets" style="margin-bottom:8px">
           <button class="b go" data-cp="lcdm">ΛCDM (D + барионы + Λ)</button>
           <button class="b" data-cp="matter_dm">Пыль (D + барионы, Λ=0)</button>
@@ -357,14 +365,15 @@ svg text{fill:var(--ink2);font-size:11px}
           <button class="b" data-cp="desitter">Де Ситтер (Λ-доминирование)</button>
         </div>
         <label class="sl">тёмная энергия Ω_Λ <span class="val" id="co-lv">0.70</span><input type="range" id="co-l" min="0" max="0.92" step="0.02" value="0.70"></label>
-        <label class="sl">тёмных фермионов D <span class="val" id="co-ndv">120</span><input type="range" id="co-nd" min="0" max="180" step="20" value="120"></label>
+        <label class="sl">барионы n_b (Ω_b ≈ <span id="co-obv">0.049</span>) <span class="val" id="co-nbv">30</span><input type="range" id="co-nb" min="0" max="120" step="10" value="30"></label>
+        <label class="sl">тёмных фермионов D (Ω_D ≈ <span id="co-odv">0.264</span>) <span class="val" id="co-ndv">120</span><input type="range" id="co-nd" min="0" max="180" step="20" value="120"></label>
         <div class="row"><button class="b go" id="co-go" style="flex:1">▶ Расширение вселенной</button><button class="b" id="co-play" disabled>⏸</button></div>
         <div class="verdict" id="co-verd" hidden></div>
         <div id="co-chart"></div>
         <div id="co-notes" class="hint"></div>
       </div>
       <div class="card">
-        <h3>Гравитационное рождение тёмной материи D (Боголюбов)</h3>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Рождение D (Боголюбов)</h3><span class="badge">🔷 Точные ОДУ Боголюбова (m_D)</span></div>
         <p class="hint" style="margin:0 0 6px">Живой расчёт рождения майорановских фермионов <b>D</b> (P_R=−1, m_D=8.59·10¹³ ГэВ) при выходе из инфляции: меняй отношение <b>μ = m_D / H_inf</b> и температуру разогрева <b>T_RH</b> — и смотри, как рождается Ω_D h² (планк 0.120) и спектр |β_k|².</p>
         <label class="sl">μ = m_D / H_inf <span class="val" id="bog-muv">2.00</span><input type="range" id="bog-mu" min="0.8" max="2.3" step="0.1" value="2.0"></label>
         <label class="sl">log₁₀(T_RH / ГэВ) <span class="val" id="bog-trhv">7.0</span><input type="range" id="bog-trh" min="4.0" max="11.0" step="0.2" value="7.0"></label>
@@ -373,7 +382,7 @@ svg text{fill:var(--ink2);font-size:11px}
         <div id="bog-chart"></div>
       </div>
       <div class="card">
-        <h3>Прибор измерения Λ на 3+1 кристалле (4D-кошка Соркина)</h3>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Прибор Λ (4D-кошка Соркина)</h3><span class="badge" style="border-color:var(--gold)">💎 100% 3+1 кристалл</span></div>
         <p class="hint" style="margin:0 0 6px">Строит причинный ромб 3+1, вешает детерминированные знаки ±ħ по всем 4 осям тени (<code>signs4d</code>), меряет ν=Var(S)/N и α=1/(4π²√ν) прямо в окне 0.02–0.04.</p>
         <label class="sl">размер ромба T <span class="val" id="co-Tv">5.5</span><input type="range" id="co-T" min="4.0" max="7.0" step="0.5" value="5.5"></label>
         <div class="row"><button class="b go" id="co-lam" style="flex:1">⚖ Померить Λ в 3+1 ромбе</button></div>
@@ -393,7 +402,7 @@ svg text{fill:var(--ink2);font-size:11px}
         <div class="row"><button class="b" id="c-fit" style="flex:1">Подогнать максимум под железо</button></div>
       </div>
       <div class="card">
-        <h3>Большой мир без box (формула кристалла)</h3>
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Большой мир без box</h3><span class="badge" style="border-color:var(--gold)">💎 100% формула кристалла Z[τ]⁴</span></div>
         <p class="hint" style="margin:0 0 8px">События считаются напрямую формулой окна без марша: режим <b>накопления</b> складывает всю историю в один 3D-объём (видны структуры, живущие сквозь время), режим <b>среза</b> показывает тонкий момент.</p>
         <div class="row"><button class="b go" id="u-big">Большой мир</button><button class="b" id="u-crystal">Кристалл 3+1 (конус)</button></div>
         <div class="row"><label><input type="radio" name="bigm" id="u-big-acc" checked> копить сквозь время</label><label><input type="radio" name="bigm" id="u-big-rt"> тонкий срез (реалтайм)</label></div>
@@ -826,7 +835,7 @@ async function runCosmo(preset){
   upause(); uAutoStop(); UBHPLAY = false; UCOSPLAY = false;
   $('#co-go').classList.add('busy'); $('#u-info').textContent = 'Считаю космологическое расширение (D + барионы + Λ)…';
   try{
-    UCOS = await api('/api/play/cosmo', {op:'expand', preset:preset||'custom', omega_l:+$('#co-l').value, n_d:+$('#co-nd').value});
+    UCOS = await api('/api/play/cosmo', {op:'expand', preset:preset||'custom', omega_l:+$('#co-l').value, n_b:+$('#co-nb').value, n_d:+$('#co-nd').value});
     UVIEW = 'cosmo'; UCOSF = 0; $('#u-f').max = UCOS.frames.length - 1; $('#u-f').value = 0;
     $('#co-play').disabled = false; UCOSPLAY = true; $('#co-play').textContent = '⏸';
     $('#co-verd').hidden = false; $('#co-verd').textContent = UCOS.verdict;
@@ -850,14 +859,21 @@ async function runCosmo(preset){
   }catch(e){ $('#u-info').textContent = e.message; }
   $('#co-go').classList.remove('busy');
 }
+function coSyncVals(){
+  const nb = +$('#co-nb').value, nd = +$('#co-nd').value;
+  $('#co-lv').textContent = (+$('#co-l').value).toFixed(2);
+  $('#co-nbv').textContent = nb; $('#co-obv').textContent = (0.049 * nb / 30).toFixed(3);
+  $('#co-ndv').textContent = nd; $('#co-odv').textContent = (0.264 * nd / 120).toFixed(3);
+}
+$('#co-nb').oninput = coSyncVals; $('#co-nd').oninput = coSyncVals; $('#co-l').oninput = coSyncVals;
 $('#co-go').onclick = () => runCosmo('custom');
 document.querySelectorAll('#co-presets button').forEach(b => b.onclick = () => {
   const cp = b.dataset.cp;
-  if (cp === 'lcdm'){ $('#co-l').value = 0.70; $('#co-nd').value = 120; }
-  if (cp === 'matter_dm'){ $('#co-l').value = 0.0; $('#co-nd').value = 120; }
-  if (cp === 'baryon_only'){ $('#co-l').value = 0.0; $('#co-nd').value = 0; }
-  if (cp === 'desitter'){ $('#co-l').value = 0.88; $('#co-nd').value = 20; }
-  $('#co-lv').textContent = (+$('#co-l').value).toFixed(2); $('#co-ndv').textContent = $('#co-nd').value;
+  if (cp === 'lcdm'){ $('#co-l').value = 0.70; $('#co-nb').value = 30; $('#co-nd').value = 120; }
+  if (cp === 'matter_dm'){ $('#co-l').value = 0.0; $('#co-nb').value = 30; $('#co-nd').value = 120; }
+  if (cp === 'baryon_only'){ $('#co-l').value = 0.0; $('#co-nb').value = 40; $('#co-nd').value = 0; }
+  if (cp === 'desitter'){ $('#co-l').value = 0.88; $('#co-nb').value = 20; $('#co-nd').value = 20; }
+  coSyncVals();
   runCosmo(cp);
 });
 $('#bog-mu').oninput = e => $('#bog-muv').textContent = (+e.target.value).toFixed(2);
@@ -880,7 +896,7 @@ $('#bog-go').onclick = async () => {
     }
     // Автоматически переносим рождённое количество D в ползунок 3D-космоса (120 ≈ Planck 0.120)!
     const nd_born = Math.max(0, Math.min(180, Math.round(120 * Math.min(1.5, rel.omega_h2 / 0.120))));
-    $('#co-nd').value = nd_born; $('#co-ndv').textContent = nd_born;
+    $('#co-nd').value = nd_born; coSyncVals();
     $('#u-info').textContent = `Рождено D: Ω_D h² = ${rel.omega_h2.toExponential(2)} → выставлено ${nd_born} фермионов D в 3D-космосе!`;
   }catch(e){ $('#u-info').textContent = e.message; }
   $('#bog-go').classList.remove('busy');
@@ -1040,6 +1056,23 @@ $('#u-levels').onclick = async () => { $('#u-info').textContent = 'считаю 
   UVIEW = 'atom'; UALEV = 0; $('#u-info').textContent = 'уровни атома на срезе';
   $('#u-lev').innerHTML = '<table class="t"><tr><th></th><th>E − m</th><th>⟨r⟩</th></tr>' + UATOM.E.map((e, i) => `<tr style="cursor:pointer" data-ul="${i}"><td>${i + 1}</td><td>${e.toFixed(4)}</td><td>${UATOM.r[i].toFixed(2)}</td></tr>`).join('') + '</table>';
   document.querySelectorAll('#u-lev tr[data-ul]').forEach(tr => tr.onclick = () => { UALEV = +tr.dataset.ul; uDraw(); }); uDraw(); };
+$('#cf-b').oninput = e => $('#cf-bv').textContent = (+e.target.value).toFixed(2);
+$('#cf-k').oninput = e => $('#cf-kv').textContent = (+e.target.value).toFixed(2);
+$('#cf-a').oninput = e => $('#cf-av').textContent = (+e.target.value).toFixed(2);
+$('#u-cflight').onclick = async () => {
+  const btn = $('#u-cflight'); btn.classList.add('busy');
+  $('#u-info').textContent = '💎 Считаю честное 2-частичное квантовое столкновение на 3+1 кристалле (resolvent.pair_evolve, GPU)…';
+  try{
+    const qs = `b=${+$('#cf-b').value}&k=${+$('#cf-k').value}&alpha=${+$('#cf-a').value}`;
+    UFL = await api('/api/play/flight?' + qs);
+    UVIEW = 'flight'; UFF = 0;
+    $('#u-csum').textContent = '💎 3+1 кристалл: ' + (UFL.notes ? UFL.notes[0] : 'квантовый пролёт 2 волновых пакетов');
+    $('#u-info').textContent = $('#u-csum').textContent;
+    const step = () => { if (UVIEW !== 'flight') return; uDraw(); if (UFF < UFL.frames.length - 1){ UFF++; setTimeout(step, 320); } };
+    step();
+  }catch(e){ $('#u-info').textContent = e.message; $('#u-csum').textContent = e.message; }
+  btn.classList.remove('busy');
+};
 $('#u-flight').onclick = async () => { $('#u-info').textContent = 'считаю пролёт (минуты, один раз)…'; try{ UFL = await api('/api/play/flight?b=1.5'); }catch(e){ $('#u-info').textContent = e.message; return; }
   UVIEW = 'flight'; UFF = 0; $('#u-info').textContent = UFL.notes[0]; const step = () => { uDraw(); if (UFF < UFL.frames.length - 1){ UFF++; setTimeout(step, 350); } }; step(); };
 $('#u-crystal').onclick = async () => { $('#u-info').textContent = 'строю кристалл…'; try{ UCRY = await api('/api/play/world?mode=3%2B1&H=7&rho=2'); }catch(e){ $('#u-info').textContent = e.message; return; }
