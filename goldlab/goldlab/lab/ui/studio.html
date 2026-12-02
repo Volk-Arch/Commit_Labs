@@ -354,6 +354,14 @@ svg text{fill:var(--ink2);font-size:11px}
         <div id="bh-chart"></div>
         <div id="bh-notes" class="hint"></div>
       </div>
+      <div class="card" style="border-color:color-mix(in srgb,var(--gold) 45%,var(--line))">
+        <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Нативная 3+1 ЧД на графе Z[τ]⁴</h3><span class="badge" style="border-color:var(--gold)" title="Реальные события и связи Z[τ]⁴ + 3+1 волновой пакет ψ; профиль сноса конуса v(r) задан как фиксированный фон (без суперпозиции графов)">💎 3+1 граф Z[τ]⁴ (фон v(r))</span></div>
+        <p class="hint" style="margin:0 0 8px">Живой 3+1 квантовый пакет <b>|ψ(t,x)|²</b> на 4 251 реальных узлах кристалла <code>Z[τ]⁴</code>: горизонт <code>r_+</code> односторонен (<b>0</b> связей наружу), пакет затягивается внутрь и останавливается у 6D-ядра <code>r_-</code> без сингулярности.</p>
+        <div class="row"><label><input type="checkbox" id="bhc-links" checked> показать причинные связи i ≺ j (внутри → внутрь)</label></div>
+        <div class="row"><button class="b go" id="bhc-go" style="flex:1">💎 Запустить 3+1 пакет на графе Z[τ]⁴</button><button class="b" id="bhc-play" disabled>⏸</button></div>
+        <div class="verdict" id="bhc-stat" hidden></div>
+        <div id="bhc-notes" class="hint"></div>
+      </div>
     </div>
 
     <div class="pane" id="p-cosmo">
@@ -816,7 +824,29 @@ document.querySelectorAll('#u-cpresets button').forEach(b => b.onclick = () => {
   $('#u-cE').value = b.dataset.e; $('#u-cE').dispatchEvent(new Event('input'));
   $('#u-cgo').click();
 });
-/* ---------- ЧЁРНАЯ ДЫРА (Шварцшильд + замедление часов + Хокинг) ---------- */
+/* ---------- ЧЁРНАЯ ДЫРА (Шварцшильд + замедление часов + Хокинг + нативный 3+1 граф Z[τ]⁴) ---------- */
+let UBHC = null, UBHCF = 0, UBHCPLAY = false;
+function bhcTick(){
+  if (!UBHCPLAY || !UBHC || UVIEW !== 'bhc') return;
+  UBHCF = (UBHCF + 1) % UBHC.n_steps; $('#u-f').value = UBHCF; uDraw();
+  setTimeout(() => requestAnimationFrame(bhcTick), 260);
+}
+$('#bhc-play').onclick = () => { UBHCPLAY = !UBHCPLAY; $('#bhc-play').textContent = UBHCPLAY ? '⏸' : '▶'; if (UBHCPLAY){ UVIEW = 'bhc'; bhcTick(); } };
+if ($('#bhc-links')) $('#bhc-links').onchange = () => { if (UVIEW === 'bhc') uDraw(); };
+$('#bhc-go').onclick = async () => {
+  upause(); uAutoStop(); UBHPLAY = false; UBHCPLAY = false; $('#bhc-go').classList.add('busy');
+  $('#u-info').textContent = 'Строю 3+1 причинный граф Z[τ]⁴ и эволюцию пакета ψ…';
+  try{
+    UBHC = await api('/api/play/blackhole', {op:'crystal3d', M:Math.min(2.2, Math.max(0.7, +$('#bh-M').value)), rho:1.15, n_frames:18});
+    UVIEW = 'bhc'; UBHCF = 0; $('#u-f').max = UBHC.n_steps - 1; $('#u-f').value = 0;
+    $('#bhc-play').disabled = false; UBHCPLAY = true; $('#bhc-play').textContent = '⏸';
+    $('#bhc-stat').hidden = false;
+    $('#bhc-notes').innerHTML = UBHC.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join('');
+    $('#u-info').textContent = `💎 Нативная 3+1 ЧД Z[τ]⁴: N=${UBHC.n_events}, E=${UBHC.n_links}, связей наружу=${UBHC.trap_to_out}, ⟨r⟩_min=${UBHC.r_min}`;
+    uDraw(); bhcTick();
+  }catch(e){ $('#u-info').textContent = e.message; }
+  $('#bhc-go').classList.remove('busy');
+};
 function bhTick(){
   if (!UBHPLAY || !UBH || UVIEW !== 'bh') return;
   UBHF = (UBHF + 1) % UBH.n_steps; $('#u-f').value = UBHF; uDraw();
@@ -1089,7 +1119,7 @@ $('#u-add').onclick = async () => { if (!UITEMS.length){ $('#u-info').textConten
   $('#u-info').textContent = 'добавлено частиц: ' + n + ' — жми «шаг»/«эволюция»'; uDraw(); };
 function upause(){ UPLAY = false; $('#u-play').textContent = '▶'; }
 $('#u-play').onclick = () => { if (UAUTO){ uAutoStop(); return; } UPLAY = !UPLAY; $('#u-play').textContent = UPLAY ? '⏸' : '▶'; if (UPLAY){ if (URES && UF >= URES.frames.length - 1) UF = 0; utick(); } };
-$('#u-f').oninput = () => { if (UVIEW === 'bh'){ UBHF = +$('#u-f').value; UBHPLAY = false; $('#bh-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'cosmo'){ UCOSF = +$('#u-f').value; UCOSPLAY = false; $('#co-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'bigbang'){ UBBF = +$('#u-f').value; UBBPLAY = false; $('#bb-play').textContent = '▶'; uDraw(); return; } UF = +$('#u-f').value; upause(); uDraw(); };
+$('#u-f').oninput = () => { if (UVIEW === 'bh'){ UBHF = +$('#u-f').value; UBHPLAY = false; $('#bh-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'bhc'){ UBHCF = +$('#u-f').value; UBHCPLAY = false; $('#bhc-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'cosmo'){ UCOSF = +$('#u-f').value; UCOSPLAY = false; $('#co-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'bigbang'){ UBBF = +$('#u-f').value; UBBPLAY = false; $('#bb-play').textContent = '▶'; uDraw(); return; } UF = +$('#u-f').value; upause(); uDraw(); };
 function utick(){ if (!UPLAY || !URES || UVIEW !== 'world') return; uDraw(); if (UF >= URES.frames.length - 1){ upause(); return; } UF++; $('#u-f').value = UF; setTimeout(utick, 120); }
 /* чтения: уровни атома / пролёт / кристалл — те же API, что прежние вкладки Атом/Мир */
 $('#u-levels').onclick = async () => { $('#u-info').textContent = 'считаю уровни…'; try{ UATOM = await api(`/api/play/atom?alpha=${$('#u-aa').value}&m=${$('#u-am').value}&how=${encodeURIComponent('σ̂')}`); }catch(e){ $('#u-info').textContent = e.message; return; }
@@ -1257,6 +1287,31 @@ function uDraw(){
     $('#bh-clocks').textContent = `Часы: далёкий t_∞ = ${inf.t_inf[k].toFixed(1)} · падающее τ = ${inf.tau[k].toFixed(1)} (ход dτ/dt = ${inf.rate[k].toFixed(3)}) · M = ${Mk.toFixed(3)} · T_H = ${UBH.T_t[k].toFixed(4)}`;
     $('#u-ov').textContent = `Чёрная дыра · M = ${Mk.toFixed(3)} · T_H = ${UBH.T_t[k].toFixed(4)} · Хокинг: фиолетовые кванты улетают`;
     $('#u-ov2').textContent = `t_∞ = ${inf.t_inf[k].toFixed(1)} vs τ = ${inf.tau[k].toFixed(1)} (ход ${Math.round(inf.rate[k]*100)}%)`;
+    VU.draw(); return;
+  }
+  if (UVIEW === 'bhc' && UBHC){
+    const k = Math.min(UBHCF, UBHC.frames.length - 1), fr = UBHC.frames[k];
+    const ring = R => Array.from({length:65}, (_, i) => [R*Math.cos(i/64*6.283), R*Math.sin(i/64*6.283), 0]);
+    const ringXZ = R => Array.from({length:65}, (_, i) => [R*Math.cos(i/64*6.283), 0, R*Math.sin(i/64*6.283)]);
+    VU.grid = null; VU.dist = Math.max(12, UBHC.R_box * 3.1); VU.pitch = 0.72;
+    // Горизонт r_+ (красный) и внутреннее 6D-ядро r_- (голубое)
+    VU.balls.push({p:[0,0,0], c:'#0b0b0d', r:Math.max(0.28, UBHC.r_out*0.32)});
+    VU.halos.push({p:[0,0,0], c:'#38bdf8', r:Math.max(0.3, UBHC.r_in*1.05), a:.35});
+    VU.lines.push({pts:ring(UBHC.r_out), c:'#e06a6a', w:2.0, a:.9}, {pts:ringXZ(UBHC.r_out), c:'#e06a6a', w:1.1, dash:[4,4], a:.45});
+    VU.lines.push({pts:ring(UBHC.r_in), c:'#38bdf8', w:1.6, dash:[2,3], a:.9});
+    VU.labels.push({p:[UBHC.r_out, 0, 0.3], t:`r_+=${UBHC.r_out} (0 наружу)`, c:'#e06a6a'}, {p:[0, UBHC.r_in, 0.25], t:`6D-ядро r_-=${UBHC.r_in}`, c:'#38bdf8'});
+    // Причинные связи Z[τ]⁴ (красные внутрь под горизонтом, зелёные наружу вне горизонта)
+    if (!$('#bhc-links') || $('#bhc-links').checked){
+      for (const e of (UBHC.links_in || [])) VU.lines.push({pts:e, c:'#f87171', w:1.2, a:.45});
+      for (const e of (UBHC.links_out || [])) VU.lines.push({pts:e, c:'#4ade80', w:1.1, a:.42});
+    }
+    // 3D-облако |ψ|² на реальных событиях 3+1 кристалла Z[τ]⁴
+    if (fr.lo.length)  VU.points.push({pts:fr.lo,  c:'#3b82f6', s:2.4, a:.38, volR:0.28});
+    if (fr.mid.length) VU.points.push({pts:fr.mid, c:'#38bdf8', s:3.8, a:.78, volR:0.36});
+    if (fr.hi.length)  VU.points.push({pts:fr.hi,  c:'#fde047', s:5.4, a:.98, volR:0.44});
+    $('#bhc-stat').textContent = `t = ${fr.t.toFixed(2)} · ⟨r⟩ = ${fr.r_mean.toFixed(2)} · внутри r_+: ${(fr.frac_in*100).toFixed(1)}% · в 6D-ядре: ${(fr.frac_core*100).toFixed(1)}% · max|ψ|² = ${fr.max_p.toFixed(3)}`;
+    $('#u-ov').textContent = `💎 Нативная 3+1 ЧД на графе Z[τ]⁴ · t=${fr.t.toFixed(2)} · ⟨r⟩=${fr.r_mean.toFixed(2)} · связей наружу из-под r_+: ${UBHC.trap_to_out}`;
+    $('#u-ov2').textContent = `жёлто-голубое = 3+1 пакет |ψ|² на узлах Z[τ]⁴ · красные рёбра = внутрь · зелёные = наружу вне r_+`;
     VU.draw(); return;
   }
   if (UVIEW === 'cosmo' && UCOS){

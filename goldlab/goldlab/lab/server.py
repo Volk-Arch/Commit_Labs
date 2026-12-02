@@ -161,6 +161,11 @@ class H(BaseHTTPRequestHandler):
                                                      mw=float(body.get('mw', 1.0)), omega=float(body.get('omega', 0.6)),
                                                      kappa=float(body.get('kappa', 0.0))))
                 if w == 'blackhole':
+                    if body.get('op') == 'crystal3d':
+                        from goldlab.scripts.bh_crystal31 import simulate_bh_crystal_3d
+                        return self.send(simulate_bh_crystal_3d(
+                            M=float(body.get('M', 1.4)), rho=float(body.get('rho', 1.15)),
+                            n_frames=int(body.get('n_frames', 18))))
                     from goldlab.lab import blackhole as BH
                     return self.send(BH.simulate_blackhole(
                         M=float(body.get('M', 1.5)), n_photons=int(body.get('n_photons', 7)),

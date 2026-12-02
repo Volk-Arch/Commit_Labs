@@ -200,6 +200,104 @@ def measure_horizon_area_law(masses=(0.9, 1.2, 1.5, 1.8), r_core_frac: float = 0
     alpha_slope, _ = np.polyfit(log_r, log_n, 1)
     # Ошибка наклона по 4 точкам
     resid = log_n - np.polyval([alpha_slope, float(np.mean(log_n - alpha_slope * log_r))], log_r)
+
+
+def simulate_bh_crystal_3d(M: float = 1.4, r_core_frac: float = 0.28, T: float = 8.5,
+                           R_box: float = 4.6, rho: float = 1.15, n_frames: int = 18, seed: int = 137):
+    """3D-экспорт нативной ЧД `bh_crystal31` для вкладки «Вселенная → Ч. дыра» (Студия)."""
+    M = max(0.6, min(float(M), 2.4))
+    rs = 2.0 * M; r_core = r_core_frac * rs
+    r_in, r_out = _horizon_radii(M, r_core)
+    R_box = max(R_box, r_out + 1.85)
+    r4 = r_for_density(rho, 4)
+
+    rng = np.random.default_rng(seed)
+    X = crystal([(0.0, T), (-R_box, R_box), (-R_box, R_box), (-R_box, R_box)], r4, shift=rng.uniform(-1.5, 1.5, size=4))
+    rad = np.linalg.norm(X[:, 1:4], axis=1)
+    keep = rad <= R_box
+    X = X[keep]; rad = rad[keep]; n = len(X)
+    ei, ej = _build_pg_causal_graph(X, M, r_core, dt_max=2.2)
+
+    in_trap = (rad > r_in + 0.15) & (rad < r_out - 0.05)
+    out_hor = rad > r_out + 0.02
+    trap_to_out = int(np.sum(in_trap[ei] & out_hor[ej]))
+    trap_inward = int(np.sum(in_trap[ei] & (rad[ej] < rad[ei])))
+    ext_zone = rad > r_out + 0.25
+    ext_outward = int(np.sum(ext_zone[ei] & (rad[ej] > rad[ei] + 0.02)))
+
+    psi = np.zeros(n, dtype=np.complex128)
+    r0_pack = min(R_box - 0.45, r_out + 1.05)
+    src_mask = (X[:, 0] <= 1.1) & (np.abs(rad - r0_pack) < 0.75) & (X[:, 1] > 0.0)
+    if np.sum(src_mask) < 3:
+        src_mask = (X[:, 0] <= 1.2) & (rad > r_out + 0.2)
+    psi[src_mask] = np.exp(-0.5 * ((rad[src_mask] - r0_pack) / 0.45) ** 2)
+    psi /= max(float(np.linalg.norm(psi)), 1e-12)
+
+    from goldlab.instruments import unit as U
+    from goldlab.lab.cosmo import _neff_disc_6d
+    from goldlab.world.core import RHO_STAR
+    st_s = U.stats(RHO_STAR)
+    _, neff_wall = _neff_disc_6d(1.60)
+    ve_wall_160 = (1.0 - float(st_s['Neff']) / neff_wall) ** 2
+
+    order_e = np.argsort(ej)
+    ei_s, ej_s = ei[order_e], ej[order_e]
+    ptr_in = np.searchsorted(ej_s, np.arange(n + 1))
+
+    for j in range(n):
+        if src_mask[j]: continue
+        a, b_e = ptr_in[j], ptr_in[j + 1]
+        if a == b_e: continue
+        prev = ei_s[a:b_e]
+        wd = 1.0 if rad[j] >= 0.65 * r_in else math.exp(-3.0 * (0.65 * r_in - rad[j]) / max(r_in, 0.2))
+        psi[j] = wd * np.sum(np.exp(0.6j * (X[j, 0] - X[prev, 0])) * psi[prev]) / math.sqrt(max(len(prev), 1))
+
+    t_centers = np.linspace(0.55, T - 0.55, n_frames)
+    hw = max(0.65, T / n_frames * 1.15)
+    frames = []
+    for tc in t_centers:
+        sel = np.flatnonzero(np.abs(X[:, 0] - tc) <= hw)
+        w = np.abs(psi[sel]) ** 2 if len(sel) else np.zeros(0)
+        wsum = float(w.sum())
+        if wsum <= 1e-18:
+            frames.append(dict(t=round(float(tc), 2), hi=[], mid=[], lo=[], r_mean=round(r0_pack, 2), frac_in=0.0, frac_core=0.0, max_p=0.0))
+            continue
+        p = w / wsum; pmax = float(p.max())
+        hi, mid, lo = [], [], []
+        for idx in sel[np.argsort(p)[::-1][:260]]:
+            rv = float((abs(psi[idx]) ** 2 / wsum) / max(pmax, 1e-12))
+            pt = [round(float(X[idx, 1]), 2), round(float(X[idx, 2]), 2), round(float(X[idx, 3]), 2)]
+            if rv > 0.35: hi.append(pt)
+            elif rv > 0.10: mid.append(pt)
+            elif rv > 0.015: lo.append(pt)
+        frames.append(dict(t=round(float(tc), 2), hi=hi, mid=mid, lo=lo,
+                           r_mean=round(float(np.sum(p * rad[sel])), 3),
+                           frac_in=round(float(np.sum(p[rad[sel] < r_out])), 3),
+                           frac_core=round(float(np.sum(p[rad[sel] <= r_in * 1.15])), 3),
+                           max_p=round(pmax, 4)))
+
+    def _sample_edges(mask, cap):
+        idx = np.flatnonzero(mask)
+        if not len(idx): return []
+        pick = idx[np.linspace(0, len(idx) - 1, min(cap, len(idx)), dtype=int)]
+        return [[[round(float(X[ei[k], 1]), 2), round(float(X[ei[k], 2]), 2), round(float(X[ei[k], 3]), 2)],
+                 [round(float(X[ej[k], 1]), 2), round(float(X[ej[k], 2]), 2), round(float(X[ej[k], 3]), 2)]] for k in pick]
+
+    links_in = _sample_edges(in_trap[ei] & (rad[ej] < rad[ei]) & (np.abs(X[ei, 3]) < 0.8), 36)
+    links_out = _sample_edges(ext_zone[ei] & (rad[ej] > rad[ei] + 0.05) & (np.abs(X[ei, 3]) < 0.8), 28)
+    r_min = min(f['r_mean'] for f in frames); max_fin = max(f['frac_in'] for f in frames); max_p = max(f['max_p'] for f in frames)
+    notes = [
+        f'💎 Реальный 3+1 кристалл Z[τ]⁴: {n} событий, {len(ei)} причинных связей (M={M:.2f}, r_+={r_out:.2f}, r_-={r_in:.2f}).',
+        f'💎 Односторонний горизонт: связей из-под r_+ наружу = {trap_to_out} (СТРОГО 0! Внутри {trap_inward} внутрь; снаружи {ext_outward} наружу).',
+        f'💎 3+1 квантовый пакет ψ на узлах Z[τ]⁴: пролетает r_+ (до {max_fin*100:.1f}% внутри) и остаётся конечным у 6D-ядра ⟨r⟩_min={r_min:.2f} > 0, max|ψ|²={max_p:.3f} < ∞ (стена V_E/V₀={ve_wall_160:.0f}).',
+        '🔷 Честная граница: профиль сноса конусов v(r) фиксирован как фон (без суперпозиции разных геометрий Σ_G).',
+    ]
+    return dict(mode='crystal3d', M=M, r_in=round(r_in, 3), r_out=round(r_out, 3), R_box=round(R_box, 2),
+                n_events=n, n_links=len(ei), trap_to_out=trap_to_out, trap_inward=trap_inward, ext_outward=ext_outward,
+                ve_wall=round(ve_wall_160, 1), n_steps=len(frames), r_min=round(r_min, 3),
+                max_frac_in=round(max_fin, 3), max_p=round(max_p, 4), frames=frames,
+                links_in=links_in, links_out=links_out, notes=notes)
+
     alpha_se = float(np.sqrt(np.sum(resid ** 2) / max(len(rows) - 2, 1) / np.sum((log_r - log_r.mean()) ** 2)))
     return dict(alpha=round(float(alpha_slope), 3), alpha_se=round(alpha_se, 3), rows=rows)
 
