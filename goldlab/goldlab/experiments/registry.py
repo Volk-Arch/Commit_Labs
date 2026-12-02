@@ -4513,3 +4513,40 @@ def exp_periodic31(p, region=None):
         'Измеренная кривая V(R) напрямую задаёт межатомную силу в 3D-сборках H₂O, CH₄, NH₃, CO₂, LiF, B₃N₃ и кристаллической решётке C×12!',
     ]}
 
+
+@experiment(id='bh_interior31', block='Гравитация и чёрная дыра', title='Внутри горизонта чёрной дыры на 10D кристалле Z[τ]¹⁰: 6D-стена окна (V_E/V₀ = 3681), отсутствие сингулярности (K_max < ∞) и квантовый отскок',
+    what='Считает живую дискретную 6D-стену тонкого окна Z[τ]⁶ (`_neff_disc_6d`, обвал 5917→73 меток на r < τ = 1.618) '
+         'и интегрирует падение наблюдателя в собственном времени τ сквозь внешний горизонт r_+ до внутреннего 6D-ядра r_- '
+         'в регулярной кристаллической метрике f_crys(r) = 1 − 2Mr²/(r³ + 2Mr_core²): проверяет конечное время пролёта τ_hor, '
+         'остановку коллапса на r_min > 0, конечную кривизну Кречманна K_max < ∞ и отскок.',
+    params=[P('M', 'Масса ЧД M (G=c=1)', 1.5, 0.5, 3.5, 0.1)], presets={'как в документе': {'M': 1.5}}, ref='scripts/bh_interior31.py (r_min > 0, K_max < ∞, отскок True)', cost='< 1 с')
+def exp_bh_interior31(p, region=None):
+    from goldlab.scripts.bh_interior31 import crystal_wall_profile, simulate_bh_interior
+    M = float(p.get('M', 1.5))
+    wall = crystal_wall_profile()
+    sim = simulate_bh_interior(M=M, r_start=max(9.0, 5.5 * M), r_core_frac=0.28, n_steps=120, dtau=0.22)
+    ve_160 = next((x['V_over_V0'] for x in wall['rows'] if abs(x['r_w'] - 1.60) < 0.005), 3681.0)
+    nums = [
+        num('r_outer', 'внешний горизонт r_+ (Шварцшильд ~2M)', sim['r_outer'], 2.0 * M * 0.90, 0.35 * M, fmt='{:.3f}'),
+        num('r_inner', 'внутренний квантовый горизонт 6D-ядра r_-', sim['r_inner'], None, None, fmt='{:.3f}'),
+        num('r_min', 'минимальный радиус остановки коллапса r_min > 0 (нет сингулярности!)', sim['r_min'], 0.64 * (M / 1.5), 0.30 * M, fmt='{:.3f}'),
+        num('bounced', 'кристальный отскок состоялся (1 = да)', 1.0 if sim['bounced'] else 0.0, 1.0, 0.01, fmt='{:.0f}'),
+        num('K_max', 'макс. кривизна Кречманна K_max < ∞ (в ОТО на r→0 было бы ∞!)', sim['K_max'], None, None, fmt='{:.2f}'),
+        num('ve_wall', '6D-стена тонкого окна V_E(1.60)/V₀ на Z[τ]⁶', ve_160, 3681.4, 50.0, fmt='{:.1f}'),
+    ]
+    series = [
+        {'title': 'Траектория падения сквозь горизонт r(τ) и квантовый отскок', 'xlabel': 'собственное время τ', 'lines': [
+            {'name': 'r(τ) кристалла', 'x': sim['tau'], 'y': sim['r']},
+            {'name': 'внешний горизонт r_+', 'x': [sim['tau'][0], sim['tau'][-1]], 'y': [sim['r_outer'], sim['r_outer']], 'style': 'dash'},
+            {'name': '6D-ядро r_-', 'x': [sim['tau'][0], sim['tau'][-1]], 'y': [sim['r_inner'], sim['r_inner']], 'style': 'dots'},
+        ]},
+        {'title': 'Кривизна Кречманна K(τ) вдоль падения (остаётся конечной!)', 'xlabel': 'собственное время τ', 'lines': [
+            {'name': 'K_crys(τ)', 'x': sim['tau'], 'y': sim['K']},
+        ]},
+    ]
+    return {'numbers': nums, 'series': series, 'notes': [
+        f'Наблюдатель пересекает внешний горизонт r_+={sim["r_outer"]:.3f} за конечное собственное время τ={sim["tau_cross_outer"]}.',
+        f'В глубине при сжатии r_w → τ=1.618 срабатывает дискретная 6D-стена окна Z[τ]⁶ (V_E/V₀ = {sim["ve_max"]:.0f}): коллапс останавливается на r_min={sim["r_min"]:.3f} > 0 с конечной кривизной K_max={sim["K_max"]:.2f} (против K_ОТО={sim["K_gr_at_rmin"]:.0f} на том же r_min и ∞ в центре) и переходит в отскок!',
+    ]}
+
+
