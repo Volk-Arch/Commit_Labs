@@ -1,7 +1,17 @@
-# python -m pip install -r requirements.txt
-numpy
-scipy            # формула Майрхейма–Мейера, brentq, solve_triangular; без него order*.py не запускаются
-scikit-learn     # double_slit.py
-matplotlib       # только для double_slit.py --plot
-numba            # JIT поиска связей (instruments/field._links): мир31 43849 событий / 7.35M связей ~4 с против >600 с чистым python; без него — тот же счёт медленным циклом
-# cupy-cuda13x   # опционально GPU (пропагатор gpu=True, world/propagator.sj_wightman); ставится под свою CUDA: pip install cupy-cuda13x
+# Commit Labs (goldlab) — Python 3.11+ dependencies
+# Install CPU stack:
+#   python -m pip install -r requirements.txt
+#
+# Optional NVIDIA GPU acceleration (CuPy + custom CUDA kernels for 3+1 marches,
+# 10D quantum statevector, resolvent K⁻² and emission — auto-detected by GOLDLAB_BACKEND=auto):
+#   CUDA 13.x (RTX 50xx / Blackwell, driver >= 570):  pip install cupy-cuda13x
+#   CUDA 12.x (RTX 30xx/40xx, driver >= 525):         pip install cupy-cuda12x
+#   CUDA 11.x (older NVIDIA drivers):                 pip install cupy-cuda11x
+#   Force mode via env: GOLDLAB_BACKEND=auto|gpu|cpu  (also switchable live inside 3D Studio)
+
+numpy>=1.26
+scipy>=1.11          # sparse/dense linear algebra, ODE/IVP (RGE, Bogoliubov, cosmology), brentq
+numba>=0.59          # JIT kernels (causal links, SU(3) heatbath scatter, 12-core SIQS/GF(2))
+matplotlib>=3.8      # reproduction figures (reproduce_figures.py, gen_paper4_figs.py)
+scikit-learn>=1.4    # clustering / double-slit & auxiliary diagnostics
+

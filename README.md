@@ -57,19 +57,47 @@ Download compiled PDFs from the latest green **Actions → `Verify Lean 4, Repro
 | `docs/ВОЛНЫ-ИЗ-ПОРЯДКА.md` | Wave emergence from pure discrete causal order `|shadow| ≤ r, i ≺ j` across 6 physical scales |
 | `docs/сводка/` | Distilled summaries: `01-УСПЕШНЫЕ-ВЫВОДЫ`, `02-ТАБЛИЦА-ЗАМЕРОВ`, `03-ТУПИКИ-И-ОТМЕНЫ` |
 
-## Quick Start
+## Quick Start (CPU, NVIDIA GPU & Lean 4)
+
+### 1. Python Environment (CPU — works out of the box)
+```bash
+git clone https://github.com/Volk-Arch/Commit_Labs.git
+cd Commit_Labs
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Linux / macOS:      source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### 2. Optional NVIDIA GPU Acceleration (CuPy + Raw CUDA Kernels)
+`goldlab` automatically detects an NVIDIA GPU via CuPy (`GOLDLAB_BACKEND=auto`, with graceful CPU fallback if CuPy is absent) to accelerate 3+1 quantum marches (`pair_evolve`, `packet_march`), `K⁻²` resolvent, 10D quantum statevector/Shor kernels, and emission integrals. Pick the wheel matching your CUDA version (`nvidia-smi`):
 
 ```bash
-pip install -r requirements.txt
+pip install cupy-cuda13x   # CUDA 13.x (e.g. RTX 50xx / Blackwell)
+# pip install cupy-cuda12x # CUDA 12.x (e.g. RTX 30xx / 40xx)
+# pip install cupy-cuda11x # CUDA 11.x (older drivers)
 
-# 1. Reproduce core paper tables & verify checks (~1 min)
+# Verify GPU detection:
+python -c "import sys; sys.path.insert(0, 'goldlab'); from goldlab.world.compute import device_info; print(device_info())"
+```
+You can override the backend at any time via `GOLDLAB_BACKEND=gpu` / `cpu` / `auto` or switch it live inside the 3D Studio top bar.
+
+### 3. Run Studio, Experiments & Formal Lean 4 Proofs
+```bash
+# Launch the interactive 3D Golden Crystal Studio (http://localhost:8765)
+cd goldlab && python -m goldlab
+
+# Reproduce core paper tables & checks (~1 min; from repo root)
 python reproduce_paper.py --fast
 
-# 2. Verify all 9 Lean 4 modules (0 sorry, 0 axiom)
-cd lean/GoldenCrystal && lake build
+# Run standalone 3+1 highlights (periodic table, black-hole bounce, local YM MCRG)
+python goldlab/goldlab/scripts/periodic_table31.py
+python goldlab/goldlab/scripts/bh_interior31.py
+python goldlab/goldlab/scripts/ym_rg_flow31.py
 
-# 3. Launch the interactive 3D Golden Crystal Studio (http://localhost:8765)
-cd goldlab && python -m goldlab
+# Verify all 9 Lean 4 modules (0 sorry, 0 axiom; requires elan / Lean 4.12.0)
+cd lean/GoldenCrystal && lake build
 ```
 
 See [`docs/00-README.md`](docs/00-README.md) for full Russian navigation and [`CITATION.cff`](CITATION.cff) for citation metadata.
