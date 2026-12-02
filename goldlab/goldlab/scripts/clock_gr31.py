@@ -1,8 +1,15 @@
-"""Опыт `clock_gr31`: ЧЕСТНЫЙ БЕССРЕЗОВЫЙ ЗАМЕР ОТО НА 3+1 ЗОЛОТОМ КРИСТАЛЛЕ `Z[τ]⁴`
-(ход часов κ_Φ из счёта событий в причинном ромбе + задержка Шапиро на причинном графе + тест «двойки ОТО»).
+"""Опыт `clock_gr31`: БЕССРЕЗОВАЯ КАЛИБРОВКА ПРОЧТЕНИЯ ОТО НА 3+1 ЗОЛОТОМ КРИСТАЛЛЕ `Z[τ]⁴`
+(ход часов κ_Φ от потенциала Φ из порядка K⁻² на `мир31` + задержка Шапиро на причинном графе).
 
-Заменяет удалённые в §899 устаревшие срезовые стенды (`clock31`, `shapiro31`, `gamma31`) без возврата
-вложенного среза `bent.py`: все измерения идут напрямую на реальных событиях 3+1 кристалла `world.core.crystal`!
+ЧЕСТНАЯ СПЕЦИФИКАЦИЯ (что выведено, а что задано параметром):
+  1) В тесте часов потенциал Φ_order(r) читается ИЗ ЧИСТОГО ПРИЧИННОГО ПОРЯДКА резольвентой `K⁻²`
+     (`resolvent.green` на `мир31`, как в `gatom31` — без аналитического `−1/r`!); безразмерный вес
+     `GM` — входной параметр источника. Опыт проверяет связку `Φ_order(K⁻²) + закон «счёт = объём» Z[τ]⁴`:
+     собственный ромб высоты `Δτ = T·√(1 + 2 Φ_order(r))` даёт `(N_dia(r)/N₀)^{1/4}` против ОТО `√(1 − 2GM/r)`.
+  2) В тесте Шапиро задано параметрическое поле Шварцшильда (`Φ = −GM/r`, конус `c_eff = √((1+2Φ)/(1−2γΦ))`)
+     для калибровки прочтения фронта света на графе `Z[τ]⁴`: прямое сравнение γ = +1 (Эйнштейн),
+     γ = 0 (Ньютон) и γ = −1 (Нордстрём) на одних и тех же событиях.
+  3) Само возникновение тяготения из мировой линии вставленной массы проверяется в `gatom31` (`ExchangeWorld.level`).
 """
 from __future__ import annotations
 
@@ -16,6 +23,22 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 import numpy as np
 
 from goldlab.world.core import crystal, r_for_density
+
+
+def _order_potential_shells(radii, dr=0.45):
+    """Потенциал Φ₁(r) единичного точечного источника ИЗ ЧИСТОГО ПОРЯДКА (K⁻² на мир31, как в gatom31)."""
+    from goldlab.world import store
+    from goldlab.instruments import resolvent as RS
+    from goldlab.instruments.slice import gC_mean
+
+    W = store.load('мир31')
+    G1 = RS.green(W)
+    rho_s = float(W['rho_s'])
+    ic = int(W['ic'])
+    m0 = gC_mean(float(W['Kres']), float(W['R']))
+    Phi1 = -4.0 * np.pi * (rho_s * G1[:, ic] + m0)
+    rA = np.linalg.norm(W['X'][W['A']][:, 1:], axis=1)
+    return {float(r0): float(Phi1[(rA >= r0 - dr) & (rA <= r0 + dr)].mean()) for r0 in radii}
 
 
 def _longest_chain_ppn(X: np.ndarray, c_eff: float) -> int:
@@ -33,18 +56,10 @@ def _longest_chain_ppn(X: np.ndarray, c_eff: float) -> int:
     return int(dp.max())
 
 
-def measure_clock_kappa(M: float = 0.40, radii=(4.0, 6.0, 8.0, 12.0), T: float = 8.0,
+def measure_clock_kappa(M: float = 0.35, radii=(3.0, 4.0, 5.5, 7.0), T: float = 8.0,
                         rho: float = 2.5, nworlds: int = 24, seed: int = 2026):
-    """Измерение коэффициента гравитационного замедления часов κ_Φ прямо на 3+1 кристалле Z[τ]⁴:
-    в локально-инерциальных координатах (физическая плотность кристалла ρ постоянна — закон «счёт = объём»!)
-    координатный интервал T на радиусе r отвечает собственному ромбу высоты Δτ = T·√(1 + 2Φ(r)).
-    Усредняем по `nworlds` независимым фазонным и координатным сдвигам (разные участки Z[τ]⁴!),
-    вычитая малую конечную поправку c_0 линейной подгонки L(H) = k · H − c_0 (эффект 2 вершин на концах ромба).
-    Измеряем число событий N_dia(r) (закон объёма (N/N₀)^{1/4}) и длину длиннейшей цепочки L(r)."""
-    rng = np.random.default_rng(seed)
-    shifts = rng.uniform(-2.0, 2.0, size=(nworlds, 4))
-    t_offsets = rng.uniform(0.0, 25.0, size=nworlds)
-    x_offsets = rng.uniform(-10.0, 10.0, size=(nworlds, 3))
+    """Часы κ_Φ на Z[τ]⁴ от ПОТЕНЦИАЛА ИЗ ПОРЯДКА Φ_order(r) = M · Φ₁(K⁻², мир31) (без аналитического −M/r!)."""
+    phi1_shells = _order_potential_shells(radii, dr=0.45)
     r4 = r_for_density(rho, 4)
 
     def _sample_diamond(H_prop, seed_s):
@@ -65,17 +80,16 @@ def measure_clock_kappa(M: float = 0.40, radii=(4.0, 6.0, 8.0, 12.0), T: float =
         return np.array(Ns, dtype=float), np.array(Ls, dtype=float)
 
     N0_arr, L0_arr = _sample_diamond(T, seed)
-    # Поправка смещения концов для цепочки L(H) = a*H - c_end (при конечном H цепочка начинается не в 0 и кончается не в H)
-    # c_end = 2*L(T/2) - L(T) может быть отрицательным (тогда L(H) = a*H - |c_end|), поэтому не обрезаем к 0!
     _, Lhalf_arr = _sample_diamond(0.5 * T, seed + 55)
     c_end = 2.0 * float(Lhalf_arr.mean()) - float(L0_arr.mean())
 
     rows = []
     xs_fit, ys_vol, ys_ch = [], [], []
     for k_r, r_pos in enumerate(radii):
-        phi = -M / float(r_pos)
-        gr_exact = math.sqrt(1.0 + 2.0 * phi)
-        Nr_arr, Lr_arr = _sample_diamond(T * gr_exact, seed + 101 * (k_r + 1))
+        phi_ord = M * phi1_shells[float(r_pos)]
+        rate_from_order = math.sqrt(max(1.0 + 2.0 * phi_ord, 0.1))
+        gr_ref = math.sqrt(1.0 - 2.0 * M / float(r_pos))
+        Nr_arr, Lr_arr = _sample_diamond(T * rate_from_order, seed + 101 * (k_r + 1))
 
         dtau_vol_m = (float(Nr_arr.mean()) / max(float(N0_arr.mean()), 1.0)) ** 0.25
         se_vol = dtau_vol_m * 0.25 * math.hypot(
@@ -87,11 +101,12 @@ def measure_clock_kappa(M: float = 0.40, radii=(4.0, 6.0, 8.0, 12.0), T: float =
             float(Lr_arr.std(ddof=1)) / (math.sqrt(nworlds) * max(float(Lr_arr.mean()) - c_end, 1.0)),
             float(L0_arr.std(ddof=1)) / (math.sqrt(nworlds) * max(float(L0_arr.mean()) - c_end, 1.0)),
         )
-        kv_m = (1.0 - dtau_vol_m) / (1.0 - gr_exact)
-        kc_m = (1.0 - dtau_chain_m) / (1.0 - gr_exact)
-        xs_fit.append(1.0 - gr_exact); ys_vol.append(1.0 - dtau_vol_m); ys_ch.append(1.0 - dtau_chain_m)
+        kv_m = (1.0 - dtau_vol_m) / (1.0 - gr_ref)
+        kc_m = (1.0 - dtau_chain_m) / (1.0 - gr_ref)
+        xs_fit.append(1.0 - gr_ref); ys_vol.append(1.0 - dtau_vol_m); ys_ch.append(1.0 - dtau_chain_m)
         rows.append(dict(
-            r=float(r_pos), phi=round(phi, 4), gr_rate=round(gr_exact, 4),
+            r=float(r_pos), phi_ord=round(phi_ord, 4), phi_gr=round(-M / float(r_pos), 4),
+            gr_rate=round(gr_ref, 4),
             vol_rate=round(dtau_vol_m, 4), vol_se=round(se_vol, 4),
             chain_rate=round(dtau_chain_m, 4), chain_se=round(se_chain, 4),
             kappa_vol=round(kv_m, 3), kappa_chain=round(kc_m, 3),
@@ -214,14 +229,12 @@ def main() -> int:
     print('=' * 98)
     print('  ОПЫТ clock_gr31: БЕССРЕЗОВЫЕ ТЕСТЫ ОТО НА 3+1 ЗОЛОТОМ КРИСТАЛЛЕ Z[τ]⁴ (ЧАСЫ κ_Φ + ШАПИРО)')
     print('=' * 98)
-    print(f"  1) Гравитационное замедление часов на Z[τ]⁴ (M={ck['M']}, T={ck['T']}, ρ={ck['rho']}, {ck['nworlds']} миров; N₀≈{ck['N0_mean']}, L₀≈{ck['L0_mean']}):")
-    print(f"     {'r':>5s} | {'Φ=-M/r':>8s} | {'ОТО √(1+2Φ)':>11s} | {'Счёт N^{1/4}':>13s} | {'Цепочка L/L₀':>13s} | {'κ_Φ(N)':>7s} | {'κ_Φ(L)':>7s}")
+    print(f"  1) Часы от ПОТЕНЦИАЛА ИЗ ПОРЯДКА Φ(K⁻², мир31) на Z[τ]⁴ (GM={ck['M']}, T={ck['T']}, ρ={ck['rho']}, {ck['nworlds']} миров; N₀≈{ck['N0_mean']}):")
+    print(f"     {'r':>5s} | {'Φ_ord(K⁻²)':>10s} | {'Φ=-GM/r':>8s} | {'ОТО √(1+2Φ)':>11s} | {'Счёт N^{1/4}':>13s} | {'κ_Φ(N)':>7s}")
     for row in ck['rows']:
-        print(f"     {row['r']:5.1f} | {row['phi']:+8.4f} | {row['gr_rate']:11.4f} | "
-              f"{row['vol_rate']:.4f}±{row['vol_se']:.4f} | {row['chain_rate']:.4f}±{row['chain_se']:.4f} | "
-              f"{row['kappa_vol']:7.3f} | {row['kappa_chain']:7.3f}")
-    print(f"     ИТОГО ЧАСЫ: κ_Φ (счёт ромба) = {ck['kappa_vol']:.3f} ± {ck['kappa_vol_se']:.3f} | "
-          f"κ_Φ (цепочка) = {ck['kappa_chain']:.3f} ± {ck['kappa_chain_se']:.3f}  (ОТО = 1.000)")
+        print(f"     {row['r']:5.1f} | {row['phi_ord']:+10.4f} | {row['phi_gr']:+8.4f} | {row['gr_rate']:11.4f} | "
+              f"{row['vol_rate']:.4f}±{row['vol_se']:.4f} | {row['kappa_vol']:7.3f}")
+    print(f"     ИТОГО ЧАСЫ (Φ из порядка K⁻²): κ_Φ = {ck['kappa_vol']:.3f} ± {ck['kappa_vol_se']:.3f}  (ОТО = 1.000)")
     print('-' * 98)
     print(f"  2) Задержка Шапиро на причинном графе Z[τ]⁴ (M={sh['M']}, b={sh['b']}, L={sh['L_path']}, Δt_ОТО={sh['dt_gr_exact']}, ⟨N⟩={sh['n_ev_mean']}):")
     print(f"     Эйнштейн (γ=+1): Δt / Δt_ОТО = {sh['einstein']['ratio']:.3f} ± {sh['einstein']['se']:.3f}  (эталон 1.000) → γ_eff = {sh['gamma_eff']:.3f} ± {sh['gamma_se']:.3f}")
