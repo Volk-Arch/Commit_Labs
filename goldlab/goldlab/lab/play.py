@@ -35,9 +35,11 @@ def _cat():
     out['D'] = dict(name='D', kind='тёмное', Q=0.0, colour=False, mass=dark_mass() * MEV,
                     src='майорановский фермион 0-формы (1, s=½); P_R=−1, масса 2·MG·τ⁻²⁰ (§616, §914)', gen=0, bits='—', spin=0.5, life=None)
     # Выращенные квантовые составные объекты (A1 §909): живут в живом Sim вместе со свободными частицами и несут квантовое 3D-облако!
-    mp = out['p']['mass']; me = out['e']['mass']; mhe = out['He']['mass']
+    mp = out['p']['mass']; me = out['e']['mass']; mhe = out['He']['mass']; mc = out['C']['mass']; mo = out['O']['mass']
     out['H_atom'] = dict(name='H_atom', kind='атом', Q=0.0, colour=False, mass=mp + me - 1.36e-5, src='выращен (resolvent K⁻²)', gen=0, bits='—', spin=0.5, life=None, cloud_kind='atom_H')
     out['He_atom'] = dict(name='He_atom', kind='атом', Q=0.0, colour=False, mass=mhe + 2 * me - 7.9e-5, src='выращен (resolvent FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='helium')
+    out['C_atom'] = dict(name='C_atom', kind='атом', Q=0.0, colour=False, mass=mc + 6 * me - 1.03e-3, src='выращен (resolvent 1s²+4e FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='carbon')
+    out['O_atom'] = dict(name='O_atom', kind='атом', Q=0.0, colour=False, mass=mo + 8 * me - 2.04e-3, src='выращен (resolvent 1s²+6e FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='oxygen')
     out['H2_mol'] = dict(name='H2_mol', kind='атом', Q=0.0, colour=False, mass=2 * (mp + me) - 4.5e-6, src='выращена (resolvent FCI)', gen=0, bits='—', spin=0.0, life=None, cloud_kind='h2')
     for s in SORTS: out[s]['life'] = LIFE.get(s)
     return out
@@ -118,6 +120,8 @@ class Body:
     def label(self):
         if self.sort == 'H_atom': return 'атом H'
         if self.sort == 'He_atom': return 'гелий He'
+        if self.sort == 'C_atom': return 'углерод C'
+        if self.sort == 'O_atom': return 'кислород O'
         if self.sort == 'H2_mol': return 'молекула H₂'
         return ('анти-' if self.anti and self.sort not in ('γ', 'g', 'Z', 'H', 'π0') else '') + self.sort
 
@@ -147,10 +151,25 @@ def _forces(B, alpha, sigma, kappa, lam, Bz):
         cq = col >= 0; same = col[:, None] == col[None, :]; opp = an[:, None] != an[None, :]
         cas = np.where(cq[:, None] & cq[None, :], np.where(opp, np.where(same, 4 / 3, -1 / 6), np.where(same, -1 / 3, 2 / 3)), 0.0)
     k = C * g + sigma * cas; np.fill_diagonal(k, 0.0)
+    # Ван-дер-Ваальсово / ковалентное межатомное взаимодействие (Леннард-Джонс из поляризации облаков)
+    # для нейтральных выращенных атомов и молекул: позволяет сталкивать H₂+H₂ и САМОСОБИРАТЬ 3D-кристаллическую решётку!
+    is_atom = np.array([b.sort in ('H_atom', 'He_atom', 'C_atom', 'O_atom', 'H2_mol') for b in B])
+    U_lj = 0.0
+    if is_atom.sum() >= 2:
+        pair_a = is_atom[:, None] & is_atom[None, :]
+        np.fill_diagonal(pair_a, False)
+        r_eq = 2.0
+        eps_lj = np.where((np.array([b.sort == 'C_atom' for b in B])[:, None]) | (np.array([b.sort == 'C_atom' for b in B])[None, :]), 14.0, 4.5)
+        sr = np.clip(r_eq / np.maximum(r, 0.75), 0.0, 2.2)
+        sr6 = sr ** 6
+        # F_vec = +(24*eps/r)*(sr6 - 2*sr12) * e_ij (притяжение при r > r_eq, жёсткое отталкивание при r < r_eq!)
+        f_lj = np.where(pair_a & (r < 6.5), (12.0 * eps_lj / np.maximum(r, 0.75)) * (sr6 - sr6 * sr6), 0.0)
+        k = k + f_lj
+        U_lj = 0.5 * float(np.where(pair_a & (r < 6.5), eps_lj * (sr6 * sr6 - 2.0 * sr6), 0.0).sum())
     F = (k[..., None] * e).sum(1)
     if Bz:
         V = np.array([b.vel() for b in B]); F += (q * (m > 0))[:, None] * np.cross(V, np.array([0, 0, Bz]))
-    U = 0.5 * ((C * s_ / r + sigma * cas * r) * (1 - np.eye(n))).sum()
+    U = 0.5 * ((C * s_ / r + sigma * cas * r) * (1 - np.eye(n))).sum() + U_lj
     return list(F), float(U)
 
 def _snap(b, t, rho, rng_shift):
@@ -404,6 +423,24 @@ PRESETS = {
         dict(sort='H2_mol', x=[0, -3.2, 0], v=[0, 0.05, 0]),
         dict(sort='p', x=[0, 0, 0]), dict(sort='e', x=[-1.4, 0.05, 0], v=[0.32, 0, 0]),
     ],
+    'столкновение двух молекул H₂ + H₂': [
+        dict(sort='H2_mol', x=[-3.8, 0.35, 0], v=[0.18, 0, 0]),
+        dict(sort='H2_mol', x=[3.8, -0.35, 0], v=[-0.18, 0, 0]),
+    ],
+    'самосборка кристаллической решётки углерода (C × 12)': [
+        dict(sort='C_atom', x=[-2.2, -1.8, -0.8], v=[0.02, 0.01, 0]),
+        dict(sort='C_atom', x=[0.1, -2.1, -0.6], v=[-0.01, 0.02, 0]),
+        dict(sort='C_atom', x=[2.3, -1.7, -0.7], v=[-0.02, 0.01, 0]),
+        dict(sort='C_atom', x=[-2.1, 0.2, -0.5], v=[0.01, -0.01, 0.01]),
+        dict(sort='C_atom', x=[0.0, 0.0, -0.8], v=[0, 0, 0.01]),
+        dict(sort='C_atom', x=[2.1, 0.1, -0.6], v=[-0.01, 0, 0.01]),
+        dict(sort='C_atom', x=[-2.0, 2.0, -0.4], v=[0.02, -0.02, 0]),
+        dict(sort='C_atom', x=[0.2, 2.1, -0.7], v=[0, -0.02, 0]),
+        dict(sort='C_atom', x=[2.2, 1.9, -0.5], v=[-0.02, -0.01, 0]),
+        dict(sort='C_atom', x=[-1.0, -0.9, 1.5], v=[0.01, 0.01, -0.02]),
+        dict(sort='C_atom', x=[1.1, -0.8, 1.6], v=[-0.01, 0.01, -0.02]),
+        dict(sort='C_atom', x=[0.0, 1.1, 1.5], v=[0, -0.01, -0.02]),
+    ],
     'гелий: ядро и два электрона': [dict(sort='He', x=[0, 0, 0]), dict(sort='e', x=[3, 0, 0], v=[0, 0.5, 0]), dict(sort='e', x=[-3, 0, 0], v=[0, -0.5, 0])],
     'молекула H₂ (два протона + 2e)': [dict(sort='p', x=[-1.4, 0, 0]), dict(sort='p', x=[1.4, 0, 0]), dict(sort='e', x=[0, 2.2, 0], v=[0.3, 0, 0]), dict(sort='e', x=[0, -2.2, 0], v=[-0.3, 0, 0])],
     'позитроний → два света': [dict(sort='e', x=[-1.2, 0, 0], v=[0, 0.25, 0]), dict(sort='e', anti=True, x=[1.2, 0, 0], v=[0, -0.25, 0])],
@@ -619,13 +656,32 @@ def _qeval_res(mode, items, alpha, kappa):
     from goldlab.instruments import resolvent
     from goldlab.instruments.slice import gC_mean
     W = OW._load_w31(); xa = W['XA'][:, 1:4] - W['xc'][1:4]; m0 = gC_mean(float(W['Kres']), float(W['R']))
-    if mode == 'helium':
-        B, Es = resolvent.atom_fci(W, 1.0, float(alpha), Z=2, N=2, nb=8, nroots=5)
-        _, _, S = resolvent.levels(W, 1.0, 2.0 * resolvent.field(W, float(alpha)), nlev=2)
-        cl = _cloud_from(xa, S[:, 0] ** 2); cl['nuclei'] = [[0.0, 0.0, 0.0]]
-        return dict(mode='helium', title='Атом гелия He (FCI 2e)', verdict=f'Связан: энергия связи B(He) = {B:.4f}',
-                    lines=[f'Полная КВ FCI (Z=2, 2e, α={alpha:g}, резольвента K⁻²).', 'Уровни E − 2m: ' + ' '.join('%.4f' % e for e in Es)],
-                    series=dict(x=list(range(1, len(Es) + 1)), y=[float(e) for e in Es], label='уровни He − 2m'), cloud=cl)
+    if mode in ('helium', 'lithium', 'carbon', 'oxygen'):
+        cfg = {
+            'helium':  (2, 2, float(alpha), False, 'Атом гелия He (FCI 2e, 1s²)', 1),
+            'lithium': (3, 3, min(float(alpha), 0.50), True, 'Атом лития Li (FCI 1s²+2s¹, 3e)', 2),
+            'carbon':  (6, 6, min(float(alpha), 0.35), True, 'Атом углерода C (FCI 1s²+2s²2p², 6e)', 4),
+            'oxygen':  (8, 8, min(float(alpha), 0.25), True, 'Атом кислорода O (FCI 1s²+2s²2p⁴, 8e)', 5),
+        }[mode]
+        Z, Ne, al_eff, hier, title, n_occ_orb = cfg
+        B, Es = resolvent.atom_fci(W, 1.0, al_eff, Z=Z, N=Ne, nb=8, nroots=4, hierarchy=hier, ncore=2)
+        ev_o, _, S = resolvent.levels(W, 1.0, Z * resolvent.field(W, al_eff), nlev=max(4, n_occ_orb))
+        # Суммируем плотность занятых оболочек (1s² + валентные 2s/2p) на реальных событиях 3+1 кристалла!
+        dens_tot = 2.0 * (S[:, 0] ** 2)
+        rem_e = Ne - 2
+        for oi in range(1, S.shape[1]):
+            if rem_e <= 0:
+                break
+            occ_i = min(2, rem_e)
+            dens_tot = dens_tot + occ_i * (S[:, oi] ** 2)
+            rem_e -= occ_i
+        cl = _cloud_from(xa, dens_tot); cl['nuclei'] = [[0.0, 0.0, 0.0]]
+        meth = 'FCI с замороженным остовом 1s² (hierarchy=True)' if hier else 'Полный FCI'
+        return dict(mode=mode, title=title, verdict=f'💎 Выращен на 3+1 кристалле: связь B = {B:.4f} (Z={Z}, {Ne}e)',
+                    lines=[f'{meth}, резольвента K⁻² на антицепи (α={al_eff:g}, 0 вставки 1/r!).',
+                           'Нижние одноэлектронные оболочки (1s, 2s, 2p…): ' + ' '.join('%.3f' % e for e in ev_o[:5]),
+                           'Многоэлектронный уровень E − N·m: ' + ' '.join('%.4f' % e for e in Es)],
+                    series=dict(x=list(range(1, len(ev_o) + 1)), y=[float(e) for e in ev_o], label=f'оболочки {mode} (E−m)'), cloud=cl)
     if mode == 'h2':
         s = resolvent.h2_states(W, 1.0, float(alpha), Rsep=1.4, nb=8, nroots=4)
         Orb = s['Orb']; occ = np.zeros(Orb.shape[1])
@@ -670,6 +726,9 @@ def quantum_eval(mode='auto', items=None, alpha=0.8, alpha_s=0.4, mw=1.0, omega=
         quarks = [it for it in items if it.get('sort') in ('u', 'd', 's', 'c', 'b', 't')]
         if len(quarks) >= 3: mode, items = 'baryon', quarks[:3]
         elif len(quarks) == 2: mode, items = 'color_pair', quarks[:2]
+        elif 'O' in sorts or 'O_atom' in sorts: mode = 'oxygen'
+        elif 'C' in sorts or 'C_atom' in sorts: mode = 'carbon'
+        elif 'Li' in sorts: mode = 'lithium'
         elif sorts.count('p') >= 2 and sorts.count('e') >= 2: mode = 'h2'
         elif 'He' in sorts and sorts.count('e') >= 2: mode = 'helium'
         elif any(s.startswith('ν') for s in sorts): mode = 'weak'
