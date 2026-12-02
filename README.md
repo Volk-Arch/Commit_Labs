@@ -1,12 +1,25 @@
 # Commit Labs — 10D Golden Quasicrystal Causal Set Physics (`goldlab`)
 
-> **RU / EN** · Unified 10D golden-ratio quasicrystal engine (`Z[τ]¹⁰ = 4 thick + 6 thin axes`), 204 registered experiments, interactive 3D Universe Studio, formal Lean 4 algebraic core, and arXiv paper suite.
+[![Verify Lean 4, Reproduce Paper & Build PDFs](https://github.com/Volk-Arch/Commit_Labs/actions/workflows/verify.yml/badge.svg)](https://github.com/Volk-Arch/Commit_Labs/actions/workflows/verify.yml)
+![Lean 4](https://img.shields.io/badge/Lean%204-9%20modules%20%7C%200%20sorry%20%7C%200%20axiom-2e7d32)
+![Reproducible](https://img.shields.io/badge/Reproducible-Python%20%2B%20LaTeX%20%2B%20Lean%204-1565c0)
 
-```
+> **10D deterministic golden-ratio quasicrystal** (`Z[τ]¹⁰ = 4 thick + 6 thin axes`), **9 machine-verified Lean 4 modules** (`0 sorry`, `0 axiom`, zero external deps), **4 arXiv-formatted LaTeX papers** (auto-compiled to PDF in GitHub Actions), **200+ reproducible experiments**, and an **interactive 3D Universe & 10D Quantum Studio** with strict honesty badges.
+
+```text
 τ = (1 + √5)/2,   τ′ = −1/τ,   ρ* = τ⁻³ = p(1 − p) = 0.23606798…
-Event exists  ⟺  |shadow| ≤ r      (goldlab/goldlab/world/core.py)
+Event exists  ⟺  |shadow| ≤ r       (goldlab/goldlab/world/core.py)
 A ≺ B         ⟺  B − A inside future light cone
 ```
+
+## Proved vs. Measured vs. Open (Honesty First)
+
+| Status | Contents | Verification |
+|---|---|---|
+| **Machine-proved in Lean 4 (`0 sorry`, `0 axiom`)** | No null pairs (`\|Δs²\|\|Δs′²\| ≥ 1`), exact discrete Lorentz boost `Λ_τ`, strict aperiodicity (no Brillouin torus), `ρ* = τ⁻³`, `λ_L = 2/τ`, `SO(10)` 16-plet anomalies + charge quantization + H/n neutrality + `P_R = −1` dark stability, `α = 4/9` KK radion (`9/4` CMB ratio), non-abelian Wilson diamond gauge invariance, `SU(N_c)` asymptotic freedom, **unconditional** Doeblin mass gap on every finite causal slice at any `β ≥ 0`, **unconditional** 2D continuum YM gap, strong CP `θ_QCD = 0` for CP-even real action | [`lean/GoldenCrystal/`](lean/GoldenCrystal/) (`lake build`) |
+| **Direct 3+1 crystal simulations** | Hydrogen `E_1s = −13.587 eV` (`−0.08%`), full `H..Ne` periodic table (`10/10`) + crystal `V(R)` (`H₂`), 4D symplectic Sorkin `Λ` (`ν = 0.978`), local `SU(3)` YM smooth crossover (`χ_max = 0.44`, hyst. `0.0010`), `9/9` positive MCRG flow (`min Δβ = +0.3926`), `0⁺⁺` glueball gap | `reproduce_paper.py`, `ym_*31.py`, `periodic_table31.py` |
+| **Falsifiable predictions (0 free params)** | **CMB `r = 0.00189`** (`2.25×` below 4D Starobinsky — LiteBIRD / CMB-S4), **`w = −1` exact** (DESI), **`Σm_ν ≈ 59 meV`** (normal ordering), **zero vacuum dispersion** | [`docs/ПРЕДСКАЗАНИЯ.md`](docs/ПРЕДСКАЗАНИЯ.md), Paper III |
+| **Explicitly open / discarded dead ends** | 4D continuous `ℝ⁴` Clay Millennium continuum limit (`a → 0, V → ∞`) isolated into 2 open analytic lemmas (`GoldenRGAttack.lean`); discarded bare `R²` inflation, TeV WIMPs, non-local 131-diamond mean-field action, factoring dead ends | [`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md), [`docs/сводка/03-ТУПИКИ-И-ОТМЕНЫ.md`](docs/сводка/03-ТУПИКИ-И-ОТМЕНЫ.md) |
 
 ## Key Zero-Parameter Results (`reproduce_paper.py`)
 
@@ -16,34 +29,48 @@ A ≺ B         ⟺  B − A inside future light cone
 | **SM couplings (0 inputs)** | `α_s=0.11805`, `Λ_QCD=0.3948 GeV`, `α_em⁻¹=137.059`, `sin²θ_W=0.23148` | PDG (`0.11800`, `0.3939`, `137.036`, `0.23122`) | **`0.02%–0.23%`** |
 | **Higgs mass (`λ(M_UV)=0`)** | **`M_h = 125.00 ± 0.3 GeV`** | `125.25 ± 0.17 GeV` | **`−0.20%`** |
 | **Fermions & Neutrinos** | 9 charged fermions within `1.45%` RMS; `m_ν3 = 0.0499 eV`, `Σm_ν ≈ 59 meV` | PDG (`0.0501 eV`) | **`−0.34%`** |
-| **Hydrogen on 3+1 Crystal** | Direct `K⁻²` resolvent on `мир31` (114-step golden RG bridge): **`E_1s = −13.587 eV`** | `−13.598 eV` | **`−0.08%`** |
+| **Hydrogen & `H..Ne` (`3+1`)** | Direct `K⁻²` resolvent: **`E_1s = −13.587 eV`**; full `H..Ne` (`10/10 ok`) + `V(R)` | `−13.598 eV` | **`−0.08%`** |
 | **10D Radion Inflation (`α=4/9`)** | `V_E = V₀(1−Ω⁻²)²`, wall `V(1.60)/V₀=3681`, `N_e=51.15`, `n_s=0.9618`, **`r = 0.00189`** | Planck `0.9649±0.0042` | **LiteBIRD / CMB-S4** |
 | **Dark Matter `D` (`P_R=−1`)** | Majorana 0-form `m_D = 8.61·10¹³ GeV`; radion Bogoliubov **`Ω_D h² = 0.132`** (0 params) | Planck `0.120` | **`+10%`** |
 | **Dark Energy `Λ` (`signs4d`)** | 4D symplectic Sorkin cat map: `ν=0.978`, `α=0.0256`, **`w = −1` exact** | `α∈[0.02,0.04]` | **DESI falsifier** |
+| **3+1 `SU(3)` Yang–Mills** | Local action (`span<1.65`, `4.6` dia./link): smooth crossover `χ_max=0.44`, **`9/9` `Δβ>0`** (`min +0.39`), `m_0++>0` | Gauge inv. `7.2×10⁻¹⁶` | **Lean 4 + 3+1 MC** |
+
+## Papers Suite (Auto-Built to PDF in GitHub Actions)
+
+Download compiled PDFs from the latest green **Actions → `Verify Lean 4, Reproduce Paper & Build PDFs` → `goldencrystal-papers-pdf`** artifact:
+
+1. **Paper I** — [`papers/paper1_crystal_core.tex`](papers/paper1_crystal_core.tex): 10D Golden Quasicrystal Causal Set, Exact Discrete Lorentz Symmetry, Three Generations, and `SO(10)` Matter from Five Shadow Bits.
+2. **Paper II** — [`papers/paper2_sm_hydrogen.tex`](papers/paper2_sm_hydrogen.tex): Zero-Parameter Standard Model Couplings, Higgs Mass (`125.00 GeV`), Fermion Spectrum, and Direct 3+1 Crystal Hydrogen.
+3. **Paper III** — [`papers/paper3_cosmology_dark.tex`](papers/paper3_cosmology_dark.tex): 10D Radion `α`-Attractor Inflation (`α = 4/9`), R-Parity-Protected Majorana Dark Matter, and 4D Symplectic Sorkin Dark Energy.
+4. **Paper IV** — [`papers/paper4_yang_mills_crystal.tex`](papers/paper4_yang_mills_crystal.tex): Yang–Mills Gauge Theory and the Mass Gap on a 10D Golden Quasicrystal (Lean 4 Proofs, Unconditional Doeblin Contraction, Golden RG Reduction, and 3+1 `SU(3)` Monte Carlo).
+5. **Overview & Audit** — [`papers/overview_whitepaper.tex`](papers/overview_whitepaper.tex), [`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md).
 
 ## Repository Structure
 
 | Path | Description |
 |---|---|
-| `goldlab/` | Core engine (`world/`), instruments (`instruments/`), SM/PS running (`physics/`), 204 experiments (`experiments/`), and interactive 3D Studio (`lab/`) |
-| `reproduce_paper.py` | One-command reproduction of core experiments + automatic LaTeX table generation (`papers/generated/`) |
-| `lean/GoldenCrystal/` | Formal Lean 4 proofs of the algebraic core (`Z[τ]`, Lorentz boost, `ρ*=τ⁻³`, `λ_L=2/τ`, `SO(10)` anomalies & R-parity `P_R=−1`, `α=4/9`) |
-| `papers/` | Modular arXiv LaTeX suite (Papers I–III + Short Overview + Reviewer Audit) |
-| `docs/сводка/` | Clean distilled summaries: `01-УСПЕШНЫЕ-ВЫВОДЫ`, `02-ТАБЛИЦА-ЗАМЕРОВ`, `03-ТУПИКИ-И-ОТМЕНЫ` |
-| `docs/канон/` | Canon v2 — 10 self-contained thematic chapters (`01`…`10`) |
-| `docs/журнал/` | Primary chronological lab notebook (`track31-doc.md`, §§1–920) + auto-generated `INDEX-track31.md` |
+| `lean/GoldenCrystal/` | **9 self-contained Lean 4.12 modules** (`0 sorry`, `0 axiom`, zero external deps) |
+| `goldlab/` | Core engine (`world/`), instruments (`instruments/`), SM/YM/cosmology (`physics/`), 200+ experiments (`experiments/`), 10D quantum computer (`quantum/`), and interactive 3D Studio (`lab/`) |
+| `papers/` | Modular `revtex4-2` LaTeX suite (Papers I–IV + Overview + 12 vector PDF figures in `papers/generated/`) |
+| `reproduce_paper.py` | One-command reproduction of core experiments + automatic LaTeX table generation |
+| `docs/КАРТА-КОДА.md` | Full auto-generated AST map of all active Python & UI modules (`scripts/gen_code_map.py`) |
+| `docs/ВОЛНЫ-ИЗ-ПОРЯДКА.md` | Wave emergence from pure discrete causal order `|shadow| ≤ r, i ≺ j` across 6 physical scales |
+| `docs/сводка/` | Distilled summaries: `01-УСПЕШНЫЕ-ВЫВОДЫ`, `02-ТАБЛИЦА-ЗАМЕРОВ`, `03-ТУПИКИ-И-ОТМЕНЫ` |
 
 ## Quick Start
 
 ```bash
 pip install -r requirements.txt
 
-# 1. Reproduce all paper tables & verify 0 failing checks (~1 min)
-python reproduce_paper.py
+# 1. Reproduce core paper tables & verify checks (~1 min)
+python reproduce_paper.py --fast
 
-# 2. Launch the interactive 3D Universe Studio (http://localhost:8765)
+# 2. Verify all 9 Lean 4 modules (0 sorry, 0 axiom)
+cd lean/GoldenCrystal && lake build
+
+# 3. Launch the interactive 3D Golden Crystal Studio (http://localhost:8765)
 cd goldlab && python -m goldlab
 ```
 
-See `docs/00-README.md` for full Russian navigation and `CITATION.cff` for citation metadata.
+See [`docs/00-README.md`](docs/00-README.md) for full Russian navigation and [`CITATION.cff`](CITATION.cff) for citation metadata.
 

@@ -6,3 +6,4 @@ import GoldenCrystal.RadionAttractor
 import GoldenCrystal.YangMillsGap
 import GoldenCrystal.GoldenRGAttack
 import GoldenCrystal.CrystalYangMills
+import GoldenCrystal.SymmetryProtection
