@@ -185,8 +185,12 @@ svg text{fill:var(--ink2);font-size:11px}
           <button class="b" data-pr="атом водорода">атом H</button>
           <button class="b" data-pr="захват e⁻ + p⁺ → атом H + γ">e⁻+p⁺ → H+γ</button>
           <button class="b" data-pr="столкновение двух молекул H₂ + H₂">H₂ + H₂</button>
-          <button class="b" data-pr="вода H₂O (атом O + 2 атома H на кристалл-потенциале)">вода H₂O</button>
+          <button class="b" data-pr="вода H₂O (атом O + 2 атома H на кристалл-потенциале)">H₂O</button>
+          <button class="b" data-pr="метан CH₄ (тетраэдр C + 4 H на кристалл-потенциале)">CH₄</button>
+          <button class="b" data-pr="аммиак NH₃ (N + 3 H на кристалл-потенциале)">NH₃</button>
           <button class="b" data-pr="синтез CO₂ (C + 2 O на кристалл-потенциале)">CO₂</button>
+          <button class="b" data-pr="соль LiF (литий + фтор: ионная пара)">LiF</button>
+          <button class="b" data-pr="кристалл бора-азота BN (гексагональное кольцо B₃N₃)">кольцо B₃N₃</button>
           <button class="b" data-pr="самосборка кристаллической решётки углерода (C × 12)">💎 решётка C×12</button>
           <button class="b" data-pr="благородный газ Ne×6 (слабая связь vs решётка C)">газ Ne×6</button>
           <button class="b" data-pr="позитроний → два света">e⁻e⁺ → γγ</button>
@@ -628,7 +632,7 @@ function pcolor(sort, colour, cat){
   if (colour && QCOL[colour]) return QCOL[colour];
   const c = CAT[sort] || {}; if (sort === 'γ') return '#e8c02c'; if (sort === 'g') return '#c06cd6';
   if (c.kind === 'лептон') return sort.startsWith('ν') ? '#9aa0a6' : ({e:'#3a7bd5', 'μ':'#6a4fd0', 'τ':'#9b3fb8'})[sort] || '#3a7bd5';
-  if (c.kind === 'тёмное') return '#697587'; if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'атом') return ({H_atom:'#3a7bd5', He_atom:'#c49a2c', H2_mol:'#2f9c95'})[sort] || '#3a7bd5'; if (c.kind === 'ядро') return ({dH:'#c48a5a', He:'#b07d1a', Li:'#a0662c', C:'#6b5b45', O:'#c0503a', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
+  if (c.kind === 'тёмное') return '#697587'; if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'атом') return ({H_atom:'#3a7bd5', He_atom:'#c49a2c', Li_atom:'#d66b3a', Be_atom:'#6ca34d', B_atom:'#c97a9b', C_atom:'#4a4f59', N_atom:'#3d6fd1', O_atom:'#d64545', F_atom:'#42b883', Ne_atom:'#e086d3', H2_mol:'#2f9c95'})[sort] || '#3a7bd5'; if (c.kind === 'ядро') return ({dH:'#c48a5a', He:'#b07d1a', Li:'#a0662c', Be:'#6ca34d', B:'#c97a9b', C:'#6b5b45', N:'#3d6fd1', O:'#c0503a', F:'#42b883', Ne:'#e086d3', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
 function pradius(sort){ const m = (CAT[sort] || {}).mass || 0; if (m === 0) return 0.13; return 0.16 + 0.07 * Math.log10(1 + m); }
 let CAT = {}, CATL = [];
 function slv(id, out, f){ const e = $(id); const o = $(out); if (!e || !o) return; const u = () => o.textContent = f ? f(+e.value) : e.value; e.addEventListener('input', u); u(); }

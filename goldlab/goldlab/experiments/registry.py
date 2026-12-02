@@ -4477,3 +4477,39 @@ def exp_quantum10d(p, region=None):
         'Детерминированный CZ/CNOT сочетает физический обмен √SWAP (J=0.146 Ha из мир31) с нативными 10D 1Q-гейтами.',
         'Подробности и границы модели: docs/КВАНТОВЫЙ-КОМПЬЮТЕР.md.']}
 
+
+
+@experiment(id='periodic31', block='Поле, атом, водород', title='Таблица Менделеева (Z=1..10: H, He, Li, Be, B, C, N, O, F, Ne) и кривая ковалентной связи V(R) на 3+1 кристалле (K⁻² + FCI)',
+    what='Выращивает ВСЕ 10 элементов 1–2 периодов таблицы Менделеева (от H 1s¹ до Ne 1s² 2s² 2p⁶) прямо на антицепи 3+1 кристалла '
+         'прибором instruments.resolvent.atom_fci (поле K⁻² из порядка, 0 вставки 1/r!) и измеряет кристалл-нативную кривую '
+         'ковалентной связи V(R) = E(H₂, R) − 2E(H) (минимум ямы R_eq ≈ 3.24, отталкивание на малых R).',
+    params=[], presets={'как в документе': {}}, ref='scripts/periodic_table31.py (10/10 элементов связаны, R_eq ≈ 3.24)', cost='~10 с')
+def exp_periodic31(p, region=None):
+    import re
+    out = _run_script(_S('periodic_table31.py'), {})
+    nums = []
+    zs, bs, rs_b, es_s, es_t = [], [], [], [], []
+    for z_s, sym, conf, al_s, b_s in re.findall(r'ELEM Z=\s*(\d+)\s+sym=(\S+)\s+conf=(.*?)\s+al=([0-9.]+)\s+B=([-0-9.]+)', out):
+        Z = int(z_s); B = float(b_s)
+        zs.append(Z); bs.append(B)
+        nums.append(num(f'B_{sym}', f'Z={Z} {sym} ({conf.strip()}): энергия связи B на 3+1 кристалле', B, None, None, fmt='{:.4f}'))
+    for r_s, s_s, t_s in re.findall(r'BOND R=([0-9.]+)\s+singlet=([-+0-9.]+)\s+triplet=([-+0-9.]+)', out):
+        rs_b.append(float(r_s)); es_s.append(float(s_s)); es_t.append(float(t_s))
+    ms = re.search(r'SUMMARY n_ok=(\d+).*?R_eq=([0-9.]+)\s+dE_min=([-+0-9.]+)', out)
+    if ms:
+        nums.insert(0, num('n_ok', 'выращено связанных элементов (из 10: H..Ne)', float(ms.group(1)), 10.0, 0.1, fmt='{:.0f}'))
+        nums.append(num('R_eq', 'минимум ковалентной ямы H₂ R_eq на 3+1 кристалле', float(ms.group(2)), 3.24, 0.4, fmt='{:.2f}'))
+        nums.append(num('dE_min', 'глубина ковалентной связи ΔE_min (синглет < 0)', float(ms.group(3)), -0.13, 0.05, fmt='{:+.4f}'))
+    series = []
+    if zs:
+        series.append({'title': 'Энергия связи B(Z) элементов H..Ne на 3+1 кристалле (K⁻² + FCI)', 'xlabel': 'Z', 'lines': [{'name': 'B(Z)', 'x': zs, 'y': bs}]})
+    if rs_b:
+        series.append({'title': 'Кристалл-нативный межатомный потенциал V(R) = E(H₂, R) − 2E(H)', 'xlabel': 'R', 'lines': [
+            {'name': 'синглет (связь)', 'x': rs_b, 'y': es_s},
+            {'name': 'триплет (отталкивание)', 'x': rs_b, 'y': es_t, 'style': 'dots'},
+        ]})
+    return {'numbers': nums, 'series': series, 'notes': [
+        'Все 10 элементов (H, He, Li, Be, B, C, N, O, F, Ne) доступны в 3D-палитре Вселенной (с квантовыми 3D-облаками оболочек) и кнопками в «Вселенная → Кванты».',
+        'Измеренная кривая V(R) напрямую задаёт межатомную силу в 3D-сборках H₂O, CH₄, NH₃, CO₂, LiF, B₃N₃ и кристаллической решётке C×12!',
+    ]}
+
