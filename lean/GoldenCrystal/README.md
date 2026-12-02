@@ -11,6 +11,7 @@ Zero-dependency, zero-`sorry` Lean 4 formalization of the exact algebraic theore
 | `GoldenCrystal/RadionAttractor.lean` | `4 + d` KK reduction `α(d) = (d+2)/(3d)` (`α(1) = 1`, **`α(6) = 4/9`**, `12α(6) = 16/3`), Einstein-frame plateau identity, and exact cancellation of `M_k` and `T_RH` in `Ω_c / Ω_b` |
 | `GoldenCrystal/YangMillsGap.lean` | Exact non-abelian Wilson plaquette gauge invariance (`U'_□ = g_x U_□ g_x⁻¹`), `SU(N_c)` asymptotic freedom (`11 N_c − 2 N_f > 0`), transfer-matrix exponential decay & discrete strong-coupling mass gap (`Δ > 0`), canonical golden RG step `× τ`, and explicit conditional Clay Millennium theorem (`ClayContinuumBridge`) |
 | `GoldenCrystal/GoldenRGAttack.lean` | Constructive RG-flow reduction (`rg_flow_reaches_strong_coupling`, exact `L^{K(β₀)}` cancellation via `dimensional_transmutation_floor`, and `golden_rg_implies_mass_gap`), isolating the Millennium continuum wall to two explicit analytic lemmas |
+| `GoldenCrystal/CrystalYangMills.lean` | **Unconditional** Doeblin–Dobrushin transfer-matrix mass gap (`crystal_slice_unconditional_gap`) on every finite causal slice of `Z[τ]¹⁰` for EVERY finite coupling `β ≥ 0`, exact unconditional 2D continuum YM gap (`ym2d_unconditional_continuum_gap`), and FSS susceptibility theorem (`smooth_crossover_forbids_first_order`) |
 
 ## Build & Verify
 ```bash
