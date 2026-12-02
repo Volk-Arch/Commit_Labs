@@ -34,7 +34,7 @@ def _sieve_primes(limit: int) -> List[int]:
     return [i for i, v in enumerate(s) if v]
 
 
-_PRIMES_CACHE = _sieve_primes(200_000)
+_PRIMES_CACHE = _sieve_primes(550_000)
 
 
 def is_prime(n: int) -> bool:
