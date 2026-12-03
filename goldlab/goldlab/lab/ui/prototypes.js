@@ -144,6 +144,72 @@ class LabCache extends HTMLElement {
   }
 }
 
+class LabSupercond extends HTMLElement {
+  connectedCallback() {
+    if (this._init) return;
+    this._init = true;
+    this.innerHTML = `<div class="card">
+      <div class="row" style="justify-content:space-between;margin:0 0 8px">
+        <div>
+          <h3 style="margin:0;font-size:16px">🧊 Сверхпроводимость и сверхток на Z[τ]² vs Z²</h3>
+          <p class="hint" style="margin:2px 0 0">Комплексный BdG + джозефсоновский твист фазы (N=144, W=8.0): истинная 2D жёсткость D_s(T) / T_BKT против порога локальных пар T_onset.</p>
+        </div>
+        <div class="row" style="margin:0">
+          <span class="hint">U:</span>
+          <select id="sc-u"><option value="1.0">U=1.0 (слабая)</option><option value="1.5" selected>U=1.5 (средняя)</option><option value="2.2">U=2.2 (сильная)</option></select>
+          <button class="b go" id="sc-go">▶ Посчитать BdG + D_s</button>
+        </div>
+      </div>
+      <div id="sc-verd" class="verdict">Нажми «▶ Посчитать BdG + D_s» (~3 с) — построит карту щели Δ(x,y) и кривую D_s(T).</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
+        <div><div class="hint" style="margin-bottom:4px"><b>1. Сверхтекучая жёсткость D_s(T) и линия BKT (2T/π)</b></div><svg id="sc-curve" viewBox="0 0 430 240" style="width:100%;height:240px;background:var(--canvas);border:1px solid var(--line);border-radius:10px"></svg></div>
+        <div><div class="hint" style="margin-bottom:4px"><b>2. Карта щели Δ(x,y) на квазикристалле Z[τ]²</b></div><svg id="sc-map" viewBox="0 0 430 240" style="width:100%;height:240px;background:var(--canvas);border:1px solid var(--line);border-radius:10px"></svg></div>
+      </div>
+      <div id="sc-tbl" style="margin-top:8px"></div>
+    </div>`;
+    this.querySelector('#sc-go').onclick = () => this._run();
+  }
+  async _run() {
+    const btn = this.querySelector('#sc-go');
+    btn.classList.add('busy'); btn.textContent = '⏳ Считаю…';
+    try { this._render(await pApi('/api/proto/superconductor', { U: +this.querySelector('#sc-u').value })); }
+    catch (e) { this.querySelector('#sc-verd').textContent = 'Ошибка: ' + e.message; }
+    btn.classList.remove('busy'); btn.textContent = '▶ Посчитать BdG + D_s';
+  }
+  _render(d) {
+    const sq = d.rows[0], q = d.rows[1], fib = d.rows[2];
+    this.querySelector('#sc-verd').textContent =
+      `U=${d.U}: в Z[τ]² куперовские пары возникают в ×${d.enhancement_onset} выше (T_onset=${q.Tc_onset} vs Z² ${sq.Tc_onset}), но жёсткость D_s ниже ⇒ T_BKT=${q.Tc_BKT} vs Z² ${sq.Tc_BKT} (×${d.enhancement_BKT}); псевдощель T_onset/T_BKT = ${q.pseudogap_window}× (vs ${sq.pseudogap_window}× у Z²)!`;
+    const W = 430, H = 240, L = 46, R = 16, T = 18, B = 32;
+    const allPts = [...sq.curve, ...q.curve, ...fib.curve];
+    const tmax = Math.max(...allPts.map(p => p.T), 0.1), dmax = Math.max(...allPts.map(p => Math.max(p.D_s, p.bkt_line)), 0.1);
+    const X = t => L + (t / tmax) * (W - L - R), Y = v => H - B - (v / dmax) * (H - T - B);
+    const poly = (arr, col, dash) => `<path d="${arr.map((x,i)=>(i?'L':'M')+X(x.T).toFixed(1)+','+Y(x.D_s).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2.4" ${dash?`stroke-dasharray="${dash}"`:''}/>` + arr.map(x=>`<circle cx="${X(x.T).toFixed(1)}" cy="${Y(x.D_s).toFixed(1)}" r="3.2" fill="${col}"/>`).join('');
+    const bktEnd = Math.min(dmax, 2 * tmax / Math.PI);
+    this.querySelector('#sc-curve').innerHTML = `<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="var(--line)"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="var(--line)"/>
+      <line x1="${X(0)}" y1="${Y(0)}" x2="${X(bktEnd*Math.PI/2)}" y2="${Y(bktEnd)}" stroke="#e06a6a" stroke-width="1.6" stroke-dasharray="5 4"/>
+      ${poly(sq.curve,'#7aa7e8','')}${poly(q.curve,'#e0ac4a','')}${poly(fib.curve,'#5cc08a','4 3')}
+      <text x="6" y="${T+6}" fill="var(--ink3)">${dmax.toFixed(2)}</text><text x="6" y="${H-B}" fill="var(--ink3)">0</text>
+      <text x="${W-R}" y="${H-8}" text-anchor="end" fill="var(--ink3)">T → (красный пунктир = 2T/π → T_BKT)</text>
+      <text x="${L+8}" y="${T+10}" fill="#7aa7e8">● Z²</text><text x="${L+58}" y="${T+10}" fill="#e0ac4a">● Z[τ]²</text><text x="${L+118}" y="${T+10}" fill="#5cc08a">● Фиб.</text>`;
+    const pts = q.pts, dm = q.Delta_map, dhi = Math.max(...dm, 1e-6);
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const sc = Math.min((W - 60) / Math.max(x1 - x0, 1), (H - 44) / Math.max(y1 - y0, 1));
+    const ox = W / 2 - (x0 + x1) / 2 * sc, oy = H / 2 + (y0 + y1) / 2 * sc;
+    let ms = '';
+    for (let i = 0; i < pts.length; i++) {
+      const f = dm[i] / dhi, col = f > 0.72 ? '#fde047' : (f > 0.45 ? '#e0ac4a' : '#3b82f6');
+      ms += `<circle cx="${(ox+pts[i][0]*sc).toFixed(1)}" cy="${(oy-pts[i][1]*sc).toFixed(1)}" r="${(2.6+5.8*f).toFixed(1)}" fill="${col}" fill-opacity="${(0.35+0.65*f).toFixed(2)}"/>`;
+    }
+    this.querySelector('#sc-map').innerHTML = ms + `<text x="12" y="${H-8}" fill="var(--ink3)">локальная щель Δ_i (макс ${dhi.toFixed(3)}, медиана ${q.Delta_median_lowT})</text>`;
+    this.querySelector('#sc-tbl').innerHTML = `<table class="t"><tr><th>Решётка (N=${d.N}, W=${d.bandwidth}, U=${d.U})</th><th>T_BKT</th><th>T_glob</th><th>T_onset</th><th>Псевдощель</th><th>D_s(0)</th><th>PR</th></tr>
+      ${d.rows.map(r=>`<tr><td><b>${r.label}</b></td><td><b>${r.Tc_BKT}</b></td><td>${r.Tc_global}</td><td>${r.Tc_onset}</td><td><b>${r.pseudogap_window}×</b></td><td>${r.Ds_lowT}</td><td>${r.coherence_PR}</td></tr>`).join('')}
+    </table><p class="hint" style="margin:6px 0 0">${d.honesty}</p>`;
+  }
+}
+
 customElements.define('lab-arbiter', LabArbiter);
 customElements.define('lab-cache', LabCache);
+customElements.define('lab-supercond', LabSupercond);
 })();

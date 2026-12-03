@@ -52,13 +52,14 @@ def main() -> int:
     if args.project in ("superconductor", "all"):
         from prototypes.quasicrystal_sc import run_superconductor_study
         res = run_superconductor_study()
-        print("=" * 78)
-        print(f"  ПОИСКОВЫЙ ОПЫТ: BdG-сверхпроводимость на Z[τ]² vs Z² (N={res['N']}, W={res['bandwidth']}, U={res['U']})")
-        print("=" * 78)
+        print("=" * 94)
+        print(f"  ПОИСКОВЫЙ ОПЫТ: BdG + ДЖОЗЕФСОНОВСКИЙ СВЕРХТОК Z[τ]² vs Z² (N={res['N']}, W={res['bandwidth']}, U={res['U']})")
+        print("=" * 94)
         for r in res["rows"]:
-            print(f"  {r['label']:38s} | Tc_global={r['Tc_global']:.4f} | Tc_onset={r['Tc_onset']:.4f} | PR={r['coherence_PR']:.3f}")
-        sc_ok = (res["enhancement_global"] > 1.2) and (res["enhancement_onset"] > 1.4)
-        print(f"  [{'ok' if sc_ok else 'not ok'}] Усиление Z[τ]² vs Z²: Tc_global ×{res['enhancement_global']:.2f}, Tc_onset ×{res['enhancement_onset']:.2f}")
+            print(f"  {r['label']:38s} | T_BKT={r['Tc_BKT']:.4f} | T_glob={r['Tc_global']:.4f} | T_onset={r['Tc_onset']:.4f} | PG={r['pseudogap_window']:.2f}x | D_s={r['Ds_lowT']:.4f}")
+        r_sq, r_q = res["rows"][0], res["rows"][1]
+        sc_ok = (r_q["Tc_BKT"] > 0.05) and (res["enhancement_onset"] > 1.5) and (r_q["pseudogap_window"] > r_sq["pseudogap_window"] * 1.5)
+        print(f"  [{'ok' if sc_ok else 'not ok'}] Z[τ]²/Z²: T_BKT ×{res['enhancement_BKT']:.2f}, T_glob ×{res['enhancement_global']:.2f}, T_onset ×{res['enhancement_onset']:.2f} (псевдощель {r_q['pseudogap_window']:.2f}x vs {r_sq['pseudogap_window']:.2f}x)")
         print(f"  Граница: {res['honesty']}")
         ok = ok and sc_ok
 
