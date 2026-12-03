@@ -436,21 +436,53 @@ def discrete_window_potential(n_k=18):
     Y_D = ((2.0 * I_rad / (2.0 * math.pi ** 2)) * (H_end * M_r) * T_RH_cont) / (4.0 * (Mpl_red ** 2))
     Om_D_radion = float(Y_D * m_D * 2.755e8)
 
+    from scipy.special import kn
     from goldlab.instruments.masses import spectrum
     from goldlab.physics.sm_running import V_EW
     sp_m = spectrum()['masses']
-    m3_eV = sp_m['ν3']; m2_eV = sp_m['ν2']; v_h = V_EW / math.sqrt(2.0)
+    m3_eV = sp_m['ν3']; m2_eV = sp_m['ν2']; m1_eV = sp_m['ν1']; v_h = V_EW / math.sqrt(2.0)
     eps_DI_2 = (3.0 / (16.0 * math.pi)) * (M_2 * m3_eV * 1e-9) / (v_h ** 2)
-    K_sol = m2_eV / 1.08e-3; z_B = 2.0 + 4.0 * (K_sol ** 0.13) * math.exp(-2.5 / K_sol)
-    eta_B_th = float(0.96e-2 * (2.0 / (K_sol * z_B)) * (1.0 - math.exp(-0.5 * K_sol * z_B)) * eps_DI_2)
+    K_sol = m2_eV / 1.08e-3; K_1 = m1_eV / 1.08e-3
+    z_B = 2.0 + 4.0 * (K_sol ** 0.13) * math.exp(-2.5 / K_sol)
+    eta_B_1f = float(0.96e-2 * (2.0 / (K_sol * z_B)) * (1.0 - math.exp(-0.5 * K_sol * z_B)) * eps_DI_2)
+
+    # Exact 2-flavor Boltzmann ODE for N_2 leptogenesis (M_2 = 7.04e9 GeV in [1e9, 1e12] GeV:
+    # tau Yukawa in equilibrium, e+mu coherent; Nardi-Nir-Roulet-Racker / Blanchet-Di Bari):
+    s12, c12 = math.sin(math.radians(30.0)), math.cos(math.radians(30.0))
+    s23, c23 = math.sin(math.radians(46.0)), math.cos(math.radians(46.0))
+    s13, c13 = math.sin(math.radians(9.0)),  math.cos(math.radians(9.0))
+    P2_tau = (c12 * s23) ** 2; P2_a = 1.0 - P2_tau
+    P1_e = (c12 * c13) ** 2; P1_mu = (s12 * c23) ** 2; P1_tau = (s12 * s23) ** 2
+    P2_e = (s12 * c13) ** 2; P2_mu = max(P2_a - P2_e, 0.0)
+    S_tau = math.exp(-3.0 * math.pi / 8.0 * K_1 * P1_tau)
+    S_e = math.exp(-3.0 * math.pi / 8.0 * K_1 * P1_e)
+    S_mu = math.exp(-3.0 * math.pi / 8.0 * K_1 * P1_mu)
+    S_a = (P2_e * S_e + P2_mu * S_mu) / P2_a
+    A00, A01, A10, A11 = 417.0 / 589.0, -120.0 / 589.0, -30.0 / 589.0, 390.0 / 589.0
+
+    def _rhs_2f(z, y):
+        N_n2, d_tau, d_a = y
+        k2 = float(kn(2, z)); k1 = float(kn(1, z))
+        neq = 0.5 * z * z * k2
+        D = K_sol * z * (k1 / k2)
+        W = 0.5 * D * neq
+        dN = -D * (N_n2 - neq)
+        wt = W * P2_tau * (A00 * d_tau + A01 * d_a)
+        wa = W * P2_a * (A10 * d_tau + A11 * d_a)
+        return [dN, -eps_DI_2 * P2_tau * dN - wt, -eps_DI_2 * P2_a * dN - wa]
+
+    neq0 = 0.5 * 0.01 * float(kn(2, 0.1))
+    sol_th = solve_ivp(_rhs_2f, [0.1, 30.0], [neq0, 0.0, 0.0], rtol=1e-9, atol=1e-13)
+    sol_0  = solve_ivp(_rhs_2f, [0.1, 30.0], [0.0,  0.0, 0.0], rtol=1e-9, atol=1e-13)
+    eta_B_2f_th = float(0.96e-2 * (sol_th.y[1, -1] * S_tau + sol_th.y[2, -1] * S_a))
+    eta_B_2f_0  = float(0.96e-2 * (sol_0.y[1, -1]  * S_tau + sol_0.y[2, -1]  * S_a))
     return dict(r_star=r_star, lbl_wall=lbl_wall, V_wall_ratio=float(V_wall_ratio),
                 Ne_sc=float(Ne_sc), r_cmb=float(r_cmb), ns_sc=float(ns_sc), r_sc=float(r_sc),
                 As_sc=float(As_sc), As_ratio=float(As_sc / 2.10e-9), I_rad=I_rad,
-                T_RH_cont=float(T_RH_cont), Om_D_radion=Om_D_radion, eta_B_th=eta_B_th, M_2=float(M_2))
-
-    ks = np.geomspace(0.06, 5.0, int(n_k))
-    I_rad = float(np.trapezoid((ks ** 3) * np.array([_mode(float(k)) for k in ks]), np.log(ks)))
-    return H_end, I_rad
+                T_RH_cont=float(T_RH_cont), Om_D_radion=Om_D_radion,
+                eta_B_th=eta_B_1f, eta_B_2f_th=eta_B_2f_th, eta_B_2f_0=eta_B_2f_0,
+                sin_cp_th=float(6.12e-10 / eta_B_2f_th), sin_cp_0=float(6.12e-10 / eta_B_2f_0),
+                M_2=float(M_2))
 
 
 
