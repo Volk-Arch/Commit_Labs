@@ -230,6 +230,35 @@ class H(BaseHTTPRequestHandler):
             from goldlab.lab import qc_api as QC
             try: return self.send(QC.run_task(body))
             except Exception as ex: return self.send({'error': f'{type(ex).__name__}: {ex}'}, 400)
+        if u.path.startswith('/api/proto/'):
+            repo_root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
+            if repo_root not in sys.path:
+                sys.path.insert(0, repo_root)
+            which = u.path.split('/')[-1]
+            try:
+                if which == 'arbiter':
+                    from prototypes import arbiter as PA
+                    op = body.get('op', 'demo')
+                    if op == 'dup':
+                        arb = PA.Arbiter(); arb.add_node('A'); arb.init_account('account:42', 100)
+                        bal, v0 = arb.read('A', 'account:42')
+                        arb.write('A', 'account:42', v0, bal - 50, request_id='A1')
+                        r2 = arb.write('A', 'account:42', v0, bal - 50, request_id='A1')
+                        out = arb.snapshot(); out['extra'] = r2.to_dict(); return self.send(out)
+                    if op == 'overdraft':
+                        arb = PA.Arbiter(); arb.add_node('A'); arb.init_account('account:42', 100)
+                        r = arb.write('A', 'account:42', 'v:stale', -100, request_id='A_overdraft')
+                        out = arb.snapshot(); out['extra'] = r.to_dict(); return self.send(out)
+                    return self.send(PA.run_demo_scenario())
+                if which == 'cache':
+                    from prototypes import cache as PC
+                    return self.send(PC.run_demo_scenario(ttl_sec=float(body.get('ttl_sec', 5.0))))
+                if which == 'superconductor':
+                    from prototypes import quasicrystal_sc as PSC
+                    return self.send(PSC.run_superconductor_study(U=float(body.get('U', 1.5))))
+                return self.send({'error': 'нет такого прототипа'}, 404)
+            except Exception as ex:
+                return self.send({'error': f'{type(ex).__name__}: {ex}'}, 400)
         if u.path == '/api/compute':
             from goldlab.world import compute as CM
             try:

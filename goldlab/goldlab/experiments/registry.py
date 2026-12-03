@@ -4481,11 +4481,11 @@ def exp_quantum10d(p, region=None):
 
 
 
-@experiment(id='periodic31', block='Поле, атом, водород', title='Таблица Менделеева (Z=1..10: H, He, Li, Be, B, C, N, O, F, Ne) и кривая ковалентной связи V(R) на 3+1 кристалле (K⁻² + FCI)',
-    what='Выращивает ВСЕ 10 элементов 1–2 периодов таблицы Менделеева (от H 1s¹ до Ne 1s² 2s² 2p⁶) прямо на антицепи 3+1 кристалла '
-         'прибором instruments.resolvent.atom_fci (поле K⁻² из порядка, 0 вставки 1/r!) и измеряет кристалл-нативную кривую '
-         'ковалентной связи V(R) = E(H₂, R) − 2E(H) (минимум ямы R_eq ≈ 3.24, отталкивание на малых R).',
-    params=[], presets={'как в документе': {}}, ref='scripts/periodic_table31.py (10/10 элементов связаны, R_eq ≈ 3.24)', cost='~10 с')
+@experiment(id='periodic31', block='Поле, атом, водород', title='Таблица Менделеева (Z=1..20: H..Ca, 1–4 периоды!) и кривая ковалентной связи V(R) на 3+1 кристалле (K⁻² + FCI)',
+    what='Выращивает ВСЕ 20 элементов от водорода H (Z=1, 1s¹) до кальция Ca (Z=20, [Ar] 4s²) прямо на антицепи 3+1 кристалла '
+         'прибором instruments.resolvent.atom_fci (поле K⁻² из порядка, 0 вставки 1/r!, замороженные остовы [He]/[Ne]/[Ar] + FCI валентных) '
+         'и измеряет кристалл-нативную кривую ковалентной связи V(R) = E(H₂, R) − 2E(H) (минимум ямы R_eq ≈ 3.24, отталкивание на малых R).',
+    params=[], presets={'как в документе': {}}, ref='scripts/periodic_table31.py (20/20 элементов H..Ca связаны, R_eq ≈ 3.24)', cost='~14 с')
 def exp_periodic31(p, region=None):
     import re
     out = _run_script(_S('periodic_table31.py'), {})
@@ -4499,7 +4499,7 @@ def exp_periodic31(p, region=None):
         rs_b.append(float(r_s)); es_s.append(float(s_s)); es_t.append(float(t_s))
     ms = re.search(r'SUMMARY n_ok=(\d+).*?R_eq=([0-9.]+)\s+dE_min=([-+0-9.]+)', out)
     if ms:
-        nums.insert(0, num('n_ok', 'выращено связанных элементов (из 10: H..Ne)', float(ms.group(1)), 10.0, 0.1, fmt='{:.0f}'))
+        nums.insert(0, num('n_ok', 'выращено связанных элементов (из 20: H..Ca)', float(ms.group(1)), 20.0, 0.1, fmt='{:.0f}'))
         nums.append(num('R_eq', 'минимум ковалентной ямы H₂ R_eq на 3+1 кристалле', float(ms.group(2)), 3.24, 0.4, fmt='{:.2f}'))
         nums.append(num('dE_min', 'глубина ковалентной связи ΔE_min (синглет < 0)', float(ms.group(3)), -0.13, 0.05, fmt='{:+.4f}'))
     series = []

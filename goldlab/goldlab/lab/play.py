@@ -47,6 +47,16 @@ def _cat():
         ('O_atom',  'O',  8, 'oxygen',   'resolvent FCI (1s² 2s² 2p⁴)'),
         ('F_atom',  'F',  9, 'fluorine', 'resolvent FCI (1s² 2s² 2p⁵)'),
         ('Ne_atom', 'Ne',10, 'neon',     'resolvent FCI (1s² 2s² 2p⁶)'),
+        ('Na_atom', 'Na',11, 'sodium',   'resolvent FCI ([Ne] 3s¹)'),
+        ('Mg_atom', 'Mg',12, 'magnesium','resolvent FCI ([Ne] 3s²)'),
+        ('Al_atom', 'Al',13, 'aluminum', 'resolvent FCI ([Ne] 3s² 3p¹)'),
+        ('Si_atom', 'Si',14, 'silicon',  'resolvent FCI ([Ne] 3s² 3p²)'),
+        ('P_atom',  'P', 15, 'phosphorus','resolvent FCI ([Ne] 3s² 3p³)'),
+        ('S_atom',  'S', 16, 'sulfur',   'resolvent FCI ([Ne] 3s² 3p⁴)'),
+        ('Cl_atom', 'Cl',17, 'chlorine', 'resolvent FCI ([Ne] 3s² 3p⁵)'),
+        ('Ar_atom', 'Ar',18, 'argon',    'resolvent FCI ([Ne] 3s² 3p⁶)'),
+        ('K_atom',  'K', 19, 'potassium','resolvent FCI ([Ar] 4s¹)'),
+        ('Ca_atom', 'Ca',20, 'calcium',  'resolvent FCI ([Ar] 4s²)'),
     ]
     for aname, nuc, Z_a, ckind, src_a in _ATOM_SPEC:
         out[aname] = dict(name=aname, kind='атом', Q=0.0, colour=False, mass=out[nuc]['mass'] + Z_a * me,
@@ -132,7 +142,10 @@ class Body:
         _ALBL = {
             'H_atom': 'атом H', 'He_atom': 'гелий He', 'Li_atom': 'литий Li', 'Be_atom': 'бериллий Be',
             'B_atom': 'бор B', 'C_atom': 'углерод C', 'N_atom': 'азот N', 'O_atom': 'кислород O',
-            'F_atom': 'фтор F', 'Ne_atom': 'неон Ne', 'H2_mol': 'молекула H₂',
+            'F_atom': 'фтор F', 'Ne_atom': 'неон Ne', 'Na_atom': 'натрий Na', 'Mg_atom': 'магний Mg',
+            'Al_atom': 'алюминий Al', 'Si_atom': 'кремний Si', 'P_atom': 'фосфор P', 'S_atom': 'сера S',
+            'Cl_atom': 'хлор Cl', 'Ar_atom': 'аргон Ar', 'K_atom': 'калий K', 'Ca_atom': 'кальций Ca',
+            'H2_mol': 'молекула H₂',
         }
         if self.sort in _ALBL: return _ALBL[self.sort]
         return ('анти-' if self.anti and self.sort not in ('γ', 'g', 'Z', 'H', 'π0') else '') + self.sort
@@ -493,6 +506,15 @@ PRESETS = {
         dict(sort='H_atom', x=[-1.5, 1.5, -1.5], v=[0.02, -0.02, 0.02]),
         dict(sort='H_atom', x=[1.5, -1.5, -1.5], v=[-0.02, 0.02, 0.02]),
     ],
+    'соль NaCl (натрий + хлор: ионная пара)': [
+        dict(sort='Na_atom', x=[-2.4, 0.0, 0.0], v=[0.03, 0, 0]),
+        dict(sort='Cl_atom', x=[2.4, 0.0, 0.0], v=[-0.03, 0, 0]),
+    ],
+    'кварц SiO₂ (кремний + 2 кислорода)': [
+        dict(sort='Si_atom', x=[0.0, 0.0, 0.0], v=[0, 0, 0]),
+        dict(sort='O_atom', x=[-2.6, 0.2, 0.0], v=[0.03, 0, 0]),
+        dict(sort='O_atom', x=[2.6, -0.2, 0.0], v=[-0.03, 0, 0]),
+    ],
     'соль LiF (литий + фтор: ионная пара)': [
         dict(sort='Li_atom', x=[-2.2, 0.0, 0.0], v=[0.03, 0, 0]),
         dict(sort='F_atom', x=[2.2, 0.0, 0.0], v=[-0.03, 0, 0]),
@@ -757,19 +779,29 @@ def _qeval_res(mode, items, alpha, kappa):
     from goldlab.instruments.slice import gC_mean
     W = OW._load_w31(); xa = W['XA'][:, 1:4] - W['xc'][1:4]; m0 = gC_mean(float(W['Kres']), float(W['R']))
     _ELEM_CFG = {
-        'helium':    (2,  2, float(alpha),             False, 8, 'Атом гелия He (1s², 2e)', 1),
-        'lithium':   (3,  3, min(float(alpha), 0.50),  True,  8, 'Атом лития Li (1s² 2s¹, 3e)', 2),
-        'beryllium': (4,  4, min(float(alpha), 0.45),  True,  8, 'Атом бериллия Be (1s² 2s², 4e)', 2),
-        'boron':     (5,  5, min(float(alpha), 0.40),  True,  8, 'Атом бора B (1s² 2s² 2p¹, 5e)', 3),
-        'carbon':    (6,  6, min(float(alpha), 0.35),  True,  8, 'Атом углерода C (1s² 2s² 2p², 6e)', 4),
-        'nitrogen':  (7,  7, min(float(alpha), 0.30),  True,  8, 'Атом азота N (1s² 2s² 2p³, 7e)', 5),
-        'oxygen':    (8,  8, min(float(alpha), 0.25),  True,  8, 'Атом кислорода O (1s² 2s² 2p⁴, 8e)', 5),
-        'fluorine':  (9,  9, min(float(alpha), 0.22),  True,  7, 'Атом фтора F (1s² 2s² 2p⁵, 9e)', 5),
-        'neon':      (10, 10, min(float(alpha), 0.20), True,  7, 'Атом неона Ne (1s² 2s² 2p⁶, 10e)', 5),
+        'helium':     (2,  2,  float(alpha),             False, 0,  8,  'Атом гелия He (1s², 2e)', 1),
+        'lithium':    (3,  3,  min(float(alpha), 0.50),  True,  2,  8,  'Атом лития Li (1s² 2s¹, 3e)', 2),
+        'beryllium':  (4,  4,  min(float(alpha), 0.45),  True,  2,  8,  'Атом бериллия Be (1s² 2s², 4e)', 2),
+        'boron':      (5,  5,  min(float(alpha), 0.40),  True,  2,  8,  'Атом бора B (1s² 2s² 2p¹, 5e)', 3),
+        'carbon':     (6,  6,  min(float(alpha), 0.35),  True,  2,  8,  'Атом углерода C (1s² 2s² 2p², 6e)', 4),
+        'nitrogen':   (7,  7,  min(float(alpha), 0.30),  True,  2,  8,  'Атом азота N (1s² 2s² 2p³, 7e)', 5),
+        'oxygen':     (8,  8,  min(float(alpha), 0.25),  True,  2,  8,  'Атом кислорода O (1s² 2s² 2p⁴, 8e)', 5),
+        'fluorine':   (9,  9,  min(float(alpha), 0.22),  True,  2,  7,  'Атом фтора F (1s² 2s² 2p⁵, 9e)', 5),
+        'neon':       (10, 10, min(float(alpha), 0.20),  True,  2,  7,  'Атом неона Ne (1s² 2s² 2p⁶, 10e)', 5),
+        'sodium':     (11, 11, min(float(alpha), 0.18),  True,  10, 12, 'Атом натрия Na ([Ne] 3s¹, 11e)', 6),
+        'magnesium':  (12, 12, min(float(alpha), 0.17),  True,  10, 12, 'Атом магния Mg ([Ne] 3s², 12e)', 6),
+        'aluminum':   (13, 13, min(float(alpha), 0.16),  True,  10, 12, 'Атом алюминия Al ([Ne] 3s² 3p¹, 13e)', 7),
+        'silicon':    (14, 14, min(float(alpha), 0.15),  True,  10, 11, 'Атом кремния Si ([Ne] 3s² 3p², 14e)', 8),
+        'phosphorus': (15, 15, min(float(alpha), 0.14),  True,  10, 11, 'Атом фосфора P ([Ne] 3s² 3p³, 15e)', 9),
+        'sulfur':     (16, 16, min(float(alpha), 0.13),  True,  10, 11, 'Атом серы S ([Ne] 3s² 3p⁴, 16e)', 9),
+        'chlorine':   (17, 17, min(float(alpha), 0.125), True,  10, 11, 'Атом хлора Cl ([Ne] 3s² 3p⁵, 17e)', 9),
+        'argon':      (18, 18, min(float(alpha), 0.12),  True,  10, 11, 'Атом аргона Ar ([Ne] 3s² 3p⁶, 18e)', 9),
+        'potassium':  (19, 19, min(float(alpha), 0.115), True,  18, 24, 'Атом калия K ([Ar] 4s¹, 19e)', 10),
+        'calcium':    (20, 20, min(float(alpha), 0.11),  True,  18, 24, 'Атом кальция Ca ([Ar] 4s², 20e)', 10),
     }
     if mode in _ELEM_CFG:
-        Z, Ne, al_eff, hier, nb_use, title, n_occ_orb = _ELEM_CFG[mode]
-        B, Es = resolvent.atom_fci(W, 1.0, al_eff, Z=Z, N=Ne, nb=nb_use, nroots=3, hierarchy=hier, ncore=2)
+        Z, Ne, al_eff, hier, ncore_use, nb_use, title, n_occ_orb = _ELEM_CFG[mode]
+        B, Es = resolvent.atom_fci(W, 1.0, al_eff, Z=Z, N=Ne, nb=nb_use, nroots=3, hierarchy=hier, ncore=ncore_use)
         ev_o, _, S = resolvent.levels(W, 1.0, Z * resolvent.field(W, al_eff), nlev=max(5, n_occ_orb))
         dens_tot = 2.0 * (S[:, 0] ** 2)
         rem_e = Ne - 2
@@ -780,7 +812,7 @@ def _qeval_res(mode, items, alpha, kappa):
             dens_tot = dens_tot + occ_i * (S[:, oi] ** 2)
             rem_e -= occ_i
         cl = _cloud_from(xa, dens_tot); cl['nuclei'] = [[0.0, 0.0, 0.0]]
-        meth = 'FCI (остов 1s² + валентные)' if hier else 'Полный FCI'
+        meth = f'FCI (замороженный остов {ncore_use}e + валентные)' if hier else 'Полный FCI'
         return dict(mode=mode, title=title, verdict=f'💎 Выращен на 3+1 кристалле: связь B = {B:.4f} (Z={Z}, {Ne}e)',
                     lines=[f'{meth}, резольвента K⁻² на антицепи (α={al_eff:g}, 0 вставки 1/r!).',
                            'Одноэлектронные оболочки (1s, 2s, 2p…): ' + ' '.join('%.3f' % e for e in ev_o[:5]),
@@ -837,6 +869,16 @@ def quantum_eval(mode='auto', items=None, alpha=0.8, alpha_s=0.4, mw=1.0, omega=
         quarks = [it for it in items if it.get('sort') in ('u', 'd', 's', 'c', 'b', 't')]
         if len(quarks) >= 3: mode, items = 'baryon', quarks[:3]
         elif len(quarks) == 2: mode, items = 'color_pair', quarks[:2]
+        elif 'Ca' in sorts or 'Ca_atom' in sorts: mode = 'calcium'
+        elif 'K' in sorts or 'K_atom' in sorts: mode = 'potassium'
+        elif 'Ar' in sorts or 'Ar_atom' in sorts: mode = 'argon'
+        elif 'Cl' in sorts or 'Cl_atom' in sorts: mode = 'chlorine'
+        elif 'S' in sorts or 'S_atom' in sorts: mode = 'sulfur'
+        elif 'P' in sorts or 'P_atom' in sorts: mode = 'phosphorus'
+        elif 'Si' in sorts or 'Si_atom' in sorts: mode = 'silicon'
+        elif 'Al' in sorts or 'Al_atom' in sorts: mode = 'aluminum'
+        elif 'Mg' in sorts or 'Mg_atom' in sorts: mode = 'magnesium'
+        elif 'Na' in sorts or 'Na_atom' in sorts: mode = 'sodium'
         elif 'Ne' in sorts or 'Ne_atom' in sorts: mode = 'neon'
         elif 'F' in sorts or 'F_atom' in sorts: mode = 'fluorine'
         elif 'O' in sorts or 'O_atom' in sorts: mode = 'oxygen'

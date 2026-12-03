@@ -144,6 +144,8 @@ svg text{fill:var(--ink2);font-size:11px}
   <button data-t="scenes">🎬 Квантовые опыты</button>
   <button data-t="exp">🧪 Все 209 тестов</button>
   <button data-t="nums">📊 Числа природы</button>
+  <button data-t="arbiter">⚖ Арбитр DAG</button>
+  <button data-t="cache">🗂 Кэш DAG</button>
 </nav>
 <main>
 <!-- МИР -->
@@ -311,6 +313,16 @@ svg text{fill:var(--ink2);font-size:11px}
           <button class="b" data-qm="oxygen">O (8)</button>
           <button class="b" data-qm="fluorine">F (9)</button>
           <button class="b" data-qm="neon">Ne (10)</button>
+          <button class="b" data-qm="sodium">Na (11)</button>
+          <button class="b" data-qm="magnesium">Mg (12)</button>
+          <button class="b" data-qm="aluminum">Al (13)</button>
+          <button class="b" data-qm="silicon">Si (14)</button>
+          <button class="b" data-qm="phosphorus">P (15)</button>
+          <button class="b" data-qm="sulfur">S (16)</button>
+          <button class="b" data-qm="chlorine">Cl (17)</button>
+          <button class="b" data-qm="argon">Ar (18)</button>
+          <button class="b" data-qm="potassium">K (19)</button>
+          <button class="b" data-qm="calcium">Ca (20)</button>
           <button class="b" data-qm="h2">молекула H₂</button>
           <button class="b" data-qm="interatomic">💎 кривая V(R)</button>
           <button class="b" data-qm="weak">слабое V−A</button>
@@ -514,12 +526,15 @@ svg text{fill:var(--ink2);font-size:11px}
   <h3 style="margin-top:18px">Что задаётся как начальные условия (не параметры теории)</h3>
   <div id="n-hand"></div>
 </div></section>
+<section class="tab full" id="t-arbiter"><lab-arbiter></lab-arbiter></section>
+<section class="tab full" id="t-cache"><lab-cache></lab-cache></section>
 </main>
 
 <script src="/ui/vol3.js"></script>
 <script src="/ui/ctor-scenes.js"></script>
 <script src="/ui/pult.js"></script>
 <script src="/ui/qc.js"></script>
+<script src="/ui/prototypes.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -701,7 +716,7 @@ function pcolor(sort, colour, cat){
   if (colour && QCOL[colour]) return QCOL[colour];
   const c = CAT[sort] || {}; if (sort === 'γ') return '#e8c02c'; if (sort === 'g') return '#c06cd6';
   if (c.kind === 'лептон') return sort.startsWith('ν') ? '#9aa0a6' : ({e:'#3a7bd5', 'μ':'#6a4fd0', 'τ':'#9b3fb8'})[sort] || '#3a7bd5';
-  if (c.kind === 'тёмное') return '#697587'; if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'атом') return ({H_atom:'#3a7bd5', He_atom:'#c49a2c', Li_atom:'#d66b3a', Be_atom:'#6ca34d', B_atom:'#c97a9b', C_atom:'#4a4f59', N_atom:'#3d6fd1', O_atom:'#d64545', F_atom:'#42b883', Ne_atom:'#e086d3', H2_mol:'#2f9c95'})[sort] || '#3a7bd5'; if (c.kind === 'ядро') return ({dH:'#c48a5a', He:'#b07d1a', Li:'#a0662c', Be:'#6ca34d', B:'#c97a9b', C:'#6b5b45', N:'#3d6fd1', O:'#c0503a', F:'#42b883', Ne:'#e086d3', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
+  if (c.kind === 'тёмное') return '#697587'; if (c.kind === 'бозон') return '#8e5bd6'; if (c.kind === 'атом') return ({H_atom:'#3a7bd5', He_atom:'#c49a2c', Li_atom:'#d66b3a', Be_atom:'#6ca34d', B_atom:'#c97a9b', C_atom:'#4a4f59', N_atom:'#3d6fd1', O_atom:'#d64545', F_atom:'#42b883', Ne_atom:'#e086d3', Na_atom:'#e69f45', Mg_atom:'#7db86a', Al_atom:'#9aa3b2', Si_atom:'#8c7d6b', P_atom:'#e07a3d', S_atom:'#e0c43d', Cl_atom:'#52c46b', Ar_atom:'#8f85e0', K_atom:'#b86be0', Ca_atom:'#6ba8c9', H2_mol:'#2f9c95'})[sort] || '#3a7bd5'; if (c.kind === 'ядро') return ({dH:'#c48a5a', He:'#b07d1a', Li:'#a0662c', Be:'#6ca34d', B:'#c97a9b', C:'#6b5b45', N:'#3d6fd1', O:'#c0503a', F:'#42b883', Ne:'#e086d3', Na:'#e69f45', Mg:'#7db86a', Al:'#9aa3b2', Si:'#8c7d6b', P:'#e07a3d', S:'#e0c43d', Cl:'#52c46b', Ar:'#8f85e0', K:'#b86be0', Ca:'#6ba8c9', Fe:'#8a8f98'})[sort] || '#b07d1a'; if (c.kind === 'составная') return ({p:'#c4572a', n:'#8a7a63', He:'#b07d1a'})[sort] || '#c48a2a'; return '#888'; }
 function pradius(sort){ const m = (CAT[sort] || {}).mass || 0; if (m === 0) return 0.13; return 0.16 + 0.07 * Math.log10(1 + m); }
 let CAT = {}, CATL = [];
 function slv(id, out, f){ const e = $(id); const o = $(out); if (!e || !o) return; const u = () => o.textContent = f ? f(+e.value) : e.value; e.addEventListener('input', u); u(); }
