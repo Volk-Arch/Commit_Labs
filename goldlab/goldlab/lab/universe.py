@@ -49,6 +49,11 @@ class World:
         if self.sim is not None:
             for k in ('growth', 'box', 'alpha', 'sigma', 'kappa', 'Bz', 'boundary'):
                 if k in kw: setattr(self.sim, k, float(kw[k]) if k != 'boundary' else kw[k])
+            if 'infinite' in kw:
+                self.sim.max_trail = 50 if kw['infinite'] else 0
+                if kw['infinite'] and self.sim.boundary == 'open':
+                    self.sim.boundary = 'torus'
+                    self.cfg['boundary'] = 'torus'
         return self
     def kick(self, body_id, dv):
         if self.sim is None: self._start_sim()

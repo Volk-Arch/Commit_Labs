@@ -161,7 +161,11 @@ svg text{fill:var(--ink2);font-size:11px}
         <button class="show-btn" data-show="lcdm"><span class="ic">🌌</span><span class="tt">Космос Λ+D</span><span class="dd">гало + Фридман</span></button>
       </div>
       <div class="row" style="margin:8px 0 6px"><button class="b go" id="u-go" style="flex:1">▶ Запустить мир</button><button class="b" id="u-step">Шаг</button><button class="b" id="u-play" disabled>⏸</button><button class="b" id="u-qeval" title="Квантовый расчёт текущей сборки на 3+1 кристалле">⚛ Кванты</button></div>
-      <div class="hint" id="u-info">Выбери любую карточку выше для мгновенного запуска 3D-сцены — или собери мир из частиц ниже.</div>
+      <div class="row" style="margin:2px 0 6px;justify-content:space-between;font-size:12px">
+        <label title="Кольцевой буфер O(1) памяти — мир не останавливается на t=T и живёт бесконечно (граница автоматически тор, если была открыта)"><input type="checkbox" id="u-inf" checked> ∞ бесконечный мир (O(1) память)</label>
+        <select id="u-bnd" style="font-size:11.5px;padding:2px 5px" title="Граница мира"><option value="torus" selected>тор (замкнут)</option><option value="reflect">стенки</option><option value="open">открытый</option></select>
+      </div>
+      <div class="hint" id="u-info">Выбери режим ниже (Сборка / Кванты / БАК / Дыра / Космос / Кристалл) — 3D-экран справа сразу переключится на него.</div>
     </div>
 
     <div class="seg" id="u-modes">
@@ -248,7 +252,6 @@ svg text{fill:var(--ink2);font-size:11px}
         <label class="sl">время T <span class="val" id="u-Tv">40</span><input type="range" id="u-T" min="5" max="150" step="5" value="40"></label>
         <label class="sl">густота ρ <span class="val" id="u-rv">4</span><input type="range" id="u-r" min="1" max="16" step="1" value="4"></label>
         <div class="row"><label><input type="checkbox" id="u-cr" checked> цепочки кристалла</label><label><input type="checkbox" id="u-dec" checked> распады</label></div>
-        <div class="row"><label title="Кольцевой буфер O(1) памяти — мир живёт бесконечно"><input type="checkbox" id="u-inf"> бесконечный мир (O(1) память)</label><select id="u-bnd" style="font-size:12px"><option value="open">открытый</option><option value="torus">тор (замкнут)</option><option value="reflect">стенки</option></select></div>
         <div class="row"><button class="b" id="u-grow">Применить рост окна</button></div>
       </details>
 
@@ -480,7 +483,7 @@ svg text{fill:var(--ink2);font-size:11px}
 <section class="tab full" id="t-exp"><lab-pult></lab-pult></section>
 <section class="tab full" id="t-scenes"><lab-scenes></lab-scenes></section>
 <section class="tab full" id="t-nums"><div class="card">
-  <div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><h3 style="margin:0;font-size:16px">Числа мира — всё выведено из одного 10D золотого кристалла</h3><span class="badge" style="color:var(--good);border-color:var(--good)">✓ План закрыт 100% (§§1–920)</span></div>
+  <div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><h3 style="margin:0;font-size:16px">Числа мира — выведено из 10D золотого кристалла Z[τ]¹⁰</h3></div>
   <div class="kpi-strip">
     <div class="kpi"><div class="kl">Золотая плотность ρ*</div><div class="kv">τ⁻³ = 0.23607</div><div class="ks">16.4 ppm в α₄⁻¹/α_L⁻¹ · 5917 меток</div></div>
     <div class="kpi"><div class="kl">Константы СМ (0 связей!)</div><div class="kv">α_s = 0.11805</div><div class="ks">Λ_КХД=0.395 · α_em⁻¹=137.06 (+0.02%)</div></div>
@@ -728,12 +731,12 @@ $('#u-bar-play').onclick = () => {
 document.querySelectorAll('#u-showcase button').forEach(b => b.onclick = async () => {
   document.querySelectorAll('#u-showcase button').forEach(x => x.classList.toggle('on', x === b));
   const s = b.dataset.show;
-  if (s === 'bigbang'){ uSetMode('cosmo'); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } $('#bb-go').click(); }
-  else if (s === 'bh'){ uSetMode('bh'); $('#bh-go').click(); }
-  else if (s === 'proton'){ uSetMode('build'); UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw(); $('#u-go').click(); }
-  else if (s === 'atom'){ uSetMode('quantum'); runQuantum('atom_H'); }
-  else if (s === 'lhc'){ uSetMode('coll'); document.querySelector('#u-cpresets button')?.click(); }
-  else if (s === 'lcdm'){ uSetMode('cosmo'); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } runCosmo('lcdm'); }
+  if (s === 'bigbang'){ uSetMode('cosmo', true); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } $('#bb-go').click(); }
+  else if (s === 'bh'){ uSetMode('bh', true); $('#bh-go').click(); }
+  else if (s === 'proton'){ uSetMode('build', true); UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw(); $('#u-go').click(); }
+  else if (s === 'atom'){ uSetMode('quantum', true); runQuantum('atom_H'); }
+  else if (s === 'lhc'){ uSetMode('coll', true); document.querySelector('#u-cpresets button')?.click(); }
+  else if (s === 'lcdm'){ uSetMode('cosmo', true); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } runCosmo('lcdm'); }
 });
 $('#u-box').onchange = async () => { if (UW) await api('/api/play/universe', {op:'set', world:UW, box:+$('#u-box').value}).catch(()=>{}); };
 /* ---------- GPU / CPU переключатель и калькулятор размера мира ---------- */
@@ -785,13 +788,65 @@ $('#u-blast-c').onclick = () => uImpulse([0,0,0], 0.40);
 $('#u-implode-c').onclick = () => uImpulse([0,0,0], -0.35);
 $('#u-cool').onclick = async () => { await uEnsure(); URES = await api('/api/play/universe', {op:'temp', world:UW, factor:0.5}); uEvList(); uDraw(); $('#u-info').textContent = '❄ Мир охлаждён (скорости ×0.5)'; };
 $('#u-heat').onclick = async () => { await uEnsure(); URES = await api('/api/play/universe', {op:'temp', world:UW, factor:1.6}); uEvList(); uDraw(); $('#u-info').textContent = '🔥 Мир разогрет (скорости ×1.6)'; };
-function uSetMode(m){
+function uStopAllAnims(){
+  upause(); uAutoStop();
+  UBHPLAY = false; UBHCPLAY = false; UCOSPLAY = false; UBBPLAY = false; UCPLAY = false;
+  if ($('#bh-play')) $('#bh-play').textContent = '▶';
+  if ($('#bhc-play')) $('#bhc-play').textContent = '▶';
+  if ($('#co-play')) $('#co-play').textContent = '▶';
+  if ($('#bb-play')) $('#bb-play').textContent = '▶';
+  if ($('#u-cplay')) $('#u-cplay').textContent = '▶';
+}
+let UMODE = 'build';
+function uSetMode(m, fromAuto){
+  UMODE = m;
   document.querySelectorAll('#u-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + m));
   const names = {build:'сборка', quantum:'кванты 3+1', coll:'коллайдер', bh:'чёрная дыра', cosmo:'космос Λ+D', world:'кристалл'};
   $('#u-badge').textContent = names[m] || m;
+  if (fromAuto) return;
+  uStopAllAnims();
+  if (m === 'build'){
+    UVIEW = 'world';
+    $('#cu').classList.add('place');
+    uDraw();
+    $('#u-info').textContent = URES ? 'Режим «Сборка»: клик по 3D-сцене кладёт частицу (или пинает/взрывает), «▶ Запустить мир» — эволюция.' : 'Режим «Сборка»: кликай по сетке 3D-сцены, чтобы класть частицы, затем «▶ Запустить мир».';
+  } else {
+    $('#cu').classList.remove('place');
+    if (m === 'quantum'){
+      if (UQRES && UQRES.cloud){ UVIEW = 'qcloud'; uDraw(); }
+      else if (UATOM){ UVIEW = 'atom'; uDraw(); }
+      else { UVIEW = 'mode_empty'; uDraw(); $('#u-info').textContent = 'Режим «Кванты 3+1»: выбери атом/сектор слева или жми «⚛ Посчитать сборку».'; }
+    } else if (m === 'coll'){
+      if (UCOL){ UVIEW = 'coll'; uDraw(); }
+      else if (UFL){ UVIEW = 'flight'; uDraw(); }
+      else { UVIEW = 'coll_idle'; uDraw(); $('#u-info').textContent = 'Режим «Коллайдер»: выбери пресет LEP/БАК или нажми «Столкнуть (МК)».'; }
+    } else if (m === 'bh'){
+      if (UBH){ UVIEW = 'bh'; uDraw(); }
+      else if (UBHC){ UVIEW = 'bhc'; uDraw(); }
+      else { UVIEW = 'mode_empty'; uDraw(); $('#u-info').textContent = 'Режим «Чёрная дыра»: нажми «▶ Запустить чёрную дыру» или «💎 3+1 пакет на графе Z[τ]⁴».'; }
+    } else if (m === 'cosmo'){
+      if (UBB){ UVIEW = 'bigbang'; uDraw(); }
+      else if (UCOS){ UVIEW = 'cosmo'; uDraw(); }
+      else if (ULAM){ UVIEW = 'lam31'; uDraw(); }
+      else { UVIEW = 'mode_empty'; uDraw(); $('#u-info').textContent = 'Режим «Космос»: запусти «💥 6 эпох» или «▶ Расширение вселенной».'; }
+    } else if (m === 'world'){
+      if (UBIG){ UVIEW = 'big'; uDraw(); }
+      else if (UCRY){ UVIEW = 'crystal'; uDraw(); }
+      else { UVIEW = 'mode_empty'; uDraw(); $('#u-info').textContent = 'Режим «Кристалл»: нажми «Большой мир» или «Кристалл 3+1 (конус)».'; }
+    }
+  }
 }
 document.querySelectorAll('#u-modes button').forEach(b => b.onclick = () => uSetMode(b.dataset.m));
+$('#u-inf').onchange = async () => {
+  const inf = $('#u-inf').checked;
+  if (inf && $('#u-bnd').value === 'open') $('#u-bnd').value = 'torus';
+  if (UW) await api('/api/play/universe', {op:'set', world:UW, infinite:inf, boundary:$('#u-bnd').value}).catch(()=>{});
+  $('#u-info').textContent = inf ? '∞ Бесконечный мир включён (O(1) память, без остановки на t = T).' : 'Конечный мир: остановится на t = T.';
+};
+$('#u-bnd').onchange = async () => {
+  if (UW) await api('/api/play/universe', {op:'set', world:UW, boundary:$('#u-bnd').value}).catch(()=>{});
+};
 $('#u-h').addEventListener('input', () => { VU.grid.h = +$('#u-h').value; uDraw(); });
 function usync(){ const s = $('#u-seed').value; $('#u-n-row').hidden = s !== 'пыль'; $('#u-R-row').hidden = !(s === 'пыль' || s === 'пусто'); $('#u-parts-card').hidden = s !== 'своё'; }
 $('#u-seed').onchange = usync; usync();
@@ -1043,7 +1098,7 @@ function uDrawQChart(s){
   el.innerHTML = svg + '</svg>';
 }
 async function runQuantum(mode){
-  uSetMode('quantum'); upause(); uAutoStop();
+  uSetMode('quantum', true); upause(); uAutoStop();
   $('#u-info').textContent = 'Считаю квантовым движком 3+1 (GPU)…'; $('#u-qeval').classList.add('busy');
   try{
     UQRES = await api('/api/play/quantum', {mode, items:UITEMS, alpha:+$('#u-aa').value, alpha_s:+$('#u-qas').value, mw:+$('#u-qmw').value, omega:+$('#u-qom').value, kappa:+$('#u-k').value * 1e-5});
@@ -1081,11 +1136,21 @@ VU.onclick = async e => {
     return;
   }
   if (tool !== 'place') return;
+  if (UMODE !== 'build' || UVIEW !== 'world'){
+    if (UMODE !== 'build') return;
+    UVIEW = 'world'; uDraw();
+  }
   if ($('#u-seed').value !== 'своё') return; const p = VU.onPlane(e, +$('#u-h').value); if (!p) return; const sn = v => Math.round(v * 2) / 2; const x = [sn(p[0]), sn(p[1]), +$('#u-h').value];
   const c = CAT[UBRUSH]; const it = {sort:UBRUSH, x, v:[+$('#u-vx').value, +$('#u-vy').value, +$('#u-vz').value], anti:$('#u-anti').checked}; if (c.colour && UBRUSH !== 'g') it.colour = $('#u-col').value; if (c.mass === 0){ it.E = +$('#u-E').value; if (!it.v.some(v => v)) it.v = [1, 0, 0]; }
   const sh = $('#u-shape').value, st = +$('#u-step-sz').value || 1, add = [];
   const off = sh === 'line' ? [-2,-1,0,1,2].map(k => [k*st, 0, 0]) : sh === 'sq' ? [-1,0,1].flatMap(a => [-1,0,1].map(b => [a*st, b*st, 0])) : sh === 'cube' ? [-1,0,1].flatMap(a => [-1,0,1].flatMap(b => [-1,0,1].map(c => [a*st, b*st, c*st]))) : sh === 'ring' ? [...Array(8).keys()].map(k => [2*st*Math.cos(k*Math.PI/4), 2*st*Math.sin(k*Math.PI/4), 0]) : [[0,0,0]];
   off.forEach(o => { const c2 = JSON.parse(JSON.stringify(it)); c2.x = x.map((a, i) => +(a + o[i]).toFixed(3)); add.push(c2); });
+  if (URES && UW){
+    await api('/api/play/universe', {op:'add', world:UW, items:add});
+    await uStepOnce();
+    $('#u-info').textContent = `✚ Вброшено в живой мир: ${add.length} × ${UBRUSH}`;
+    return;
+  }
   UITEMS.push(...add); ULAST.push(add.length); uItemsList(); uDraw(); };
 function uIsParticles(){ return ['пыль', 'кварки', 'своё'].includes($('#u-seed').value); }
 function uEvList(){ $('#u-ev').innerHTML = (URES && URES.events && URES.events.length) ? URES.events.map(e => `<div><span class="st">t = ${e.t.toFixed(1)}</span> · ${e.kind}: ${e.text}</div>`).join('') : '<span class="hint">вершин не было</span>'; }
@@ -1228,6 +1293,23 @@ async function urscan(){ const R = await api('/api/play/rscan'); const W = 290, 
 function uDraw(){
   VU.points = []; VU.lines = []; VU.balls = []; VU.labels = []; VU.halos = [];
   if ($('#u-fbar')) $('#u-fbar').hidden = (UVIEW !== 'world');
+  if (UVIEW === 'coll_idle'){
+    VU.lines = detector(); VU.labels = [{p:[0,0,14], t:'детектор БАК / LEP — выбери пресет слева'}];
+    VU.grid = null; VU.dist = 42; VU.pitch = 0.3;
+    $('#u-ov').textContent = 'Режим «Коллайдер» · детектор готов'; $('#u-ov2').textContent = 'нажми пресет (Z / H→γγ / tt̄) или «Столкнуть (МК)» слева';
+    VU.draw(); return;
+  }
+  if (UVIEW === 'mode_empty'){
+    VU.grid = {n:8, s:1.5, h:0}; VU.dist = 24; VU.pitch = 0.55;
+    const hint = {
+      quantum: 'Режим «Кванты 3+1» · выбери атом/сектор слева (H..Ne, H₂, V(R))',
+      bh: 'Режим «Чёрная дыра» · нажми «▶ Запустить чёрную дыру» или «💎 3+1 пакет на графе Z[τ]⁴»',
+      cosmo: 'Режим «Космос» · нажми «💥 Запустить 6 эпох» или «▶ Расширение вселенной»',
+      world: 'Режим «Кристалл» · нажми «Большой мир» или «Кристалл 3+1 (конус)»'
+    }[UMODE] || 'Выбери действие слева';
+    $('#u-ov').textContent = hint; $('#u-ov2').textContent = 'экран переключён на выбранный режим';
+    VU.draw(); return;
+  }
   if (UVIEW === 'coll' && UCOL){ VU.lines = detector(); VU.labels = [{p:[0,0,14], t:'пучок'}]; VU.grid = null; VU.dist = 42; VU.pitch = 0.3;
     if (UCOL.shows[UCSHOW]){ const S = UCOL.shows[UCSHOW].sim; const t = UCF * S.dt; const by = Object.fromEntries(S.bodies.map(b => [b.id, b]));
       for (const b of S.bodies){ const tr = b.trail.filter(p => p[0] <= t + 1e-9).map(p => [p[1], p[2], p[3]]); if (tr.length > 1) VU.lines.push({pts:tr, c:pcolor(b.sort, b.colour), w:2, dash:b.sort.startsWith('ν') || b.sort === 'γ' ? [4,3] : null}); }
@@ -1432,7 +1514,8 @@ function uDraw(){
     }
     $('#f-cnt').textContent = fa ? `выделено ${hits}/${alive_n}` : '';
     const ev = (URES.events || []).filter(e => e.t <= t);
-    $('#u-ov').textContent = `Единый мир · вещество на кристалле · t = ${t.toFixed(1)}`;
+    const tCur = (URES.times && URES.times[UF] != null) ? URES.times[UF] : t;
+    $('#u-ov').textContent = `Единый мир · вещество на кристалле · t = ${tCur.toFixed(1)}${$('#u-inf').checked ? ' · ∞' : ''}`;
     $('#u-ov2').textContent = ev.length ? ev[ev.length-1].text : `частиц ${(URES.bodies||[]).length} · вершин ${(URES.events||[]).length}`;
     VU.dist = 30;
   }

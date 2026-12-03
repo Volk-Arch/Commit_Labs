@@ -94,9 +94,9 @@ Let $p = 1 - \tau^{-2}$ be the fraction of a 2D shadow plane outside the compres
 \begin{equation}
 p = \tau^{-1}, \qquad \rho_* \equiv p(1-p) = \tau^{-3} = 2\tau - 3 = 0.23606798\ldots,
 \end{equation}
-and the lepton-to-quark orbit weight ratio is identically
+and the lepton-to-quark orbit weight ratio is not an independent input but an exact algebraic consequence of $\rho_*$ (\texttt{lambdaL\_from\_rhoStar\_inv}):
 \begin{equation}
-\lambda_L \equiv \frac{p^3 + (1-p)^3}{p(1-p)} = \frac{1-3\tau^{-3}}{\tau^{-3}} = \tau^3 - 3 = \frac{2}{\tau} = \sqrt{5}-1 = 1.236068.
+\lambda_L \equiv \frac{p^3 + (1-p)^3}{p(1-p)} = \frac{1-3\rho_*}{\rho_*} = \frac{1}{\rho_*} - 3 = \tau^3 - 3 = \frac{2}{\tau} = \sqrt{5}-1 = 1.236068.
 \end{equation}
 \end{theorem}
 The point $\rho_*=\tau^{-3}$ ($r_*=1.762511$, $N_{\mathrm{eff}}=513.572$) lies strictly inside the $5917$-label plateau. Evaluating the shadow-moment ratio $y_2/x_2 = \alpha_4^{-1}/\alpha_L^{-1}$ at $\rho_*$ gives $1.260925$ versus two-loop PS-D running $1.260945$ ($-16.4\text{ ppm}$, Fig.~\ref{fig:gen_threshold}b), a $44\times$ improvement over the rounded approximation $\rho=0.24$ ($707\text{ ppm}$).

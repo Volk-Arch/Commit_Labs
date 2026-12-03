@@ -1,4 +1,12 @@
 /* Нативная вкладка «Квантовый ПК 10D» (<lab-qc>) — визуализация 10D ромб-DAG и живой запуск задач. */
+(function () {
+async function qcApi(p, body) {
+  if (typeof window.api === 'function') return window.api(p, body);
+  const r = await fetch(p, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (j && j.error) throw new Error(j.error);
+  return j;
+}
 class LabQC extends HTMLElement {
   connectedCallback() {
     if (this._init) return;
@@ -192,7 +200,7 @@ class LabQC extends HTMLElement {
 
   async _loadInfo() {
     try {
-      const d = await api('/api/qc/info');
+      const d = await qcApi('/api/qc/info');
       this.info = d;
       const hw = d.hardware;
       this.querySelector('#qc-hw').innerHTML = `
@@ -294,7 +302,7 @@ class LabQC extends HTMLElement {
     }
 
     try {
-      const resp = await api('/api/qc/run', body);
+      const resp = await qcApi('/api/qc/run', body);
       const st = resp.stats;
       this.querySelector('#qc-stats').textContent = `10D DAG: ${st.native_1q_dag_runs} · 2Q: ${st.native_2q_ops} · leak ≤ ${st.max_shadow_leak.toExponential(1)}`;
       badge.textContent = (resp.honesty && resp.honesty.badge) || '✓ готово';
@@ -320,7 +328,7 @@ class LabQC extends HTMLElement {
     const out = this.querySelector('#qc-qec-out');
     out.textContent = 'Считаю 1024 Pauli-строки…';
     try {
-      const r = (await api('/api/qc/run', { task: 'qec', p_data: pd, p_readout: pr })).result;
+      const r = (await qcApi('/api/qc/run', { task: 'qec', p_data: pd, p_readout: pr })).result;
       out.innerHTML = `<table class="t"><tr><th>Режим</th><th>Ошибка</th><th>На 1000</th></tr>
         <tr><td>Идеал</td><td>${r.ideal_readout.toExponential(3)}</td><td>${(r.ideal_readout*1000).toFixed(4)}</td></tr>
         <tr><td>1 замер</td><td>${r.repeats_1.toExponential(3)}</td><td>${(r.repeats_1*1000).toFixed(3)}</td></tr>
@@ -465,5 +473,6 @@ class LabQC extends HTMLElement {
   }
 }
 customElements.define('lab-qc', LabQC);
+})();
 
 

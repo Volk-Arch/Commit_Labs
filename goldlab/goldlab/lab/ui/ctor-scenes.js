@@ -37,11 +37,57 @@ function Viewer(host,onVol){
       ro.innerHTML=(s.about?s.about.map(l=>`<dt>·</dt><dd style="font-family:var(--body)">${l}</dd>`).join(''):'')+Object.keys(s.series||{}).map(k=>`<dt>${k}</dt><dd>${fmt(last(k))} (в конце)</dd>`).join('')+(s.check?`<dt>сверка</dt><dd style="font-family:var(--body)">${s.check}</dd>`:'')+(s.ref?`<dt>эталон</dt><dd style="font-family:var(--body)">${s.ref}</dd>`:'');draw();}};
 }
 // ---------- 3D (Vol3) в своем хосте; viewerId — что прятать при открытии объёма ----------
+function renderSeriesSVG(series, numbers){
+  let html='';
+  if(numbers&&numbers.length){
+    html+='<div class="card" style="margin-top:8px"><dl class="ro">'+numbers.map(n=>{
+      const v=typeof n.value==='number'?(Math.abs(n.value)>=1e3||(Math.abs(n.value)>0&&Math.abs(n.value)<1e-2)?n.value.toExponential(2):n.value.toFixed(4)):String(n.value??'—');
+      const st=n.status==='ok'?'✓':(n.status==='near'?'≈':(n.status==='off'?'✗':''));
+      return `<dt>${n.label}</dt><dd><b>${v}</b> ${st}</dd>`;
+    }).join('')+'</dl></div>';
+  }
+  const pal=['#e0ac4a','#7aa7e8','#5cc08a','#e07b6f'];
+  for(const s of (series||[])){
+    const lines=s.lines||[]; if(!lines.length) continue;
+    const W=620,H=200,L=52,R=14,T=16,Bm=28;
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+    for(const l of lines) for(let i=0;i<l.x.length;i++){const x=l.x[i],y=l.y[i]; if(x==null||y==null)continue; if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+    if(!Number.isFinite(x0)) continue;
+    if(y0>0&&y0<0.25*y1) y0=0;
+    const dy=(y1-y0)||1, dx=(x1-x0)||1;
+    const X=x=>L+(x-x0)/dx*(W-L-R), Y=y=>H-Bm-(y-y0)/(dy*1.08)*(H-T-Bm);
+    let svg=`<svg class="chart" viewBox="0 0 ${W} ${H}" style="margin-top:6px"><line class="ax" x1="${L}" y1="${H-Bm}" x2="${W-R}" y2="${H-Bm}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${H-Bm}"/>`;
+    svg+=`<text class="tk" x="4" y="${Y(y1)+4}">${y1.toFixed(2)}</text><text class="tk" x="4" y="${Y(y0)+4}">${y0.toFixed(2)}</text><text class="tk" x="${W-R}" y="${H-6}" text-anchor="end">${s.xlabel||'x'}</text>`;
+    // Светящаяся полоса-детектор экрана прямо над осью X для первой кривой (интенсивность интерференции!)
+    const main=lines[0];
+    if(main&&main.x.length>8&&/экран|полос|интерф/i.test(s.title||'')){
+      const bw=Math.max(2,(W-L-R)/main.x.length);
+      for(let i=0;i<main.x.length;i++){
+        const a=Math.max(0,Math.min(1,(main.y[i]-y0)/dy));
+        svg+=`<rect x="${(X(main.x[i])-bw/2).toFixed(1)}" y="${T}" width="${(bw+0.6).toFixed(1)}" height="12" fill="#e0ac4a" fill-opacity="${(a*0.92).toFixed(2)}"/>`;
+      }
+      svg+=`<text class="tk" x="${L+6}" y="${T+10}" style="fill:var(--fg)">детектор экрана |ψ(x)|²</text>`;
+    }
+    lines.forEach((l,li)=>{
+      const col=pal[li%pal.length];
+      if(l.style==='dots'){
+        for(let i=0;i<l.x.length;i++) if(l.y[i]!=null) svg+=`<circle cx="${X(l.x[i]).toFixed(1)}" cy="${Y(l.y[i]).toFixed(1)}" r="2.6" fill="${col}"/>`;
+      } else {
+        let d=''; l.x.forEach((x,i)=>{if(l.y[i]!=null) d+=(d?'L':'M')+X(x).toFixed(1)+','+Y(l.y[i]).toFixed(1);});
+        svg+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.1"/>`;
+      }
+    });
+    svg+='</svg>';
+    const leg=lines.map((l,li)=>`<span style="margin-right:12px"><span style="color:${pal[li%pal.length]}">●</span> ${l.name}</span>`).join('');
+    html+=`<div class="card" style="margin-top:8px"><b style="font-size:13.5px">${s.title||'Прибор'}</b><div class="hint">${leg}</div>${svg}</div>`;
+  }
+  return html;
+}
 function Show3DOf(root,$,viewerId){
   return {v:new Vol3(root,{box:'v3',sel:'v3sel',frame:'v3f',thr:'v3thr',play:'v3play',lab:'v3lab',note:'v3note'}),
     hide(){this.v.stop();$('v-3d').hidden=true;$(viewerId).hidden=false;},
-    open(title,what){$(viewerId).hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';},
-    async run(o){this.open(o.title,(o.honesty?'⚑ '+o.honesty+'. ':'')+o.what);const r=await api('/api/run/'+o.run);this.v.set(r.volumes||[]);},
+    open(title,what){$(viewerId).hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';const ex=$('v3extra');if(ex)ex.innerHTML='';},
+    async run(o){this.open(o.title,(o.honesty?'⚑ '+o.honesty+'. ':'')+o.what);const r=await api('/api/run/'+o.run);this.v.set(r.volumes||[]);const ex=$('v3extra');if(ex)ex.innerHTML=renderSeriesSVG(r.series,r.numbers);},
     scene(s){this.open(s.name+' — объём',s.note||'');const [nt,n]=[s.vshape[0],s.vshape[1]],u8=s._v8||(s._v8=Uint8Array.from(atob(s.vol),c=>c.charCodeAt(0))),st=s.N/n;
       this.v.set([{title:'плотность электронов (каждый '+(st>1?'второй':'')+' узел)',shape:[n,n,n],frames:Array.from({length:nt},(_,k)=>u8.subarray(k*n*n*n,(k+1)*n*n*n)),thr:20,step:st,
         labels:s.t.map(t=>'t = '+(s.a0?(t/(s.a0*s.a0)).toFixed(1)+' ат. ед.':t.toFixed(0))),markersAt:k=>(s.nuclei[k]||[]).map(R=>({p:[R[0]/st+n/2-.5,R[1]/st+n/2-.5,R[2]/st+n/2-.5],r:.8,c:'#A88EFF'})),note:'Точки — узлы, где электрон есть; ядра — фиолетовые.'}]);},
@@ -51,7 +97,7 @@ const V3HTML=`<div class="viewer" id="v-3d" hidden><h2 style="font:600 16px var(
   <div id="v3" class="v3box"><div class="empty">Загрузка 3D…</div></div>
   <div class="ctrls"><select id="v3sel" aria-label="Что показать"></select><button class="b" id="v3play">▶ Проиграть</button><input type="range" id="v3f" min="0" max="0" value="0" aria-label="Кадр"><span class="status" id="v3lab"></span></div>
   <div class="ctrls"><label class="hint">порог яркости</label><input type="range" id="v3thr" min="2" max="200" value="45" aria-label="Порог"></div>
-  <p class="hint" id="v3note"></p></div>`;
+  <p class="hint" id="v3note"></p><div id="v3extra"></div></div>`;
 
 // ================= КОНСТРУКТОР (во Вселенную) =================
 const CTOR_HTML=`<div class="wrap"><div class="grid2">

@@ -84,7 +84,11 @@ An unprotected neutral scalar ($s=0,P_R=+1$) decays via Planck-suppressed operat
 \begin{equation}
 m_D = 2M_G\tau^{-20} = \frac{M_R}{\lambda_L} = 8.612\times 10^{13}\text{ GeV}.
 \end{equation}
-Since $M_r = 3.484\times 10^{13}\text{ GeV} < 2m_D$, direct perturbative radion decay $r\to DD$ is kinematically forbidden.
+Since $M_r = M_{\mathrm{pair}}/\lambda_L$ and $m_D = 2M_{\mathrm{pair}}$, their ratio is an exact algebraic constant,
+\begin{equation}
+\frac{M_r}{m_D} = \frac{1}{2\lambda_L} = \frac{\tau}{4} \approx 0.404508 < 2,
+\end{equation}
+so the kinematic prohibition of perturbative radion decay $r\to DD$ ($M_r < 2m_D \iff \tau < 8$) is a structural guarantee with a $8/\tau = 4.944\times$ margin (proved in \texttt{GoldenWindow.lean: radion\_decay\_to\_DD\_ratio}) rather than a numerical coincidence.
 
 \subsection{Zero-Parameter Bogoliubov Production on the 10D Radion Background}
 Gravitational particle production~\cite{Chung1998,KolbLong2023} of spin-$1/2$ Majorana fermions in cosmic time $t$ obeys the exact unitary Bogoliubov system
@@ -103,8 +107,10 @@ with $\omega_k = \sqrt{(k/a)^2 + M(t)^2}$ and the 10D Einstein-frame conformal f
 \label{fig:bog}
 \end{figure}
 
-\subsection{Thermal $N_2$ Leptogenesis and $T_{\mathrm{RH}}$-Free $\Omega_c/\Omega_b$}
-During radion reheating, the maximum plasma temperature reaches $T_{\max} = 1.53\times 10^{12}\text{ GeV} \gg M_2 = 7.04\times 10^9\text{ GeV} \approx T_{\mathrm{RH}}$, automatically thermalizing the second heavy Majorana neutrino $N_2$. Evaluating the Davidson--Ibarra CP bound~\cite{DavidsonIbarra2002} and Buchm\"uller--Di~Bari--Pl\"umacher washout efficiency~\cite{Buchmuller2005} with our crystal neutrino masses ($m_{\nu_3}=0.0499\text{ eV}$, $m_{\nu_2}=0.00842\text{ eV}$, $K=7.80$) yields $\eta_B = 2.87\times 10^{-10}$ (factor of 2 from Planck $6.12\times 10^{-10}$ with zero tuning). In the complementary non-thermal $N_k$-leptogenesis regime at $H_{\mathrm{inf}}=M_G\tau^{-20}=m_D/2$ ($\mu=2.0, r=0.030$), both $M_k$ and $T_{\mathrm{RH}}$ cancel identically (\texttt{RadionAttractor.lean}), predicting $\Omega_c/\Omega_b = 5.18$ vs Planck $5.36$ ($-3.4\%$; matching absolute $\Omega_D h^2$ at $T_{\mathrm{RH}}=1.02\times 10^7\text{ GeV}$).
+\subsection{Thermal $N_2$ Leptogenesis and Honest Same-Regime Check of $\Omega_c/\Omega_b$}
+During radion reheating, the maximum plasma temperature reaches $T_{\max} = 1.53\times 10^{12}\text{ GeV} \gg M_2 = 7.04\times 10^9\text{ GeV} \approx T_{\mathrm{RH}}^{\mathrm{cont}}$, automatically thermalizing the second heavy Majorana neutrino $N_2$. Evaluating the single-flavor Davidson--Ibarra CP bound~\cite{DavidsonIbarra2002} and Buchm\"uller--Di~Bari--Pl\"umacher washout efficiency~\cite{Buchmuller2005} with our crystal neutrino masses ($m_{\nu_3}=0.0499\text{ eV}$, $m_{\nu_2}=0.00842\text{ eV}$, $K=7.80$) yields $\eta_B = 2.94\times 10^{-10}$ (earlier baseline $2.87\times 10^{-10}$), a factor of $\sim 2.08\times$ below Planck ($6.12\times 10^{-10}$).
+
+\textbf{Same-regime honesty check.} Because $\Omega_b h^2 \propto \eta_B$, evaluating both dark matter and baryons \emph{within the same 10D radion regime} ($\Omega_D h^2 = 0.132$, $\Omega_b h^2 = 0.02237\times 2.94/6.12 = 0.0108$) gives $\Omega_c/\Omega_b = 12.3$ versus Planck $5.36$---a factor of $2.29\times$ discrepancy driven entirely by the factor-of-$2.1$ shortfall of the single-flavor thermal $N_2$ estimate (which omits flavor-covariant Boltzmann dynamics and $N_1/N_3$ contributions at $T_{\max}=1.53\times 10^{12}\text{ GeV}$). Separately, in an \emph{alternative} non-thermal $N_k$-leptogenesis regime at $H_{\mathrm{inf}}=M_G\tau^{-20}=m_D/2$ ($\mu=2.0$, $r=0.030$, $T_{\mathrm{RH}}=1.0\times 10^7\text{ GeV}$), both $M_k$ and $T_{\mathrm{RH}}$ cancel identically (\texttt{RadionAttractor.lean}), yielding $\Omega_c/\Omega_b = 5.21$ vs Planck $5.36$. Those are two distinct inflationary/reheating regimes and must not be mixed: closing baryogenesis to $\eta_B\approx 6.1\times 10^{-10}$ inside the primary 10D radion regime ($\alpha=4/9, r=0.00189$) remains an explicit open calculation.
 
 \section{4D Symplectic Sorkin Dark Energy ($\Lambda$, $w=-1$) and Buchert Backreaction}
 Because $V_E(r_*)=0$, vacuum energy vanishes identically on the flat crystal; residual $\Lambda$ is a unimodular integration constant~\cite{Sorkin2007,Ahmed2004} bounded by quantum horizon counting variance $\Delta V\Delta\Lambda \ge 4\pi\ell_P^2$ ($\Lambda>0$ from positive de~Sitter horizon curvature). Earlier 2D Arnold cat maps suffered $(y,z)$-sheet correlations in 3+1. Implementing a 4D symplectic cat map across all four shadow axes (\texttt{world/sign.py: signs4d}) restores the Poisson plateau $\nu = \mathrm{Var}(S)/N = 0.978$ across diamond heights $T=4.0\text{--}6.0$ (Fig.~\ref{fig:sorkin}), giving

@@ -287,17 +287,28 @@ function renderTools() {
 async function showInstr(focus) {
   await loadInstr(); S.instrOn = true; $('expview').style.display = 'none'; const el = $('instr'); el.style.display = ''; el.classList.add('instr');
   const it = S.instr.items, v = S.instr.versions || {}; const lays = []; it.forEach(i => { if (!lays.includes(i.layer)) lays.push(i.layer); });
-  el.innerHTML = `<h2>Приборы и готовая физика</h2><p class="what">Мир — только <code>world/</code>: событие есть ⟺ тень в шаре; раньше ⟺ разность в конусе; нити и оператор на нитях выводятся оттуда без входа.
-    <code>instruments/</code> — только чтение мира: срез и счёт, решётка счёта (названное приближение), поле как счёт событий, спектры.
-    <code>physics/</code> — известная физика, принесённая готовой и посчитанная на нашей решётке (не выведена из мира). Сценарии опытов лишь задают условия и вызывают эти функции. Отпечатки файлов: ${Object.entries(v).map(([k, h]) => `<code>${esc(k)} ${esc(h)}</code>`).join(' · ')} (каждый прогон помнит их).</p>
-    <input id="instrq" placeholder="поиск: имя, слой, слово из описания…"><div id="instrlist"></div>
+  const groups = ['Все', ...Array.from(new Set(it.map(i => i.group).filter(Boolean)))];
+  let grpFilter = 'Все';
+  el.innerHTML = `<h2>Ядро, приборы чтения, готовая физика и 10D Квантовый ПК</h2><p class="what">Актуальный каталог из живого кода (<b>${it.length}</b> функций/классов, <b>${it.filter(x => x.exps.length).length}</b> привязано к опытам реестра):
+    <code>world/</code> — само ядро кристалла Z[τ]¹⁰ и бессрезовый движок;
+    <code>instruments/</code> — приборы чтения порядка (резольвента K⁻², массы, спиноры, спектры);
+    <code>physics/</code> — известная физика для сверки и Янг–Миллс на графе;
+    <code>quantum/</code> — нативный 10D квантовый компьютер. Отпечатки: ${Object.entries(v).map(([k, h]) => `<code>${esc(k)} ${esc(h)}</code>`).join(' · ')}.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0" id="instrgrp">${groups.map(g => `<button class="chipx" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+    <input id="instrq" placeholder="поиск: имя, модуль, опыт, слово из описания…"><div id="instrlist"></div>
     <p><button class="ghost" id="instrback">← к опытам</button></p>`;
-  const draw = q => { q = (q || '').toLowerCase(); $('instrlist').innerHTML = lays.map(L => { const xs = it.filter(i => i.layer === L && (!q || (i.name + ' ' + i.layer + ' ' + i.doc + ' ' + i.section).toLowerCase().includes(q)));
+  const draw = q => { q = (q || '').toLowerCase(); $('instrlist').innerHTML = lays.map(L => {
+      const xs = it.filter(i => i.layer === L && (grpFilter === 'Все' || i.group === grpFilter) && (!q || (i.name + ' ' + i.layer + ' ' + i.doc + ' ' + i.section + ' ' + (i.exps||[]).join(' ')).toLowerCase().includes(q)));
       return xs.length ? `<div class="lay">${esc(L || 'без слоя')} · ${xs.length}</div>` + xs.map(i => `<div class="it" id="in-${esc(i.name)}"><b>${esc(i.name)}</b><span class="args">(${esc(i.args.join(', '))})</span>
         ${i.section ? `<div class="sec">${esc(i.section)}</div>` : ''}<p>${esc(i.doc || '—')}</p>
-        <div class="use">${i.exps.length ? 'опыты: ' + i.exps.map(e => `<button class="chipx expchip" data-e="${esc(e)}">${esc(e)}</button>`).join('') : '<span class="sec">внутренний: вызывается другими приборами</span>'}
-        ${i.scripts.length ? ' <span class="sec">прогоны: ' + i.scripts.map(esc).join(', ') + '</span>' : ''} <span class="sec">· строка ${i.line}</span></div></div>`).join('') : ''; }).join('');
+        <div class="use">${i.exps.length ? 'опыты: ' + i.exps.map(e => `<button class="chipx expchip" data-e="${esc(e)}">${esc(e)}</button>`).join('') : '<span class="sec">внутренний: вызывается другими модулями</span>'}
+        ${i.scripts.length ? ' <span class="sec">скрипты: ' + i.scripts.map(esc).join(', ') + '</span>' : ''} <span class="sec">· строка ${i.line}</span></div></div>`).join('') : ''; }).join('');
     $('instrlist').querySelectorAll('.expchip').forEach(b => b.onclick = () => { hideInstr(); if (S.cat.find(e => e.id === b.dataset.e)) selectExp(b.dataset.e); }); };
+  $('instrgrp').querySelectorAll('button').forEach(b => b.onclick = () => {
+    grpFilter = b.dataset.g;
+    $('instrgrp').querySelectorAll('button').forEach(x => x.style.outline = x === b ? '2px solid var(--gold)' : '');
+    draw($('instrq').value);
+  });
   draw(''); $('instrq').oninput = e => draw(e.target.value); $('instrback').onclick = hideInstr;
   if (focus) { const t = root.getElementById('in-' + focus); if (t) { t.scrollIntoView({ block: 'center' }); t.style.outline = '2px solid var(--violet)'; } }
 }

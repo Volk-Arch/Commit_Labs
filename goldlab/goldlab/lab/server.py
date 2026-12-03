@@ -272,23 +272,69 @@ def _numbers():
     return dict(numbers=C.NUMBERS, hand=C.HAND)
 
 def instruments():
-    """каталог приборов и готовой физики: функции модулей instruments/ и physics/ (слой — имя модуля), какие сценарии их импортируют и какие опыты эти сценарии запускают."""
+    """Каталог ядра, приборов, физики и квантового ПК: функции и классы модулей world/, instruments/, physics/, quantum/, lab/
+    с реальной привязкой к сценариям (scripts/) и опытам реестра (registry.py)."""
     import ast, re, glob
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = []
     scripts = {os.path.basename(f): open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(base, 'scripts', '*.py'))}
-    ex = open(os.path.join(base, 'experiments', 'registry.py'), encoding='utf-8').read(); s2e = {}
+    ex = open(os.path.join(base, 'experiments', 'registry.py'), encoding='utf-8').read(); s2e = {}; e_src = {}
     for m in re.finditer(r"@experiment\(id='([^']+)'.*?(?=@experiment\(|\Z)", ex, flags=re.S):
-        for sc in re.findall(r"_S\('([^']+)'\)", m.group(0)): s2e.setdefault(sc, set()).add(m.group(1))
-    for pkg in ('instruments', 'physics'):
-        for fn in sorted(glob.glob(os.path.join(base, pkg, '*.py'))):
-            mod = os.path.basename(fn)[:-3]
-            if mod.startswith('_'): continue
-            src = open(fn, encoding='utf-8').read(); tree = ast.parse(src); lay = '[%s.%s] ' % (pkg, mod) + (ast.get_docstring(tree) or '').split('\n')[0][:120]
+        eid = m.group(1); block = m.group(0); e_src[eid] = block
+        for sc in re.findall(r"(?:_S|_vol_run)\('([^']+)'", block):
+            sc_name = sc if sc.endswith('.py') else sc + '.py'
+            s2e.setdefault(sc_name, set()).add(eid)
+        for mod_sc in re.findall(r"from goldlab\.scripts\.(\w+) import|goldlab\.scripts\.(\w+)", block):
+            sc_name = (mod_sc[0] or mod_sc[1]) + '.py'
+            s2e.setdefault(sc_name, set()).add(eid)
+
+    def _uses(text, pkg, mod, name):
+        if not re.search(r'\b%s\b' % re.escape(name), text):
+            return False
+        if re.search(r'goldlab\.%s\.%s\s+import[^\n]*(\b%s\b|\*)' % (pkg, mod, re.escape(name)), text):
+            return True
+        if re.search(r'from\s+goldlab\.%s\s+import[^\n]*\b%s\b' % (pkg, re.escape(mod)), text):
+            return True
+        if re.search(r'import\s+goldlab\.%s\.%s\b' % (pkg, re.escape(mod)), text):
+            return True
+        return False
+
+    pkgs = (
+        ('world', 'Ядро мира'),
+        ('instruments', 'Приборы чтения'),
+        ('physics', 'Готовая физика'),
+        ('quantum', '10D Квантовый ПК'),
+    )
+    for pkg, grp in pkgs:
+        pkg_dir = os.path.join(base, pkg)
+        if not os.path.isdir(pkg_dir): continue
+        files = sorted(glob.glob(os.path.join(pkg_dir, '*.py')))
+        # Подпакеты (напр. world/engine/*.py)
+        for sub in sorted(glob.glob(os.path.join(pkg_dir, '*', '*.py'))):
+            if not os.path.basename(sub).startswith('_'):
+                files.append(sub)
+        for fn in files:
+            rel = os.path.relpath(fn, pkg_dir).replace('\\', '/')[:-3]
+            mod = rel.replace('/', '.')
+            base_mod = os.path.basename(fn)[:-3]
+            if base_mod.startswith('_'): continue
+            if pkg == 'instruments' and base_mod == 'bent': continue   # архивный стенд (§899)
+            src = open(fn, encoding='utf-8').read(); tree = ast.parse(src)
+            doc0 = (ast.get_docstring(tree) or '').split('\n')[0][:120]
+            lay = '[%s · %s.%s] %s' % (grp, pkg, mod, doc0)
             for f in tree.body:
                 if not isinstance(f, (ast.FunctionDef, ast.ClassDef)) or f.name.startswith('_'): continue
-                scs = sorted(n for n, t in scripts.items() if re.search(r'goldlab\.%s\.%s import[^\n]*(\b%s\b|\*)' % (pkg, mod, f.name), t) and re.search(r'\b%s\b' % f.name, t))
-                out.append({'name': f.name, 'args': [a.arg for a in f.args.args] if isinstance(f, ast.FunctionDef) else [], 'layer': lay, 'section': mod,
-                            'doc': ast.get_docstring(f) or '', 'line': f.lineno, 'scripts': scs, 'exps': sorted({e for sc in scs for e in s2e.get(sc, ())})})
+                scs = sorted(n for n, t in scripts.items() if _uses(t, pkg, base_mod, f.name))
+                exps = {e for sc in scs for e in s2e.get(sc, ())}
+                for eid, blk in e_src.items():
+                    if _uses(blk, pkg, base_mod, f.name):
+                        exps.add(eid)
+                out.append({
+                    'name': f.name,
+                    'args': [a.arg for a in f.args.args] if isinstance(f, ast.FunctionDef) else [],
+                    'layer': lay, 'section': mod, 'group': grp,
+                    'doc': ast.get_docstring(f) or '', 'line': f.lineno,
+                    'scripts': scs, 'exps': sorted(exps)
+                })
     return {'items': out, 'versions': store.versions()}
 
 def check():

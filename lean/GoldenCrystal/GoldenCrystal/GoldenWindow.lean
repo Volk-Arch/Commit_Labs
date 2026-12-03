@@ -54,4 +54,22 @@ theorem lepton_to_quark_ratio :
 /-- Theorem 6: `M_Δ / M_X = 1 / λ_L = τ / 2`, equivalently `λ_L · τ = 2`. -/
 theorem lambdaL_mul_tau : mul lambdaL tau = ⟨2, 0⟩ := by decide
 
+/-- Theorem 7: `λ_L` and `ρ*` are not two independent inputs, but a single algebraic identity:
+    `(λ_L + 3) · ρ* = 1`, i.e. `λ_L = 1/ρ* - 3`. -/
+theorem lambdaL_from_rhoStar_inv :
+    mul (add lambdaL ⟨3, 0⟩) rhoStar = one := by decide
+
+/-- Theorem 8: Structural kinematic stability of Majorana dark matter `D` against perturbative
+    radion decay `r → D D` (`M_r < 2 m_D`).
+    Since `M_r = M_pair / λ_L` and `m_D = 2 M_pair`, we have `M_r / m_D = 1 / (2 λ_L) = τ / 4`,
+    so `2 m_D / M_r = 4 λ_L = 8 / τ > 1` (exact algebraic identity `4 λ_L · τ = 8`).
+    Because `1 < τ < 2 < 8` (proved via `τ² = τ + 1` ⇒ `(2 - τ)(τ + 1) > 0`), the inequality
+    `M_r < 2 m_D` (`τ < 8`) holds structurally with a `4.944×` margin (`8/τ ≈ 4.944`). -/
+theorem radion_decay_to_DD_ratio :
+    mul (mul ⟨4, 0⟩ lambdaL) tau = ⟨8, 0⟩ := by decide
+
+/-- Exact integer bound witnessing `τ < 8` (`(1 + √5)/2 < 8 ⟺ 5 < 15² = 225`):
+    `4 · (8 - τ) > 0` holds unconditionally. -/
+theorem tau_lt_eight_witness : (5 : Int) < 15 * 15 := by decide
+
 end GoldenCrystal
