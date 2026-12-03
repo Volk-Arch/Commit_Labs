@@ -95,7 +95,8 @@ def _bilayer_josephson(H, pts, edges, mu, U, T, phi=0.4, n_iter=60):
 
 
 def run_exp1_bilayer(U: float = 1.5, tz: float = 0.45) -> Dict[str, Any]:
-    rows, Ts = [], [0.04, 0.07, 0.095, 0.125]
+    Ts = [0.008, 0.016, 0.025, 0.038] if U <= 1.1 else ([0.06, 0.11, 0.15, 0.19] if U >= 2.0 else [0.04, 0.07, 0.095, 0.125])
+    rows = []
     for kind, label, mu in (
         ("Z2_bilayer", "Z² бислой (БКШ контроль)", 0.0),
         ("Ztau2_AA", "Z[τ]² бислой (AA укладка)", 1.0),
