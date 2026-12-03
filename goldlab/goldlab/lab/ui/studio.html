@@ -73,6 +73,7 @@ label.sl input{grid-column:1/3;width:100%}
 button.b{background:var(--chip);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font:inherit;color:var(--ink);cursor:pointer}
 button.b:hover{border-color:var(--gold2)}
 button.go{background:var(--gold);color:#fff;border-color:var(--gold);font-weight:600}
+button.playing{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:600}
 select,input[type=number]{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
 input[type=number]{width:64px}
 .pal{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
@@ -187,7 +188,7 @@ svg text{fill:var(--ink2);font-size:11px}
 
     <div class="pane on" id="p-build">
       <div class="card" style="border-color:color-mix(in srgb,var(--gold) 45%,var(--line))">
-        <div class="row" style="margin:0 0 6px"><button class="b go" id="u-go" style="flex:1">▶ Запустить мир</button><button class="b" id="u-step">Шаг</button><button class="b" id="u-play" disabled>⏸</button><button class="b pro-only" id="u-qeval" title="Квантовый расчёт текущей сборки на 3+1 кристалле">⚛ Кванты</button></div>
+        <div class="row" style="margin:0 0 6px"><button class="b go" id="u-go" style="flex:1">▶ Запустить мир</button><button class="b" id="u-step" title="Сделать 1 шаг вперёд">Шаг</button><button class="b pro-only" id="u-qeval" title="Квантовый расчёт текущей сборки на 3+1 кристалле">⚛ Кванты</button></div>
         <div class="row" style="margin:2px 0 0;justify-content:space-between;font-size:12px">
           <label title="Кольцевой буфер O(1) памяти — мир не останавливается на t=T и живёт бесконечно"><input type="checkbox" id="u-inf" checked> ∞ бесконечный мир</label>
           <select id="u-bnd" style="font-size:11.5px;padding:2px 5px" title="Что происходит на краю пространства"><option value="torus" selected>замкнут (тор)</option><option value="reflect">стенки</option><option value="open">открытый</option></select>
@@ -343,7 +344,7 @@ svg text{fill:var(--ink2);font-size:11px}
         <div class="row">пучок A <select id="u-ca"></select> пучок B <select id="u-cb"></select><label><input type="checkbox" id="u-canti" checked> анти</label></div>
         <label class="sl">энергия пучка, ГэВ <span class="val" id="u-cEv">5</span><input type="range" id="u-cE" min="-0.3" max="3.85" step="0.05" value="0.7"></label>
         <label class="sl">поле детектора B <span class="val" id="u-cBv">0.6</span><input type="range" id="u-cB" min="0" max="2" step="0.1" value="0.6"></label>
-        <div class="row">событий <select id="u-cn"><option>60</option><option selected>200</option><option>1000</option></select><button class="b go" id="u-cgo">Столкнуть (МК)</button><button class="b" id="u-cplay" disabled>▶</button></div>
+        <div class="row">событий <select id="u-cn"><option>60</option><option selected>200</option><option>1000</option></select><button class="b go" id="u-cgo" style="flex:1">▶ Столкнуть (МК)</button><button class="b" id="u-cre" title="Новые столкновения с текущими пучками">↻</button></div>
         <div class="row"><span class="hint">событие</span><span id="u-cevs"></span><input type="range" id="u-cf" min="0" max="0" value="0" style="flex:1"></div>
         <div id="u-csum" class="hint">Выбери пресет БАК/LEP или свои пучки — увидишь треки в детекторе, каналы и R.</div>
         <div id="u-cr"></div>
@@ -367,7 +368,7 @@ svg text{fill:var(--ink2);font-size:11px}
         <label class="sl">момент орбитального тела L/M <span class="val" id="bh-Lv">2.2</span><input type="range" id="bh-L" min="0" max="4.5" step="0.2" value="2.2"></label>
         <div class="row"><label><input type="checkbox" id="bh-hawk" checked> излучение Хокинга</label><label><input type="checkbox" id="bh-disk" checked> 🔥 аккреционный диск Z[τ]⁴</label></div>
         <div class="row"><label><input type="checkbox" id="bh-int" checked> 💎 падение сквозь горизонт → 6D-отскок (нет сингулярности!)</label></div>
-        <div class="row"><button class="b go" id="bh-go" style="flex:1">▶ Запустить чёрную дыру</button><button class="b" id="bh-play" disabled>⏸</button></div>
+        <div class="row"><button class="b go" id="bh-go" style="flex:1">▶ Запустить чёрную дыру</button><button class="b" id="bh-re" title="Пересчитать чёрную дыру с текущими параметрами">↻</button></div>
         <div class="verdict" id="bh-clocks" hidden></div>
         <div id="bh-chart"></div>
         <div id="bh-notes" class="hint"></div>
@@ -376,7 +377,7 @@ svg text{fill:var(--ink2);font-size:11px}
         <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Нативная 3+1 ЧД на графе Z[τ]⁴</h3><span class="badge" style="border-color:var(--gold)" title="Реальные события и связи Z[τ]⁴ + 3+1 волновой пакет ψ; профиль сноса конуса v(r) задан как фиксированный фон (без суперпозиции графов)">💎 3+1 граф Z[τ]⁴ (фон v(r))</span></div>
         <p class="hint" style="margin:0 0 8px">Живой 3+1 квантовый пакет <b>|ψ(t,x)|²</b> на 4 251 реальных узлах кристалла <code>Z[τ]⁴</code>: горизонт <code>r_+</code> односторонен (<b>0</b> связей наружу), пакет затягивается внутрь и останавливается у 6D-ядра <code>r_-</code> без сингулярности.</p>
         <div class="row"><label><input type="checkbox" id="bhc-links" checked> показать причинные связи i ≺ j (внутри → внутрь)</label></div>
-        <div class="row"><button class="b go" id="bhc-go" style="flex:1">💎 Запустить 3+1 пакет на графе Z[τ]⁴</button><button class="b" id="bhc-play" disabled>⏸</button></div>
+        <div class="row"><button class="b go" id="bhc-go" style="flex:1">💎 Запустить 3+1 пакет на графе Z[τ]⁴</button><button class="b" id="bhc-re" title="Пересчитать 3+1 пакет заново">↻</button></div>
         <div class="verdict" id="bhc-stat" hidden></div>
         <div id="bhc-notes" class="hint"></div>
       </div>
@@ -386,7 +387,7 @@ svg text{fill:var(--ink2);font-size:11px}
       <div class="card">
         <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Эволюция Вселенной: 6 эпох</h3><span class="badge" title="Живая 3D-физика: цветовая струна σ·r сама собирает протоны, кулон захватывает H+γ, 3D гравитация D сама собирает гало (без фейковых центров!)">🔷 Живая 3D-физика + масштабы кристалла</span></div>
         <p class="hint" style="margin:0 0 8px">Полная тепловая история на выведенных масштабах кристалла: <b>Зерно SO(10)</b> → <b>Инфляция (рождение D по Боголюбову)</b> → <b>Электрослабая эра</b> → <b>КХД конфайнмент (3q→p⁺)</b> → <b>Рекомбинация (e⁻+p⁺→H+CMB γ)</b> → <b>Гало D + эра Λ</b>.</p>
-        <div class="row"><button class="b go" id="bb-go" style="flex:1">💥 Запустить 6 эпох (Большой взрыв)</button><button class="b" id="bb-play" disabled>⏸</button></div>
+        <div class="row"><button class="b go" id="bb-go" style="flex:1">💥 Запустить 6 эпох (Большой взрыв)</button><button class="b" id="bb-re" title="Пересчитать 6 эпох заново">↻</button></div>
         <div class="qchips" id="bb-jumps" style="margin-top:6px">
           <button class="b" data-bf="0">0. Зерно</button>
           <button class="b" data-bf="12">1. Инфляция</button>
@@ -411,7 +412,7 @@ svg text{fill:var(--ink2);font-size:11px}
         <label class="sl">тёмная энергия Ω_Λ <span class="val" id="co-lv">0.70</span><input type="range" id="co-l" min="0" max="0.92" step="0.02" value="0.70"></label>
         <label class="sl">барионы n_b (Ω_b ≈ <span id="co-obv">0.049</span>) <span class="val" id="co-nbv">30</span><input type="range" id="co-nb" min="0" max="120" step="10" value="30"></label>
         <label class="sl">тёмных фермионов D (Ω_D ≈ <span id="co-odv">0.264</span>) <span class="val" id="co-ndv">120</span><input type="range" id="co-nd" min="0" max="180" step="20" value="120"></label>
-        <div class="row"><button class="b go" id="co-go" style="flex:1">▶ Расширение вселенной</button><button class="b" id="co-play" disabled>⏸</button></div>
+        <div class="row"><button class="b go" id="co-go" style="flex:1">▶ Расширение вселенной</button><button class="b" id="co-re" title="Пересчитать расширение с текущими параметрами">↻</button></div>
         <div class="verdict" id="co-verd" hidden></div>
         <div id="co-chart"></div>
         <div id="co-notes" class="hint"></div>
@@ -757,7 +758,7 @@ $('#t-watch').onclick = async () => {
   upause(); uAutoStop(); await uEnsure(); $('#t-watch').classList.add('busy'); $('#u-info').textContent = 'Кручу мир до срабатывания триггера…';
   try{
     const r = await api('/api/play/universe', {op:'watch', world:UW, trigger:uTriggerSpec(), max_steps:140});
-    URES = r.state; UVIEW = 'world'; UF = URES.frames.length - 1; $('#u-f').max = UF; $('#u-f').value = UF; $('#u-play').disabled = false; uEvList();
+    URES = r.state; UVIEW = 'world'; UF = URES.frames.length - 1; $('#u-f').max = UF; $('#u-f').value = UF; uEvList(); uSyncPlayButtons();
     uRenderQuery(r.query, (r.triggered ? '✅ ' : '⏳ ') + r.reason);
     $('#u-info').textContent = r.reason;
   }catch(e){ $('#u-info').textContent = e.message; }
@@ -776,20 +777,40 @@ $('#u-stars-btn').onclick = () => { VU.starsOn = !VU.starsOn; $('#u-stars-btn').
 let UORBIT = false;
 function uOrbitLoop(){ if (!UORBIT) return; VU.yaw += 0.0045; VU.draw(); requestAnimationFrame(uOrbitLoop); }
 $('#u-orbit-btn').onclick = () => { UORBIT = !UORBIT; $('#u-orbit-btn').classList.toggle('on', UORBIT); if (UORBIT) uOrbitLoop(); };
+function uSyncPlayButtons(){
+  const setBtn = (id, playing, playTxt, pauseTxt) => {
+    const el = $(id); if (!el) return;
+    el.classList.toggle('playing', !!playing);
+    el.classList.toggle('go', !playing);
+    el.textContent = playing ? pauseTxt : playTxt;
+  };
+  setBtn('#u-go',   UAUTO || UPLAY, URES ? '▶ Продолжить мир' : '▶ Запустить мир', '⏸ Пауза');
+  setBtn('#bh-go',  UBHPLAY,  UBH  ? '▶ Продолжить ЧД' : '▶ Запустить чёрную дыру', '⏸ Пауза (ЧД)');
+  setBtn('#bhc-go', UBHCPLAY, UBHC ? '▶ Продолжить 3+1 пакет' : '💎 Запустить 3+1 пакет на графе Z[τ]⁴', '⏸ Пауза (3+1 пакет)');
+  setBtn('#bb-go',  UBBPLAY,  UBB  ? '▶ Продолжить 6 эпох' : '💥 Запустить 6 эпох (Большой взрыв)', '⏸ Пауза (6 эпох)');
+  setBtn('#co-go',  UCOSPLAY, UCOS ? '▶ Продолжить расширение' : '▶ Расширение вселенной', '⏸ Пауза (космос)');
+  setBtn('#u-cgo',  UCPLAY,   UCOL ? '▶ Продолжить столкновение' : '▶ Столкнуть (МК)', '⏸ Пауза (БАК)');
+  const anyPlaying = (UVIEW === 'bigbang' && UBBPLAY) || (UVIEW === 'cosmo' && UCOSPLAY) || (UVIEW === 'bh' && UBHPLAY)
+    || (UVIEW === 'bhc' && UBHCPLAY) || (UVIEW === 'coll' && UCPLAY) || (UVIEW === 'world' && (UAUTO || UPLAY));
+  if ($('#u-bar-play')) {
+    $('#u-bar-play').textContent = anyPlaying ? '⏸' : '▶';
+    $('#u-bar-play').classList.toggle('playing', anyPlaying);
+  }
+}
 $('#u-bar-play').onclick = () => {
-  if (UVIEW === 'bigbang') return $('#bb-play').click();
-  if (UVIEW === 'cosmo') return $('#co-play').click();
-  if (UVIEW === 'bh') return $('#bh-play').click();
-  if (UVIEW === 'coll') return $('#u-cplay').click();
-  if (URES) return $('#u-play').click();
+  if (UVIEW === 'bigbang') return $('#bb-go').click();
+  if (UVIEW === 'cosmo') return $('#co-go').click();
+  if (UVIEW === 'bh') return $('#bh-go').click();
+  if (UVIEW === 'bhc') return $('#bhc-go').click();
+  if (UVIEW === 'coll') return $('#u-cgo').click();
   $('#u-go').click();
 };
 document.querySelectorAll('#u-showcase button').forEach(b => b.onclick = async () => {
   document.querySelectorAll('#u-showcase button').forEach(x => x.classList.toggle('on', x === b));
   const s = b.dataset.show;
-  if (s === 'bigbang'){ uSetMode('cosmo', true); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } $('#bb-go').click(); }
-  else if (s === 'bh'){ uSetMode('bh', true); $('#bh-go').click(); }
-  else if (s === 'proton'){ uSetMode('build', true); UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw(); $('#u-go').click(); }
+  if (s === 'bigbang'){ uSetMode('cosmo', true); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } runBigBang(); }
+  else if (s === 'bh'){ uSetMode('bh', true); runBH(); }
+  else if (s === 'proton'){ uSetMode('build', true); uStopAllAnims(); UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw(); $('#u-go').click(); }
   else if (s === 'atom'){ uSetMode('quantum', true); runQuantum('atom_H'); }
   else if (s === 'lhc'){ uSetMode('coll', true); document.querySelector('#u-cpresets button')?.click(); }
   else if (s === 'lcdm'){ uSetMode('cosmo', true); if (!UORBIT){ UORBIT = true; $('#u-orbit-btn').classList.add('on'); uOrbitLoop(); } runCosmo('lcdm'); }
@@ -847,11 +868,7 @@ $('#u-heat').onclick = async () => { await uEnsure(); URES = await api('/api/pla
 function uStopAllAnims(){
   upause(); uAutoStop();
   UBHPLAY = false; UBHCPLAY = false; UCOSPLAY = false; UBBPLAY = false; UCPLAY = false;
-  if ($('#bh-play')) $('#bh-play').textContent = '▶';
-  if ($('#bhc-play')) $('#bhc-play').textContent = '▶';
-  if ($('#co-play')) $('#co-play').textContent = '▶';
-  if ($('#bb-play')) $('#bb-play').textContent = '▶';
-  if ($('#u-cplay')) $('#u-cplay').textContent = '▶';
+  uSyncPlayButtons();
 }
 let UMODE = 'build';
 function uSetMode(m, fromAuto){
@@ -922,18 +939,19 @@ $('#u-populate').onclick = async () => { const p = uParams(); if (p.seed === 'с
   $('#u-info').textContent = 'мир заселён: ' + r.cfg.seed + (r.cfg.items ? ', частиц ' + r.cfg.items.length : '') + ' — жми «шаг»/«эволюция»';
   if (p.seed === 'своё'){ UITEMS = []; ULAST = []; uItemsList(); } uDraw(); };
 $('#u-collide').onclick = async () => { await uEnsure(); await api('/api/play/universe', {op:'collide', world:UW, a:'e', b:'e', anti_b:true, E:3000}); $('#u-info').textContent = 'пучки e⁻e⁺ добавлены — жми «шаг»/«эволюция»'; };
-$('#u-load').onclick = async () => { UITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#u-preset').value)); ULAST = [UITEMS.length]; $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw(); $('#u-info').textContent = 'Положено: ' + $('#u-preset').value + ' — жми «▶ Запустить мир» или «⚛ Квантовый расчёт»'; };
+$('#u-load').onclick = async () => { uStopAllAnims(); UITEMS = await api('/api/play/preset?name=' + encodeURIComponent($('#u-preset').value)); ULAST = [UITEMS.length]; $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw(); $('#u-info').textContent = 'Положено: ' + $('#u-preset').value + ' — жми «▶ Запустить мир»'; };
 document.querySelectorAll('#u-quick button').forEach(b => b.onclick = async () => {
+  uStopAllAnims();
   const nm = b.dataset.pr; UITEMS = await api('/api/play/preset?name=' + encodeURIComponent(nm)); ULAST = [UITEMS.length];
   if (b.dataset.k){ $('#u-k').value = b.dataset.k; $('#u-kv').textContent = b.dataset.k; }
   $('#u-seed').value = 'своё'; usync(); URES = null; UW = null; UVIEW = 'world'; uItemsList(); uDraw();
-  $('#u-info').textContent = 'Положено: ' + nm + ' — жми «▶ Запустить мир» или «⚛ Квантовый расчёт»';
+  $('#u-info').textContent = 'Положено: ' + nm + ' — жми «▶ Запустить мир»';
 });
 document.querySelectorAll('#u-cpresets button').forEach(b => b.onclick = () => {
   $('#u-ca').value = b.dataset.ca; $('#u-cb').value = b.dataset.cb;
   $('#u-canti').checked = b.dataset.anti === '1';
   $('#u-cE').value = b.dataset.e; $('#u-cE').dispatchEvent(new Event('input'));
-  $('#u-cgo').click();
+  runCollider();
 });
 /* ---------- ЧЁРНАЯ ДЫРА (Шварцшильд + замедление часов + Хокинг + нативный 3+1 граф Z[τ]⁴) ---------- */
 let UBHC = null, UBHCF = 0, UBHCPLAY = false;
@@ -942,36 +960,43 @@ function bhcTick(){
   UBHCF = (UBHCF + 1) % UBHC.n_steps; $('#u-f').value = UBHCF; uDraw();
   setTimeout(() => requestAnimationFrame(bhcTick), 260);
 }
-$('#bhc-play').onclick = () => { UBHCPLAY = !UBHCPLAY; $('#bhc-play').textContent = UBHCPLAY ? '⏸' : '▶'; if (UBHCPLAY){ UVIEW = 'bhc'; bhcTick(); } };
 if ($('#bhc-links')) $('#bhc-links').onchange = () => { if (UVIEW === 'bhc') uDraw(); };
-$('#bhc-go').onclick = async () => {
-  upause(); uAutoStop(); UBHPLAY = false; UBHCPLAY = false; $('#bhc-go').classList.add('busy');
+async function runBHCrystal(){
+  uStopAllAnims(); $('#bhc-go').classList.add('busy');
   $('#u-info').textContent = 'Строю 3+1 причинный граф Z[τ]⁴ и эволюцию пакета ψ…';
   try{
     UBHC = await api('/api/play/blackhole', {op:'crystal3d', M:Math.min(2.2, Math.max(0.7, +$('#bh-M').value)), rho:1.15, n_frames:18});
     UVIEW = 'bhc'; UBHCF = 0; $('#u-f').max = UBHC.n_steps - 1; $('#u-f').value = 0;
-    $('#bhc-play').disabled = false; UBHCPLAY = true; $('#bhc-play').textContent = '⏸';
+    UBHCPLAY = true;
     $('#bhc-stat').hidden = false;
     $('#bhc-notes').innerHTML = UBHC.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join('');
     $('#u-info').textContent = `💎 Нативная 3+1 ЧД Z[τ]⁴: N=${UBHC.n_events}, E=${UBHC.n_links}, связей наружу=${UBHC.trap_to_out}, ⟨r⟩_min=${UBHC.r_min}`;
-    uDraw(); bhcTick();
+    uSyncPlayButtons(); uDraw(); bhcTick();
   }catch(e){ $('#u-info').textContent = e.message; }
-  $('#bhc-go').classList.remove('busy');
+  $('#bhc-go').classList.remove('busy'); uSyncPlayButtons();
+}
+$('#bhc-go').onclick = () => {
+  if (UBHCPLAY){ UBHCPLAY = false; uSyncPlayButtons(); return; }
+  if (UBHC && UVIEW === 'bhc'){ UBHCPLAY = true; uSyncPlayButtons(); bhcTick(); return; }
+  runBHCrystal();
 };
+$('#bhc-re').onclick = () => runBHCrystal();
 function bhTick(){
   if (!UBHPLAY || !UBH || UVIEW !== 'bh') return;
   UBHF = (UBHF + 1) % UBH.n_steps; $('#u-f').value = UBHF; uDraw();
   setTimeout(() => requestAnimationFrame(bhTick), 65);
 }
-$('#bh-play').onclick = () => { UBHPLAY = !UBHPLAY; $('#bh-play').textContent = UBHPLAY ? '⏸' : '▶'; if (UBHPLAY){ UVIEW = 'bh'; bhTick(); } };
 if ($('#bh-disk')) $('#bh-disk').onchange = () => { if (UVIEW === 'bh') uDraw(); };
 if ($('#bh-int'))  $('#bh-int').onchange  = () => { if (UVIEW === 'bh') uDraw(); };
-$('#bh-go').onclick = async () => {
-  upause(); uAutoStop(); UBHPLAY = false; $('#bh-go').classList.add('busy'); $('#u-info').textContent = 'Считаю геодезические и излучение Хокинга…';
+let UBH_KEY = '';
+const bhKey = () => [$('#bh-M').value, $('#bh-n').value, $('#bh-L').value, $('#bh-hawk').checked].join('|');
+async function runBH(){
+  uStopAllAnims(); $('#bh-go').classList.add('busy'); $('#u-info').textContent = 'Считаю геодезические и излучение Хокинга…';
   try{
     UBH = await api('/api/play/blackhole', {M:+$('#bh-M').value, n_photons:+$('#bh-n').value, L_drop:+$('#bh-L').value, hawking:$('#bh-hawk').checked});
+    UBH_KEY = bhKey();
     UVIEW = 'bh'; UBHF = 0; $('#u-f').max = UBH.n_steps - 1; $('#u-f').value = 0;
-    $('#bh-play').disabled = false; UBHPLAY = true; $('#bh-play').textContent = '⏸';
+    UBHPLAY = true;
     $('#bh-clocks').hidden = false;
     $('#bh-notes').innerHTML = UBH.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join('');
     if (UBH.crystal_clocks && UBH.crystal_clocks.rows && UBH.crystal_clocks.rows.length){
@@ -981,7 +1006,6 @@ $('#bh-go').onclick = async () => {
       t += `</table>`;
       $('#bh-notes').innerHTML += t;
     }
-    // График спектра Хокинга (Планк)
     const el = $('#bh-chart'), om = UBH.planck.om, y = UBH.planck.y;
     const W = 310, H = 115, L = 36, R = 10, T = 12, B = 22;
     const x0 = om[0], x1 = om[om.length - 1], X = v => L + (v - x0) / Math.max(x1 - x0, 1e-6) * (W - L - R), Y = v => H - B - v * (H - T - B);
@@ -1001,27 +1025,34 @@ $('#bh-go').onclick = async () => {
     }
     el.innerHTML = svgs;
     $('#u-info').textContent = `Чёрная дыра M=${UBH.M}: r_s=${UBH.rs.toFixed(1)}, b_crit=${UBH.b_crit.toFixed(2)}, T_H=${UBH.T_H.toFixed(4)}`;
-    uDraw(); bhTick();
+    uSyncPlayButtons(); uDraw(); bhTick();
   }catch(e){ $('#u-info').textContent = e.message; }
-  $('#bh-go').classList.remove('busy');
+  $('#bh-go').classList.remove('busy'); uSyncPlayButtons();
+}
+$('#bh-go').onclick = () => {
+  if (UBHPLAY){ UBHPLAY = false; uSyncPlayButtons(); return; }
+  if (UBH && UVIEW === 'bh' && UBH_KEY === bhKey()){ UBHPLAY = true; uSyncPlayButtons(); bhTick(); return; }
+  runBH();
 };
+$('#bh-re').onclick = () => runBH();
 /* ---------- КОСМОЛОГИЯ: Λ (w=−1) + Тёмная материя D + 3+1 прибор Соркина ---------- */
 function cosmoTick(){
   if (!UCOSPLAY || !UCOS || UVIEW !== 'cosmo') return;
   UCOSF = (UCOSF + 1) % UCOS.frames.length; $('#u-f').value = UCOSF; uDraw();
   setTimeout(() => requestAnimationFrame(cosmoTick), 95);
 }
-$('#co-play').onclick = () => { UCOSPLAY = !UCOSPLAY; $('#co-play').textContent = UCOSPLAY ? '⏸' : '▶'; if (UCOSPLAY){ UVIEW = 'cosmo'; cosmoTick(); } };
+let UCOS_KEY = '';
+const coKey = () => [$('#co-l').value, $('#co-nb').value, $('#co-nd').value].join('|');
 async function runCosmo(preset){
-  upause(); uAutoStop(); UBHPLAY = false; UCOSPLAY = false;
+  uStopAllAnims();
   $('#co-go').classList.add('busy'); $('#u-info').textContent = 'Считаю космологическое расширение (D + барионы + Λ)…';
   try{
     UCOS = await api('/api/play/cosmo', {op:'expand', preset:preset||'custom', omega_l:+$('#co-l').value, n_b:+$('#co-nb').value, n_d:+$('#co-nd').value});
+    UCOS_KEY = coKey();
     UVIEW = 'cosmo'; UCOSF = 0; $('#u-f').max = UCOS.frames.length - 1; $('#u-f').value = 0;
-    $('#co-play').disabled = false; UCOSPLAY = true; $('#co-play').textContent = '⏸';
+    UCOSPLAY = true;
     $('#co-verd').hidden = false; $('#co-verd').textContent = UCOS.verdict;
     $('#co-notes').innerHTML = UCOS.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join('');
-    // График a(t): N-body (золото), точный Фридман (пунктир), без D (красный пунктир), без Λ (серый)
     const el = $('#co-chart'), ts = UCOS.times, y1 = UCOS.a_sim, y2 = UCOS.a_frw, y3 = UCOS.a_no_l, y4 = UCOS.a_no_d || y2;
     const W = 310, H = 122, L = 36, R = 10, T = 12, B = 22;
     const allY = y1.concat(y2, y3, y4), y0 = Math.min(...allY), yM = Math.max(...allY, y0 + 0.2);
@@ -1036,9 +1067,9 @@ async function runCosmo(preset){
       `<path d="${pt(y1)}" fill="none" stroke="${css('--gold')}" stroke-width="2.2"/>`+
       `<text x="${W-R}" y="${H-5}" text-anchor="end">золото=D+b, красный=без D, синий=Фридман, серый=без Λ</text></svg>`;
     $('#u-info').textContent = UCOS.verdict;
-    uDraw(); cosmoTick();
+    uSyncPlayButtons(); uDraw(); cosmoTick();
   }catch(e){ $('#u-info').textContent = e.message; }
-  $('#co-go').classList.remove('busy');
+  $('#co-go').classList.remove('busy'); uSyncPlayButtons();
 }
 function coSyncVals(){
   const nb = +$('#co-nb').value, nd = +$('#co-nd').value;
@@ -1047,7 +1078,12 @@ function coSyncVals(){
   $('#co-ndv').textContent = nd; $('#co-odv').textContent = (0.264 * nd / 120).toFixed(3);
 }
 $('#co-nb').oninput = coSyncVals; $('#co-nd').oninput = coSyncVals; $('#co-l').oninput = coSyncVals;
-$('#co-go').onclick = () => runCosmo('custom');
+$('#co-go').onclick = () => {
+  if (UCOSPLAY){ UCOSPLAY = false; uSyncPlayButtons(); return; }
+  if (UCOS && UVIEW === 'cosmo' && UCOS_KEY === coKey()){ UCOSPLAY = true; uSyncPlayButtons(); cosmoTick(); return; }
+  runCosmo('custom');
+};
+$('#co-re').onclick = () => runCosmo('custom');
 document.querySelectorAll('#co-presets button').forEach(b => b.onclick = () => {
   const cp = b.dataset.cp;
   if (cp === 'lcdm'){ $('#co-l').value = 0.70; $('#co-nb').value = 30; $('#co-nd').value = 120; }
@@ -1100,17 +1136,15 @@ function bbTick(){
   UBBF = (UBBF + 1) % UBB.frames.length; $('#u-f').value = UBBF; uDraw();
   setTimeout(() => requestAnimationFrame(bbTick), 180);
 }
-$('#bb-play').onclick = () => { UBBPLAY = !UBBPLAY; $('#bb-play').textContent = UBBPLAY ? '⏸' : '▶'; if (UBBPLAY){ UVIEW = 'bigbang'; bbTick(); } };
-$('#bb-go').onclick = async () => {
-  upause(); uAutoStop(); UBHPLAY = false; UCOSPLAY = false; UBBPLAY = false;
+async function runBigBang(){
+  uStopAllAnims();
   $('#bb-go').classList.add('busy'); $('#u-info').textContent = 'Строю 6 эпох эволюции Вселенной (Боголюбов D + переходы)…';
   try{
     UBB = await api('/api/play/cosmo', {op:'bigbang', omega_l:+$('#co-l').value});
     UVIEW = 'bigbang'; UBBF = 0; $('#u-f').max = UBB.frames.length - 1; $('#u-f').value = 0;
-    $('#bb-play').disabled = false; UBBPLAY = true; $('#bb-play').textContent = '⏸';
+    UBBPLAY = true;
     $('#bb-verd').hidden = false; $('#bb-verd').textContent = UBB.verdict;
     $('#bb-notes').innerHTML = UBB.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join('');
-    // График w(t) и log10(T) по 60 кадрам
     const el = $('#bb-chart'), ws = UBB.w, lT = UBB.logT, W = 310, H = 115, L = 34, R = 10, T = 12, B = 22;
     const X = i => L + i / Math.max(ws.length - 1, 1) * (W - L - R);
     const Yw = v => H - B - (v - (-1.1)) / 1.6 * (H - T - B);
@@ -1124,14 +1158,20 @@ $('#bb-go').onclick = async () => {
       `<text x="4" y="${Yw(0.33)+4}">+⅓</text><text x="4" y="${Yw(-1)+4}">−1</text>`+
       `<text x="${W-R}" y="${H-5}" text-anchor="end">золото = w(t): −1→+⅓→0→−0.7 · синий = log₁₀T</text></svg>`;
     $('#u-info').textContent = UBB.ep_names[0] + ' — ' + UBB.ep_descs[0];
-    uDraw(); bbTick();
+    uSyncPlayButtons(); uDraw(); bbTick();
   }catch(e){ $('#u-info').textContent = e.message; }
-  $('#bb-go').classList.remove('busy');
+  $('#bb-go').classList.remove('busy'); uSyncPlayButtons();
+}
+$('#bb-go').onclick = () => {
+  if (UBBPLAY){ UBBPLAY = false; uSyncPlayButtons(); return; }
+  if (UBB && UVIEW === 'bigbang'){ UBBPLAY = true; uSyncPlayButtons(); bbTick(); return; }
+  runBigBang();
 };
+$('#bb-re').onclick = () => runBigBang();
 document.querySelectorAll('#bb-jumps button').forEach(b => b.onclick = async () => {
-  if (!UBB) await $('#bb-go').onclick();
+  if (!UBB) await runBigBang();
   if (!UBB) return;
-  UBBPLAY = false; $('#bb-play').textContent = '▶';
+  UBBPLAY = false; uSyncPlayButtons();
   UVIEW = 'bigbang'; UBBF = Math.min(+b.dataset.bf, UBB.frames.length - 1); $('#u-f').value = UBBF; uDraw();
 });
 function uDrawQChart(s){
@@ -1169,7 +1209,7 @@ async function runQuantum(mode){
 }
 $('#u-qeval').onclick = () => runQuantum('auto');
 document.querySelectorAll('#p-quantum [data-qm]').forEach(b => b.onclick = () => runQuantum(b.dataset.qm));
-$('#u-clear').onclick = () => { UITEMS = []; ULAST = []; uItemsList(); uDraw(); };
+$('#u-clear').onclick = () => { uStopAllAnims(); UITEMS = []; ULAST = []; URES = null; UW = null; uItemsList(); uDraw(); };
 $('#u-undo').onclick = () => { const k = ULAST.pop() || 1; UITEMS.splice(-k, k); uItemsList(); uDraw(); };
 VU.onclick = async e => {
   if (UVIEW === 'crystal' && UCRY){ const p = VU.onPlane(e, 0); if (!p) return; api(`/api/play/cone?pt=${p.join(',')}&H=7&rho=2`).then(c => { UCONE = c; uDraw(); }); return; }
@@ -1210,27 +1250,32 @@ VU.onclick = async e => {
   UITEMS.push(...add); ULAST.push(add.length); uItemsList(); uDraw(); };
 function uIsParticles(){ return ['пыль', 'кварки', 'своё'].includes($('#u-seed').value); }
 function uEvList(){ $('#u-ev').innerHTML = (URES && URES.events && URES.events.length) ? URES.events.map(e => `<div><span class="st">t = ${e.t.toFixed(1)}</span> · ${e.kind}: ${e.text}</div>`).join('') : '<span class="hint">вершин не было</span>'; }
-async function uStepOnce(){ const r = await api('/api/play/universe', {op:'step', world:UW}); URES = r; UVIEW = 'world'; UF = URES.frames.length - 1; $('#u-f').max = UF; $('#u-f').value = UF; $('#u-play').disabled = false; uEvList(); uDraw(); }
+async function uStepOnce(){ const r = await api('/api/play/universe', {op:'step', world:UW}); URES = r; UVIEW = 'world'; UF = URES.frames.length - 1; $('#u-f').max = UF; $('#u-f').value = UF; uEvList(); uDraw(); }
 $('#u-step').onclick = async () => { if (!uIsParticles()){ $('#u-info').textContent = 'шаг — для вещества-частиц (пыль/кварки/своё)'; return; } await uEnsure();
-  try{ await uStepOnce(); $('#u-info').textContent = 't = ' + URES.times[URES.times.length - 1].toFixed(1) + ' · частиц ' + URES.bodies.filter(b => b.died == null).length; }catch(e){ $('#u-info').textContent = e.message; } };
+  try{ await uStepOnce(); uSyncPlayButtons(); $('#u-info').textContent = 't = ' + URES.times[URES.times.length - 1].toFixed(1) + ' · частиц ' + URES.bodies.filter(b => b.died == null).length; }catch(e){ $('#u-info').textContent = e.message; } };
 let UAUTO = false;
-function uAutoStop(){ UAUTO = false; $('#u-go').textContent = '▶ Запустить мир'; $('#u-go').classList.remove('busy'); }
+function uAutoStop(){ UAUTO = false; $('#u-go').classList.remove('busy'); uSyncPlayButtons(); }
 async function uAutoLoop(){ if (!UAUTO) return; try{ await uStepOnce(); }catch(e){ $('#u-info').textContent = e.message; uAutoStop(); return; }
   if (!$('#u-inf').checked && URES.times[URES.times.length - 1] >= URES.T - 1e-9){ uAutoStop(); $('#u-info').textContent = 'эволюция до t = T завершена'; return; } setTimeout(uAutoLoop, 90); }
 $('#u-go').onclick = async () => {
   if (UAUTO){ uAutoStop(); return; }
-  if ($('#u-go').disabled) return; upause();
+  if (UPLAY){ upause(); return; }
+  if ($('#u-go').disabled) return;
   if ($('#u-seed').value === 'своё' && !UW && !UITEMS.length){
     UITEMS = await api('/api/play/preset?name=' + encodeURIComponent('протон из трёх кварков')); ULAST = [UITEMS.length]; uItemsList();
   }
   await uEnsure();
-  if (uIsParticles()){ UAUTO = true; $('#u-go').textContent = '⏸ Пауза'; $('#u-go').classList.add('busy'); uAutoLoop(); return; }
+  if (uIsParticles()){ UAUTO = true; uSyncPlayButtons(); uAutoLoop(); return; }
+  if (URES && URES.frames && URES.frames.length > 1 && UVIEW === 'world'){
+    if (UF >= URES.frames.length - 1) UF = 0;
+    UPLAY = true; uSyncPlayButtons(); utick(); return;
+  }
   $('#u-go').disabled = true; $('#u-go').classList.add('busy'); $('#u-info').textContent = 'считаю мир…';
   try{ await api('/api/play/universe', Object.assign({op:'set', world:UW}, uParams()));
     URES = await api('/api/play/universe', {op:'run', world:UW}); UVIEW = 'world'; }
-  catch(e){ $('#u-info').textContent = e.message; $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); return; }
+  catch(e){ $('#u-info').textContent = e.message; $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); uSyncPlayButtons(); return; }
   $('#u-go').disabled = false; $('#u-go').classList.remove('busy'); $('#u-info').textContent = (URES.notes && URES.notes[0]) || 'готово';
-  uEvList(); UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; $('#u-play').disabled = false; UPLAY = true; $('#u-play').textContent = '⏸'; uDraw(); utick(); };
+  uEvList(); UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; UPLAY = true; uSyncPlayButtons(); uDraw(); utick(); };
 $('#u-grow').onclick = async () => { const g = +$('#u-growth').value; if (g <= 0){ $('#u-info').textContent = 'задай темп роста окна (слайдер «рост окна»)'; return; }
   await uEnsure(); await api('/api/play/universe', {op:'set', world:UW, growth:g});
   if ($('#u-seed').value === 'пусто'){ URES = await api('/api/play/universe', {op:'run', world:UW}); UVIEW = 'world'; UF = 0; $('#u-f').max = URES.frames.length - 1; $('#u-f').value = 0; uDraw(); $('#u-info').textContent = 'окно растёт r(η) — листай кадры'; }
@@ -1238,9 +1283,14 @@ $('#u-grow').onclick = async () => { const g = +$('#u-growth').value; if (g <= 0
 $('#u-add').onclick = async () => { if (!UITEMS.length){ $('#u-info').textContent = 'положи частицы в редакторе («своё», щёлкни по сцене), затем «добавить»'; return; }
   await uEnsure(); const n = UITEMS.length; await api('/api/play/universe', {op:'add', world:UW, items:UITEMS}); UITEMS = []; ULAST = []; uItemsList();
   $('#u-info').textContent = 'добавлено частиц: ' + n + ' — жми «шаг»/«эволюция»'; uDraw(); };
-function upause(){ UPLAY = false; $('#u-play').textContent = '▶'; }
-$('#u-play').onclick = () => { if (UAUTO){ uAutoStop(); return; } UPLAY = !UPLAY; $('#u-play').textContent = UPLAY ? '⏸' : '▶'; if (UPLAY){ if (URES && UF >= URES.frames.length - 1) UF = 0; utick(); } };
-$('#u-f').oninput = () => { if (UVIEW === 'bh'){ UBHF = +$('#u-f').value; UBHPLAY = false; $('#bh-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'bhc'){ UBHCF = +$('#u-f').value; UBHCPLAY = false; $('#bhc-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'cosmo'){ UCOSF = +$('#u-f').value; UCOSPLAY = false; $('#co-play').textContent = '▶'; uDraw(); return; } if (UVIEW === 'bigbang'){ UBBF = +$('#u-f').value; UBBPLAY = false; $('#bb-play').textContent = '▶'; uDraw(); return; } UF = +$('#u-f').value; upause(); uDraw(); };
+function upause(){ UPLAY = false; uSyncPlayButtons(); }
+$('#u-f').oninput = () => {
+  if (UVIEW === 'bh'){ UBHF = +$('#u-f').value; UBHPLAY = false; uSyncPlayButtons(); uDraw(); return; }
+  if (UVIEW === 'bhc'){ UBHCF = +$('#u-f').value; UBHCPLAY = false; uSyncPlayButtons(); uDraw(); return; }
+  if (UVIEW === 'cosmo'){ UCOSF = +$('#u-f').value; UCOSPLAY = false; uSyncPlayButtons(); uDraw(); return; }
+  if (UVIEW === 'bigbang'){ UBBF = +$('#u-f').value; UBBPLAY = false; uSyncPlayButtons(); uDraw(); return; }
+  UF = +$('#u-f').value; uAutoStop(); upause(); uDraw();
+};
 function utick(){ if (!UPLAY || !URES || UVIEW !== 'world') return; uDraw(); if (UF >= URES.frames.length - 1){ upause(); return; } UF++; $('#u-f').value = UF; setTimeout(utick, 120); }
 /* чтения: уровни атома / пролёт / кристалл — те же API, что прежние вкладки Атом/Мир */
 $('#u-levels').onclick = async () => { $('#u-info').textContent = 'считаю уровни…'; try{ UATOM = await api(`/api/play/atom?alpha=${$('#u-aa').value}&m=${$('#u-am').value}&how=${encodeURIComponent('σ̂')}`); }catch(e){ $('#u-info').textContent = e.message; return; }
@@ -1325,18 +1375,28 @@ function detector(){ const L = []; const ring = (z, R) => { const o = []; for (l
   L.push({pts:[[0,0,-14],[0,0,14]], c:css('--ink3'), w:1, dash:[5,5], a:.6}); return L; }
 function ucevs(){ const el = $('#u-cevs'); el.innerHTML = ''; (UCOL ? UCOL.shows : []).forEach((s, i) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = i + 1; b.style.padding = '2px 8px'; if (i === UCSHOW) b.style.borderColor = css('--gold');
   b.onclick = () => { UCSHOW = i; UCF = 0; ucevs(); $('#u-cf').max = UCOL.shows[i].sim.frames.length - 1; UCPLAY = true; uctick(); }; el.appendChild(b); }); }
-function uctick(){ if (!UCPLAY || !UCOL || UVIEW !== 'coll') return; const S = UCOL.shows[UCSHOW].sim; UCF = Math.min(UCF + 1, S.frames.length - 1); $('#u-cf').value = UCF; uDraw(); if (UCF >= S.frames.length - 1){ UCPLAY = false; $('#u-cplay').textContent = '▶'; return; } setTimeout(() => requestAnimationFrame(uctick), 45); }
-$('#u-cplay').onclick = () => { UCPLAY = !UCPLAY; $('#u-cplay').textContent = UCPLAY ? '⏸' : '▶'; if (UCPLAY){ UCF = 0; UVIEW = 'coll'; uctick(); } };
-$('#u-cf').oninput = () => { UCF = +$('#u-cf').value; UVIEW = 'coll'; uDraw(); };
-$('#u-cgo').onclick = async () => { $('#u-cgo').classList.add('busy'); $('#u-csum').textContent = 'сталкиваю…';
+function uctick(){ if (!UCPLAY || !UCOL || UVIEW !== 'coll') return; const S = UCOL.shows[UCSHOW].sim; UCF = Math.min(UCF + 1, S.frames.length - 1); $('#u-cf').value = UCF; uDraw(); if (UCF >= S.frames.length - 1){ UCPLAY = false; uSyncPlayButtons(); return; } setTimeout(() => requestAnimationFrame(uctick), 45); }
+$('#u-cf').oninput = () => { UCF = +$('#u-cf').value; UCPLAY = false; uSyncPlayButtons(); UVIEW = 'coll'; uDraw(); };
+let UCOL_KEY = '';
+const colKey = () => [$('#u-ca').value, $('#u-cb').value, $('#u-canti').checked, $('#u-cE').value, $('#u-cn').value, $('#u-cB').value].join('|');
+async function runCollider(){
+  uStopAllAnims(); $('#u-cgo').classList.add('busy'); $('#u-csum').textContent = 'сталкиваю…';
   try{ UCOL = await api('/api/play/collide', {a:$('#u-ca').value, b:$('#u-cb').value, anti_b:$('#u-canti').checked, E:ucE()*1000, n:+$('#u-cn').value, Bz:+$('#u-cB').value}); }
-  catch(e){ $('#u-csum').textContent = e.message; $('#u-cgo').classList.remove('busy'); return; }
+  catch(e){ $('#u-csum').textContent = e.message; $('#u-cgo').classList.remove('busy'); uSyncPlayButtons(); return; }
+  UCOL_KEY = colKey();
   $('#u-cgo').classList.remove('busy'); UCSHOW = 0; UCF = 0; UVIEW = 'coll'; ucevs(); if (UCOL.shows.length) $('#u-cf').max = UCOL.shows[0].sim.frames.length - 1;
   const tot = Object.values(UCOL.tally).reduce((a, b) => a + b, 0) || 1;
   let h = `<p>√s = <b>${(UCOL.sqrt_s/1000).toPrecision(4)} ГэВ</b>${UCOL.R != null ? ` · R по счёту вершины = <b>${UCOL.R.toFixed(2)}</b>` : ''}</p><table class="t"><tr><th>канал</th><th>вероятность</th><th>из ${tot}</th></tr>`;
   for (const c of UCOL.channels.slice().sort((a, b) => b.p - a.p)) h += `<tr><td>${c.final}<div class="hint">${c.how}</div></td><td style="width:90px"><div class="pbar" style="width:${Math.max(2, 90*c.p)}px"></div>${(100*c.p).toFixed(1)} %</td><td>${UCOL.tally[c.final] || 0}</td></tr>`;
   $('#u-csum').innerHTML = h + '</table>' + UCOL.notes.map(n => `<p class="hint">${n}</p>`).join('');
-  UCPLAY = true; $('#u-cplay').disabled = false; $('#u-cplay').textContent = '⏸'; uDraw(); uctick(); };
+  UCPLAY = true; uSyncPlayButtons(); uDraw(); uctick();
+}
+$('#u-cgo').onclick = () => {
+  if (UCPLAY){ UCPLAY = false; uSyncPlayButtons(); return; }
+  if (UCOL && UVIEW === 'coll' && UCOL_KEY === colKey()){ UCF = 0; UCPLAY = true; uSyncPlayButtons(); uctick(); return; }
+  runCollider();
+};
+$('#u-cre').onclick = () => runCollider();
 async function urscan(){ const R = await api('/api/play/rscan'); const W = 290, H = 150, x0 = 34, y0 = 12, xs = v => x0 + (Math.log10(v) - 0.2) / (1.6 - 0.2) * (W - x0 - 8), ys = v => H - 22 - (v - 1.5) / 2.8 * (H - 22 - y0);
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="${x0}" y1="${H-22}" x2="${W-6}" y2="${H-22}" stroke="currentColor" opacity=".3"/>`;
   for (const v of [2, 3, 4]) s += `<text x="4" y="${ys(v)+4}">${v}</text><line x1="${x0}" x2="${W-6}" y1="${ys(v)}" y2="${ys(v)}" stroke="currentColor" opacity=".08"/>`;
@@ -1350,6 +1410,7 @@ function uDraw(){
   VU.points = []; VU.lines = []; VU.balls = []; VU.labels = []; VU.halos = [];
   if ($('#u-fbar')) $('#u-fbar').hidden = (UVIEW !== 'world');
   if (typeof uUpdateExplain === 'function') uUpdateExplain();
+  if (typeof uSyncPlayButtons === 'function') uSyncPlayButtons();
   if (UVIEW === 'coll_idle'){
     VU.lines = detector(); VU.labels = [{p:[0,0,14], t:'детектор БАК / LEP — выбери пресет слева'}];
     VU.grid = null; VU.dist = 42; VU.pitch = 0.3;
