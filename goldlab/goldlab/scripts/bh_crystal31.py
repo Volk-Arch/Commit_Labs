@@ -200,6 +200,8 @@ def measure_horizon_area_law(masses=(0.9, 1.2, 1.5, 1.8), r_core_frac: float = 0
     alpha_slope, _ = np.polyfit(log_r, log_n, 1)
     # Ошибка наклона по 4 точкам
     resid = log_n - np.polyval([alpha_slope, float(np.mean(log_n - alpha_slope * log_r))], log_r)
+    alpha_se = float(np.sqrt(np.sum(resid ** 2) / max(len(rows) - 2, 1) / np.sum((log_r - log_r.mean()) ** 2)))
+    return dict(alpha=round(float(alpha_slope), 3), alpha_se=round(alpha_se, 3), rows=rows)
 
 
 def simulate_bh_crystal_3d(M: float = 1.4, r_core_frac: float = 0.28, T: float = 8.5,
@@ -297,9 +299,6 @@ def simulate_bh_crystal_3d(M: float = 1.4, r_core_frac: float = 0.28, T: float =
                 ve_wall=round(ve_wall_160, 1), n_steps=len(frames), r_min=round(r_min, 3),
                 max_frac_in=round(max_fin, 3), max_p=round(max_p, 4), frames=frames,
                 links_in=links_in, links_out=links_out, notes=notes)
-
-    alpha_se = float(np.sqrt(np.sum(resid ** 2) / max(len(rows) - 2, 1) / np.sum((log_r - log_r.mean()) ** 2)))
-    return dict(alpha=round(float(alpha_slope), 3), alpha_se=round(alpha_se, 3), rows=rows)
 
 
 def main() -> int:
