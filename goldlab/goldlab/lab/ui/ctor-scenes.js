@@ -84,19 +84,67 @@ function renderSeriesSVG(series, numbers){
   return html;
 }
 function Show3DOf(root,$,viewerId){
+  let curShow=null, jobId=null, pollT=null;
+  const stopJob=()=>{ if(pollT){ clearInterval(pollT); pollT=null; } jobId=null; const b=$('v3re'), c=$('v3stop'); if(b){ b.disabled=false; b.textContent='🔄 Пересчитать вживую'; } if(c) c.hidden=true; };
   return {v:new Vol3(root,{box:'v3',sel:'v3sel',frame:'v3f',thr:'v3thr',play:'v3play',lab:'v3lab',note:'v3note'}),
-    hide(){this.v.stop();$('v-3d').hidden=true;$(viewerId).hidden=false;},
-    open(title,what){$(viewerId).hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';const ex=$('v3extra');if(ex)ex.innerHTML='';},
-    async run(o){this.open(o.title,(o.honesty?'⚑ '+o.honesty+'. ':'')+o.what);const r=await api('/api/run/'+o.run);this.v.set(r.volumes||[]);const ex=$('v3extra');if(ex)ex.innerHTML=renderSeriesSVG(r.series,r.numbers);},
-    scene(s){this.open(s.name+' — объём',s.note||'');const [nt,n]=[s.vshape[0],s.vshape[1]],u8=s._v8||(s._v8=Uint8Array.from(atob(s.vol),c=>c.charCodeAt(0))),st=s.N/n;
+    hide(){this.v.stop();stopJob();$('v-3d').hidden=true;$(viewerId).hidden=false;},
+    open(title,what){$(viewerId).hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';const ex=$('v3extra');if(ex)ex.innerHTML='';const st=$('v3st');if(st)st.textContent='';},
+    async loadRun(o, runId){
+      const r=await api('/api/run/'+runId);
+      o.run=runId;
+      this.v.set(r.volumes||[]);
+      const ex=$('v3extra'); if(ex) ex.innerHTML=renderSeriesSVG(r.series,r.numbers);
+      const st=$('v3st'); if(st) st.textContent=`прогон: ${r.saved||runId}${r.seconds!=null?' · '+r.seconds+' с':''}`;
+    },
+    async run(o){
+      stopJob(); curShow=o;
+      this.open(o.title,(o.honesty?'⚑ '+o.honesty+'. ':'')+o.what);
+      const b=$('v3re'), c=$('v3stop');
+      if(b){
+        b.hidden=false; b.disabled=false; b.textContent='🔄 Пересчитать вживую';
+        b.onclick=async()=>{
+          if(!curShow||jobId) return;
+          b.disabled=true; b.textContent='⏳ Считаю…';
+          if(c) c.hidden=false;
+          const st=$('v3st'); if(st) st.textContent=`запускаю свежий расчёт ${curShow.id} на кристалле…`;
+          const t0=Date.now();
+          try{
+            const res=await api('/api/run',{exp:curShow.id,params:{}});
+            if(res.error){ if(st) st.textContent='ошибка: '+res.error; stopJob(); return; }
+            jobId=res.job;
+            const target=curShow;
+            pollT=setInterval(async()=>{
+              if(!jobId) return;
+              const j=await api('/api/job/'+jobId);
+              const sec=Math.round((Date.now()-t0)/1000);
+              if(j.status==='queued'||j.status==='running'){
+                if(st) st.textContent=(j.status==='queued'?'в очереди… ':'считаю на кристалле: ')+sec+' с';
+                b.textContent='⏳ '+sec+' с…';
+              }else if(j.status==='done'&&j.run){
+                stopJob();
+                await this.loadRun(target, j.run);
+                if(st) st.textContent=`✓ свежий расчёт готов за ${j.seconds} с (${j.run})`;
+              }else{
+                if(st) st.textContent=j.status==='cancelled'?'расчёт остановлен':'ошибка: '+(j.error||j.status);
+                stopJob();
+              }
+            },800);
+          }catch(e){ if(st) st.textContent='ошибка: '+e.message; stopJob(); }
+        };
+      }
+      if(c){ c.hidden=true; c.onclick=()=>{ if(jobId) api('/api/cancel/'+jobId,{}); }; }
+      await this.loadRun(o, o.run);
+    },
+    scene(s){stopJob();curShow=null;const b=$('v3re'),c=$('v3stop');if(b)b.hidden=true;if(c)c.hidden=true;
+      this.open(s.name+' — объём',s.note||'');const [nt,n]=[s.vshape[0],s.vshape[1]],u8=s._v8||(s._v8=Uint8Array.from(atob(s.vol),c=>c.charCodeAt(0))),st=s.N/n;
       this.v.set([{title:'плотность электронов (каждый '+(st>1?'второй':'')+' узел)',shape:[n,n,n],frames:Array.from({length:nt},(_,k)=>u8.subarray(k*n*n*n,(k+1)*n*n*n)),thr:20,step:st,
         labels:s.t.map(t=>'t = '+(s.a0?(t/(s.a0*s.a0)).toFixed(1)+' ат. ед.':t.toFixed(0))),markersAt:k=>(s.nuclei[k]||[]).map(R=>({p:[R[0]/st+n/2-.5,R[1]/st+n/2-.5,R[2]/st+n/2-.5],r:.8,c:'#A88EFF'})),note:'Точки — узлы, где электрон есть; ядра — фиолетовые.'}]);},
-    set(vols){this.v.set(vols);},stop(){this.v.stop();}};
+    set(vols){this.v.set(vols);},stop(){this.v.stop();stopJob();}};
 }
 const V3HTML=`<div class="viewer" id="v-3d" hidden><h2 style="font:600 16px var(--display);margin:0" id="v3t"></h2><p class="hint" id="v3w" style="margin:0"></p>
   <div id="v3" class="v3box"><div class="empty">Загрузка 3D…</div></div>
-  <div class="ctrls"><select id="v3sel" aria-label="Что показать"></select><button class="b" id="v3play">▶ Проиграть</button><input type="range" id="v3f" min="0" max="0" value="0" aria-label="Кадр"><span class="status" id="v3lab"></span></div>
-  <div class="ctrls"><label class="hint">порог яркости</label><input type="range" id="v3thr" min="2" max="200" value="45" aria-label="Порог"></div>
+  <div class="ctrls"><select id="v3sel" aria-label="Что показать"></select><button class="b" id="v3play">▶ Проиграть</button><button class="b go" id="v3re" hidden title="Запустить свежий расчёт этого опыта прямо сейчас на GPU/CPU">🔄 Пересчитать вживую</button><button class="b" id="v3stop" hidden>✕ Стоп</button><input type="range" id="v3f" min="0" max="0" value="0" aria-label="Кадр"><span class="status" id="v3lab"></span></div>
+  <div class="ctrls"><label class="hint">порог яркости</label><input type="range" id="v3thr" min="2" max="200" value="45" aria-label="Порог"><span class="status" id="v3st" style="margin-left:auto"></span></div>
   <p class="hint" id="v3note"></p><div id="v3extra"></div></div>`;
 
 // ================= КОНСТРУКТОР (во Вселенную) =================
