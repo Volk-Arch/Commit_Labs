@@ -4,6 +4,7 @@ __pycache__/
 files/
 .venv
 .idea
+.vscode/
 .qwen
 goldlab/goldlab/work/
 goldlab/goldlab/data/

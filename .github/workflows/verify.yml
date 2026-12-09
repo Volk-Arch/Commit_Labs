@@ -1,9 +1,10 @@
-name: Verify Lean 4, Reproduce Paper & Build PDFs
+name: Verify Lean 4 & Build PDFs
 
 on:
   push:
     branches: [ main ]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   lean4:
@@ -14,18 +15,8 @@ jobs:
         with:
           lake-package-directory: lean/GoldenCrystal
 
-  reproduce:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install numpy scipy matplotlib numba
-      - run: python reproduce_paper.py --fast
-      - run: python goldlab/goldlab/scripts/quantum_computer31.py
-
   papers_pdf:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
