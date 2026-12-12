@@ -4,7 +4,9 @@
 ![Lean 4](https://img.shields.io/badge/Lean%204-9%20modules%20%7C%200%20sorry%20%7C%200%20axiom-2e7d32)
 ![Reproducible](https://img.shields.io/badge/Reproducible-Python%20%2B%20LaTeX%20%2B%20Lean%204-1565c0)
 
-> **10D deterministic golden-ratio quasicrystal** (`Z[τ]¹⁰ = 4 thick + 6 thin axes`), **9 machine-verified Lean 4 modules** (`0 sorry`, `0 axiom`, zero external deps), **4 arXiv-formatted LaTeX papers** (auto-compiled to PDF in GitHub Actions), **200+ reproducible experiments**, and an **interactive 3D Universe & 10D Quantum Studio** with strict honesty badges.
+> **English:** [Overview Article (`article.en.md`)](article.en.md) · [English Docs (`docs/en/`)](docs/en/00-README.md) · **Русский:** [Статья-обзор (`article.md`)](article.md) · [Документация (`docs/00-README.md`)](docs/00-README.md)
+
+> **10D deterministic golden-ratio quasicrystal** (`Z[τ]¹⁰ = 4 thick + 6 thin axes`), **9 machine-verified Lean 4 modules** (`0 sorry`, `0 axiom`, zero external deps), **4 arXiv-formatted LaTeX papers** (auto-compiled to PDF in GitHub Actions), **209 reproducible experiments**, and an **interactive 3D Universe & 10D Quantum Studio** (bilingual **RU / EN**) with strict honesty badges.
 
 ```text
 τ = (1 + √5)/2,   τ′ = −1/τ,   ρ* = τ⁻³ = p(1 − p) = 0.23606798…

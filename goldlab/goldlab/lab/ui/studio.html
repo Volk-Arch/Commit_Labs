@@ -144,6 +144,7 @@ svg text{fill:var(--ink2);font-size:11px}
   <div style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
     <span class="badge" id="dev-badge" title="Текущее вычислительное устройство">GPU/CPU…</span>
     <select id="dev-sel" title="Переключатель вычислений GPU / CPU" style="font-size:12px;padding:4px 6px"><option value="auto">Авто (GPU)</option><option value="gpu">GPU (CUDA)</option><option value="cpu">CPU</option></select>
+    <button class="b" id="lang-btn" title="Switch language RU / EN">🌐 EN</button>
     <button class="b" id="about-btn" title="Что объединяет все разделы и какие единицы используются">ℹ о проекте</button>
     <button class="b" id="theme" title="Светлая / тёмная тема">◐ тема</button>
   </div>
@@ -606,6 +607,7 @@ svg text{fill:var(--ink2);font-size:11px}
 <script src="/ui/pult.js"></script>
 <script src="/ui/qc.js"></script>
 <script src="/ui/prototypes.js"></script>
+<script src="/ui/i18n.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
