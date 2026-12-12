@@ -81,9 +81,10 @@ function renderExp() {
     `<span class="k" style="margin-left:10px">взято руками</span>` + (hand.length ? hand.map(h => `<span class="handchip">${esc(h)}</span>`).join('') : '<span class="none">ничего — опыт целиком из ядра</span>');
   $('form').innerHTML = e.params.map(p => {
     const v = S.params[p.name];
-    if (p.choices) return `<label>${esc(p.label)}<select data-n="${p.name}">${p.choices.map(c => `<option ${c == v ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
-    return `<label>${esc(p.label)}<input type="number" data-n="${p.name}" value="${v}" ${p.min !== null ? `min="${p.min}"` : ''} ${p.max !== null ? `max="${p.max}"` : ''} ${p.step !== null ? `step="${p.step}"` : 'step="any"'}></label>`;
-  }).join('') || '<div class="empty">без параметров</div>';
+    const tip = p.tip ? `<div class="hint" style="font-size:11px;margin:2px 0 0;font-weight:400">${esc(p.tip)}</div>` : '';
+    if (p.choices) return `<label>${esc(p.label)}<select data-n="${p.name}">${p.choices.map(c => `<option ${c == v ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>${tip}</label>`;
+    return `<label>${esc(p.label)}<input type="number" data-n="${p.name}" value="${v}" ${p.min !== null ? `min="${p.min}"` : ''} ${p.max !== null ? `max="${p.max}"` : ''} ${p.step !== null ? `step="${p.step}"` : 'step="any"'}>${tip}</label>`;
+  }).join('') || '<div class="empty">Параметры фиксированы по условию опыта (чистый замер эталона без подгонки).</div>';
   $('form').querySelectorAll('[data-n]').forEach(el => el.onchange = () => {
     S.params[el.dataset.n] = el.tagName === 'SELECT' ? el.value : +el.value;
     if (['rho', 'L'].includes(el.dataset.n)) refreshWorld();
@@ -174,7 +175,7 @@ function renderResult() {
   const r = S.run, pin = S.pinned && S.pinned.exp === (S.exp && S.exp.id) && (!r || S.pinned.id !== r.id) ? S.pinned : null;
   if (!r) { $('nums').innerHTML = '<div class="empty">Ещё не считали. Нажмите «Посчитать»' + (MODE === 'live' ? '' : ' (в живом пульте)') + ' или выберите прогон справа.</div>'; $('notes').innerHTML = ''; $('chartscard').style.display = 'none'; $('v3card').style.display = 'none'; stopV3(); drawWorld(); return; }
   const pv = k => { const n = pin && pin.numbers.find(q => q.key === k); return n ? fmt(n.value, n.fmt) : ''; };
-  $('nums').innerHTML = `<div class="status" style="margin-bottom:6px">прогон ${esc(r.id)} · ${r.seconds} с${pin ? ` · <span style="color:var(--violet)">сравнение с ${esc(pin.id)}</span>` : ''}</div>
+  $('nums').innerHTML = `<div class="status" style="margin-bottom:6px">прогон ${esc(r.id)} · ${r.seconds} с${pin ? ` · <span style="color:var(--violet)">сравнение с ${esc(pin.id)}</span>` : ''} · <span class="st ok">✓</span> в допуске · <span class="st near">≈</span> рядом · <span class="st off">✗</span> мимо</div>
     <table class="nums"><tr><th>величина</th><th>значение</th>${pin ? '<th>закреплённый</th>' : ''}<th class="e">эталон</th><th></th></tr>` +
     r.numbers.map(n => `<tr><td>${esc(n.label)}</td><td class="v">${fmt(n.value, n.fmt)}</td>${pin ? `<td class="pin">${pv(n.key)}</td>` : ''}<td class="e">${expText(n)}</td>
       <td>${n.status ? `<span class="st ${n.status}" title="${{ ok: 'в допуске', near: 'до трёх допусков', off: 'вне допуска' }[n.status]}">${STSYM[n.status]}</span>` : ''}</td></tr>`).join('') + '</table>';

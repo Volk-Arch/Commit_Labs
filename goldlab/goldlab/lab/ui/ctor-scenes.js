@@ -85,11 +85,35 @@ function renderSeriesSVG(series, numbers){
   return html;
 }
 function Show3DOf(root,$,viewerId){
-  let curShow=null, jobId=null, pollT=null;
-  const stopJob=()=>{ if(pollT){ clearInterval(pollT); pollT=null; } jobId=null; const b=$('v3re'), c=$('v3stop'); if(b){ b.disabled=false; b.textContent='🔄 Пересчитать вживую'; } if(c) c.hidden=true; };
+  let curShow=null, curParams={}, jobId=null, pollT=null;
+  const stopJob=()=>{ if(pollT){ clearInterval(pollT); pollT=null; } jobId=null; const b=$('v3re'), c=$('v3stop'); if(b){ b.disabled=false; b.textContent=(curShow&&curShow.params&&curShow.params.length)?'🔄 Пересчитать с параметрами':'🔄 Пересчитать вживую'; } if(c) c.hidden=true; };
+  function renderShowParams(o){
+    const box=$('v3params'); if(!box) return;
+    const ps=(o&&o.params)||[];
+    curParams={}; ps.forEach(p=>curParams[p.name]=p.default);
+    if(!ps.length){ box.hidden=true; box.innerHTML=''; return; }
+    box.hidden=false;
+    const prs=o.presets||{};
+    const prHtml=Object.keys(prs).length?'<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px"><span class="hint" style="align-self:center">Пресеты:</span>'+Object.keys(prs).map(k=>`<button class="b" style="font-size:12px;padding:3px 8px" data-pr="${k}">${k}</button>`).join('')+'</div>':'';
+    const fHtml='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">'+ps.map(p=>{
+      const v=curParams[p.name];
+      const inp=p.choices
+        ? `<select data-pn="${p.name}" style="width:100%;margin-top:3px">${p.choices.map(c=>`<option ${c==v?'selected':''}>${c}</option>`).join('')}</select>`
+        : `<input type="number" data-pn="${p.name}" value="${v}" ${p.min!=null?`min="${p.min}"`:''} ${p.max!=null?`max="${p.max}"`:''} ${p.step!=null?`step="${p.step}"`:'step="any"'} style="width:100%;margin-top:3px">`;
+      const tip=p.tip?`<div class="hint" style="font-size:11px;margin-top:2px;line-height:1.3">${p.tip}</div>`:'';
+      return `<label style="display:block;font-size:12.5px;font-weight:600">${p.label}${inp}${tip}</label>`;
+    }).join('')+'</div>';
+    box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b style="font-size:13px">Параметры живого расчёта</b><span class="hint">${o.cost||''}</span></div>${prHtml}${fHtml}`;
+    box.querySelectorAll('[data-pn]').forEach(el=>el.onchange=()=>{ curParams[el.dataset.pn]=el.tagName==='SELECT'?el.value:+el.value; });
+    box.querySelectorAll('[data-pr]').forEach(btn=>btn.onclick=()=>{
+      const pv=prs[btn.dataset.pr]||{};
+      ps.forEach(p=>{ curParams[p.name]=p.name in pv?pv[p.name]:p.default; });
+      box.querySelectorAll('[data-pn]').forEach(el=>{ el.value=curParams[el.dataset.pn]; });
+    });
+  }
   return {v:new Vol3(root,{box:'v3',sel:'v3sel',frame:'v3f',thr:'v3thr',play:'v3play',lab:'v3lab',note:'v3note'}),
     hide(){this.v.stop();stopJob();$('v-3d').hidden=true;$(viewerId).hidden=false;},
-    open(title,what){$(viewerId).hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';const ex=$('v3extra');if(ex)ex.innerHTML='';const st=$('v3st');if(st)st.textContent='';},
+    open(title,what){$(viewerId).hidden=true;$('v-3d').hidden=false;$('v3t').textContent=title;$('v3w').textContent=what||'';const ex=$('v3extra');if(ex)ex.innerHTML='';const st=$('v3st');if(st)st.textContent='';const bx=$('v3params');if(bx){bx.hidden=true;bx.innerHTML='';}},
     async loadRun(o, runId){
       const r=await api('/api/run/'+runId);
       o.run=runId;
@@ -100,9 +124,10 @@ function Show3DOf(root,$,viewerId){
     async run(o){
       stopJob(); curShow=o;
       this.open(o.title,(o.honesty?'⚑ '+o.honesty+'. ':'')+o.what);
+      renderShowParams(o);
       const b=$('v3re'), c=$('v3stop');
       if(b){
-        b.hidden=false; b.disabled=false; b.textContent='🔄 Пересчитать вживую';
+        b.hidden=false; b.disabled=false; b.textContent=(o.params&&o.params.length)?'🔄 Пересчитать с параметрами':'🔄 Пересчитать вживую';
         b.onclick=async()=>{
           if(!curShow||jobId) return;
           b.disabled=true; b.textContent='⏳ Считаю…';
@@ -110,7 +135,7 @@ function Show3DOf(root,$,viewerId){
           const st=$('v3st'); if(st) st.textContent=`запускаю свежий расчёт ${curShow.id} на кристалле…`;
           const t0=Date.now();
           try{
-            const res=await api('/api/run',{exp:curShow.id,params:{}});
+            const res=await api('/api/run',{exp:curShow.id,params:Object.assign({},curParams)});
             if(res.error){ if(st) st.textContent='ошибка: '+res.error; stopJob(); return; }
             jobId=res.job;
             const target=curShow;
@@ -143,6 +168,7 @@ function Show3DOf(root,$,viewerId){
     set(vols){this.v.set(vols);},stop(){this.v.stop();stopJob();}};
 }
 const V3HTML=`<div class="viewer" id="v-3d" hidden><h2 style="font:600 16px var(--display);margin:0" id="v3t"></h2><p class="hint" id="v3w" style="margin:0"></p>
+  <div class="card" id="v3params" hidden style="padding:10px 12px"></div>
   <div id="v3" class="v3box"><div class="empty">Загрузка 3D…</div></div>
   <div class="ctrls"><select id="v3sel" aria-label="Что показать"></select><button class="b" id="v3play">▶ Проиграть</button><button class="b go" id="v3re" hidden title="Запустить свежий расчёт этого опыта прямо сейчас на GPU/CPU">🔄 Пересчитать вживую</button><button class="b" id="v3stop" hidden>✕ Стоп</button><input type="range" id="v3f" min="0" max="0" value="0" aria-label="Кадр"><span class="status" id="v3lab"></span></div>
   <div class="ctrls"><label class="hint">порог яркости</label><input type="range" id="v3thr" min="2" max="200" value="45" aria-label="Порог"><span class="status" id="v3st" style="margin-left:auto"></span></div>

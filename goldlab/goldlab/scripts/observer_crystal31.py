@@ -17,7 +17,7 @@ if __name__ == '__main__':
     rho = float(os.environ.get('RHO', '2.0'))
     m = float(os.environ.get('MM', '0.5')); k0 = float(os.environ.get('K0', '1.2'))
     om = math.hypot(k0, m); v = k0 / om; lam = 2 * math.pi / k0
-    d_slit = 5.0; w_slit = 1.6; z_wall = 0.0; z_screen = 10.0; D_dist = z_screen - z_wall
+    d_slit = float(os.environ.get('DSLIT', '5.0')); w_slit = float(os.environ.get('WSLIT', '1.6')); z_wall = 0.0; z_screen = 10.0; D_dist = z_screen - z_wall
     dx_fringe = lam * D_dist / d_slit
 
     box = [(0.0, 22.0), (-10.0, 10.0), (-2.0, 2.0), (-5.0, 13.0)]

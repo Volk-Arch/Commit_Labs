@@ -68,7 +68,9 @@ def shows_json():
                 with open(fn, encoding='utf-8') as f: d = json.load(f)
             except Exception: continue
             if d.get('volumes'):
-                out.append(dict(id=e, run=os.path.basename(fn)[:-5], title=r['title'].split('] ', 1)[-1], what=r.get('what', ''), honesty=r.get('honesty', ''), n=len(d['volumes']))); break
+                out.append(dict(id=e, run=os.path.basename(fn)[:-5], title=r['title'].split('] ', 1)[-1],
+                                what=r.get('what', ''), honesty=r.get('honesty', ''), cost=r.get('cost', ''),
+                                params=r.get('params', []), presets=r.get('presets', {}), n=len(d['volumes']))); break
     return out
 
 def crystal_json(L, rho, seed):
