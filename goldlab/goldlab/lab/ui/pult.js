@@ -8,7 +8,21 @@ const MODE = 'live', DATA = null;
 const $ = id => root.getElementById(id);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const S = { cat: [], exp: null, params: {}, region: null, run: null, pinned: null, runs: [], world: null, jobs: [], drag: null };
+const S = { cat: [], exp: null, params: {}, region: null, run: null, pinned: null, runs: [], world: null, jobs: [], drag: null, catView: 'top12', catQ: '' };
+const TOP12 = [
+  ['a4_rg_bridge31',   'Связи СМ (0.04%) и водород −13.59 эВ'],
+  ['masses_31',        'Массы всех 9 фермионов (1.45%) и нейтрино'],
+  ['higgs_31',         'Масса бозона Хиггса 125.0 ГэВ'],
+  ['bigbang31',        'Большой взрыв: инфляция α=4/9 и рождение D'],
+  ['cosmo_dark31',     'Тёмная энергия Λ (4D-кошка) и тёмный фермион D'],
+  ['twoslit_crystal31','Две щели на 3+1 кристалле (Кирхгоф 0.982)'],
+  ['observer_crystal31','Наблюдатель и квантовый стиратель (V²+D²≤1)'],
+  ['bell31',           'Нарушение неравенства Белла S = 2√2'],
+  ['periodic31',       'Таблица Менделеева Z=1..20 (H..Ca) и V(R)'],
+  ['baryon_tucker31',  '3-тельный барион 3q: R+G+B vs R+R+R'],
+  ['bh_crystal31',     'Чёрная дыра на Z[τ]⁴: 0 связей наружу, закон площади'],
+  ['clock_gr31',       'ОТО на кристалле: часы κ_Φ и задержка Шапиро'],
+];
 
 // ---------- данные: живой сервер или вшитые прогоны ----------
 const api = {
@@ -49,14 +63,37 @@ function bestStatus(expId) {
   const r = rs[0]; return r.off ? 'off' : r.near ? 'near' : 'ok';
 }
 function renderCatalog() {
-  const blocks = []; S.cat.forEach(e => { if (!blocks.includes(e.block)) blocks.push(e.block); });
-  /* витрина и рабочие опыты — сразу */
-  const one = b => `<div class="blk">${esc(b)}</div>` + S.cat.filter(e => e.block === b).map(e =>
-    `<button class="exp ${S.exp && S.exp.id === e.id ? 'on' : ''}" data-id="${e.id}"><span class="dotst ${bestStatus(e.id)}"></span>${esc(e.showcase ? e.showcase.charAt(0).toUpperCase() + e.showcase.slice(1) : e.title)}<small>${esc(e.cost || '')} · ${esc(e.honesty || ('руками: ' + (e.hand || []).length))}</small></button>`).join('');
-  const SHOWN = b => /^(Витрина|Рабочие|Конструктор)/.test(b); const show = blocks.filter(SHOWN), rest = blocks.filter(b => !SHOWN(b));
-  const nRest = S.cat.filter(e => !SHOWN(e.block)).length, open = S.exp && !SHOWN(S.exp.block);
-  $('cat').innerHTML = (show.length ? show.map(one).join('') + (nRest ? `<details class="rest" ${open || S.restOpen ? 'open' : ''}><summary class="blk">Прочее (${nRest})</summary>${rest.map(one).join('')}</details>` : '') : blocks.map(one).join(''));
+  const toolbar = `<div style="display:flex;gap:4px;margin-bottom:8px">
+    <button class="ghost" id="cv-top" style="flex:1;font-size:12px;padding:4px 6px;${S.catView==='top12'?'border-color:var(--gold);color:var(--gold);font-weight:600':''}">⭐ Главные 12</button>
+    <button class="ghost" id="cv-all" style="flex:1;font-size:12px;padding:4px 6px;${S.catView==='all'?'border-color:var(--gold);color:var(--gold);font-weight:600':''}">Все (${S.cat.length})</button>
+  </div>
+  <input id="cv-q" placeholder="Поиск по id или названию…" value="${esc(S.catQ)}" style="width:100%;font-size:12px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--paper);margin-bottom:10px">`;
+  const q = (S.catQ || '').trim().toLowerCase();
+  let body = '';
+  if (q) {
+    const hits = S.cat.filter(e => (e.id + ' ' + e.title + ' ' + (e.showcase || '') + ' ' + (e.block || '')).toLowerCase().includes(q));
+    body = `<div class="blk">Найдено (${hits.length})</div>` + (hits.map(e =>
+      `<button class="exp ${S.exp && S.exp.id === e.id ? 'on' : ''}" data-id="${e.id}"><span class="dotst ${bestStatus(e.id)}"></span>${esc(e.showcase ? e.showcase.charAt(0).toUpperCase() + e.showcase.slice(1) : e.title)}<small>${esc(e.id)} · ${esc(e.cost || '')}</small></button>`).join('') || '<div class="empty">Ничего не найдено</div>');
+  } else if (S.catView === 'top12') {
+    body = `<div class="blk">Ключевые проверки модели</div><div class="hint" style="margin:0 0 8px;font-size:12px">12 опорных опытов от ядра до космологии. Остальные ${S.cat.length - 12} — по кнопке «Все».</div>` +
+      TOP12.map(([id, short]) => {
+        const e = S.cat.find(x => x.id === id); if (!e) return '';
+        return `<button class="exp ${S.exp && S.exp.id === e.id ? 'on' : ''}" data-id="${e.id}"><span class="dotst ${bestStatus(e.id)}"></span>${esc(short)}<small>${esc(e.id)} · ${esc(e.cost || '')}</small></button>`;
+      }).join('');
+  } else {
+    const blocks = []; S.cat.forEach(e => { if (!blocks.includes(e.block)) blocks.push(e.block); });
+    const one = b => `<div class="blk">${esc(b)}</div>` + S.cat.filter(e => e.block === b).map(e =>
+      `<button class="exp ${S.exp && S.exp.id === e.id ? 'on' : ''}" data-id="${e.id}"><span class="dotst ${bestStatus(e.id)}"></span>${esc(e.showcase ? e.showcase.charAt(0).toUpperCase() + e.showcase.slice(1) : e.title)}<small>${esc(e.cost || '')} · ${esc(e.honesty || ('руками: ' + (e.hand || []).length))}</small></button>`).join('');
+    const SHOWN = b => /^(Витрина|Рабочие|Конструктор)/.test(b); const show = blocks.filter(SHOWN), rest = blocks.filter(b => !SHOWN(b));
+    const nRest = S.cat.filter(e => !SHOWN(e.block)).length, open = S.exp && !SHOWN(S.exp.block);
+    body = (show.length ? show.map(one).join('') + (nRest ? `<details class="rest" ${open || S.restOpen ? 'open' : ''}><summary class="blk">Прочее (${nRest})</summary>${rest.map(one).join('')}</details>` : '') : blocks.map(one).join(''));
+  }
+  $('cat').innerHTML = toolbar + body;
   const det = $('cat').querySelector('details.rest'); if (det) det.ontoggle = () => { S.restOpen = det.open; };
+  const bt = $('cat').querySelector('#cv-top'), ba = $('cat').querySelector('#cv-all'), bq = $('cat').querySelector('#cv-q');
+  if (bt) bt.onclick = () => { S.catView = 'top12'; S.catQ = ''; renderCatalog(); };
+  if (ba) ba.onclick = () => { S.catView = 'all'; S.catQ = ''; renderCatalog(); };
+  if (bq) bq.oninput = () => { S.catQ = bq.value; const pos = bq.selectionStart; renderCatalog(); const ni = $('cat').querySelector('#cv-q'); if (ni) { ni.focus(); ni.setSelectionRange(pos, pos); } };
   $('cat').querySelectorAll('.exp').forEach(b => b.onclick = () => { hideInstr(); selectExp(b.dataset.id); });
 }
 

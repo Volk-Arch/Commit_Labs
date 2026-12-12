@@ -53,6 +53,16 @@ def lab_meta():
                 durations=[dict(name=k, T=v, au=v / LW.T_AU) for k, v in LW.DURATIONS.items()])
 
 SHOWS = ['twoslit_crystal31', 'observer_crystal31', 'hom_crystal31', 'atom3d_crystal31', 'h2show_crystal31', 'scatshow_crystal31', 'ymtube_crystal31', 'pairs31']
+SHOW_LABELS = {
+    'twoslit_crystal31':  ('Две щели (интерференция)', 'Волновой пакет проходит 2 щели → полосы Кирхгофа'),
+    'observer_crystal31': ('Наблюдатель и квантовый стиратель', 'Метка пути гасит полосы (V²+D²≤1), стиратель возвращает'),
+    'hom_crystal31':      ('Эффект Хонга–Оу–Мандела', 'Бозоны слипаются на делителе 50/50, фермионы расходятся'),
+    'atom3d_crystal31':   ('Атом водорода 3D', 'Орбиталь 1s на 3+1 кристалле без формул 1/r'),
+    'h2show_crystal31':   ('Молекула водорода H₂ 3D', 'Плотность 2 электронов, химическая связь и корреляция'),
+    'scatshow_crystal31': ('Рассеяние пакета на мишени', 'Сферическая рассеянная волна и сечение Борна'),
+    'ymtube_crystal31':   ('Глюонная трубка кварк–антикварк', 'Конфайнмент поля E² на причинном графе SU(3)'),
+    'pairs31':            ('Рождение пар из вакуума', 'Сильное поле переворачивает ветвь — рождаются e⁻ и e⁺'),
+}
 # 3D-показы (SHOWS): все квантовые показы переведены на кристалл (атом/H₂ — резольвента §869–870, трубка YM — граф §876–877,
 # рассеяние/две щели/наблюдатель/ХОМ — причинный марш ExchangeWorld.packet_march §897, G23; clockshow31 архивирован со стендом bent §899).
 # Метаданные — из реестра; объёмы — из последнего сохранённого прогона (runs/).
@@ -68,7 +78,9 @@ def shows_json():
                 with open(fn, encoding='utf-8') as f: d = json.load(f)
             except Exception: continue
             if d.get('volumes'):
-                out.append(dict(id=e, run=os.path.basename(fn)[:-5], title=r['title'].split('] ', 1)[-1],
+                short_t, short_sub = SHOW_LABELS.get(e, (r['title'].split('] ', 1)[-1], ''))
+                out.append(dict(id=e, run=os.path.basename(fn)[:-5], title=short_t, subtitle=short_sub,
+                                full_title=r['title'].split('] ', 1)[-1],
                                 what=r.get('what', ''), honesty=r.get('honesty', ''), cost=r.get('cost', ''),
                                 params=r.get('params', []), presets=r.get('presets', {}), n=len(d['volumes']))); break
     return out

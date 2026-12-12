@@ -278,15 +278,15 @@ initBuild();
 
 // ================= СЦЕНЫ (отдельная топ-вкладка) =================
 const SCENES_HTML=`<div class="wrap"><div class="grid2">
-  <div class="card"><h2 style="font:600 16px var(--display);margin:0">Готовые сцены</h2><p class="hint">Записанные расчёты по правилам мира (срез и, где записан, объём 3D) и 3D-показы опытов реестра. Сюда же попадает то, что посчитано в Конструкторе (вкладка Вселенная).</p><ul class="list" id="sc-list"></ul></div>
+  <div class="card"><h2 style="font:600 16px var(--display);margin:0">3D-опыты на кристалле</h2><p class="hint">Квантовые 3D-показы: у каждого можно настроить параметры (k₀, щели, связь α, β) и пересчитать вживую на GPU/CPU. Единицы: модельные (ħ = c = m_lat = 1).</p><ul class="list" id="sc-list"></ul></div>
   <div style="min-width:0"><div class="viewer" id="v-scenes"></div>${V3HTML}</div>
 </div></div>`;
 class LabScenes extends HTMLElement{connectedCallback(){if(this._i)return;this._i=1;const root=this.attachShadow({mode:'open'});root.innerHTML='<style>'+CSS+'</style>'+SCENES_HTML;
 const $=id=>root.getElementById(id);
 const S3D=Show3DOf(root,$,'v-scenes'); const VS=Viewer($('v-scenes'),s=>S3D.scene(s));
 function drawList(){const all=MADE.map(s=>({s,tag:'посчитано сейчас'})).concat(SCENES.map(s=>({s,tag:s.vol?'есть 3D':''})));
-  $('sc-list').innerHTML='<li class="grp">Сцены</li>'+(all.map((o,i)=>`<li><button class="b" data-i="${i}"><b>${o.s.name}</b>${o.tag?` <span class="pill in">${o.tag}</span>`:''}<br><span class="hint">${(o.s.objects||[]).map(x=>x.kind).join(', ')}</span></button></li>`).join('')||'<li class="hint">сцен пока нет</li>')
-   +(SHOWS.length?'<li class="grp">3D-показы опытов</li>'+SHOWS.map((o,i)=>`<li><button class="b" data-k="${i}"><b>${o.title}</b> <span class="pill in">3D</span><br><span class="hint">опыт ${o.id} · ${o.n} ${o.n>1?'вида':'вид'}</span></button></li>`).join(''):'');
+  $('sc-list').innerHTML=(SHOWS.length?'<li class="grp">3D-показы опытов</li>'+SHOWS.map((o,i)=>`<li><button class="b" data-k="${i}"><b>${o.title}</b> <span class="pill in">3D</span>${o.params&&o.params.length?' <span class="pill">параметры</span>':''}<br><span class="hint">${o.subtitle||('опыт '+o.id)}</span></button></li>`).join(''):'')
+   +(all.length?'<li class="grp">Записанные сцены</li>'+all.map((o,i)=>`<li><button class="b" data-i="${i}"><b>${o.s.name}</b>${o.tag?` <span class="pill in">${o.tag}</span>`:''}<br><span class="hint">${(o.s.objects||[]).map(x=>x.kind).join(', ')}</span></button></li>`).join(''):'');
   $('sc-list').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{S3D.hide();VS.show(all[+b.dataset.i].s);});
   $('sc-list').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>S3D.run(SHOWS[+b.dataset.k]));}
 window.addEventListener('scenes-changed',drawList);

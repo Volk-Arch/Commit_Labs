@@ -144,9 +144,15 @@ svg text{fill:var(--ink2);font-size:11px}
   <div style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
     <span class="badge" id="dev-badge" title="Текущее вычислительное устройство">GPU/CPU…</span>
     <select id="dev-sel" title="Переключатель вычислений GPU / CPU" style="font-size:12px;padding:4px 6px"><option value="auto">Авто (GPU)</option><option value="gpu">GPU (CUDA)</option><option value="cpu">CPU</option></select>
+    <button class="b" id="about-btn" title="Что объединяет все разделы и какие единицы используются">ℹ о проекте</button>
     <button class="b" id="theme" title="Светлая / тёмная тема">◐ тема</button>
   </div>
 </header>
+<div id="about-box" hidden style="padding:10px 22px;background:color-mix(in srgb,var(--gold) 8%,var(--panel));border-bottom:1px solid var(--line);font-size:12.5px;line-height:1.5;color:var(--ink2)">
+  <b style="color:var(--ink)">О проекте в двух строках:</b> все 6 вкладок растут из одного дискретного правила 10D золотого квазикристалла <code>Z[τ]¹⁰</code> (событие есть, если его тень попадает в шар <code>|s| ≤ r</code>; причинность — световой конус <code>i ≺ j</code>).
+  <b style="color:var(--ink)">Единицы:</b> в <i>Числах природы</i> и <i>Коллайдере (МК)</i> — физические эВ / МэВ / ГэВ; в 3D-стендах (<i>Атомы</i>, <i>3D-опыты</i>, <i>Чёрная дыра</i>) — безразмерные кристальные единицы (<code>ħ = c = m_lat = 1</code> или <code>G = c = 1</code>), физический мост в эВ/ГэВ проверяется в опыте <code>a4_rg_bridge31</code>.
+  <button class="b" id="about-x" style="margin-left:10px;padding:2px 8px;font-size:11.5px">Скрыть</button>
+</div>
 <nav id="nav">
   <button data-t="uni" class="on">🌌 Симулятор 3D</button>
   <button data-t="qc">⚛ Квантовый ПК</button>
@@ -292,7 +298,7 @@ svg text{fill:var(--ink2);font-size:11px}
     <div class="pane" id="p-quantum">
       <div class="card">
         <div class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">Квантовый движок 3+1</h3><span class="badge" style="border-color:var(--gold)" title="Прямой расчёт на событиях 3+1 кристалла: ExchangeWorld и резольвента K⁻²">💎 100% 3+1 кристалл</span></div>
-        <p class="mode-intro">Выбери элемент (H..Ca) или квантовый сектор ниже, настрой нужные константы и нажми одну кнопку <b>«▶ Посчитать»</b> — 3D-облако и график появятся сразу.</p>
+        <p class="mode-intro">Выбери элемент (H..Ca) или квантовый сектор ниже, настрой нужные константы и нажми одну кнопку <b>«▶ Посчитать»</b> — 3D-облако и график появятся сразу. <span class="hint">Единицы стенда: <code>ħ = c = m = 1</code> (модельные кристальные; перевод в физические эВ — см. «Числа природы» и опыт <code>a4_rg_bridge31</code>).</span></p>
         <div class="qchips" id="q-targets">
           <button class="b on" data-qm="auto">⚛ Текущая сборка</button>
           <button class="b" data-qm="atom_H">H (1)</button>
@@ -406,7 +412,7 @@ svg text{fill:var(--ink2);font-size:11px}
 
         <div class="subpane on" id="sp-bh-gr">
           <div class="row" style="margin:0 0 4px;justify-content:space-between"><h3 style="margin:0">Чёрная дыра: свет, диск и отскок</h3><span class="badge" style="border-color:var(--gold)">🔷 ОТО + 💎 часы Z[τ]⁴</span></div>
-          <p class="mode-intro">Показывает горизонт r_s=2M, фотонную сферу 3M, аккреционный диск из узлов Z[τ]⁴, замедление часов (t_∞ vs τ), излучение Хокинга и падение сквозь горизонт до 6D-отскока без сингулярности.</p>
+          <p class="mode-intro">Показывает горизонт r_s=2M, фотонную сферу 3M, аккреционный диск из узлов Z[τ]⁴, замедление часов (t_∞ vs τ), излучение Хокинга и падение сквозь горизонт до 6D-отскока без сингулярности. <span class="hint">Геометрические единицы: <code>G = c = 1</code>.</span></p>
           <label class="sl">масса дыры M <span class="val" id="bh-Mv">1.5</span><input type="range" id="bh-M" min="0.5" max="3.5" step="0.1" value="1.5"></label>
           <div class="param-tip">Больше M → шире горизонт r_s=2M, но ниже температура Хокинга T_H=1/(8πM).</div>
           <label class="sl">лучей света (фотоны) <span class="val" id="bh-nv">7</span><input type="range" id="bh-n" min="3" max="13" step="2" value="7"></label>
@@ -605,7 +611,9 @@ const $ = s => document.querySelector(s);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 async function api(p, body){ const r = await fetch(p, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {}); const j = await r.json(); if (j && j.error) throw new Error(j.error); return j; }
 
-/* ---------- тема и подсказка «Что я вижу?» ---------- */
+/* ---------- тема, справка «О проекте» и подсказка «Что я вижу?» ---------- */
+$('#about-btn').onclick = () => { $('#about-box').hidden = !$('#about-box').hidden; };
+$('#about-x').onclick = () => { $('#about-box').hidden = true; };
 $('#theme').onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try{localStorage.setItem('gl-theme', r.dataset.theme)}catch(e){} views.forEach(v => v.draw()); };
 try{ const t = localStorage.getItem('gl-theme'); if (t) document.documentElement.dataset.theme = t; }catch(e){}
 let UEXP_ON = true;
