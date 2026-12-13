@@ -1877,18 +1877,22 @@ function uDraw(){
   }
   if (UVIEW === 'cosmo' && UCOS){
     const k = Math.min(UCOSF, UCOS.frames.length - 1), fr = UCOS.frames[k];
+    const aCur = UCOS.a_sim[k] || 1;
+    // При бесконечном экспоненциальном расширении (a > 2.2) мягко переходим в сопутствующий масштаб,
+    // чтобы гало тёмной материи и барионы оставались в кадре, а физическое a(t) росло без границ
+    const sVis = aCur > 2.2 ? (2.2 + 1.35 * Math.log(aCur / 2.2)) / aCur : 1.0;
     const ptsB = [], ptsD = [];
-    for (const [id, x, y, z] of fr){ (UCOS.bodies[id].dark ? ptsD : ptsB).push([x, y, z]); }
+    for (const [id, x, y, z] of fr){ (UCOS.bodies[id].dark ? ptsD : ptsB).push([x * sVis, y * sVis, z * sVis]); }
     VU.grid = null; uAutoCam('cosmo', 48, 0.55);
-    if (ptsD.length) VU.points.push({pts:ptsD, c:'#8391a7', s:3.2, a:.62, volR:0.42});
-    if (ptsB.length) VU.points.push({pts:ptsB, c:'#3a7bd5', s:4.6, a:.95, volR:0.35});
-    const Rring = 6 * (UCOS.a_sim[k] || 1);
-    const RnoL = 6 * (UCOS.a_no_l[k] || 1);
+    if (ptsD.length) VU.points.push({pts:ptsD, c:'#8391a7', s:3.4, a:.68, volR:0.45});
+    if (ptsB.length) VU.points.push({pts:ptsB, c:'#3a7bd5', s:4.8, a:.96, volR:0.36});
+    const Rring = 6 * aCur * sVis;
+    const RnoL = 6 * (UCOS.a_no_l[k] || 1) * sVis;
     const mkRing = R => Array.from({length:65}, (_, i) => [R*Math.cos(i/64*6.283), R*Math.sin(i/64*6.283), 0]);
-    VU.lines.push({pts:mkRing(Rring), c:css('--gold'), w:1.8, dash:[4,4], a:.75});
-    if (UCOS.omega_l > 0.01) VU.lines.push({pts:mkRing(RnoL), c:css('--ink3'), w:1.1, dash:[2,4], a:.45});
-    VU.labels.push({p:[Rring, 0, 0.4], t:`a(t)=${UCOS.a_sim[k].toFixed(2)}`, c:css('--gold')});
-    $('#u-ov').textContent = `Космология · t = ${UCOS.times[k].toFixed(1)} · a(t) = ${UCOS.a_sim[k].toFixed(3)} (Фридман ${UCOS.a_frw[k].toFixed(3)})`;
+    VU.lines.push({pts:mkRing(Rring), c:css('--gold'), w:1.9, dash:[4,4], a:.8});
+    if (UCOS.omega_l > 0.01) VU.lines.push({pts:mkRing(RnoL), c:css('--ink3'), w:1.2, dash:[2,4], a:.55});
+    VU.labels.push({p:[Rring, 0, 0.4], t:`a(t)=${aCur.toFixed(2)}` + (sVis < 0.99 ? ' (сопутств.)' : ''), c:css('--gold')});
+    $('#u-ov').textContent = `Космология · t = ${UCOS.times[k].toFixed(1)} · a(t) = ${aCur.toFixed(3)} (Фридман ${UCOS.a_frw[k].toFixed(3)})`;
     $('#u-ov2').textContent = `Ω_Λ=${UCOS.omega_l} · Ω_D=${UCOS.omega_c} · Ω_b=${UCOS.omega_b} · σ(v_pec)=${UCOS.vpec[k]}`;
     VU.draw(); return;
   }
