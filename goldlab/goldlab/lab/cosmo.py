@@ -124,6 +124,131 @@ def simulate_cosmo(preset='lcdm', n_b=30, n_d=120, omega_l=0.70, R=6.0, T=120.0,
 
 
 
+_COSMO_SESSIONS = {}
+
+
+class CosmoSession:
+    """Пошаговая бесконечная 3D космология (Λ + D + барионы) с кольцевым буфером O(1)."""
+
+    def __init__(self, preset='lcdm', n_b=30, n_d=120, omega_l=0.70, R=6.0, dt_frame=2.0, max_frames=160, seed=2):
+        if preset == 'baryon_only': n_b, n_d, omega_l = max(n_b, 36), 0, 0.0
+        elif preset == 'matter_dm': omega_l = 0.0
+        elif preset == 'desitter': n_b, n_d, omega_l = 16, 20, max(omega_l, 0.88)
+        self.preset = preset
+        self.n_b, self.n_d = int(max(0, min(n_b, 120))), int(max(0, min(n_d, 200)))
+        self.n_tot = max(self.n_b + self.n_d, 1)
+        self.omega_l = float(np.clip(omega_l, 0.0, 0.95))
+        self.H0, self.dt_frame, self.max_frames = 0.014, float(dt_frame), int(max(30, max_frames))
+        self.omega_b = 0.049 * (self.n_b / 30.0) if self.n_b > 0 else 0.0
+        self.omega_c = 0.264 * (self.n_d / 120.0) if self.n_d > 0 else 0.0
+        if preset == 'desitter': self.omega_b, self.omega_c = 0.02, 0.08
+        self.omega_m = max(self.omega_b + self.omega_c, 0.005)
+        GM = 0.5 * self.omega_m * (self.H0 ** 2) * (R ** 3)
+        m_b = (GM * (self.omega_b / self.omega_m if self.n_b > 0 else 0.0)) / max(self.n_b, 1)
+        m_d = (GM * (self.omega_c / self.omega_m if self.n_d > 0 else 0.0)) / max(self.n_d, 1)
+        rng = np.random.default_rng(int(seed))
+        self.X, self.masses, sorts = np.zeros((self.n_tot, 3)), np.zeros(self.n_tot), []
+        for i in range(self.n_tot):
+            u = rng.normal(size=3); u /= max(np.linalg.norm(u), 1e-9)
+            self.X[i] = u * R * (rng.random() ** (1.0 / 3.0))
+            sorts.append('p' if i < self.n_b else 'D'); self.masses[i] = m_b if i < self.n_b else m_d
+        self.V = self.H0 * self.X + rng.normal(0.0, 0.002 * self.H0 * R, size=(self.n_tot, 3))
+        self.lam_acc, self.soft = self.omega_l * (self.H0 ** 2), 0.25
+        self.r0_all = math.sqrt(float((self.X ** 2).sum(1).mean()))
+        self.A, self.phi = self._acc_and_phi(self.X)
+        self.tau_p, self.t_sim = np.zeros(self.n_tot), 0.0
+        self.frw_s, self.nol_s, self.nod_s = [1.0, self.H0], [1.0, self.H0], [1.0, self.H0]
+        self.bodies = [dict(id=i, sort=sorts[i], label=('D (P_R=−1)' if sorts[i] == 'D' else 'p (барион)'),
+                            dark=(sorts[i] == 'D')) for i in range(self.n_tot)]
+        self.frames, self.times, self.a_sim, self.a_frw, self.a_no_l, self.a_no_d, self.vpec, self.tau_ratio = (
+            [], [], [], [], [], [], [], []
+        )
+        self._snap()
+
+    def _acc_and_phi(self, pos):
+        d = pos[None, :, :] - pos[:, None, :]
+        r2 = (d ** 2).sum(-1) + self.soft * self.soft
+        r1 = np.sqrt(r2); r3 = r2 * r1
+        np.fill_diagonal(r3, np.inf); np.fill_diagonal(r1, np.inf)
+        return (self.masses[None, :, None] * d / r3[:, :, None]).sum(1) + self.lam_acc * pos, -(self.masses[None, :] / r1).sum(1)
+
+    def _step_ode(self, st, om_m, om_l, dt):
+        H2, a, da = self.H0 ** 2, st[0], st[1]
+        f = lambda av: -0.5 * om_m * H2 / (max(av, 1e-4) ** 2) + om_l * H2 * max(av, 1e-4)
+        k1a, k1v = da, f(a); k2a, k2v = da + 0.5 * dt * k1v, f(a + 0.5 * dt * k1a)
+        k3a, k3v = da + 0.5 * dt * k2v, f(a + 0.5 * dt * k2a); k4a, k4v = da + dt * k3v, f(a + dt * k3a)
+        return [max(a + (dt / 6.0) * (k1a + 2 * k2a + 2 * k3a + k4a), 1e-4),
+                da + (dt / 6.0) * (k1v + 2 * k2v + 2 * k3v + k4v)]
+
+
+    def _snap(self):
+        self.frames.append([[i, round(float(self.X[i, 0]), 3), round(float(self.X[i, 1]), 3), round(float(self.X[i, 2]), 3)] for i in range(self.n_tot)])
+        self.times.append(round(self.t_sim, 2))
+        r_all = math.sqrt(float((self.X ** 2).sum(1).mean()))
+        self.a_sim.append(round(r_all / max(self.r0_all, 1e-9), 4))
+        self.a_frw.append(round(float(self.frw_s[0]), 4))
+        self.a_no_l.append(round(float(self.nol_s[0]), 4))
+        self.a_no_d.append(round(float(self.nod_s[0]), 4))
+        H_eff = float((self.X * self.V).sum() / max((self.X ** 2).sum(), 1e-9))
+        vp = self.V - H_eff * self.X
+        self.vpec.append(round(math.sqrt(float((vp ** 2).sum(1).mean())), 5))
+        self.tau_ratio.append(round(float(self.tau_p.mean() / max(self.t_sim, 1e-9)) if self.t_sim > 0 else 1.0, 6))
+        if len(self.frames) > self.max_frames:
+            for arr in (self.frames, self.times, self.a_sim, self.a_frw, self.a_no_l, self.a_no_d, self.vpec, self.tau_ratio):
+                del arr[0]
+
+    def step(self, n_steps=1):
+        sub, om_b = 6, max(self.omega_b, 0.005)
+        dt = self.dt_frame / sub
+        for _ in range(int(max(1, min(n_steps, 12)))):
+            for _s in range(sub):
+                Vh = self.V + 0.5 * dt * self.A; self.X = self.X + dt * Vh
+                self.A, self.phi = self._acc_and_phi(self.X); self.V = Vh + 0.5 * dt * self.A
+                self.tau_p += dt * np.sqrt(np.clip(1.0 + 2.0 * self.phi - (self.V * self.V).sum(1), 1e-4, 1.0))
+                self.t_sim += dt
+                self.frw_s = self._step_ode(self.frw_s, self.omega_m, self.omega_l, dt)
+                self.nol_s = self._step_ode(self.nol_s, self.omega_m, 0.0, dt)
+                self.nod_s = self._step_ode(self.nod_s, om_b, self.omega_l, dt)
+            self._snap()
+
+    def payload(self, sid):
+        q0 = 0.5 * self.omega_m - self.omega_l
+        dm_r = (self.omega_c / self.omega_b) if self.omega_b > 0 else 0.0
+        verdict = (f't={self.times[-1]:.1f} · Ω_b={self.omega_b:.3f}, Ω_D={self.omega_c:.3f} (D/b={dm_r:.2f}), '
+                   f'Ω_Λ={self.omega_l:.2f} · a(t)={self.a_sim[-1]:.2f} vs без D={self.a_no_d[-1]:.2f}')
+        from goldlab.instruments.masses import dark_mass
+        mD_s = f'{dark_mass() / 1e13:.2f}·10¹³'
+        notes = [
+            f'Бесконечный поток (O(1) буфер {len(self.frames)}/{self.max_frames}): барионов {self.n_b}, D {self.n_d} (m={mD_s} ГэВ), Ω_Λ={self.omega_l:.2f}.',
+            f't={self.times[-1]:.1f}: a(t)={self.a_sim[-1]:.3f} (Фридман {self.a_frw[-1]:.3f}; без D: {self.a_no_d[-1]:.3f}; без Λ: {self.a_no_l[-1]:.3f}).',
+            f'Часы кристалла: τ/t={self.tau_ratio[-1]:.5f} · реакция Бюхерта σ(v_pec)={self.vpec[-1]:.5f}.',
+        ]
+        return dict(sid=sid, infinite=True, preset=self.preset, bodies=self.bodies,
+                    frames=self.frames, times=self.times, a_sim=self.a_sim, a_frw=self.a_frw,
+                    a_no_l=self.a_no_l, a_no_d=self.a_no_d, tau_ratio=self.tau_ratio,
+                    vpec=self.vpec, omega_m=round(self.omega_m, 3), omega_b=round(self.omega_b, 3),
+                    omega_c=round(self.omega_c, 3), omega_l=round(self.omega_l, 3),
+                    q0=round(q0, 3), verdict=verdict, notes=notes)
+
+
+def cosmo_stream_new(preset='lcdm', n_b=30, n_d=120, omega_l=0.70, R=6.0, dt_frame=2.0, seed=2):
+    if len(_COSMO_SESSIONS) > 8:
+        _COSMO_SESSIONS.pop(next(iter(_COSMO_SESSIONS)))
+    sid = f'c{len(_COSMO_SESSIONS) + 1}_{int(np.random.default_rng().integers(100000))}'
+    sess = CosmoSession(preset=preset, n_b=n_b, n_d=n_d, omega_l=omega_l, R=R, dt_frame=dt_frame, seed=seed)
+    sess.step(3)
+    _COSMO_SESSIONS[sid] = sess
+    return sess.payload(sid)
+
+
+def cosmo_stream_step(sid, n_steps=1):
+    sess = _COSMO_SESSIONS.get(sid)
+    if sess is None:
+        raise KeyError('Космологическая сессия не найдена — нажмите «▶ Запустить» заново.')
+    sess.step(n_steps)
+    return sess.payload(sid)
+
+
 def measure_lambda31(T=5.5, eta=0.8, rho=1.0, nworlds=20, nseed=30, seed=20261118):
     """Живой 3+1 прибор измерения Λ на реальном золотом кристалле (§596 + 4D-кошка §914):
     строит причинный ромб 3+1, назначает детерминированные знаки ±ħ по всем 4 осям тени (signs4d),

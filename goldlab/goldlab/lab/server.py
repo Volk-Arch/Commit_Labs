@@ -204,6 +204,15 @@ class H(BaseHTTPRequestHandler):
                         b = CS.bogoliubov_production(mu=mu, n_k=24) if mu <= 2.3 else dict(mu=mu, k=[], beta2=[], I_mu=None)
                         rel = CS.wimpzilla_relic(mu=mu, T_RH=T_RH, I_mu=b.get('I_mu'))
                         return self.send(dict(bog=b, relic=rel))
+                    if op == 'stream_new':
+                        return self.send(CS.cosmo_stream_new(
+                            preset=body.get('preset', 'lcdm'), n_b=int(body.get('n_b', 30)),
+                            n_d=int(body.get('n_d', 120)), omega_l=float(body.get('omega_l', 0.70)),
+                            R=float(body.get('R', 6.0)), dt_frame=float(body.get('dt_frame', 2.0)),
+                            seed=int(body.get('seed', 2))))
+                    if op == 'stream_step':
+                        return self.send(CS.cosmo_stream_step(
+                            sid=body.get('sid', ''), n_steps=int(body.get('n_steps', 2))))
                     return self.send(CS.simulate_cosmo(
                         preset=body.get('preset', 'lcdm'), n_b=int(body.get('n_b', 30)),
                         n_d=int(body.get('n_d', 120)), omega_l=float(body.get('omega_l', 0.70)),
