@@ -977,8 +977,17 @@ def flight(m1=1.0, m2=30.0, alpha=0.8, k=0.6, b=1.5, T=14.0, frames=15, Kmax=1.5
         s1 = np.nonzero(d1 > d1.max() * 0.02)[0]; s2 = np.nonzero(d2 > d2.max() * 0.02)[0]
         fr.append(dict(i1=s1.tolist(), v1=np.round(d1[s1] / d1.max(), 3).tolist(), i2=s2.tolist(), v2=np.round(d2[s2] / d2.max(), 3).tolist()))
     nm = int((W['kk'] <= min(Kmax, float(W['Kres']))).sum())
+    # Угол отклонения лёгкого пакета по центру масс (Δθ, град) и минимальное сближение r_min
+    p1 = pos[:, 0, :]; p2 = pos[:, 1, :]
+    v_in = p1[min(2, len(p1) - 1)] - p1[0]
+    v_out = p1[-1] - p1[max(0, len(p1) - 3)]
+    nv = max(float(np.linalg.norm(v_in) * np.linalg.norm(v_out)), 1e-9)
+    ang_deg = round(float(math.degrees(math.acos(float(np.clip(np.dot(v_in, v_out) / nv, -1.0, 1.0))))), 2)
+    r_min = round(float(np.linalg.norm(p1 - p2, axis=1).min()), 3)
     out = dict(pts=np.round(xa, 3).tolist(), frames=fr, ts=ts.tolist(), pos=np.round(pos, 3).tolist(),
-               notes=['Одна амплитуда на парах мод антицепи (%d × %d мод, resolvent GPU), поле K⁻² из порядка.' % (nm, nm)])
+               angle_deg=ang_deg, r_min=r_min, alpha=float(alpha), b=float(b), k=float(k),
+               notes=['Точное 2-частичное квантовое рассеяние на 3+1 кристалле (%d × %d мод, GPU, без Монте-Карло).' % (nm, nm),
+                      'Отклонение лёгкого пакета: Δθ = %.2f° · минимальное сближение r_min = %.3f (b=%.2f, k=%.2f, α=%.2f).' % (ang_deg, r_min, b, k, alpha)])
     _FL[key] = out
     try:
         with open(fn, 'w', encoding='utf-8') as f: json.dump(out, f)

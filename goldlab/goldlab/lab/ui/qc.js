@@ -14,22 +14,24 @@ class LabQC extends HTMLElement {
     this.innerHTML = `
       <div style="display:grid;grid-template-columns:390px 1fr;gap:16px;align-items:start">
         <div class="side">
-          <div class="hero-card">
-            <div class="hero-title"><h3>⚛ Квантовый компьютер 10D</h3><span class="badge" id="qc-st">Z[τ]¹⁰ · ρ*=τ⁻³</span></div>
-            <p class="hint" style="margin:0 0 8px">У каждой задачи ниже указан честный уровень кристалла: <b>💎 100% 10D DAG</b> (0 statevector) · <b>🔷 10D DAG-гейты</b> · <b>🟡 гибрид GPU/CPU</b> · <b>⚪ классический симулятор</b>.</p>
-            <div class="show-grid" id="qc-presets">
-              <button class="show-btn on" data-task="wave_mesh" style="grid-column:span 3;flex-direction:row;align-items:center;justify-content:center;gap:8px;border-color:var(--gold)"><span class="ic">💎</span><span class="tt">100% 10D Кристалл-волновод (0 statevector): M = 4..128 рельсов Z[τ]¹⁰ — DFT, Haar, Гровер, Шор</span></button>
-              <button class="show-btn" data-task="vqe_h2"><span class="ic">🔷</span><span class="tt">VQE H₂</span><span class="dd">10D DAG-гейты</span></button>
-              <button class="show-btn" data-task="qaoa"><span class="ic">🔷</span><span class="tt">QAOA Cut</span><span class="dd">10D DAG-гейты</span></button>
-              <button class="show-btn" data-task="teleport"><span class="ic">🔷</span><span class="tt">Телепорт</span><span class="dd">10D DAG-арбитр</span></button>
-              <button class="show-btn" data-task="ising"><span class="ic">🔷</span><span class="tt">Изинг 1D</span><span class="dd">10D DAG-гейты</span></button>
-              <button class="show-btn" data-task="bb84"><span class="ic">🔷</span><span class="tt">BB84 QKD</span><span class="dd">10D H/X фотоны</span></button>
-              <button class="show-btn" data-task="qpe"><span class="ic">🔷</span><span class="tt">QPE Фаза</span><span class="dd">10D QFT† + оракул</span></button>
-              <button class="show-btn" data-task="grover"><span class="ic">🟡</span><span class="tt">Гровер Nq</span><span class="dd">n=3 DAG / GPU</span></button>
-              <button class="show-btn" data-task="shor"><span class="ic">🟡</span><span class="tt">Шор N</span><span class="dd">гибрид y=1 GPU</span></button>
-              <button class="show-btn" data-task="scale"><span class="ic">⚪</span><span class="tt">Clifford</span><span class="dd">симулятор RAM</span></button>
+          <div class="card">
+            <div class="card-hdr">
+              <h3>Квантовый ПК <span class="tip-btn" tabindex="0">?<span class="tip-pop">У каждой задачи указан уровень выполнения: 100% 10D волновод (без statevector), 10D DAG-гейты, гибрид GPU/CPU или классический стабилизаторный симулятор.</span></span></h3>
+              <span class="badge" id="qc-st">Z[τ]¹⁰</span>
             </div>
-            <div class="row" style="margin-top:8px"><button class="b go" id="qc-run" style="flex:1">▶ Запустить задачу на 10D кристалле</button></div>
+            <div class="show-grid" id="qc-presets">
+              <button class="show-btn on" data-task="wave_mesh" style="grid-column:span 3;flex-direction:row;align-items:center;justify-content:center;gap:8px;border-color:var(--gold)"><span class="tt">100% волновод (M = 4..128 рельсов) — DFT, Гровер, Шор</span></button>
+              <button class="show-btn" data-task="vqe_h2"><span class="tt">VQE H₂</span><span class="dd">10D гейты</span></button>
+              <button class="show-btn" data-task="qaoa"><span class="tt">QAOA Cut</span><span class="dd">10D гейты</span></button>
+              <button class="show-btn" data-task="teleport"><span class="tt">Телепорт</span><span class="dd">DAG-арбитр</span></button>
+              <button class="show-btn" data-task="ising"><span class="tt">Изинг 1D</span><span class="dd">10D гейты</span></button>
+              <button class="show-btn" data-task="bb84"><span class="tt">BB84 QKD</span><span class="dd">H/X фотоны</span></button>
+              <button class="show-btn" data-task="qpe"><span class="tt">QPE Фаза</span><span class="dd">QFT† оракул</span></button>
+              <button class="show-btn" data-task="grover"><span class="tt">Гровер Nq</span><span class="dd">DAG / GPU</span></button>
+              <button class="show-btn" data-task="shor"><span class="tt">Шор N</span><span class="dd">оракул / GPU</span></button>
+              <button class="show-btn" data-task="scale"><span class="tt">Clifford</span><span class="dd">симулятор</span></button>
+            </div>
+            <div class="row" style="margin-top:8px"><button class="b go" id="qc-run" style="flex:1">▶ Запустить задачу</button></div>
           </div>
 
           <div class="card" id="qc-params">

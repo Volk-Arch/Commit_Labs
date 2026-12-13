@@ -205,8 +205,8 @@ def measure_horizon_area_law(masses=(0.9, 1.2, 1.5, 1.8), r_core_frac: float = 0
 
 
 def simulate_bh_crystal_3d(M: float = 1.4, r_core_frac: float = 0.28, T: float = 8.5,
-                           R_box: float = 4.6, rho: float = 1.15, n_frames: int = 18, seed: int = 137):
-    """3D-экспорт нативной ЧД `bh_crystal31` для вкладки «Вселенная → Ч. дыра» (Студия)."""
+                           R_box: float = 4.6, rho: float = 1.15, n_frames: int = 36, seed: int = 137):
+    """3D-экспорт нативной ЧД `bh_crystal31` для вкладки «Симулятор 3D → Дыра» (Студия)."""
     M = max(0.6, min(float(M), 2.4))
     rs = 2.0 * M; r_core = r_core_frac * rs
     r_in, r_out = _horizon_radii(M, r_core)
@@ -229,10 +229,12 @@ def simulate_bh_crystal_3d(M: float = 1.4, r_core_frac: float = 0.28, T: float =
 
     psi = np.zeros(n, dtype=np.complex128)
     r0_pack = min(R_box - 0.45, r_out + 1.05)
-    src_mask = (X[:, 0] <= 1.1) & (np.abs(rad - r0_pack) < 0.75) & (X[:, 1] > 0.0)
-    if np.sum(src_mask) < 3:
-        src_mask = (X[:, 0] <= 1.2) & (rad > r_out + 0.2)
-    psi[src_mask] = np.exp(-0.5 * ((rad[src_mask] - r0_pack) / 0.45) ** 2)
+    src_center = np.array([r0_pack, 0.0, 0.0])
+    d_src = np.linalg.norm(X[:, 1:4] - src_center[None, :], axis=1)
+    src_mask = (X[:, 0] <= 1.15) & (d_src < 1.15)
+    if np.sum(src_mask) < 4:
+        src_mask = (X[:, 0] <= 1.3) & (np.abs(rad - r0_pack) < 0.8) & (X[:, 1] > 0.0)
+    psi[src_mask] = np.exp(-0.5 * (d_src[src_mask] / 0.55) ** 2)
     psi /= max(float(np.linalg.norm(psi)), 1e-12)
 
     from goldlab.instruments import unit as U
@@ -255,24 +257,31 @@ def simulate_bh_crystal_3d(M: float = 1.4, r_core_frac: float = 0.28, T: float =
         psi[j] = wd * np.sum(np.exp(0.6j * (X[j, 0] - X[prev, 0])) * psi[prev]) / math.sqrt(max(len(prev), 1))
 
     t_centers = np.linspace(0.55, T - 0.55, n_frames)
-    hw = max(0.65, T / n_frames * 1.15)
+    hw = max(0.75, T / max(n_frames, 1) * 2.2)
     frames = []
+    com_pts = []
     for tc in t_centers:
         sel = np.flatnonzero(np.abs(X[:, 0] - tc) <= hw)
         w = np.abs(psi[sel]) ** 2 if len(sel) else np.zeros(0)
         wsum = float(w.sum())
         if wsum <= 1e-18:
-            frames.append(dict(t=round(float(tc), 2), hi=[], mid=[], lo=[], r_mean=round(r0_pack, 2), frac_in=0.0, frac_core=0.0, max_p=0.0))
+            c_pt = com_pts[-1] if com_pts else [round(r0_pack, 2), 0.0, 0.0]
+            com_pts.append(c_pt)
+            frames.append(dict(t=round(float(tc), 2), hi=[], mid=[], lo=[], com=c_pt,
+                               r_mean=round(r0_pack, 2), frac_in=0.0, frac_core=0.0, max_p=0.0))
             continue
         p = w / wsum; pmax = float(p.max())
+        c_vec = (p[:, None] * X[sel, 1:4]).sum(axis=0)
+        c_pt = [round(float(c_vec[0]), 2), round(float(c_vec[1]), 2), round(float(c_vec[2]), 2)]
+        com_pts.append(c_pt)
         hi, mid, lo = [], [], []
-        for idx in sel[np.argsort(p)[::-1][:260]]:
+        for idx in sel[np.argsort(p)[::-1][:280]]:
             rv = float((abs(psi[idx]) ** 2 / wsum) / max(pmax, 1e-12))
             pt = [round(float(X[idx, 1]), 2), round(float(X[idx, 2]), 2), round(float(X[idx, 3]), 2)]
             if rv > 0.35: hi.append(pt)
             elif rv > 0.10: mid.append(pt)
             elif rv > 0.015: lo.append(pt)
-        frames.append(dict(t=round(float(tc), 2), hi=hi, mid=mid, lo=lo,
+        frames.append(dict(t=round(float(tc), 2), hi=hi, mid=mid, lo=lo, com=c_pt,
                            r_mean=round(float(np.sum(p * rad[sel])), 3),
                            frac_in=round(float(np.sum(p[rad[sel] < r_out])), 3),
                            frac_core=round(float(np.sum(p[rad[sel] <= r_in * 1.15])), 3),
@@ -285,19 +294,19 @@ def simulate_bh_crystal_3d(M: float = 1.4, r_core_frac: float = 0.28, T: float =
         return [[[round(float(X[ei[k], 1]), 2), round(float(X[ei[k], 2]), 2), round(float(X[ei[k], 3]), 2)],
                  [round(float(X[ej[k], 1]), 2), round(float(X[ej[k], 2]), 2), round(float(X[ej[k], 3]), 2)]] for k in pick]
 
-    links_in = _sample_edges(in_trap[ei] & (rad[ej] < rad[ei]) & (np.abs(X[ei, 3]) < 0.8), 36)
-    links_out = _sample_edges(ext_zone[ei] & (rad[ej] > rad[ei] + 0.05) & (np.abs(X[ei, 3]) < 0.8), 28)
+    links_in = _sample_edges(in_trap[ei] & (rad[ej] < rad[ei] - 0.15) & (np.abs(X[ei, 3]) < 0.7) & (np.abs(X[ej, 3]) < 0.7), 32)
+    links_out = _sample_edges(ext_zone[ei] & (rad[ej] > rad[ei] + 0.15) & (np.abs(X[ei, 3]) < 0.7) & (np.abs(X[ej, 3]) < 0.7), 24)
     r_min = min(f['r_mean'] for f in frames); max_fin = max(f['frac_in'] for f in frames); max_p = max(f['max_p'] for f in frames)
     notes = [
-        f'💎 Реальный 3+1 кристалл Z[τ]⁴: {n} событий, {len(ei)} причинных связей (M={M:.2f}, r_+={r_out:.2f}, r_-={r_in:.2f}).',
-        f'💎 Односторонний горизонт: связей из-под r_+ наружу = {trap_to_out} (СТРОГО 0! Внутри {trap_inward} внутрь; снаружи {ext_outward} наружу).',
-        f'💎 3+1 квантовый пакет ψ на узлах Z[τ]⁴: пролетает r_+ (до {max_fin*100:.1f}% внутри) и остаётся конечным у 6D-ядра ⟨r⟩_min={r_min:.2f} > 0, max|ψ|²={max_p:.3f} < ∞ (стена V_E/V₀={ve_wall_160:.0f}).',
-        '🔷 Честная граница: профиль сноса конусов v(r) фиксирован как фон (без суперпозиции разных геометрий Σ_G).',
+        f'3+1 дискретный граф: {n} событий, {len(ei)} причинных связей (M={M:.2f}, горизонт r_+={r_out:.2f}, ядро r_-={r_in:.2f}).',
+        f'Односторонний горизонт: стрелок из-под r_+ наружу = {trap_to_out} (строго 0; внутри {trap_inward} внутрь, снаружи {ext_outward} наружу).',
+        f'Волновой пакет |ψ|² пересекает r_+ (до {max_fin*100:.1f}% внутри) и останавливается у ядра ⟨r⟩_min={r_min:.2f} > 0 без сингулярности (max|ψ|²={max_p:.3f} < ∞, стена V_E/V₀={ve_wall_160:.0f}).',
+        'Граница: профиль сноса конусов v(r) задан как фиксированный фон.',
     ]
     return dict(mode='crystal3d', M=M, r_in=round(r_in, 3), r_out=round(r_out, 3), R_box=round(R_box, 2),
                 n_events=n, n_links=len(ei), trap_to_out=trap_to_out, trap_inward=trap_inward, ext_outward=ext_outward,
                 ve_wall=round(ve_wall_160, 1), n_steps=len(frames), r_min=round(r_min, 3),
-                max_frac_in=round(max_fin, 3), max_p=round(max_p, 4), frames=frames,
+                max_frac_in=round(max_fin, 3), max_p=round(max_p, 4), frames=frames, com_pts=com_pts,
                 links_in=links_in, links_out=links_out, notes=notes)
 
 

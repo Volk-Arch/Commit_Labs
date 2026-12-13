@@ -232,9 +232,39 @@ def bogoliubov_production(mu=2.0, beta_tr=2.0, n_k=32):
 
     b2 = np.array(b2)
     I_mu = (2.0 / (2.0 * math.pi ** 2)) * float(np.trapezoid(b2 * ks ** 2, ks))
+    frames_out = []; times_out = []
+    # 48 кадров 3D-анимации гравитационного рождения пар D на выходе из инфляции (t: −4 → +16)
+    rng_b = np.random.default_rng(int(round(mu * 1000)) + 17)
+    n_pairs = max(6, min(36, int(round(8 + 22 * math.exp(-max(0.0, mu - 0.8))))))
+    birth_t = rng_b.uniform(-1.5, 4.5, size=n_pairs)
+    dirs = rng_b.normal(size=(n_pairs, 3))
+    dirs /= np.maximum(np.linalg.norm(dirs, axis=1, keepdims=True), 1e-9)
+    origins = rng_b.normal(0.0, 0.85, size=(n_pairs, 3))
+    speeds = rng_b.uniform(0.32, 0.72, size=n_pairs)
+    t_anim = np.linspace(-3.5, 14.5, 48)
+    for ta in t_anim:
+        a_vis = 1.0 + 3.2 * (1.0 / (1.0 + math.exp(-0.55 * (ta + 0.5)))) + 0.08 * max(0.0, ta)
+        H_cur = H_fn(float(ta))
+        pairs_a, pairs_b, links = [], [], []
+        for idx in range(n_pairs):
+            if ta < birth_t[idx]:
+                continue
+            dt_b = float(ta - birth_t[idx])
+            sep = 0.22 + speeds[idx] * dt_b
+            c0 = origins[idx] * (0.45 * a_vis)
+            pa = c0 + dirs[idx] * sep
+            pb = c0 - dirs[idx] * sep
+            pairs_a.append([round(float(pa[0]), 2), round(float(pa[1]), 2), round(float(pa[2]), 2)])
+            pairs_b.append([round(float(pb[0]), 2), round(float(pb[1]), 2), round(float(pb[2]), 2)])
+            if dt_b < 2.4:
+                links.append([pairs_a[-1], pairs_b[-1]])
+        frames_out.append(dict(t=round(float(ta), 2), a_vis=round(float(a_vis), 2), H=round(float(H_cur), 3),
+                               n_born=len(pairs_a), pa=pairs_a, pb=pairs_b, links=links))
+        times_out.append(round(float(ta), 2))
     return dict(mu=mu, k=ks.tolist(), beta2=b2.tolist(), max_beta2=float(b2.max()),
                 k_peak=float(ks[int(np.argmax(b2 * ks ** 2))]), I_mu=I_mu,
-                gibbons_hawking=math.exp(-2.0 * math.pi * mu), unitarity_err=float(max_uerr))
+                gibbons_hawking=math.exp(-2.0 * math.pi * mu), unitarity_err=float(max_uerr),
+                frames=frames_out, times=times_out)
 
 
 def wimpzilla_relic(mu=2.0, T_RH=1.0e7, I_mu=None):

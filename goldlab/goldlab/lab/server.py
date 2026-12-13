@@ -179,7 +179,7 @@ class H(BaseHTTPRequestHandler):
                         from goldlab.scripts.bh_crystal31 import simulate_bh_crystal_3d
                         return self.send(simulate_bh_crystal_3d(
                             M=float(body.get('M', 1.4)), rho=float(body.get('rho', 1.15)),
-                            n_frames=int(body.get('n_frames', 18))))
+                            n_frames=int(body.get('n_frames', 36))))
                     from goldlab.lab import blackhole as BH
                     return self.send(BH.simulate_blackhole(
                         M=float(body.get('M', 1.5)), n_photons=int(body.get('n_photons', 7)),
@@ -208,7 +208,7 @@ class H(BaseHTTPRequestHandler):
                         preset=body.get('preset', 'lcdm'), n_b=int(body.get('n_b', 30)),
                         n_d=int(body.get('n_d', 120)), omega_l=float(body.get('omega_l', 0.70)),
                         R=float(body.get('R', 6.0)), T=float(body.get('T', 120.0)),
-                        frames=int(body.get('frames', 36)), seed=int(body.get('seed', 2))))
+                        frames=int(body.get('frames', 72)), seed=int(body.get('seed', 2))))
                 if w == 'universe':                                              # единый мир: сессия = конфигурация, операции над одним кристаллом
                     from goldlab.lab import universe as UN
                     op = body.get('op', 'new')
