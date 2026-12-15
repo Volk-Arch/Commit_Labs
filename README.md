@@ -1,5 +1,6 @@
 # Commit Labs — 10D Golden Quasicrystal Causal Set Physics (`goldlab`)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25250690.svg)](https://doi.org/10.5281/zenodo.25250690)
 [![Verify Lean 4, Reproduce Paper & Build PDFs](https://github.com/Volk-Arch/Commit_Labs/actions/workflows/verify.yml/badge.svg)](https://github.com/Volk-Arch/Commit_Labs/actions/workflows/verify.yml)
 ![Lean 4](https://img.shields.io/badge/Lean%204-9%20modules%20%7C%200%20sorry%20%7C%200%20axiom-2e7d32)
 ![Reproducible](https://img.shields.io/badge/Reproducible-Python%20%2B%20LaTeX%20%2B%20Lean%204-1565c0)
