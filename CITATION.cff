@@ -1,18 +1,24 @@
 cff-version: 1.2.0
 message: "If you use this software, datasets, or formal Lean 4 proofs, please cite this repository."
-title: "Commit_Labs: 10D Golden Quasicrystal Causal Set Engine, Formal Lean 4 Core, and Cosmology Studio"
+title: "Commit_Labs (goldlab): 10D Golden Quasicrystal Causal Set Engine, Formal Lean 4 Core, and 3D Physics Studio"
 type: software
 authors:
-  - name: "Commit_Labs Contributors"
+  - family-names: "Kriusov"
+    given-names: "Igor"
+    email: "kriusovia@gmail.com"
+repository-code: "https://github.com/Volk-Arch/Commit_Labs"
+url: "https://github.com/Volk-Arch/Commit_Labs"
 version: "2.0.0"
-date-released: "2026-12-01"
-license: MIT
+date-released: "2026-12-15"
+license: "Apache-2.0"
 keywords:
   - causal sets
   - quasicrystal
   - golden ratio
   - Pati-Salam
   - Standard Model
+  - Yang-Mills
   - alpha-attractor inflation
   - Majorana dark matter
   - Lean 4
+

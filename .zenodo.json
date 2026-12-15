@@ -1,0 +1,31 @@
+{
+  "title": "Commit_Labs (goldlab): 10D Golden Quasicrystal Causal Set Engine, Formal Lean 4 Core, and 3D Physics Studio",
+  "description": "10D deterministic golden-ratio quasicrystal (Z[tau]^10) causal-set physics framework with 9 machine-verified Lean 4 modules (0 sorry, 0 axiom), 4 LaTeX papers, 209 reproducible experiments, and an interactive bilingual 3D Studio.",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "Apache-2.0",
+  "version": "2.0.0",
+  "creators": [
+    {
+      "name": "Kriusov, Igor"
+    }
+  ],
+  "keywords": [
+    "causal sets",
+    "quasicrystal",
+    "golden ratio",
+    "Pati-Salam",
+    "Standard Model",
+    "Yang-Mills",
+    "alpha-attractor inflation",
+    "Majorana dark matter",
+    "Lean 4"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/Volk-Arch/Commit_Labs",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

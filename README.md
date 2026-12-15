@@ -104,3 +104,8 @@ cd lean/GoldenCrystal && lake build
 
 See [`docs/00-README.md`](docs/00-README.md) for full Russian navigation and [`CITATION.cff`](CITATION.cff) for citation metadata.
 
+## License
+
+Apache License 2.0 — Copyright 2026 Igor Kriusov (`kriusovia@gmail.com`). See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+
+
