@@ -1,27 +1,95 @@
 import GoldenCrystal.GoldenRing
 
 /-!
-# LorentzBoost: Exact discrete Lorentz symmetry ch η = τ on Z[τ]².
+# LorentzBoost: Exact discrete Lorentz symmetry on Z[τ]².
 
-In light-cone coordinates `(u, v) ∈ Z[τ] × Z[τ]`, the Minkowski quadratic form is `Q(u, v) = u * v`.
-The golden Lorentz boost `Λ_τ : (u, v) ↦ (τ * u, τ⁻¹ * v)` is an exact bijection of `Z[τ]²`
-preserving the Minkowski interval identically (det = 1, `Λ_τ⁻¹ ∘ Λ_τ = id`).
+Proves exact discrete Lorentz invariance in both coordinate representations:
+1. **Physical golden boost `Λ_τ` (`cosh η₀ = τ`, `v/c = 1/√τ`)** on `(t, x) ∈ Z[τ]²`
+   with the crystal Minkowski form `Q(t, x) = τ t² - x²` (Paper I, Eq. (2)):
+     `Λ_τ(t, x) = (τ t - x, -τ t + τ x)`,  `Λ_τ⁻¹(t, x) = (τ t + x, τ t + τ x)`.
+   We prove `det(Λ_τ) = τ² - τ = 1`, exact bijection `Λ_τ⁻¹ ∘ Λ_τ = id`,
+   exact preservation of `Q(Λ_τ e) = Q(e)`, and exact preservation of the Euclidean
+   Galois shadow sphere `σ(Q(Λ_τ e)) = σ(Q(e))` (`τ⁻² + τ⁻¹ = 1`).
+2. **Light-cone boost `Λ_lc` (`cosh η = (τ + τ⁻¹)/2 = √5/2`, `v/c = 1/√5`)** on
+   `(u, v) ∈ Z[τ]²` with `s² = u * v`: `(u, v) ↦ (τ u, τ⁻¹ v)`.
 -/
 
 namespace GoldenCrystal
 
 open ZTau
 
+structure Event11TX where
+  t : ZTau
+  x : ZTau
+  deriving DecidableEq, Repr
+
+/-- Exact golden boost `Λ_τ : (t, x) ↦ (τ t - x, -τ t + τ x)` with `cosh η₀ = τ`, `sinh η₀ = √τ`. -/
+def goldenBoost (e : Event11TX) : Event11TX :=
+  ⟨sub (mul tau e.t) e.x, sub (mul tau e.x) (mul tau e.t)⟩
+
+/-- Exact inverse golden boost `Λ_τ⁻¹ : (t, x) ↦ (τ t + x, τ t + τ x)`. -/
+def goldenBoostInv (e : Event11TX) : Event11TX :=
+  ⟨add (mul tau e.t) e.x, add (mul tau e.t) (mul tau e.x)⟩
+
+/-- Crystal Minkowski quadratic form `Q(t, x) = τ t² - x²` in `Z[τ]`. -/
+def minkowskiQ (e : Event11TX) : ZTau :=
+  sub (mul tau (mul e.t e.t)) (mul e.x e.x)
+
+/-- Exact ring identities: `det(Λ_τ) = τ² - τ = 1` and shadow rotation `τ⁻² + τ⁻¹ = 1`. -/
+theorem goldenBoost_det_and_rotation :
+    sub (mul tau tau) tau = one ∧
+    add (mul tauInv tauInv) tauInv = one := by
+  decide
+
+/-- Theorem 1a: `goldenBoost` and `goldenBoostInv` form an exact bijection `Z[τ]² → Z[τ]²`. -/
+theorem goldenBoost_inv_left (e : Event11TX) : goldenBoostInv (goldenBoost e) = e := by
+  cases e with | mk t x =>
+  cases t with | mk t1 t2 =>
+  cases x with | mk x1 x2 =>
+  simp [goldenBoost, goldenBoostInv, mul, add, sub, tau]
+  constructor <;> constructor <;> omega
+
+theorem goldenBoost_inv_right (e : Event11TX) : goldenBoost (goldenBoostInv e) = e := by
+  cases e with | mk t x =>
+  cases t with | mk t1 t2 =>
+  cases x with | mk x1 x2 =>
+  simp [goldenBoost, goldenBoostInv, mul, add, sub, tau]
+  constructor <;> constructor <;> omega
+
+/-- Theorem 1b: Exact preservation of `Q(t, x) = τ t² - x²` under `Λ_τ` (`cosh η₀ = τ`). -/
+theorem goldenBoost_preserves_Q (e : Event11TX) :
+    minkowskiQ (goldenBoost e) = minkowskiQ e := by
+  cases e with | mk t x =>
+  cases t with | mk t1 t2 =>
+  cases x with | mk x1 x2 =>
+  simp [minkowskiQ, goldenBoost, mul, sub, tau]
+  constructor
+  · simp only [Int.add_mul, Int.mul_add, Int.sub_mul, Int.mul_sub, Int.mul_assoc]
+    have _ := Int.mul_comm t1 t2; have _ := Int.mul_comm x1 x2
+    have _ := Int.mul_comm t1 x1; have _ := Int.mul_comm t1 x2
+    have _ := Int.mul_comm t2 x1; have _ := Int.mul_comm t2 x2
+    omega
+  · simp only [Int.add_mul, Int.mul_add, Int.sub_mul, Int.mul_sub, Int.mul_assoc]
+    have _ := Int.mul_comm t1 t2; have _ := Int.mul_comm x1 x2
+    have _ := Int.mul_comm t1 x1; have _ := Int.mul_comm t1 x2
+    have _ := Int.mul_comm t2 x1; have _ := Int.mul_comm t2 x2
+    omega
+
+/-- Theorem 1c: Exact preservation of the Euclidean Galois shadow sphere `σ(Q(Λ_τ e)) = σ(Q(e))`. -/
+theorem goldenBoost_preserves_shadow_sphere (e : Event11TX) :
+    conj (minkowskiQ (goldenBoost e)) = conj (minkowskiQ e) := by
+  rw [goldenBoost_preserves_Q e]
+
 structure Event11 where
   u : ZTau
   v : ZTau
   deriving DecidableEq, Repr
 
-/-- Exact golden Lorentz boost `(u, v) ↦ (τ u, τ⁻¹ v)` with `ch η = τ`. -/
+/-- Exact light-cone boost `(u, v) ↦ (τ u, τ⁻¹ v)` with `e^η = τ` (`cosh η = √5/2`, `v/c = 1/√5`). -/
 def boost (e : Event11) : Event11 :=
   ⟨mul tau e.u, mul tauInv e.v⟩
 
-/-- Inverse golden Lorentz boost `(u, v) ↦ (τ⁻¹ u, τ v)`. -/
+/-- Inverse light-cone boost `(u, v) ↦ (τ⁻¹ u, τ v)`. -/
 def boostInv (e : Event11) : Event11 :=
   ⟨mul tauInv e.u, mul tau e.v⟩
 

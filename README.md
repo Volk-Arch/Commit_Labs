@@ -19,20 +19,20 @@ A ≺ B         ⟺  B − A inside future light cone
 
 | Status | Contents | Verification |
 |---|---|---|
-| **Machine-proved in Lean 4 (`0 sorry`, `0 axiom`)** | No null pairs (`\|Δs²\|\|Δs′²\| ≥ 1`), exact discrete Lorentz boost `Λ_τ`, strict aperiodicity (no Brillouin torus), `ρ* = τ⁻³`, `λ_L = 2/τ`, `SO(10)` 16-plet anomalies + charge quantization + H/n neutrality + `P_R = −1` dark stability, `α = 4/9` KK radion (`9/4` CMB ratio), non-abelian Wilson diamond gauge invariance, `SU(N_c)` asymptotic freedom, **unconditional** Doeblin mass gap on every finite causal slice at any `β ≥ 0`, **unconditional** 2D continuum YM gap, strong CP `θ_QCD = 0` for CP-even real action | [`lean/GoldenCrystal/`](lean/GoldenCrystal/) (`lake build`) |
-| **Direct 3+1 crystal simulations** | Hydrogen `E_1s = −13.587 eV` (`−0.08%`), full `H..Ne` periodic table (`10/10`) + crystal `V(R)` (`H₂`), 4D symplectic Sorkin `Λ` (`ν = 0.978`), local `SU(3)` YM smooth crossover (`χ_max = 0.44`, hyst. `0.0010`), `9/9` positive MCRG flow (`min Δβ = +0.3926`), `0⁺⁺` glueball gap | `reproduce_paper.py`, `ym_*31.py`, `periodic_table31.py` |
-| **Falsifiable predictions (0 free params)** | **CMB `r = 0.00189`** (`2.25×` below 4D Starobinsky — LiteBIRD / CMB-S4), **`w = −1` exact** (DESI), **`Σm_ν ≈ 59 meV`** (normal ordering), **zero vacuum dispersion** | [`docs/ПРЕДСКАЗАНИЯ.md`](docs/ПРЕДСКАЗАНИЯ.md), Paper III |
+| **Machine-proved in Lean 4 (`0 sorry`, `0 axiom`)** | No null pairs (`\|Δs²\|\|Δs′²\| ≥ 1`), exact discrete Lorentz boosts `Λ_τ` (`cosh η₀ = τ` on `Q = τt² − x²`, preserving the Euclidean shadow sphere) & `Λ_lc` (`cosh η = √5/2`), strict aperiodicity (no Brillouin torus), `ρ* = τ⁻³`, `λ_L = 2/τ`, `SO(10)` 16-plet anomalies + charge quantization + H/n neutrality + `P_R = −1` dark stability, `α = 4/9` KK radion (`9/4` CMB ratio), non-abelian Wilson diamond gauge invariance, `SU(N_c)` asymptotic freedom, **unconditional** Doeblin mass gap on every finite causal slice at any `β ≥ 0`, discrete OS quadratic positivity `∑ w_i f_i² ≥ 0` + 2D area-scaling bridge (given input `σ_phys > 0`), strong CP `θ_QCD = 0` for CP-even real action | [`lean/GoldenCrystal/`](lean/GoldenCrystal/) (`lake build`) |
+| **Direct 3+1 crystal simulations** | Hydrogen `E_1s = −13.545 eV` (`+0.39%` with pure crystal-only `α_em⁻¹ = 137.27`), full `H..Ne` periodic table (`10/10`) + crystal `V(R)` (`H₂`), 4D symplectic Sorkin `Λ` (`ν = 0.978`), local `SU(3)` YM smooth crossover (`χ_max = 0.44`, hyst. `0.0010`), `9/9` positive MCRG flow (`min Δβ = +0.3926`), `0⁺⁺` glueball gap | `reproduce_paper.py`, `ym_*31.py`, `periodic_table31.py` |
+| **Falsifiable predictions (0 free params)** | **CMB `r ≈ 0.0019–0.0020`** (`2.25×` below 4D Starobinsky — LiteBIRD / CMB-S4), **`w = −1` exact** (DESI), **`Σm_ν ≈ 59 meV`** (normal ordering), **zero vacuum dispersion** | [`docs/ПРЕДСКАЗАНИЯ.md`](docs/ПРЕДСКАЗАНИЯ.md), Paper III |
 | **Explicitly open / discarded dead ends** | 4D continuous `ℝ⁴` Clay Millennium continuum limit (`a → 0, V → ∞`) isolated into 2 open analytic lemmas (`GoldenRGAttack.lean`); discarded bare `R²` inflation, TeV WIMPs, non-local 131-diamond mean-field action, factoring dead ends | [`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md), [`docs/сводка/03-ТУПИКИ-И-ОТМЕНЫ.md`](docs/сводка/03-ТУПИКИ-И-ОТМЕНЫ.md) |
 
-## Key Zero-Parameter Results (`reproduce_paper.py`)
+## Key Live-Reproduced Results (`reproduce_paper.py`)
 
 | Sector | Prediction from 10D Crystal | Observation / Target | Deviation / Test |
 |---|---|---|---|
 | **Gauge ratio (`ρ* = τ⁻³`)** | `y₂/x₂ = 1.260925` | 2-loop PS-D `1.260945` | **`−16.4 ppm`** |
-| **SM couplings (0 inputs)** | `α_s=0.11805`, `Λ_QCD=0.3948 GeV`, `α_em⁻¹=137.059`, `sin²θ_W=0.23148` | PDG (`0.11800`, `0.3939`, `137.036`, `0.23122`) | **`0.02%–0.23%`** |
-| **Higgs mass (`λ(M_UV)=0`)** | **`M_h = 125.00 ± 0.3 GeV`** | `125.25 ± 0.17 GeV` | **`−0.20%`** |
-| **Fermions & Neutrinos** | 9 charged fermions within `1.45%` RMS; `m_ν3 = 0.0499 eV`, `Σm_ν ≈ 59 meV` | PDG (`0.0501 eV`) | **`−0.34%`** |
-| **Hydrogen & `H..Ne` (`3+1`)** | Direct `K⁻²` resolvent: **`E_1s = −13.587 eV`**; full `H..Ne` (`10/10 ok`) + `V(R)` | `−13.598 eV` | **`−0.08%`** |
+| **SM couplings (0 gauge inputs)** | `α_s=0.1170`, `Λ_QCD=0.376 GeV`, `α_em⁻¹=137.27`, `sin²θ_W=0.23173` (pure top-down `M_Δ/M_X=0.788`, 1-loop band `c_y∈[4,5]`) | PDG (`0.11800`, `0.3939`, `137.036`, `0.23122`) | **`0.17%–0.85%`** (within 1-loop band) |
+| **Higgs mass (`λ(M_UV)=0`)** | **`M_h = 125.00 ± 0.3 GeV`** (`higgs_31`, Buttazzo NNLO matching at `M_t`) | `125.25 ± 0.17 GeV` | **`−0.20%`** |
+| **Fermions & Neutrinos** | 9 charged fermions within `1.45%` RMS; `m_ν3 = 0.0499 eV`, `Σm_ν ≈ 59 meV` | PDG (`0.0501 eV`) | **`−0.40%`** |
+| **Hydrogen & `H..Ne` (`3+1`)** | Direct `K⁻²` resolvent: **`E_1s = −13.545 eV`**; full `H..Ne` (`10/10 ok`) + `V(R)` | `−13.598 eV` | **`+0.39%`** |
 | **10D Radion Inflation (`α=4/9`)** | `V_E = V₀(1−Ω⁻²)²`, wall `V(1.60)/V₀=3681`, `N_e=51.15`, `n_s=0.9618`, **`r = 0.00189`** | Planck `0.9649±0.0042` | **LiteBIRD / CMB-S4** |
 | **Dark Matter `D` (`P_R=−1`)** | Majorana 0-form `m_D = 8.61·10¹³ GeV`; radion Bogoliubov **`Ω_D h² = 0.132`** (0 params) | Planck `0.120` | **`+10%`** |
 | **Dark Energy `Λ` (`signs4d`)** | 4D symplectic Sorkin cat map: `ν=0.978`, `α=0.0256`, **`w = −1` exact** | `α∈[0.02,0.04]` | **DESI falsifier** |

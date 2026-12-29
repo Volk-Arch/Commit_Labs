@@ -56,7 +56,12 @@ Multiplying Eq.~\eqref{eq:norm} by $4$ gives $4N(a+b\tau) = (2a+b)^2 - 5b^2$. If
 \end{proof}
 
 \begin{theorem}[Exact Discrete Lorentz Symmetry; \texttt{LorentzBoost.lean}]
-In light-cone coordinates $(u,v)\in\mathbb{Z}[\tau]^2$ with interval $s^2=uv$, the golden boost $\Lambda_\tau:(u,v)\mapsto(\tau u,\tau^{-1}v)$ ($\cosh\eta_0=\tau$, $v/c=1/\sqrt{\tau}\approx 0.786$) is an exact bijection of $\mathbb{Z}[\tau]^2$ onto itself ($\Lambda_\tau^{-1}\circ\Lambda_\tau=\mathrm{id}$) satisfying $s^2(\Lambda_\tau e)=s^2(e)$ identically.
+On $(t,x)\in\mathbb{Z}[\tau]^2$ with the crystal Minkowski quadratic form $Q(t,x)=\tau t^2 - x^2$ (Eq.~(2)), the golden boost
+\[
+\Lambda_\tau(t,x) = (\tau t - x,\; -\tau t + \tau x), \qquad
+\Lambda_\tau^{-1}(t,x) = (\tau t + x,\; \tau t + \tau x)
+\]
+($\det\Lambda_\tau=\tau^2-\tau=1$, $\mathrm{tr}\,\Lambda_\tau=2\tau$, i.e.\ $\cosh\eta_0=\tau$, $v/c=1/\sqrt{\tau}\approx 0.786$) is an exact bijection of $\mathbb{Z}[\tau]^2$ onto itself (\texttt{goldenBoost\_inv\_left}, \texttt{goldenBoost\_inv\_right}) satisfying $Q(\Lambda_\tau e)=Q(e)$ identically (\texttt{goldenBoost\_preserves\_Q}) and preserving the Euclidean Galois shadow sphere $\sigma(Q(\Lambda_\tau e))=\sigma(Q(e))$ (\texttt{goldenBoost\_preserves\_shadow\_sphere}, with shadow rotation identity $\tau^{-2}+\tau^{-1}=1$). In addition, \texttt{LorentzBoost.lean} independently verifies the light-cone scaling boost $(u,v)\mapsto(\tau u,\tau^{-1}v)$ preserving $s^2=uv$ (with $e^\eta=\tau$, $\cosh\eta=\sqrt{5}/2$, $v/c=1/\sqrt{5}$).
 \end{theorem}
 
 \begin{theorem}[Strict Aperiodicity and Absence of a Periodic Brillouin Torus; \texttt{SymmetryProtection.lean}]

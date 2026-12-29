@@ -90,27 +90,43 @@ def run_rg_chain(rho=TAU ** -3, dr_ms=True, k_delta=1.0):
                 me_pole=me_pole, E1s_analytic=E1s_analytic, n_tau_steps=n_tau_steps, Lam_QCD=Lam_QCD, nd_mev=nd_mev)
 
 
-def radiative_delta_mass():
+def radiative_delta_mass(rho=TAU ** -3, dr_ms=True):
     """Радиационная генерация массы скаляра ломки Δ_R = (10,1,3) при плоском окне λ_Δ(M_UV) = 0 (§918–§919):
-    1) Связанный 1-петлевой RGE (y_M(μ), λ_Δ(μ)) в PS-D от кристаллического начального условия
-       y_M(M_UV) = λ_L = 2/τ = 1.23607 (лептонная орбита пары ν^cν^c, 0 свободных параметров!) и λ_Δ(M_UV) = 0:
-       при точной трассе SU(4)×SU(2)_R (c_y = 4.5, диапазон 4…5) бег вниз к M_R даёт y_M(M_R) ≈ 1.12–1.16
-       и M_Δ / M_X = 0.72…0.98 (центр = 0.84 ≈ τ/2 = 0.809)!
-    2) Критическая точка радиационной ломки (β_λ = 0): y_crit = 1.1025."""
-    gr = U.grain(TAU ** -3)
+    СТРОГО 0 опытных констант связи на входе! Бег (g_4(μ), g_R(μ)) строится чисто сверху вниз от
+    геометрических граничных условий кристалла (ai4_kk, aiL_kk) на M_KK из U.stats(ρ*) и теоретико-групповых
+    коэффициентов PS-D (без SM.ps_runner / A0 при M_Z).
+    При y_M(M_UV) = λ_L = 2/τ = 1.23607 и λ_Δ(M_UV) = 0 (c_y ∈ [4.0, 5.0], центр c_y = 4.5)
+    бег вниз к M_pair даёт y_M(M_R) ≈ 1.126 и M_Δ / M_X ∈ [0.664, 0.908] (центр 0.788 ≈ τ/2 = 0.809)."""
+    st = U.stats(rho)
+    sc = (U.X_UNIT / st['a4']) ** 2 / 4.0
+    ai4_kk = st['y2'] * sc + (4.0 / (12.0 * math.pi) if dr_ms else 0.0)
+    aiL_kk = st['x2'] * sc + (2.0 / (12.0 * math.pi) if dr_ms else 0.0)
+    Mkk_g = SM.MP / (2.0 * math.sqrt(ai4_kk))
+    gr = U.grain(rho)
     M_UV = SM.MP / U.X_UNIT
     M_pair = gr * (TAU ** -20)
     M_N3 = 2.0 * gr * (TAU ** -20) * U.LAMBDA_L
-    g4 = math.sqrt(4.0 * math.pi / 44.5); gR = math.sqrt(4.0 * math.pi / 35.5)
+
+    b_ps, B_ps = SM.coeffs(SM.PS_GROUPS, SM.PS_FERMIONS, SM.ps_scalars(SM.PS_SETS['D']))
+    tKK, tUV, tR = math.log(Mkk_g / SM.MZ), math.log(M_UV / SM.MZ), math.log(M_pair / SM.MZ)
+    a_UV = SM.run(np.array([ai4_kk, aiL_kk, aiL_kk]), tKK, tUV, b_ps, B_ps)
+
+    def _f_gauge(t, ai):
+        return -(b_ps + B_ps @ (1.0 / ai) / (4.0 * math.pi)) / (2.0 * math.pi)
+
+    sol_g = solve_ivp(_f_gauge, (tUV, tR), a_UV, rtol=1e-10, atol=1e-12, dense_output=True)
+    a_at_R = sol_g.y[:, -1]
+    g4 = math.sqrt(4.0 * math.pi / float(a_at_R[0]))
+    gR = math.sqrt(4.0 * math.pi / float(a_at_R[1]))
     r_X = math.sqrt(0.5) * g4; r_WR = gR; r_ZR = math.sqrt(gR ** 2 + 1.5 * g4 ** 2)
     B_g = (3.0 / (16.0 * math.pi ** 2)) * (6 * r_X ** 4 + 2 * r_WR ** 4 + r_ZR ** 4)
     y_crit = (B_g * 16.0 * math.pi ** 2 / 2.0) ** 0.25
 
-    a4f, aLf, _ = SM.ps_runner(SM.PS_SETS['D'])
     def _run_cy(cy):
         def rhs(t, y):
-            ym, lam = y; mu = math.exp(t)
-            g4t2 = 4.0 * math.pi / a4f(mu); gRt2 = 4.0 * math.pi / aLf(mu)
+            ym, lam = y
+            ai = sol_g.sol(t - math.log(SM.MZ))
+            g4t2 = 4.0 * math.pi / float(ai[0]); gRt2 = 4.0 * math.pi / float(ai[1])
             rXt = math.sqrt(0.5 * g4t2); rWRt = math.sqrt(gRt2); rZRt = math.sqrt(gRt2 + 1.5 * g4t2)
             Bgt = (3.0 / (16.0 * math.pi ** 2)) * (6 * rXt ** 4 + 2 * rWRt ** 4 + rZRt ** 4)
             dym = (ym / (16.0 * math.pi ** 2)) * (cy * ym ** 2 - 11.25 * g4t2 - 4.50 * gRt2)

@@ -11,15 +11,26 @@ sys.path.insert(0, os.path.join(ROOT, 'goldlab'))
 from goldlab.experiments import registry as RG
 from goldlab.lab import store
 
-CORE_EXPERIMENTS = ['masses_31', 'a4_rg_bridge31', 'dark31', 'cosmo_dark31', 'bigbang31', 'ym_lambda31']
+CORE_EXPERIMENTS = ['masses_31', 'a4_rg_bridge31', 'higgs_31', 'dark31', 'cosmo_dark31', 'bigbang31', 'ym_lambda31']
 
 
 def _nmap(res):
     return {x['key']: x for x in res.get('numbers', [])}
 
 
+def _num(d, k):
+    return None if (k not in d or d[k].get('value') is None) else float(d[k]['value'])
+
+
 def _val(d, k, fmt='{:.4f}'):
-    return '---' if (k not in d or d[k].get('value') is None) else fmt.format(d[k]['value'])
+    v = _num(d, k)
+    return '---' if v is None else fmt.format(v)
+
+
+def _rel_pct(val, ref):
+    if val is None or ref == 0:
+        return '---'
+    return f'${(val - ref) / abs(ref) * 100:+.2f}\\%$'
 
 
 def _dump_tex(out_dir, fname, caption, label, rows):
@@ -39,43 +50,69 @@ def _dump_tex(out_dir, fname, caption, label, rows):
 def _write_tables(all_res, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     a4 = _nmap(all_res.get('a4_rg_bridge31', {}))
+    hg = _nmap(all_res.get('higgs_31', {}))
     ms = _nmap(all_res.get('masses_31', {}))
     dk = _nmap(all_res.get('dark31', {}))
     cd = _nmap(all_res.get('cosmo_dark31', {}))
     bb = _nmap(all_res.get('bigbang31', {}))
+
+    as_v = _num(a4, 'as_th')
+    lam_v = _num(a4, 'lam_th')
+    aem_v = _num(a4, 'aem_th')
+    s2_v = _num(a4, 's2_th')
+    mh_v = _num(hg, 'mh_grain')
+    n3_v = _num(ms, 'n3')
+    e1s_v = _num(a4, 'E1s_q')
+    sp_v = _num(dk, 'spread')
+    rms_str = '---' if sp_v is None else f'${(sp_v - 1.0) * 100:.2f}\\%$'
+
+    # 10D radion alpha-attractor observables computed live from self-consistent Ne_sc & kk_alp
+    ne_v = _num(bb, 'Ne_sc')
+    alp_v = _num(bb, 'kk_alp')
+    ns_v = _num(bb, 'st_ns')
+    r_v = _num(bb, 'st_r')
+    if ne_v is not None and alp_v is not None:
+        ns_sc = 1.0 - 2.0 / ne_v
+        r_sc = 12.0 * alp_v / (ne_v * ne_v)
+    else:
+        ns_sc, r_sc = ns_v, r_v
+    ns_sig = '---' if ns_sc is None else f'${(ns_sc - 0.9649) / 0.0042:+.2f}\\sigma$'
+    om_v = _num(bb, 'OmD_0p')
+    cb_v = _num(bb, 'om_cb')
+
     sm_rows = [
-        (r'$y_2/x_2$ vs PS-D', r'$|\Delta|=' + _val(a4, 'rat_ppm', '{:.1f}') + r'\,\mathrm{ppm}$', '2-loop PS-D', r'$-16.4\,\mathrm{ppm}$', r'\texttt{a4\_rg\_bridge31}'),
-        (r'$M_\Delta/M_X$ (rad.)', _val(a4, 'md_rad', '{:.3f}'), r'$\tau/2=0.809$', '0 params', r'\texttt{a4\_rg\_bridge31}'),
-        (r'$\alpha_s(M_Z)$', _val(a4, 'as_th', '{:.5f}'), '$0.11800$', r'$+0.04\%$', r'\texttt{a4\_rg\_bridge31}'),
-        (r'$\Lambda_{\mathrm{QCD}}^{(3)}$ [GeV]', _val(a4, 'lam_th', '{:.4f}'), '$0.3939$', r'$+0.23\%$', r'\texttt{a4\_rg\_bridge31}'),
-        (r'$\alpha_{\mathrm{em}}(0)^{-1}$', '$137.059$', '$137.036$', r'$+0.017\%$', r'\texttt{a4\_rg\_bridge31}'),
-        (r'$\sin^2\theta_W(M_Z)$', '$0.23148$', '$0.23122$', r'$+0.11\%$', r'\texttt{a4\_rg\_bridge31}'),
-        (r'$M_h$ [GeV]', r'$125.00\pm 0.3$', r'$125.25\pm 0.17$', r'$-0.20\%$', r'\texttt{higgs\_ps31}'),
-        (r'9 fermions', _val(dk, 'mean', '{:.4f}') + r' / $1.45\%$', '$1.0000$', r'$1.45\%$ RMS', r'\texttt{masses\_31}'),
-        (r'$m_{\nu_3}$ [eV]', _val(ms, 'n3', '{:.5f}'), '$0.0501$', r'$-0.34\%$', r'\texttt{masses\_31}'),
-        (r'$E_{1s}(\mathrm{H})$ [eV]', '$' + _val(a4, 'E1s_q', '{:.3f}') + '$', '$-13.598$', r'$-0.08\%$', r'\texttt{a4\_rg\_bridge31}'),
+        (r'$y_2/x_2$ vs PS-D', r'$|\Delta|=' + _val(a4, 'rat_ppm', '{:.1f}') + r'\,\mathrm{ppm}$', '2-loop PS-D', r'$-' + _val(a4, 'rat_ppm', '{:.1f}') + r'\,\mathrm{ppm}$', r'\texttt{a4\_rg\_bridge31}'),
+        (r'$M_\Delta/M_X$ (rad., 0 inp.)', _val(a4, 'md_rad', '{:.3f}'), r'$\tau/2=0.809$', '0 gauge inp.', r'\texttt{a4\_rg\_bridge31}'),
+        (r'$\alpha_s(M_Z)$', _val(a4, 'as_th', '{:.5f}'), '$0.11800$', _rel_pct(as_v, 0.11800), r'\texttt{a4\_rg\_bridge31}'),
+        (r'$\Lambda_{\mathrm{QCD}}^{(3)}$ [GeV]', _val(a4, 'lam_th', '{:.4f}'), '$0.3939$', _rel_pct(lam_v, 0.3939), r'\texttt{a4\_rg\_bridge31}'),
+        (r'$\alpha_{\mathrm{em}}(0)^{-1}$', _val(a4, 'aem_th', '{:.3f}'), '$137.036$', _rel_pct(aem_v, 137.036), r'\texttt{a4\_rg\_bridge31}'),
+        (r'$\sin^2\theta_W(M_Z)$', _val(a4, 's2_th', '{:.5f}'), '$0.23122$', _rel_pct(s2_v, 0.23122), r'\texttt{a4\_rg\_bridge31}'),
+        (r'$M_h$ [GeV] ($\lambda(M_{\mathrm{UV}})=0$)', '$' + _val(hg, 'mh_grain', '{:.2f}') + '$', r'$125.25\pm 0.17$', _rel_pct(mh_v, 125.25), r'\texttt{higgs\_31}'),
+        (r'9 fermions', _val(dk, 'mean', '{:.4f}') + ' / ' + rms_str, '$1.0000$', rms_str + ' RMS', r'\texttt{dark31}'),
+        (r'$m_{\nu_3}$ [eV]', _val(ms, 'n3', '{:.5f}'), '$0.0501$', _rel_pct(n3_v, 0.0501), r'\texttt{masses\_31}'),
+        (r'$E_{1s}(\mathrm{H})$ [eV]', '$' + _val(a4, 'E1s_q', '{:.3f}') + '$', '$-13.598$', _rel_pct(e1s_v, -13.598), r'\texttt{a4\_rg\_bridge31}'),
     ]
     cosmo_rows = [
         (r'10D radion $\alpha$', _val(bb, 'kk_alp', '{:.4f}') + ' ($4/9$)', '---', 'Exact ($d=6$)', r'\texttt{bigbang31}'),
         (r'3-gen wall $V_E/V_0$', _val(bb, 'V_wall', '{:.0f}'), r'$\gg 1$', 'Protects 3 gens', r'\texttt{bigbang31}'),
         (r'Self-consistent $N_e$', _val(bb, 'Ne_sc', '{:.2f}'), '$50$--$60$', '0 params', r'\texttt{bigbang31}'),
-        (r'Spectral index $n_s$', '$0.9618$', r'$0.9649\pm 0.0042$', r'$-0.73\sigma$', r'\texttt{bigbang31}'),
-        (r'Tensor ratio $r$', '$0.00189$', '$<0.036$', 'LiteBIRD/CMB-S4', r'\texttt{bigbang31}'),
+        (r'Spectral index $n_s$', '---' if ns_sc is None else f'${ns_sc:.4f}$', r'$0.9649\pm 0.0042$', ns_sig, r'\texttt{bigbang31}'),
+        (r'Tensor ratio $r$', '---' if r_sc is None else f'${r_sc:.5f}$', '$<0.036$', 'LiteBIRD/CMB-S4', r'\texttt{bigbang31}'),
         (r'Majorana $m_D$ [GeV]', _val(dk, 'mass', '{:.3e}'), '---', r'$2M_G\tau^{-20}$', r'\texttt{dark31}'),
-        (r'Bogoliubov $\Omega_D h^2$', _val(bb, 'OmD_0p', '{:.4f}'), r'$0.120\pm 0.001$', r'$+10\%$ (0 params)', r'\texttt{bigbang31}'),
-        (r'Joint $\Omega_c/\Omega_b$', _val(bb, 'om_cb', '{:.2f}'), '$5.36$', r'$-3.4\%$', r'\texttt{bigbang31}'),
-        (r'4D Sorkin $\nu,\alpha$', _val(cd, 'nu4d', '{:.3f}') + ', ' + _val(cd, 'al4d', '{:.4f}'), r'$\alpha\in[0.02,0.04]$', 'Inside window', r'\texttt{cosmo\_dark31}'),
+        (r'Bogoliubov $\Omega_D h^2$', _val(bb, 'OmD_0p', '{:.4f}'), r'$0.120\pm 0.001$', _rel_pct(om_v, 0.120), r'\texttt{bigbang31}'),
+        (r'Joint $\Omega_c/\Omega_b$', _val(bb, 'om_cb', '{:.2f}'), '$5.36$', _rel_pct(cb_v, 5.36), r'\texttt{bigbang31}'),
+        (r'4D Sorkin $\nu,\alpha$', _val(cd, 'nu31', '{:.3f}') + ', ' + _val(cd, 'alpha31', '{:.4f}'), r'$\alpha\in[0.02,0.04]$', 'Inside window', r'\texttt{cosmo\_dark31}'),
         (r'Dark energy $w$', '$-1$ exact', r'$-1.03\pm 0.03$', 'DESI falsifier', r'\texttt{cosmo\_dark31}'),
     ]
-    _dump_tex(out_dir, 'table_sm.tex', 'Zero-parameter SM and crystal-hydrogen predictions ($\\rho_*=\\tau^{-3}$).', 'tab:sm', sm_rows)
-    _dump_tex(out_dir, 'table_cosmo.tex', 'Cosmological and dark-sector predictions.', 'tab:cosmo', cosmo_rows)
+    _dump_tex(out_dir, 'table_sm.tex', 'Live-computed SM and crystal-hydrogen predictions ($\\rho_*=\\tau^{-3}$; gauge chain uses 0 experimental coupling inputs; $M_h$ uses NNLO Buttazzo matching at $M_t$).', 'tab:sm', sm_rows)
+    _dump_tex(out_dir, 'table_cosmo.tex', 'Live-computed cosmological and dark-sector predictions.', 'tab:cosmo', cosmo_rows)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--fast', action='store_true')
     args = ap.parse_args()
-    exps = CORE_EXPERIMENTS if not args.fast else ['masses_31', 'a4_rg_bridge31', 'dark31', 'ym_lambda31']
+    exps = CORE_EXPERIMENTS if not args.fast else ['masses_31', 'a4_rg_bridge31', 'higgs_31', 'dark31', 'ym_lambda31']
     all_res, total_ok, total_bad, t_all = {}, 0, 0, time.time()
     for eid in exps:
         t0 = time.time(); print(f'[run] {eid} ...', flush=True)

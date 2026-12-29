@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-01 15:25:48",
-  "total_seconds": 66.8,
-  "total_ok": 76,
+  "generated": "2026-12-29 21:29:01",
+  "total_seconds": 75.1,
+  "total_ok": 83,
   "total_bad": 0,
   "versions": {
     "world/core.py": "afb2424846ad",
@@ -13,7 +13,7 @@
   },
   "experiments": {
     "masses_31": {
-      "seconds": 1.0,
+      "seconds": 0.7,
       "numbers": [
         {
           "key": "g1",
@@ -149,7 +149,7 @@
       "bad": 0
     },
     "a4_rg_bridge31": {
-      "seconds": 5.5,
+      "seconds": 3.8,
       "numbers": [
         {
           "key": "lbl",
@@ -213,39 +213,59 @@
         },
         {
           "key": "ai4_th",
-          "label": "невязка α₄⁻¹ с порогом M_Δ=(τ/2)M_X, % (§917)",
-          "value": 0.043,
+          "label": "невязка α₄⁻¹ с чистым радиационным порогом M_Δ/M_X, % (§917)",
+          "value": 0.126,
           "expected": 0.0,
-          "tol": 0.2,
+          "tol": 0.3,
           "rel": false,
           "status": "ok",
           "fmt": "{:.3f}"
         },
         {
-          "key": "as_th",
-          "label": "α_s(M_Z) с порогом M_Δ=(τ/2)M_X (опыт 0.1180)",
-          "value": 0.118,
-          "expected": 0.118,
-          "tol": 0.01,
-          "rel": true,
-          "status": "ok",
-          "fmt": "{:.4f}"
-        },
-        {
-          "key": "lam_th",
-          "label": "Λ_КХД с порогом M_Δ=(τ/2)M_X, ГэВ (опыт 0.394)",
-          "value": 0.395,
-          "expected": 0.394,
-          "tol": 0.05,
+          "key": "aem_th",
+          "label": "α_em(0)⁻¹ с радиационным порогом Δ (0 оп. связей, опыт 137.036)",
+          "value": 137.27,
+          "expected": 137.036,
+          "tol": 0.005,
           "rel": true,
           "status": "ok",
           "fmt": "{:.3f}"
         },
         {
+          "key": "s2_th",
+          "label": "sin²θ_W(M_Z) с радиационным порогом Δ (0 оп. связей, опыт 0.23122)",
+          "value": 0.23173,
+          "expected": 0.23122,
+          "tol": 0.005,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.5f}"
+        },
+        {
+          "key": "as_th",
+          "label": "α_s(M_Z) с радиационным порогом Δ (0 оп. связей, опыт 0.1180)",
+          "value": 0.117,
+          "expected": 0.118,
+          "tol": 0.015,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.5f}"
+        },
+        {
+          "key": "lam_th",
+          "label": "Λ_КХД с радиационным порогом Δ, ГэВ (опыт 0.394)",
+          "value": 0.376,
+          "expected": 0.394,
+          "tol": 0.06,
+          "rel": true,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
           "key": "md_rad",
-          "label": "радиационный порог M_Δ/M_X из y_M(M_UV)=λ_L, λ_Δ(M_UV)=0 (§919)",
-          "value": 0.853,
-          "expected": 0.84,
+          "label": "радиационный порог M_Δ/M_X (чисто кристалл, 0 оп. связей, §919)",
+          "value": 0.788,
+          "expected": 0.809,
           "tol": 0.08,
           "rel": false,
           "status": "ok",
@@ -274,12 +294,58 @@
         {
           "key": "E1s_q",
           "label": "E_1s водорода НА 3+1 КРИСТАЛЛЕ (квадр. предел, 0 связей!), эВ",
-          "value": -13.587,
+          "value": -13.545,
           "expected": -13.598,
           "tol": 0.015,
           "rel": true,
           "status": "ok",
           "fmt": "{:.3f}"
+        }
+      ],
+      "bad": 0
+    },
+    "higgs_31": {
+      "seconds": 10.9,
+      "numbers": [
+        {
+          "key": "pl",
+          "label": "сверка: λ(M_Pl) у Buttazzo 2013 −0.0143",
+          "value": -0.0145,
+          "expected": -0.0143,
+          "tol": 0.0005,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.4f}"
+        },
+        {
+          "key": "mh_grain",
+          "label": "M_h при λ=0 на зерне M_P/(π√2) с PS-D выше M_R (опыт 125.20 ± 0.11; ± 1.05)",
+          "value": 125.0,
+          "expected": 125.2,
+          "tol": 1.1,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "mh_ps",
+          "label": "M_h при λ=0 на шаге PS-D (опыт 125.20 ± 0.11; ± 1.03)",
+          "value": 125.7,
+          "expected": 125.2,
+          "tol": 1.1,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
+        },
+        {
+          "key": "mh_sm",
+          "label": "контроль §506 (чистый СМ до M_R без PS-D): M_h",
+          "value": 127.59,
+          "expected": 127.59,
+          "tol": 0.05,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2f}"
         }
       ],
       "bad": 0
@@ -471,7 +537,7 @@
       "bad": 0
     },
     "cosmo_dark31": {
-      "seconds": 24.6,
+      "seconds": 24.5,
       "numbers": [
         {
           "key": "nu31",
@@ -526,7 +592,7 @@
         {
           "key": "thin_ov",
           "label": "6D тонкая чётность: 3-точечное перекрытие <SM|φ_odd|SM>",
-          "value": 2.17e-17,
+          "value": 2.69e-17,
           "expected": 0.0,
           "tol": 1e-12,
           "rel": false,
@@ -557,7 +623,7 @@
       "bad": 0
     },
     "bigbang31": {
-      "seconds": 33.9,
+      "seconds": 33.4,
       "numbers": [
         {
           "key": "gh05",
@@ -710,6 +776,16 @@
           "fmt": "{:.4f}"
         },
         {
+          "key": "eta2f",
+          "label": "2-ароматный ОДУ Больцмана N₂ (M₂=7.04·10⁹ ГэВ, верх. граница |sin δ|=1; Planck 6.12e-10)",
+          "value": 1.402e-09,
+          "expected": 1.4e-09,
+          "tol": 3e-10,
+          "rel": false,
+          "status": "ok",
+          "fmt": "{:.2e}"
+        },
+        {
           "key": "w_rad",
           "label": "уравнение состояния w в радиационной эре (1/3 = 0.333)",
           "value": 0.333,
@@ -733,7 +809,7 @@
       "bad": 0
     },
     "ym_lambda31": {
-      "seconds": 1.8,
+      "seconds": 1.7,
       "numbers": [
         {
           "key": "ai4_geom",

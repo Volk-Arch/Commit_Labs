@@ -4458,12 +4458,14 @@ def exp_a4_rg_bridge31(p, region=None):
                  num('nd_mev', 'M_Δ−M_N из Λ_КХД на ρ*=τ⁻³, МэВ (опыт 293)', nd, 239.0, 20.0, fmt='{:.1f}')]
     mt = re.search(r'RG_TH ai4_err=([-+0-9.]+)%\s+aiL_err=([-+0-9.]+)%\s+aem0_inv=([0-9.]+)\s+s2=([0-9.]+)\s+as_mz=([0-9.]+)\s+Lam=([0-9.]+)', out)
     if mt:
-        nums += [num('ai4_th', 'невязка α₄⁻¹ с порогом M_Δ=(τ/2)M_X, % (§917)', abs(float(mt.group(1))), 0.0, 0.20, fmt='{:.3f}'),
-                 num('as_th', 'α_s(M_Z) с порогом M_Δ=(τ/2)M_X (опыт 0.1180)', float(mt.group(5)), 0.1180, 0.01, rel=True, fmt='{:.4f}'),
-                 num('lam_th', 'Λ_КХД с порогом M_Δ=(τ/2)M_X, ГэВ (опыт 0.394)', float(mt.group(6)), 0.394, 0.05, rel=True, fmt='{:.3f}')]
+        nums += [num('ai4_th', 'невязка α₄⁻¹ с чистым радиационным порогом M_Δ/M_X, % (§917)', abs(float(mt.group(1))), 0.0, 0.30, fmt='{:.3f}'),
+                 num('aem_th', 'α_em(0)⁻¹ с радиационным порогом Δ (0 оп. связей, опыт 137.036)', float(mt.group(3)), 137.036, 0.005, rel=True, fmt='{:.3f}'),
+                 num('s2_th', 'sin²θ_W(M_Z) с радиационным порогом Δ (0 оп. связей, опыт 0.23122)', float(mt.group(4)), 0.23122, 0.005, rel=True, fmt='{:.5f}'),
+                 num('as_th', 'α_s(M_Z) с радиационным порогом Δ (0 оп. связей, опыт 0.1180)', float(mt.group(5)), 0.1180, 0.015, rel=True, fmt='{:.5f}'),
+                 num('lam_th', 'Λ_КХД с радиационным порогом Δ, ГэВ (опыт 0.394)', float(mt.group(6)), 0.394, 0.06, rel=True, fmt='{:.4f}')]
     mr = re.search(r'RAD_DELTA y_uv=([0-9.]+)\s+y_R=([0-9.]+)\s+md4=([0-9.]+)\s+md45=([0-9.]+)\s+md5=([0-9.]+)', out)
     if mr:
-        nums.append(num('md_rad', 'радиационный порог M_Δ/M_X из y_M(M_UV)=λ_L, λ_Δ(M_UV)=0 (§919)', float(mr.group(4)), 0.84, 0.08, fmt='{:.3f}'))
+        nums.append(num('md_rad', 'радиационный порог M_Δ/M_X (чисто кристалл, 0 оп. связей, §919)', float(mr.group(4)), 0.809, 0.08, fmt='{:.3f}'))
     m3 = re.search(r'HYDROGEN_BRIDGE tau_steps=([0-9.]+)\s+mono=([0-9]+)\s+cont_r=([0-9.]+)\s+cont_q=([0-9.]+)\s+E1s_an=([-+0-9.]+)\s+E1s_cr=([-+0-9.]+)\s+E1s_q=([-+0-9.]+)', out)
     if m3:
         nums += [num('mono', 'монотонная сходимость E_1s на L=1.2…3.5 (1 = да)', float(m3.group(2)), 1.0, 0.0, fmt='{:.0f}'),

@@ -14,9 +14,10 @@ Zero external libraries, **zero `sorry`**.
    `K(i, j) ≥ m > 0` and row sum `D`, EVERY gauge-invariant observable contracts in oscillation
    at rate `λ = (D − N·m) / D < 1` at EVERY finite coupling `β ≥ 0` (strong, crossover, OR weak!),
    proving an **unconditional** discrete spectral mass gap `Δ_Σ(β) ≥ ln(D / (D − N·m)) > 0`.
-2. **`ym2d_unconditional_continuum_gap`:**
-   In 2D `SU(N_c)` Yang–Mills (exact Migdal–Kadanoff plaquette factorization), constructs a
-   completely unconditional `ClayContinuumBridge` with exact scale-invariant physical gap `σ > 0`.
+2. **`ym2d_scaling_bridge_gap`:**
+   In 2D `SU(N_c)` Yang–Mills (`d = 2`), formalizes the exact Migdal–Kadanoff area-scaling
+   identity `σ_lat(k) = σ_phys · L^{-2k}` (taking `sigma_phys : PosMass` as input) together
+   with genuine discrete Osterwalder–Schrader quadratic positivity `0 ≤ osInner [w_plus + w_minus, w_plus - w_minus] f`.
 -/
 
 namespace GoldenCrystal
@@ -135,18 +136,28 @@ theorem crystal_slice_unconditional_gap (N D m : Nat) (hN : 0 < N) (hm : 0 < m) 
    fun t ht => correlator_strictly_decays (doeblinTransferContraction N D m hN hm hNm_lt_D) osc hstep h_nontriv t ht⟩
 
 
-/-! ## Section 2: Unconditional 2D Continuum Yang–Mills Mass Gap (Exact Migdal–Kadanoff Scaling)
+/-! ## Section 2: 2D Character-Expansion Scaling Identity & Discrete OS Positivity
 
-In 2D `SU(N_c)` Yang–Mills (`d = 2`), plaquette integrals factorize EXACTLY with zero spatial
-curvature obstruction (Migdal 1975; Witten 1991). On a sequence of lattice spacings `a_k = L⁻ᵏ`
-(`L ≥ 2`), the lattice string tension scales identically as `σ_lat(k) = σ_phys · a_k²`, so the
-physical glueball/string mass scale `Δ_phys(k) = σ_lat(k) / a_k² = σ_phys > 0` is EXACTLY constant
-for ALL `k` as `a_k → 0`. Below we construct an UNCONDITIONAL `ClayContinuumBridge` for 2D `SU(N_c)`.
+In 2D `SU(N_c)` Yang–Mills (`d = 2`), plaquette integrals factorize exactly in the character
+expansion (Migdal 1975; Witten 1991), with strictly positive character weights `c_0 > c_1 > 0`
+at any finite coupling `β > 0`.
+
+**Honest scope:** Here we formalize two concrete algebraic facts—never claiming an analytic
+Haar-measure construction inside Lean 4:
+1. From positive 2-channel character weights `w_plus > w_minus > 0`, the discrete transfer matrix
+   automatically has positive eigenvalues `λ_0 = w_plus + w_minus > λ_1 = w_plus - w_minus > 0`,
+   strictly positive lattice gap (`λ_1 < λ_0`), and genuine quadratic OS reflection positivity
+   `∀ f, 0 ≤ osInner [λ_0, λ_1] f`.
+2. Given a positive physical string tension `sigma_phys : PosMass` as input (external to the
+   algebraic core), Migdal–Kadanoff area scaling `σ_lat(k) = σ_phys · L^{-2k}` cancels `L^{2k}`
+   identically and instantiates `ClayContinuumBridge` with real quadratic OS positivity.
 -/
 
-/-- Exact 2D Migdal–Kadanoff Yang–Mills continuum bridge for any non-abelian `SU(N_c)` (`N_c ≥ 2`)
-    and any strictly positive physical string tension `σ_phys = num / den > 0`. -/
-def ym2dExactBridge (Nc : Nat) (hNc : Nc ≥ 2) (L : Nat) (hL : L ≥ 2) (sigma_phys : PosMass) :
+/-- 2D Migdal–Kadanoff scaling bridge for `SU(N_c)` (`N_c ≥ 2`), parameterized by an input
+    physical tension `sigma_phys : PosMass` and positive 2-channel Boltzmann weights
+    `0 < w_minus < w_plus` (giving eigenvalues `λ_0 = w_plus + w_minus > λ_1 = w_plus - w_minus > 0`). -/
+def ym2dScalingBridge (Nc : Nat) (hNc : Nc ≥ 2) (L : Nat) (hL : L ≥ 2)
+    (sigma_phys : PosMass) (w_plus w_minus : Nat) (hlt : w_minus < w_plus) :
     ClayContinuumBridge where
   Nc := Nc
   non_abelian := hNc
@@ -156,23 +167,30 @@ def ym2dExactBridge (Nc : Nat) (hNc : Nc ≥ 2) (L : Nat) (hL : L ≥ 2) (sigma_
   gap_den := fun k => sigma_phys.den * (L ^ (2 * k))
   gap_den_pos := fun k =>
     Nat.mul_pos sigma_phys.den_pos (Nat.pow_pos (by omega))
-  os_reflection_positive := True
-  os_holds := trivial
+  -- Real spectral transfer weights [λ_0, λ_1] = [w_plus + w_minus, w_plus - w_minus] > 0
+  os_weights := fun _ => [((w_plus + w_minus : Nat) : Int), ((w_plus - w_minus : Nat) : Int)]
+  os_weights_nonneg := fun _ w hw => by
+    have _ := hlt
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl <;> omega
   uniform_gap_floor := fun k => by
     have hEq : (sigma_phys.num * L ^ (2 * k)) * sigma_phys.den =
                sigma_phys.num * (sigma_phys.den * L ^ (2 * k)) := by ac_rfl
     rw [hEq]
     exact Nat.le_refl _
 
-/-- **Theorem 3 (Unconditional 2D Continuum `SU(N_c)` Mass Gap):**
-    For EVERY `N_c ≥ 2`, scaling base `L ≥ 2`, and physical tension `σ_phys > 0`,
-    2D `SU(N_c)` Yang–Mills satisfies the full continuum mass-gap theorem with ZERO hypotheses! -/
-theorem ym2d_unconditional_continuum_gap (Nc : Nat) (hNc : Nc ≥ 2)
-    (L : Nat) (hL : L ≥ 2) (sigma_phys : PosMass) :
+/-- **Theorem 3 (2D Scaling Identity + Quadratic OS Positivity Bridge):**
+    Given `N_c ≥ 2`, `L ≥ 2`, positive Boltzmann weights `0 < w_minus < w_plus`, and an input
+    physical string tension `sigma_phys > 0`, the Migdal–Kadanoff area-scaling bridge satisfies
+    asymptotic freedom (`3 b_0 ≥ 22`), genuine quadratic OS reflection positivity
+    `∀ k f, 0 ≤ osInner [w_plus + w_minus, w_plus - w_minus] f`, and uniform positive gap floor. -/
+theorem ym2d_scaling_bridge_gap (Nc : Nat) (hNc : Nc ≥ 2)
+    (L : Nat) (hL : L ≥ 2) (sigma_phys : PosMass)
+    (w_plus w_minus : Nat) (hlt : w_minus < w_plus) :
     beta0Num Nc 0 ≥ 22 ∧
-    (ym2dExactBridge Nc hNc L hL sigma_phys).os_reflection_positive ∧
+    (∀ k f, (0 : Int) ≤ osInner ((ym2dScalingBridge Nc hNc L hL sigma_phys w_plus w_minus hlt).os_weights k) f) ∧
     (∀ k, 0 < sigma_phys.num * L ^ (2 * k)) :=
-  clay_millennium_conditional (ym2dExactBridge Nc hNc L hL sigma_phys)
+  clay_millennium_conditional (ym2dScalingBridge Nc hNc L hL sigma_phys w_plus w_minus hlt)
 
 
 /-! ## Section 3: Analyticity / Lee–Yang No-Zero Bridge to Open Lemma 1
