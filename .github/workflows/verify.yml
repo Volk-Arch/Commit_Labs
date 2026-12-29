@@ -10,7 +10,7 @@ jobs:
   lean4:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: lean/GoldenCrystal
@@ -19,7 +19,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compile arXiv LaTeX papers to PDF
         uses: xu-cheng/latex-action@v3
         with:
@@ -31,7 +31,7 @@ jobs:
             paper4_yang_mills_crystal.tex
             overview_whitepaper.tex
       - name: Upload compiled PDFs as downloadable artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: goldencrystal-papers-pdf
           path: papers/*.pdf
