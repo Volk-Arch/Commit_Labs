@@ -163,7 +163,7 @@ def fig5_hydrogen_conv():
     ax.scatter([0.0], [1.0], s=60, marker='*', c=GREEN, zorder=6, label=r'Exact continuum limit ($1.0000$)')
     ax.set_xlabel(r'Inverse Bohr radius $a_{\mathrm{lat}} / a_0 = 1 / L$')
     ax.set_ylabel(r'$E_{1s}^{\mathrm{crystal}} / E_{1s}^{\mathrm{Neumann}}$')
-    ax.set_title(r'Monotonic Convergence of Direct 3+1 Crystal Hydrogen ($-13.587$ vs $-13.598$ eV)')
+    ax.set_title(rf'Monotonic Convergence of Direct 3+1 Crystal Hydrogen (${ch["E1s_crystal_q"]:.3f}$ vs $-13.598$ eV)')
     ax.set_xlim(-0.03, 0.90); ax.set_ylim(0.60, 1.05); ax.legend(loc='lower left', framealpha=0.92)
     fig.tight_layout(); fig.savefig(os.path.join(OUT, 'fig5_hydrogen_conv.pdf')); plt.close(fig)
 
