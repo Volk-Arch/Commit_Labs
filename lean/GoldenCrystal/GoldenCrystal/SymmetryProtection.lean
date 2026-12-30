@@ -1,7 +1,9 @@
-import GoldenCrystal.GoldenRing
-import GoldenCrystal.SpinorBits
-import GoldenCrystal.YangMillsGap
-import GoldenCrystal.RadionAttractor
+module
+
+public import GoldenCrystal.GoldenRing
+public import GoldenCrystal.SpinorBits
+public import GoldenCrystal.YangMillsGap
+public import GoldenCrystal.RadionAttractor
 
 /-!
 # SymmetryProtection: Four Exact Structural Theorems of the 10D Golden Quasicrystal
@@ -10,6 +12,8 @@ import GoldenCrystal.RadionAttractor
 
 Zero external libraries, **zero `sorry`**, **zero `axiom`**.
 -/
+
+@[expose] public section
 
 namespace GoldenCrystal
 

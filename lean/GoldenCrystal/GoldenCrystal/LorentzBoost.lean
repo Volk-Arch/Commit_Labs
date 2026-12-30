@@ -1,4 +1,6 @@
-import GoldenCrystal.GoldenRing
+module
+
+public import GoldenCrystal.GoldenRing
 
 /-!
 # LorentzBoost: Exact discrete Lorentz symmetry on Z[τ]².
@@ -13,6 +15,8 @@ Proves exact discrete Lorentz invariance in both coordinate representations:
 2. **Light-cone boost `Λ_lc` (`cosh η = (τ + τ⁻¹)/2 = √5/2`, `v/c = 1/√5`)** on
    `(u, v) ∈ Z[τ]²` with `s² = u * v`: `(u, v) ↦ (τ u, τ⁻¹ v)`.
 -/
+
+@[expose] public section
 
 namespace GoldenCrystal
 
@@ -64,12 +68,12 @@ theorem goldenBoost_preserves_Q (e : Event11TX) :
   cases x with | mk x1 x2 =>
   simp [minkowskiQ, goldenBoost, mul, sub, tau]
   constructor
-  · simp only [Int.add_mul, Int.mul_add, Int.sub_mul, Int.mul_sub, Int.mul_assoc]
+  · simp only [Int.add_mul, Int.mul_add, Int.sub_mul, Int.mul_sub]
     have _ := Int.mul_comm t1 t2; have _ := Int.mul_comm x1 x2
     have _ := Int.mul_comm t1 x1; have _ := Int.mul_comm t1 x2
     have _ := Int.mul_comm t2 x1; have _ := Int.mul_comm t2 x2
     omega
-  · simp only [Int.add_mul, Int.mul_add, Int.sub_mul, Int.mul_sub, Int.mul_assoc]
+  · simp only [Int.add_mul, Int.mul_add, Int.sub_mul, Int.mul_sub]
     have _ := Int.mul_comm t1 t2; have _ := Int.mul_comm x1 x2
     have _ := Int.mul_comm t1 x1; have _ := Int.mul_comm t1 x2
     have _ := Int.mul_comm t2 x1; have _ := Int.mul_comm t2 x2

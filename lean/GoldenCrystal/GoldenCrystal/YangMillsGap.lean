@@ -1,15 +1,19 @@
-import GoldenCrystal.GoldenRing
-import GoldenCrystal.LorentzBoost
+module
+
+public import GoldenCrystal.GoldenRing
+public import GoldenCrystal.LorentzBoost
 
 /-!
 # YangMillsGap: Exact Non-Abelian Gauge Invariance, Asymptotic Freedom,
 # Transfer-Matrix Mass Gap, Golden RG Step, and the Clay Millennium Bridge on Z[τ]¹⁰.
 
 Zero external libraries, **zero `sorry`**.
-All algebraic, gauge-theoretic, spectral-contraction, and RG theorems are machine-checked by Lean 4.12.
+All algebraic, gauge-theoretic, spectral-contraction, and RG theorems are machine-checked by Lean 4.
 The open analytic continuum-limit step (Jaffe–Witten Millennium Problem on `ℝ⁴`) is stated
 explicitly as the hypothesis structure `ClayContinuumBridge` — never hidden, never faked.
 -/
+
+@[expose] public section
 
 namespace GoldenCrystal
 
@@ -284,7 +288,7 @@ theorem os_inner_nonneg (weights : List Int) (hw : ∀ w ∈ weights, (0 : Int) 
     | nil => simp [osInner]
     | cons x xs =>
       simp only [osInner]
-      have hw0 : (0 : Int) ≤ w := hw w (List.mem_cons_self _ _)
+      have hw0 : (0 : Int) ≤ w := hw w List.mem_cons_self
       have hws : ∀ u ∈ ws, (0 : Int) ≤ u := fun u hu => hw u (List.mem_cons_of_mem _ hu)
       have hx2 : (0 : Int) ≤ x * x := by
         rcases Int.le_total 0 x with h | h

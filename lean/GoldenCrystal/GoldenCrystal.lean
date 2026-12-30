@@ -1,9 +1,12 @@
-import GoldenCrystal.GoldenRing
-import GoldenCrystal.LorentzBoost
-import GoldenCrystal.GoldenWindow
-import GoldenCrystal.SpinorBits
-import GoldenCrystal.RadionAttractor
-import GoldenCrystal.YangMillsGap
-import GoldenCrystal.GoldenRGAttack
-import GoldenCrystal.CrystalYangMills
-import GoldenCrystal.SymmetryProtection
+module
+
+public import GoldenCrystal.GoldenRing
+public import GoldenCrystal.LorentzBoost
+public import GoldenCrystal.GoldenWindow
+public import GoldenCrystal.SpinorBits
+public import GoldenCrystal.RadionAttractor
+public import GoldenCrystal.YangMillsGap
+public import GoldenCrystal.GoldenRGAttack
+public import GoldenCrystal.CrystalYangMills
+public import GoldenCrystal.SymmetryProtection
+

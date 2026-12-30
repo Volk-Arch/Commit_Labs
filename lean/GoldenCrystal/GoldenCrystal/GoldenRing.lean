@@ -1,9 +1,13 @@
+module
+
 /-!
 # GoldenRing: The ring Z[τ], Galois conjugation, and absence of null intervals.
 Self-contained Lean 4 core (zero external dependencies, zero `sorry`).
 An element `a + b*τ ∈ Z[τ]` is represented by `(a, b) : Int × Int`, using `τ² = τ + 1`,
 with Galois conjugate `σ(a + bτ) = (a + b) - bτ` (since `τ' = 1 - τ`).
 -/
+
+@[expose] public section
 
 namespace GoldenCrystal
 
@@ -44,6 +48,7 @@ theorem mul_conj_eq_norm (x : ZTau) : mul x (conj x) = ⟨norm x, 0⟩ := by
   have h0 : a * (a + b) = a * a + a * b := Int.mul_add a a b
   have h1 : b * (a + b) = b * a + b * b := Int.mul_add b a b
   have h2 : a * (-b) = -(a * b) := Int.mul_neg a b
+  have h3 : b * (-b) = -(b * b) := Int.mul_neg b b
   have h4 : b * a = a * b := Int.mul_comm b a
   constructor <;> omega
 

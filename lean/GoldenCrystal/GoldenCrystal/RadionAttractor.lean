@@ -1,3 +1,5 @@
+module
+
 /-!
 # RadionAttractor: Exact 4 + d Kaluza–Klein Radion Reduction (α = (d + 2)/(3d) = 4/9 for d = 6)
 # and T_RH / M_k Cancellation in Ω_c / Ω_b.
@@ -12,6 +14,8 @@ All statements are proved over exact integer/rational arithmetic (zero external 
    Einstein-frame plateau `V_E = V₀ (1 - 1/Ω²)²`.
 3. In joint dark-matter / non-thermal leptogenesis, both `M_k` and `T_RH` cancel identically in `Ω_c / Ω_b`.
 -/
+
+@[expose] public section
 
 namespace GoldenCrystal
 

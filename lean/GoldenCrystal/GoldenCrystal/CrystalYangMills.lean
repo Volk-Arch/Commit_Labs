@@ -1,7 +1,9 @@
-import GoldenCrystal.GoldenRing
-import GoldenCrystal.LorentzBoost
-import GoldenCrystal.YangMillsGap
-import GoldenCrystal.GoldenRGAttack
+module
+
+public import GoldenCrystal.GoldenRing
+public import GoldenCrystal.LorentzBoost
+public import GoldenCrystal.YangMillsGap
+public import GoldenCrystal.GoldenRGAttack
 
 /-!
 # CrystalYangMills: Unconditional Mass Gap on Every Finite Causal Slice of `Z[τ]¹⁰`
@@ -19,6 +21,8 @@ Zero external libraries, **zero `sorry`**.
    identity `σ_lat(k) = σ_phys · L^{-2k}` (taking `sigma_phys : PosMass` as input) together
    with genuine discrete Osterwalder–Schrader quadratic positivity `0 ≤ osInner [w_plus + w_minus, w_plus - w_minus] f`.
 -/
+
+@[expose] public section
 
 namespace GoldenCrystal
 
@@ -59,7 +63,7 @@ theorem listSum_map_le (xs : List α) (f g : α → Int) (h : ∀ x ∈ xs, f x 
   | nil => simp [listSum]
   | cons hd tl ih =>
     simp only [List.map, listSum]
-    have hhd : f hd ≤ g hd := h hd (List.mem_cons_self _ _)
+    have hhd : f hd ≤ g hd := h hd List.mem_cons_self
     have htl : listSum (tl.map f) ≤ listSum (tl.map g) :=
       ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
     omega

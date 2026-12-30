@@ -1,0 +1,15 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "GoldenQuasicrystal.no_null_elements_ztau",
+    "GoldenQuasicrystal.aperiodic_no_window_period_4d",
+    "GoldenQuasicrystal.shadow_form_positive_definite",
+    "GoldenQuasicrystal.golden_boosts_31_bijections",
+    "GoldenQuasicrystal.golden_boosts_31_preserve_interval_and_shadow",
+    "GoldenQuasicrystal.golden_boosts_nonabelian_thomas_wigner",
+    "GoldenQuasicrystal.golden_boost_infinite_order"
+  ],
+  "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}

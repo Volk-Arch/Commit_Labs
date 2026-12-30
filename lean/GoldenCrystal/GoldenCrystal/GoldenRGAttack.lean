@@ -1,6 +1,8 @@
-import GoldenCrystal.GoldenRing
-import GoldenCrystal.LorentzBoost
-import GoldenCrystal.YangMillsGap
+module
+
+public import GoldenCrystal.GoldenRing
+public import GoldenCrystal.LorentzBoost
+public import GoldenCrystal.YangMillsGap
 
 /-!
 # GoldenRGAttack: Constructive RG-Flow Reduction of the Yang–Mills Mass Gap Wall
@@ -22,6 +24,8 @@ This isolates the remaining open analytic wall of the Clay problem to two explic
 - Open Lemma 1: Uniform non-vanishing RG drift across the crossover `β ∈ [β_c, β_UV]` (no IR fixed point / no Lee–Yang pinching on the real axis).
 - Open Lemma 2: Non-perturbative control of irrelevant block-spin operators preserving OS positivity.
 -/
+
+@[expose] public section
 
 namespace GoldenCrystal
 

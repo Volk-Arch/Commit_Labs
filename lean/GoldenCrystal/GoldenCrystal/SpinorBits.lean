@@ -1,3 +1,5 @@
+module
+
 /-!
 # SpinorBits: 5 Shadow Bits → 16 States of SO(10), Anomaly Cancellation, and Exact R-Parity P_R = -1 for Dark Fermion D.
 
@@ -17,6 +19,8 @@ Each state of one Standard Model generation is an even-parity 5-bit vector `(r, 
      making `D → SM` algebraically forbidden to all orders!
 -/
 
+@[expose] public section
+
 namespace GoldenCrystal
 
 structure BitState where
@@ -35,11 +39,11 @@ def isEven (s : BitState) : Bool := (nColor s + nWeak s) % 2 == 0
 
 /-- All 32 5-bit states (using `List.bind`, standard across all Lean 4 versions). -/
 def all32 : List BitState :=
-  [false, true].bind fun r =>
-  [false, true].bind fun g =>
-  [false, true].bind fun b =>
-  [false, true].bind fun u =>
-  [false, true].map  fun d => ⟨r, g, b, u, d⟩
+  [false, true].flatMap fun r =>
+  [false, true].flatMap fun g =>
+  [false, true].flatMap fun b =>
+  [false, true].flatMap fun u =>
+  [false, true].map     fun d => ⟨r, g, b, u, d⟩
 
 /-- The 16 even-parity states of one SO(10) generation. -/
 def gen16 : List BitState := all32.filter isEven

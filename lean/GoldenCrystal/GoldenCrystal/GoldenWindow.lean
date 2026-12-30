@@ -1,4 +1,6 @@
-import GoldenCrystal.GoldenRing
+module
+
+public import GoldenCrystal.GoldenRing
 
 /-!
 # GoldenWindow: Algebraic derivation of ρ* = τ⁻³ = p(1 - p) and λ_L = 2/τ = τ³ - 3.
@@ -11,6 +13,8 @@ All identities are proved EXACTLY inside the ring `Z[τ]` (no floating-point app
      quark  `{100, 011}` weight: `p(1 - p) = ρ*`
    and `(1 - 3 ρ*) = λ_L · ρ*` with exact **`λ_L = τ³ - 3 = 2 · τ⁻¹`**!
 -/
+
+@[expose] public section
 
 namespace GoldenCrystal
 

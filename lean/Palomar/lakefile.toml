@@ -1,0 +1,14 @@
+name = "GoldenQuasicrystal"
+version = "0.1.0"
+defaultTargets = ["GoldenQuasicrystal", "Challenge", "Solution"]
+
+[[lean_lib]]
+name = "GoldenQuasicrystal"
+
+[[lean_lib]]
+name = "Challenge"
+roots = ["Challenge"]
+
+[[lean_lib]]
+name = "Solution"
+roots = ["Solution"]

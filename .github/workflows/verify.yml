@@ -15,6 +15,19 @@ jobs:
         with:
           lake-package-directory: lean/GoldenCrystal
 
+  palomar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install bubblewrap for sandboxed lake comparator
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean/Palomar
+      - name: Verify Palomar Challenge/Solution with lake comparator (--paranoid)
+        working-directory: lean/Palomar
+        run: rm -rf .lake && lake comparator --config comparator.json --paranoid
+
   papers_pdf:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

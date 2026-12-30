@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "GoldenQuasicrystal: (3+1)D Lorentzian Golden Quasicrystal over Z[tau]^4"
+  description: >-
+    Self-contained Lean 4 formalization of the algebraic and Lorentzian
+    structure of a (3+1)D cut-and-project quasicrystal over the quadratic
+    integer ring Z[tau] (tau = (1 + sqrt(5))/2). Proves absence of null
+    elements in Z[tau], strict (3+1)D aperiodicity for any bounded Galois
+    shadow window, strict positive-definiteness of the negated Galois
+    conjugate of Q_{3,1}(t,x,y,z) = tau*t^2 - x^2 - y^2 - z^2 in pure integer
+    arithmetic, exact bijectivity and joint preservation of both Q_{3,1} and
+    its Euclidean shadow sphere under all three axial golden Lorentz boosts
+    (cosh(eta_0) = tau) and cyclic spatial permutations, strict
+    non-commutativity (discrete Thomas-Wigner commutator), and infinite order
+    of the golden boost.
+  authors:
+    - "Igor Kriusov"
+  license: "MIT"
+  responsible_maintainers:
+    - "Igor Kriusov"
+
+classification:
+  arxiv: ["math-ph", "math.NT"]
+  msc2020: ["52C23", "11R11", "20H15", "83A05"]
+
+sources:
+  - title: "(3+1)D Lorentzian Golden Quasicrystal over Z[tau]^4: Positive-Definite Shadow Form and Infinite Non-Abelian Discrete Boost Group"
+    type: "original-proof"
+    relationship: "other"
+    note: >-
+      First formal presentation of the combined (3+1)D positive-definiteness,
+      three-axis cosh(eta_0)=tau boost preservation, non-commutativity, and
+      infinite-order theorems in Lean 4 without external libraries.
+  - title: "Commit_Labs: A Deterministic 10D Golden-Ratio Cut-and-Project Causal Set (Paper I)"
+    authors:
+      - "Igor Kriusov"
+    id: "https://doi.org/10.5281/zenodo.25250690"
+    type: "paper"
+    location: "papers/paper1_crystal_core.tex"
+    relationship: "background"
+    license: "MIT"
+    author_endorsement: "participated"
+
+related_formalizations: []
+
+status:
+  scope: >-
+    Formalizes the exact algebraic, order-theoretic, and discrete Lorentzian
+    group properties on Z[tau]^4 using only Lean 4 core (zero external
+    dependencies). Does not formalize analytic continuum limits, Borel density
+    in SO(3,1)(R), or numerical simulations from the accompanying repository.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Quot.sound", "Classical.choice"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-sonnet-4-6"]
+      framework: "Cline"
+      tool_setup: "Human-directed mathematical design with Lean 4.37.1 local lake build and lake comparator verification"
+      cost:
+        wall_time: "2 hours"
+        spend_usd: "subscription-based"
+        hardware: "local machine"
+      prompting_notes: "Designed theorem statements, integer real-positivity encoding, and (3+1)D boost proofs iteratively against Lean 4.37.1"
+  spend_usd: "subscription-based"
+  notes: "All definitions and theorems were inspected by the author and mechanically verified by Lean 4.37.1 and lake comparator."
+
+fidelity:
+  divergences: >-
+    Real positivity a + b*tau > 0 in R is encoded equivalently via exact
+    integer inequalities on (2a + b) and 5*b^2 without importing Real numbers.
+    Zariski density of the full arithmetic group SO^+(Q, Z[tau]) in SO(3,1)(R)
+    via Borel's density theorem is stated in Paper I as classical background
+    and is not formalized here.
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Igor Kriusov"
+  notes: >-
+    Verified locally with Lean 4.37.1 module system, zero sorry in all proof
+    modules, zero custom axioms, and lake comparator against Challenge.lean.
+
+alignment:
+  namespace: "GoldenQuasicrystal"
+  statements:
+    - source: "Paper I, Theorem 1 (Golden Inequality / No Null Elements)"
+      lean: "GoldenQuasicrystal.no_null_elements_ztau"
+      module: "Solution"
+      status: "proved"
+      note: "Exact equivalence N(x) = 0 <-> x = 0 in Z[tau] by infinite descent mod 5."
+    - source: "Paper I, Aperiodicity / No Brillouin Torus in (3+1)D"
+      lean: "GoldenQuasicrystal.aperiodic_no_window_period_4d"
+      module: "Solution"
+      status: "proved"
+      note: "Every nonzero T in Z[tau]^4 escapes every norm bound R^2 under integer scaling."
+    - source: "Paper I, Euclidean Galois Shadow Window"
+      lean: "GoldenQuasicrystal.shadow_form_positive_definite"
+      module: "Solution"
+      status: "proved"
+      note: "Proves -sigma(Q_{3,1}(e)) > 0 in R for all nonzero e in Z[tau]^4."
+    - source: "Paper I, Eq. (2) Exact Golden Lorentz Boosts (cosh eta_0 = tau)"
+      lean: "GoldenQuasicrystal.golden_boosts_31_bijections"
+      module: "Solution"
+      status: "proved"
+      note: "Determinant identity, shadow rotation identity, and bijectivity along x, y, z."
+    - source: "Paper I, Joint Interval and Shadow-Sphere Preservation"
+      lean: "GoldenQuasicrystal.golden_boosts_31_preserve_interval_and_shadow"
+      module: "Solution"
+      status: "proved"
+      note: "Exact invariance of Q_{3,1} and shadowNormSq under boostX, boostY, boostZ, rotXYZ."
+    - source: "Discrete Non-Abelian (3+1)D Lorentz Subgroup"
+      lean: "GoldenQuasicrystal.golden_boosts_nonabelian_thomas_wigner"
+      module: "Solution"
+      status: "proved"
+      note: "Explicit witness of boostX o boostY != boostY o boostX and commutator invariance."
+    - source: "Infinite Order of Axial Golden Boosts"
+      lean: "GoldenQuasicrystal.golden_boost_infinite_order"
+      module: "Solution"
+      status: "proved"
+      note: "Strict monotonicity of inverse-boost iterates proves boostX^n != id for all n >= 1."
+
+acknowledgements: "Built with Lean 4.37.1 core and verified for Palomar registry compatibility."
