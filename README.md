@@ -1,68 +1,92 @@
-# Commit Labs — 10D Golden Quasicrystal Causal Set Physics (`goldlab`)
+# Commit Labs — Formal & Computational Testbed for Lorentzian Quasicrystals (`goldlab`)
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25250690.svg)](https://doi.org/10.5281/zenodo.25250690)
 [![Verify Lean 4, Reproduce Paper & Build PDFs](https://github.com/Volk-Arch/Commit_Labs/actions/workflows/verify.yml/badge.svg)](https://github.com/Volk-Arch/Commit_Labs/actions/workflows/verify.yml)
-![Lean 4](https://img.shields.io/badge/Lean%204-9%20modules%20%7C%200%20sorry%20%7C%200%20axiom-2e7d32)
-![Reproducible](https://img.shields.io/badge/Reproducible-Python%20%2B%20LaTeX%20%2B%20Lean%204-1565c0)
+![Lean 4.37.1](https://img.shields.io/badge/Lean%204.37.1-0%20sorry%20%7C%200%20axiom%20%7C%20Palomar%206--kernel-2e7d32)
+![Reproducible](https://img.shields.io/badge/Reproducible-Python%20%2B%20CUDA%20%2B%20LaTeX%20%2B%20Lean%204-1565c0)
 
-> **English:** [Overview Article (`article.en.md`)](article.en.md) · [English Docs (`docs/en/`)](docs/en/00-README.md) · **Русский:** [Статья-обзор (`article.md`)](article.md) · [Документация (`docs/00-README.md`)](docs/00-README.md)
+> **English:** [Overview (`article.en.md`)](article.en.md) · [English Docs (`docs/en/`)](docs/en/00-README.md) · **Русский:** [Обзор (`article.md`)](article.md) · [Документация (`docs/00-README.md`)](docs/00-README.md)
 
-> **10D deterministic golden-ratio quasicrystal** (`Z[τ]¹⁰ = 4 thick + 6 thin axes`), **machine-verified Lean 4.37.1 algebraic core** (`lean/GoldenCrystal/` + `(3+1)D` `lean/Palomar/`, `0 sorry`, `0 axiom`, zero external deps), **4 arXiv-formatted LaTeX papers** (auto-compiled to PDF in GitHub Actions), **209 reproducible Python/CUDA experiments**, and an **interactive 3D Studio** (bilingual **RU / EN**) with explicit honesty boundaries.
+**Commit Labs** is an open formal-verification and GPU simulation testbed for **deterministic Lorentzian cut-and-project quasicrystals** over the golden-ratio integer ring $\mathbb{Z}[\tau]^d$ ($\tau = (1+\sqrt{5})/2$, Galois conjugate $\tau' = -1/\tau$).
 
 ```text
-τ = (1 + √5)/2,   τ′ = −1/τ,   ρ* = τ⁻³ = p(1 − p) = 0.23606798…
 Event exists  ⟺  |shadow| ≤ r       (goldlab/goldlab/world/core.py)
 A ≺ B         ⟺  B − A inside future light cone
 ```
 
-## Proved vs. Measured vs. Open (Honesty First)
+Rather than presenting a closed "theory of everything", this repository explicitly separates **(1) machine-verified algebra**, **(2) direct 3+1 lattice gauge & spectral simulations**, **(3) exploratory phenomenological models**, and **(4) applied software prototypes**, together with a full ledger of open mathematical problems and discarded dead ends ([`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md), [`docs/сводка/03-ТУПИКИ-И-ОТМЕНЫ.md`](docs/сводка/03-ТУПИКИ-И-ОТМЕНЫ.md)).
 
-| Status | Contents | Verification |
+---
+
+## Core Pillar 1 — Machine-Verified Algebra in Lean 4.37.1 (`0 sorry`, `0 axiom`)
+
+Zero external Lean dependencies; checked continuously in GitHub Actions:
+
+1. **Standalone `(3+1)D` Lorentzian Quasicrystal Package (`lean/Palomar/`, 7 theorems, 6-kernel `lake comparator --paranoid`):**
+   - Absence of null elements in $\mathbb{Z}[\tau]$ ($N(x)=0 \iff x=0$ via $\bmod 5$ descent);
+   - Strict `(3+1)D` aperiodicity for any bounded Galois shadow window (no periodic Brillouin torus $\mathbb{T}^4$);
+   - Strict positive-definiteness of the negated Galois shadow form $-\sigma(Q_{3,1}(t,x,y,z)) = \tau^{-1}t'^2 + x'^2 + y'^2 + z'^2 > 0$ in pure integer arithmetic (shadow ellipsoid becoming a Euclidean sphere after rescaling $t' \mapsto \tau^{-1/2}t'$);
+   - Exact bijectivity and joint preservation of $Q_{3,1}$ and $-\sigma(Q_{3,1})$ under all three axial golden boosts $\Lambda_{\tau,x},\Lambda_{\tau,y},\Lambda_{\tau,z}$ ($\cosh\eta_0 = \tau$, $v/c = 1/\sqrt{\tau} \approx 0.786$) and cyclic spatial permutations;
+   - Strict non-commutativity ($\Lambda_{\tau,x}\Lambda_{\tau,y} \neq \Lambda_{\tau,y}\Lambda_{\tau,x}$, discrete Thomas–Wigner commutator) and infinite order ($\Lambda_{\tau,x}^n \neq \mathrm{id}$).
+2. **Extended Algebraic Core (`lean/GoldenCrystal/`, 9 modules):**
+   - `1+1D` boosts $\Lambda_\tau$ and $\Lambda_{\mathrm{lc}}$ ($\cosh\eta = \sqrt{5}/2$), $\rho_* = \tau^{-3}$, $\lambda_L = 2/\tau$;
+   - `SO(10)` 16-plet anomaly/charge/R-parity algebra from 5 shadow bits and the standard $(4+d)$ Kaluza–Klein identity $\alpha = (d+2)/(3d) = 4/9$ at $d=6$;
+   - Non-abelian Wilson causal-diamond gauge covariance ($U'_\square = g_x U_\square g_x^{-1}$), `SU(N_c)` 1-loop asymptotic freedom, bare $\theta_{\mathrm{QCD}} = 0$ for CP-even real actions, finite-slice Doeblin contraction at any $\beta \ge 0$, and elementary `L^{2k}` scaling / weighted-sum sanity checks.
+
+*Explicit mathematical boundaries:* discrete boost invariance does not by itself rule out emergent macroscopic Lorentz violation (GRB bounds); finite-slice Doeblin contraction is a standard finite-volume property; the 4D continuum limit ($a\to 0, V\to\infty$) and lattice OS reflection factorization on an aperiodic graph (lacking an exact mirror hyperplane) remain open (`GoldenRGAttack.lean`, Open Lemmas 1–2).
+
+---
+
+## Core Pillar 2 — Aperiodic 3+1 Lattice Gauge & Spectral Engine (`goldlab`)
+
+Direct numerical experiments on deterministic $\mathbb{Z}[\tau]^4$ causal graphs (CPU / optional NVIDIA CuPy CUDA):
+
+- **3+1 `SU(3)` Yang–Mills Monte Carlo (`ym_fss31.py`, `ym_rg_flow31.py`, `ym_massgap31.py`):**
+  - Cabibbo–Marinari pseudo-heatbath on conflict-colored causal diamonds (local gauge invariance to `7.2×10⁻¹⁶`);
+  - Finite-size scaling shows the full nonlocal diamond graph (`131` diamonds/link) suffers a mean-field jump (`χ_P = 922.7`, hysteresis `0.022`), while restricting to **local diamonds (`span < 1.65`, `4.6` diamonds/link)** restores a smooth crossover (`χ_max = 0.44`, hysteresis `0.0010`);
+  - Fused 6-link double Wilson loops yield **`9/9` strictly positive MCRG shifts** ($\min\Delta\beta = +0.3926$ across $\beta \in [0.40, 5.50]$) and a positive $0^{++}$ scalar glueball correlator gap.
+- **Order-Only Spectral Resolvent $K^{-2}$ (`a4_rg_bridge31.py`, `periodic_table31.py`):**
+  - Eigenmodes and Coulomb Green's function extracted purely from the causal order matrix on `mir31` (`43,849` events) with monotonic continuum convergence ($0.6418 \to 0.8526$ across $L = 1.2\dots 3.5$) and bound multi-body states (`H..Ne`, `H₂` potential curve $V(R)$).
+- **4D Symplectic Sorkin Counting (`signs4d`):** eliminates $(y,z)$-sheet correlations in 3+1 causal-diamond sign fluctuations ($\nu = 0.978 \approx 1$).
+
+---
+
+## Exploratory Phenomenology & Toy Models (Papers II–III)
+
+On top of the `(4+6)` structural ansatz ($\mathbb{Z}[\tau]^4_{\mathrm{thick}} \times \mathbb{Z}[\tau]^6_{\mathrm{thin}}$), the repository explores phenomenological toy models reproduced live by `reproduce_paper.py` (`83/83 ok`):
+
+> **Parameter transparency:** no continuous parameters are fitted to low-energy data, while explicit discrete/structural choices are fixed and audited in [`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md): the `(4+6)` split, discrete exponents (e.g. `τ⁻²⁰`), the 1-loop trace band `c_y ∈ [4, 5]`, the symmetric potential ansatz `V_J = V₀(Ω² − 1)²`, and experimental `M_t = 172.57 GeV` in standard NNLO Higgs-criticality matching.
+
+| Sector | Model Output (`reproduce_paper.py`) | Reference / Experimental Test |
 |---|---|---|
-| **Machine-proved in Lean 4 (`0 sorry`, `0 axiom`)** | No null pairs (`\|Δs²\|\|Δs′²\| ≥ 1`), exact discrete Lorentz boosts `Λ_τ` (`cosh η₀ = τ`, `v/c = 1/√τ ≈ 0.786` on `Q = τt² − x²`, preserving the shadow ellipse `−σ(Q) = τ⁻¹t̃² + x̃²` → Euclidean circle after `t̃ ↦ τ⁻¹/²t̃`) in `1+1D` and non-abelian `(3+1)D` (`lean/Palomar/`) + `Λ_lc` (`cosh η = √5/2`), strict aperiodicity (no Brillouin torus), `ρ* = τ⁻³`, `λ_L = 2/τ`, `SO(10)` 16-plet anomaly/charge/R-parity algebra, KK identity `α = (d+2)/(3d) = 4/9` at `d = 6`, non-abelian Wilson diamond gauge invariance, `SU(N_c)` asymptotic freedom, finite-slice Doeblin contraction gap at any `β ≥ 0` (standard for finite graphs with compact groups; continuum `V → ∞, a → 0` is open), elementary `L^{2k}` area-scaling & weighted-sum positivity lemmas, and bare `θ_QCD = 0` for CP-even real action | [`lean/GoldenCrystal/`](lean/GoldenCrystal/), [`lean/Palomar/`](lean/Palomar/) (`lake build`) |
-| **Direct 3+1 crystal simulations** | Hydrogen `K⁻²` resolvent check `E_1s = −13.545 eV` (`+0.39%`, consistent with derived `α_em⁻¹ = 137.27`), `H..Ne` bound states (`10/10`) + crystal `V(R)` (`H₂`), 4D symplectic Sorkin `Λ` (`ν = 0.978`), local `SU(3)` YM smooth crossover (`χ_max = 0.44`, hyst. `0.0010`), `9/9` positive MCRG flow (`min Δβ = +0.3926`), `0⁺⁺` glueball gap | `reproduce_paper.py`, `ym_*31.py`, `periodic_table31.py` |
-| **Falsifiable predictions (minimal structural ansatz)** | **CMB `r ≈ 0.0019–0.0020`** (`2.25×` below 4D Starobinsky — LiteBIRD / CMB-S4), **`w = −1` exact** (DESI), **`Σm_ν ≈ 59 meV`** (normal ordering), **zero vacuum dispersion** *(structural inputs: `4+6` split, discrete exponents e.g. `τ⁻²⁰`, 1-loop band `c_y ∈ [4,5]`, potential ansatz `V_J = V₀(Ω²−1)²`, experimental `M_t` in NNLO Higgs matching)* | [`docs/ПРЕДСКАЗАНИЯ.md`](docs/ПРЕДСКАЗАНИЯ.md), Paper III |
-| **Explicitly open / discarded dead ends** | 4D continuous `ℝ⁴` Clay Millennium continuum limit (`a → 0, V → ∞`) + lattice OS reflection positivity on an aperiodic quasicrystal (lacking an exact mirror hyperplane) isolated into 2 open analytic lemmas (`GoldenRGAttack.lean`); macroscopic Lorentz-invariance / GRB bounds for discrete boost step `0.786 c`; discarded bare `R²` inflation, TeV WIMPs, non-local 131-diamond mean-field action, factoring dead ends | [`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md), [`docs/сводка/03-ТУПИКИ-И-ОТМЕНЫ.md`](docs/сводка/03-ТУПИКИ-И-ОТМЕНЫ.md) |
+| **PS-D / SM RGE running** | Top-down from `ρ* = τ⁻³` (`y₂/x₂ = 1.260925`, `−16.4 ppm`), radiative `M_Δ/M_X = 0.788` (`c_y ∈ [4, 5]`): `α_s = 0.1170`, `Λ_QCD = 0.376 GeV`, `α_em⁻¹ = 137.27`, `sin²θ_W = 0.23173` | PDG within 1-loop band |
+| **Higgs criticality check** | UV boundary `λ(M_UV) = 0` + Shaposhnikov–Wetterich / Buttazzo NNLO matching at exp. `M_t = 172.57 GeV` → `M_h = 125.00 ± 0.3 GeV` | `125.25 ± 0.17 GeV` (UV boundary test) |
+| **Fermion & neutrino ansatz** | Discrete ladder (`1.45%` RMS across 9 charged fermions); type-I seesaw `m_ν3 = 0.0499 eV`, normal ordering, `Σm_ν ≈ 59 meV` | JUNO / DESI / Euclid |
+| **10D radion inflation** | Standard KK identity `α = (d+2)/(3d) = 4/9` (`d=6`), ansatz `V_E = V₀(1−Ω⁻²)²` → `n_s = 0.9618`, **`r = 0.00189`** (`9/4×` below 4D Starobinsky) | **LiteBIRD / CMB-S4** falsifier |
+| **Dark sector** | Majorana `D` (`P_R = −1`, `m_D = 2M_G τ⁻²⁰`) Bogoliubov `Ω_D h² = 0.132`; unimodular Sorkin `Λ` (`α = 0.0256`, **`w = −1`**) | **DESI** (`w = −1`) / direct DM |
 
-## Key Live-Reproduced Results (`reproduce_paper.py`)
+---
 
-> **Scope note on parameters:** no continuous parameters are fitted to low-energy data, while explicit discrete/structural choices are fixed and documented in [`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md): the `(4+6)` axis split, discrete algebraic exponents (e.g. `τ⁻²⁰`), the 1-loop trace band `c_y ∈ [4, 5]`, the symmetric potential ansatz `V_J = V₀(Ω² − 1)²`, and experimental `M_t = 172.57 GeV` in standard NNLO Higgs-criticality matching.
+## Papers Suite & Applied Prototypes
 
-| Sector | Model Output (`goldlab`) | Observation / Target | Deviation / Status |
-|---|---|---|---|
-| **Gauge ratio (`ρ* = τ⁻³`)** | `y₂/x₂ = 1.260925` | 2-loop PS-D `1.260945` | **`−16.4 ppm`** |
-| **SM couplings (no gauge inputs)** | `α_s=0.1170`, `Λ_QCD=0.376 GeV`, `α_em⁻¹=137.27`, `sin²θ_W=0.23173` (top-down `M_Δ/M_X=0.788`, 1-loop band `c_y∈[4,5]`) | PDG (`0.11800`, `0.3939`, `137.036`, `0.23122`) | **`0.17%–0.85%`** (inside 1-loop band) |
-| **Higgs criticality (`λ(M_UV)=0`)** | **`M_h = 125.00 ± 0.3 GeV`** (`higgs_31`, Shaposhnikov–Wetterich / Buttazzo NNLO matching at exp. `M_t = 172.57 GeV`) | `125.25 ± 0.17 GeV` | **`−0.20%`** (UV boundary check) |
-| **Fermions & Neutrinos** | 9 charged fermions within `1.45%` RMS (discrete ladder ansatz); `m_ν3 = 0.0499 eV`, `Σm_ν ≈ 59 meV` | PDG (`0.0501 eV`) | **`−0.40%`** |
-| **Hydrogen & `H..Ne` (`3+1`)** | Direct `K⁻²` resolvent check with `α_em⁻¹=137.27`: **`E_1s = −13.545 eV`** (`+0.39%`, dominated by `(137.27/137.036)²−1=+0.34%`); `H..Ne` (`10/10`) + `V(R)` | `−13.598 eV` | **Solver convergence check** |
-| **10D Radion Inflation (`α=4/9`)** | Standard 4+d KK identity `α=(d+2)/(3d)=4/9` (`d=6`), ansatz `V_E=V₀(1−Ω⁻²)²`: `N_e=51.15`, `n_s=0.9618`, **`r = 0.00189`** | Planck `0.9649±0.0042` | **LiteBIRD / CMB-S4** |
-| **Dark Matter `D` (`P_R=−1`)** | Majorana 0-form `m_D = 2 M_G τ⁻²⁰ = 8.61·10¹³ GeV`; radion Bogoliubov **`Ω_D h² = 0.132`** (continuous reheating) | Planck `0.120` | **`+10%`** |
-| **Dark Energy `Λ` (`signs4d`)** | 4D symplectic Sorkin cat map: `ν=0.978`, `α=0.0256`, **`w = −1` exact** | `α∈[0.02,0.04]` | **DESI falsifier** |
-| **3+1 `SU(3)` Yang–Mills** | Local action (`span<1.65`, `4.6` dia./link): smooth crossover `χ_max=0.44`, **`9/9` `Δβ>0`** (`min +0.39`), `m_0++>0` | Gauge inv. `7.2×10⁻¹⁶` | **Lean 4 + 3+1 MC** |
+Compiled PDFs are built via GitHub Actions (**Actions → `Verify Lean 4 & Build PDFs` → `goldencrystal-papers-pdf`**):
 
-## Papers Suite (Auto-Built to PDF in GitHub Actions)
-
-Download compiled PDFs from the latest green **Actions → `Verify Lean 4, Reproduce Paper & Build PDFs` → `goldencrystal-papers-pdf`** artifact:
-
-1. **Paper I** — [`papers/paper1_crystal_core.tex`](papers/paper1_crystal_core.tex): 10D Golden Quasicrystal Causal Set, Exact Discrete Lorentz Symmetry, Three Generations, and `SO(10)` Matter from Five Shadow Bits.
-2. **Paper II** — [`papers/paper2_sm_hydrogen.tex`](papers/paper2_sm_hydrogen.tex): Minimal-Ansatz Standard Model Couplings, Higgs Criticality (`125.00 GeV`), Fermion Spectrum, and Direct 3+1 Crystal Hydrogen.
-3. **Paper III** — [`papers/paper3_cosmology_dark.tex`](papers/paper3_cosmology_dark.tex): 10D Radion `α`-Attractor Inflation (`α = 4/9`), R-Parity-Protected Majorana Dark Matter, and 4D Symplectic Sorkin Dark Energy.
-4. **Paper IV** — [`papers/paper4_yang_mills_crystal.tex`](papers/paper4_yang_mills_crystal.tex): Yang–Mills Gauge Theory and the Mass Gap on a 10D Golden Quasicrystal (Lean 4 Proofs, Finite-Slice Doeblin Contraction, Golden RG Reduction, and 3+1 `SU(3)` Monte Carlo).
-5. **Overview & Audit** — [`papers/overview_whitepaper.tex`](papers/overview_whitepaper.tex), [`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md).
+1. **Paper I** — [`papers/paper1_crystal_core.tex`](papers/paper1_crystal_core.tex): 10D Golden Quasicrystal Causal Set, Discrete Lorentz Symmetry, Three Generations, and `SO(10)` Algebra.
+2. **Paper II** — [`papers/paper2_sm_hydrogen.tex`](papers/paper2_sm_hydrogen.tex): Minimal-Ansatz Standard Model Running, Higgs Criticality, Fermion Ladder, and 3+1 Crystal Hydrogen.
+3. **Paper III** — [`papers/paper3_cosmology_dark.tex`](papers/paper3_cosmology_dark.tex): 10D Radion `α`-Attractor Inflation, R-Parity-Protected Majorana Dark Matter, and 4D Symplectic Sorkin Dark Energy.
+4. **Paper IV** — [`papers/paper4_yang_mills_crystal.tex`](papers/paper4_yang_mills_crystal.tex): Yang–Mills Gauge Theory on a 10D Golden Quasicrystal (Lean 4 Proofs, Local 3+1 `SU(3)` Monte Carlo, and Open Continuum Lemmas).
+5. **Audit & Applied Prototypes (separate from Papers I–IV):** [`papers/REVIEWER_AUDIT.md`](papers/REVIEWER_AUDIT.md) · [`docs/applied/README.md`](docs/applied/README.md) (classical GPU/CPU quantum-circuit simulator `goldlab/quantum/`, toy BdG/photonic lattice models, causal DAG arbiter & cache).
 
 ## Repository Structure
 
 | Path | Description |
 |---|---|
-| `lean/GoldenCrystal/` | **9 self-contained Lean 4.37.1 modules** (`0 sorry`, `0 axiom`, zero external deps) |
-| `lean/Palomar/` | Standalone `(3+1)D` Lorentzian golden quasicrystal formalization (`7` theorems, `lake comparator --paranoid`) |
-| `goldlab/` | Core engine (`world/`), instruments (`instruments/`), SM/YM/cosmology (`physics/`), 200+ experiments (`experiments/`), classical GPU quantum-circuit simulator (`quantum/`), and interactive 3D Studio (`lab/`) |
-| `papers/` | Modular `revtex4-2` LaTeX suite (Papers I–IV + Overview + 12 vector PDF figures in `papers/generated/`) |
-| `reproduce_paper.py` | One-command reproduction of core experiments + automatic LaTeX table generation |
-| `docs/сводка/` | Distilled summaries: `01-УСПЕШНЫЕ-ВЫВОДЫ`, `02-ТАБЛИЦА-ЗАМЕРОВ`, `03-ТУПИКИ-И-ОТМЕНЫ` |
-| `docs/канон/` | Ten self-contained physics chapters (`01`–`10`) + English companion in `docs/en/` |
-| `docs/engine/` | Compute architecture, CPU/GPU benchmarks (`architecture-and-compute.md`), and AST code map (`code-map.md`) |
-| `docs/applied/` | Exploratory engineering prototypes (separate from Papers I–IV): classical GPU circuit simulator, toy BdG/photonic models, causal arbiter & cache |
+| `lean/Palomar/` | Standalone `(3+1)D` Lorentzian golden quasicrystal package (`7` theorems, Lean `4.37.1`, `lake comparator --paranoid`) |
+| `lean/GoldenCrystal/` | 9 self-contained Lean `4.37.1` modules (`0 sorry`, `0 axiom`, zero external deps) |
+| `goldlab/` | Causal-set & lattice gauge engine (`world/`, `physics/`), 200+ experiments (`experiments/`), classical GPU circuit simulator (`quantum/`), 3D Studio (`lab/`) |
+| `papers/` | Modular `revtex4-2` LaTeX suite (Papers I–IV + Overview + vector figures in `papers/generated/`) |
+| `reproduce_paper.py` | One-command reproduction of numerical checks + automatic LaTeX table generation |
+| `docs/` | Core guides (`00-README.md`), 10-chapter canon (`канон/`), summaries (`сводка/`), English companion (`en/`), engine docs (`engine/`), applied prototypes (`applied/`) |
 
 ## Quick Start (CPU, NVIDIA GPU & Lean 4)
 
