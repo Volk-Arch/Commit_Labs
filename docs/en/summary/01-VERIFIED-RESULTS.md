@@ -1,4 +1,4 @@
-# 01. Verified Standing Results (`§§1–922`)
+# 01. Verified Standing Results
 
 > *Only active, unrevoked results. Discarded hypotheses are listed in [03-DEAD-ENDS-AND-REVISIONS.md](03-DEAD-ENDS-AND-REVISIONS.md).*
 
@@ -21,12 +21,12 @@
 
 ## Block 4. Gauge Couplings (0 Coupling Inputs), Higgs & Yang–Mills
 - **Exact `d_thick = 4` fixation:** 10D ball weight $\operatorname{Vol}(B_4) \propto (r^2 - |y'|^2)^2$ gives $y_2/x_2 = 1.260925$ vs 2-loop PS-D `1.260945` (`−16.4 ppm`, $112\text{–}537\times$ sharper than any other $d_{\text{thick}}$).
-- **Radiative $\Delta_R$ threshold (`a4_rg_bridge31`):** $\lambda_\Delta(M_{\text{UV}})=0, y_M(M_{\text{UV}})=\lambda_L \implies M_\Delta/M_X = 0.853$, predicting $\alpha_s(M_Z) = 0.11805$ (`+0.04%`), $\Lambda_{\text{QCD}} = 0.3948\text{ GeV}$ (`+0.23%`), $\alpha_{\text{em}}(0)^{-1} = 137.059$ (`+0.017%`), $\sin^2\theta_W = 0.23148$ (`+0.11%`).
+- **Radiative $\Delta_R$ threshold (`a4_rg_bridge31`):** $\lambda_\Delta(M_{\text{UV}})=0, y_M(M_{\text{UV}})=\lambda_L$ run strictly top-down $\implies M_\Delta/M_X = 0.788$ (1-loop band $[0.664, 0.908]$), predicting $\alpha_s(M_Z) = 0.11700$ (`−0.85%`), $\Lambda_{\text{QCD}} = 0.3760\text{ GeV}$ (`−4.54%`), $\alpha_{\text{em}}(0)^{-1} = 137.270$ (`+0.17%`), $\sin^2\theta_W = 0.23173$ (`+0.22%`).
 - **Higgs mass (`higgs_31`):** $\lambda(M_{\text{UV}})=0 \implies M_h = 125.00 \pm 0.3\text{ GeV}$ (exp `125.25 GeV`); reverse prediction $M_t(\text{pole}) \approx 171.6 \pm 0.5\text{ GeV}$.
-- **Yang–Mills (`Paper IV`, `CrystalYangMills.lean`):** machine-proved unconditional mass gap $\Delta_\Sigma(\beta)>0$ on every finite causal slice at any $\beta \ge 0$, strong CP $\theta_{\text{QCD}}=0$, 2D continuum gap; on 3+1 local action (`span < 1.65`) smooth crossover ($\chi_{\max}=0.44$), 9/9 positive MCRG flow ($\min\Delta\beta = +0.3926$), and $0^{++}$ glueball gap.
+- **Yang–Mills (`Paper IV`, `CrystalYangMills.lean`):** machine-proved unconditional mass gap $\Delta_\Sigma(\beta)>0$ on every finite causal slice at any $\beta \ge 0$, strong CP $\theta_{\text{QCD}}=0$, 2D scaling bridge (given input $\sigma_{\text{phys}}>0$) + discrete OS quadratic positivity $\sum w_i f_i^2 \ge 0$; on 3+1 local action (`span < 1.65`) smooth crossover ($\chi_{\max}=0.44$), 9/9 positive MCRG flow ($\min\Delta\beta = +0.3926$), and $0^{++}$ glueball gap.
 
 ## Block 5. Quantum Mechanics, Atoms (`H..Ca`) & 10D Quantum PC
-- **Direct Hydrogen on 3+1 crystal (`a4_rg_bridge31`):** 114-step golden RG bridge + `resolvent.levels` ($K^{-2}$) on `mir31` $\implies E_{1s} = -13.587\text{ eV}$ (`−0.081%`, monotonic over $L=1.2\dots 3.5$).
+- **Direct Hydrogen on 3+1 crystal (`a4_rg_bridge31`):** 114-step golden RG bridge + `resolvent.levels` ($K^{-2}$) on `mir31` $\implies E_{1s} = -13.545\text{ eV}$ (`+0.39%`, monotonic over $L=1.2\dots 3.5$).
 - **Periodic Table `H..Ca` (`periodic31`):** 20/20 bound elements ($Z=1\dots 20$) in crystal units + crystal-native $H_2$ curve $V(R)$.
 - **Quantum optics & Bell:** `twoslit_crystal31` (`0.982` Kirchhoff corr), `observer_crystal31`, `hom_crystal31`, `bell31` ($S = 2\sqrt{2}$), `quantum10d` (10D diamond-DAG QC, 128-rail zero-statevector waveguide, unitary Shor).
 

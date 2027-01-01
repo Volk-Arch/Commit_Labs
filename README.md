@@ -52,13 +52,15 @@ Download compiled PDFs from the latest green **Actions → `Verify Lean 4, Repro
 
 | Path | Description |
 |---|---|
-| `lean/GoldenCrystal/` | **9 self-contained Lean 4.12 modules** (`0 sorry`, `0 axiom`, zero external deps) |
+| `lean/GoldenCrystal/` | **9 self-contained Lean 4.37.1 modules** (`0 sorry`, `0 axiom`, zero external deps) |
+| `lean/Palomar/` | Standalone `(3+1)D` Lorentzian golden quasicrystal formalization (`7` theorems, `lake comparator --paranoid`) |
 | `goldlab/` | Core engine (`world/`), instruments (`instruments/`), SM/YM/cosmology (`physics/`), 200+ experiments (`experiments/`), 10D quantum computer (`quantum/`), and interactive 3D Studio (`lab/`) |
 | `papers/` | Modular `revtex4-2` LaTeX suite (Papers I–IV + Overview + 12 vector PDF figures in `papers/generated/`) |
 | `reproduce_paper.py` | One-command reproduction of core experiments + automatic LaTeX table generation |
-| `docs/КАРТА-КОДА.md` | Full auto-generated AST map of all active Python & UI modules (`scripts/gen_code_map.py`) |
-| `docs/ВОЛНЫ-ИЗ-ПОРЯДКА.md` | Wave emergence from pure discrete causal order `|shadow| ≤ r, i ≺ j` across 6 physical scales |
 | `docs/сводка/` | Distilled summaries: `01-УСПЕШНЫЕ-ВЫВОДЫ`, `02-ТАБЛИЦА-ЗАМЕРОВ`, `03-ТУПИКИ-И-ОТМЕНЫ` |
+| `docs/канон/` | Ten self-contained physics chapters (`01`–`10`) + English companion in `docs/en/` |
+| `docs/engine/` | Compute architecture, CPU/GPU benchmarks (`architecture-and-compute.md`), and AST code map (`code-map.md`) |
+| `docs/applied/` | Applied prototypes and bounds: superconductor & materials, 10D quantum processor, causal arbiter & cache |
 
 ## Quick Start (CPU, NVIDIA GPU & Lean 4)
 
@@ -99,8 +101,9 @@ python goldlab/goldlab/scripts/periodic_table31.py
 python goldlab/goldlab/scripts/bh_interior31.py
 python goldlab/goldlab/scripts/ym_rg_flow31.py
 
-# Verify all 9 Lean 4 modules (0 sorry, 0 axiom; requires elan / Lean 4.12.0)
+# Verify all 9 Lean 4 modules + Palomar comparator package (0 sorry, 0 axiom; requires elan / Lean 4.37.1)
 cd lean/GoldenCrystal && lake build
+cd ../Palomar && lake build
 ```
 
 See [`docs/00-README.md`](docs/00-README.md) for full Russian navigation and [`CITATION.cff`](CITATION.cff) for citation metadata.

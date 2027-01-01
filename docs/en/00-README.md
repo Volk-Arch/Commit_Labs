@@ -23,8 +23,10 @@
 
 ## 3. Standalone Topic Guides
 - **[PREDICTIONS.md](PREDICTIONS.md)** — scorecard of falsifiable predictions (LiteBIRD, DESI, JUNO, FCC-ee, Hyper-K).
+- **[SM-COUPLINGS-AND-HYDROGEN.md](SM-COUPLINGS-AND-HYDROGEN.md)** — top-down SM couplings (zero gauge inputs), Higgs mass, and 114-step golden RG bridge to 3+1 crystal Hydrogen ($E_{1s} = -13.545\text{ eV}$).
+- **[COSMOLOGY-AND-DARK-SECTOR.md](COSMOLOGY-AND-DARK-SECTOR.md)** — 10D radion potential ($\alpha=4/9$), R-parity dark matter `D`, 2-flavor $N_2$ leptogenesis, 4D Sorkin cat $\Lambda$, and Buchert backreaction.
 - **[WAVES-FROM-ORDER.md](WAVES-FROM-ORDER.md)** — how 6 wave regimes across all physical scales emerge from one causal order `i ≺ j`.
-- **[APPLICATIONS-AND-LIMITS.md](APPLICATIONS-AND-LIMITS.md)** — practical applications of $\mathbb{Z}[\tau]$ (WaveMemory, QMC raytracing, HPO, Fibonacci hashing, golden jitter, materials) and honest limits (ECC/RSA security, Shannon bound, Clay continuum limit).
-- **[COSMOLOGY-AND-DARK-SECTOR.md](COSMOLOGY-AND-DARK-SECTOR.md)** — 10D radion potential, R-parity dark matter `D`, 2-flavor $N_2$ leptogenesis, 4D Sorkin cat $\Lambda$, and Buchert backreaction.
+- **[ENGINE-ARCHITECTURE.md](ENGINE-ARCHITECTURE.md)** — $O(N)$ evolution vs on-demand readout, matrix-free solvers, CPU/GPU dispatch, and the live query layer.
+- **[APPLICATIONS-AND-LIMITS.md](APPLICATIONS-AND-LIMITS.md)** — practical applications of $\mathbb{Z}[\tau]$ (WaveMemory, QMC raytracing, HPO, Fibonacci hashing, golden jitter, materials) and honest limits (ECC/RSA security, $2^n$ simulation, Clay continuum limit).
 - **[QUANTUM-COMPUTER.md](QUANTUM-COMPUTER.md)** — 10D diamond-DAG quantum computer, 128-rail zero-statevector waveguide, unitary Shor, Clifford scaling, and honesty audit.
 - **[SUPERCONDUCTOR-AND-PROTOTYPES.md](SUPERCONDUCTOR-AND-PROTOTYPES.md)** — $\mathbb{Z}[\tau]^2$ BdG superconductor + AB phason bilayer (`×3.28` $T_{\text{BKT}}$), Penrose photonics, Class-D Majorana modes, causal arbiter, and causal cache.

@@ -1,4 +1,4 @@
-# 02. Master Measurements Table (`§§1–922`)
+# 02. Master Measurements Table
 
 > *All active numerical checks: Model vs Experiment / Reference, Deviation, Registry Experiment ID, and Provenance Status.*
 
@@ -15,10 +15,10 @@
 ## 2. Standard Model Couplings, Higgs & Fermion Masses
 | Quantity | Model | Experiment (PDG) | Deviation | Experiment | Status |
 |---|---:|---:|---:|---|---|
-| $\alpha_s(M_Z)$ (0 coupling inputs) | `0.11805 ± 0.0021` | `0.11800 ± 0.0009` | **`+0.04%`** | `a4_rg_bridge31` | 0 coupling inputs |
-| $\Lambda_{\text{QCD}}$ | `0.3948 ± 0.038 GeV` | `0.3939 GeV` | **`+0.23%`** | `a4_rg_bridge31` | 0 coupling inputs |
-| $\alpha_{\text{em}}(0)^{-1}$ | `137.059 ± 0.42` | `137.036` | **`+0.017%`** | `a4_rg_bridge31` | 0 coupling inputs |
-| $\sin^2\theta_W(M_Z)$ | `0.23148 ± 0.00050` | `0.23122` | **`+0.11%`** | `a4_rg_bridge31` | 0 coupling inputs |
+| $\alpha_s(M_Z)$ (0 coupling inputs) | `0.11700` | `0.11800 ± 0.0009` | **`−0.85%`** | `a4_rg_bridge31` | 0 coupling inputs |
+| $\Lambda_{\text{QCD}}$ | `0.3760 GeV` | `0.3939 GeV` | **`−4.54%`** | `a4_rg_bridge31` | 0 coupling inputs |
+| $\alpha_{\text{em}}(0)^{-1}$ | `137.270` | `137.036` | **`+0.17%`** | `a4_rg_bridge31` | 0 coupling inputs |
+| $\sin^2\theta_W(M_Z)$ | `0.23173` | `0.23122` | **`+0.22%`** | `a4_rg_bridge31` | 0 coupling inputs |
 | Higgs pole mass $M_h$ ($\lambda(M_{\text{UV}})=0$) | `125.00 ± 0.3 GeV` | `125.25 ± 0.17 GeV` | **`−0.20%`** | `higgs_31` | flat-window prediction |
 | 9 charged fermions (`u..τ`) mean / RMS | `1.0048` / `1.45%` | `1.000` | `1.45%` RMS | `masses_31` | from ladder |
 | Neutrino $m_{\nu 3}$ (seesaw) | `0.04993 eV` | `0.0501 eV` | `−0.34%` | `masses_31` | prediction |
@@ -29,7 +29,7 @@
 ## 3. Quantum Mechanics, Atoms (`H..Ca`), Yang–Mills & Quantum PC
 | Quantity | Model | Target | Deviation | Experiment | Status |
 |---|---:|---:|---:|---|---|
-| Hydrogen $E_{1s}$ on 3+1 crystal `mir31` | **`−13.587 eV`** | `−13.598 eV` | **`−0.081%`** | `a4_rg_bridge31` | 114-step RG bridge |
+| Hydrogen $E_{1s}$ on 3+1 crystal `mir31` | **`−13.545 eV`** | `−13.598 eV` | **`+0.39%`** | `a4_rg_bridge31` | 114-step RG bridge |
 | Periodic Table `H..Ca` ($Z=1\dots 20$) | `20 / 20` bound ($B>0$) | `20 / 20` | — | `periodic31` | crystal units |
 | Crystal-native $H_2$ bond curve $V(R)$ | `R_eq = 3.24` (`ΔE=−0.1305`) | bound minimum | — | `periodic31` | no Lennard-Jones |
 | Double slit (Kirchhoff corr / visibility) | `0.982` / `0.975` | `1.00` / `1.00` | `1.8%` | `twoslit_crystal31` | 3+1 packet march |
