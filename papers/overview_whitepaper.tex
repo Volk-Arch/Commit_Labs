@@ -1,4 +1,4 @@
-\documentclass[aps,prd,onecolumn,notitlepage,superscriptaddress,nofootinbib]{revtex4-2}
+\documentclass[aps,prd,onecolumn,notitlepage,superscriptaddress,nofootinbib,showkeys]{revtex4-2}
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,booktabs}
 \usepackage{hyperref}
@@ -7,12 +7,16 @@
 
 \title{Overview: From a 10D Golden Quasicrystal to Standard Model Couplings,\\Crystal Chemistry, $\alpha=4/9$ Inflation, Majorana Dark Matter, and Yang--Mills Mass Gap}
 
-\author{Commit\_Labs Collaboration}
-\date{December 2026}
+\author{Igor Kriusov}
+\email{kriusovia@gmail.com}
+\affiliation{Independent Researcher, Moscow, Russia}
+\date{\today}
 
 \begin{abstract}
 We present a concise executive map of the Commit\_Labs research program, summarizing Papers~I--IV, the 9-module machine-checked Lean~4 formal core (\texttt{lean/GoldenCrystal/}, zero \texttt{sorry}, zero \texttt{axiom}), the reproducible numerical suite (\texttt{reproduce\_paper.py}, 200+ registered experiments), and the interactive 3D Studio (\texttt{goldlab}). We explicitly separate machine-proved theorems, zero-parameter predictions, honestly discarded dead ends, open mathematical walls, and decisive upcoming experimental falsifiers.
 \end{abstract}
+
+\keywords{causal sets; golden quasicrystal; discrete Lorentz symmetry; Standard Model; alpha-attractor inflation; Yang-Mills mass gap; Lean 4}
 
 \maketitle
 
@@ -41,5 +45,11 @@ Following strict referee standards (see \texttt{papers/REVIEWER\_AUDIT.md} and t
 \item \textbf{Hyper-K / DUNE:} no proton decay ($\tau_p \sim 10^{43}\text{ yr}$).
 \item \textbf{Direct DM / Colliders:} no TeV WIMPs, no $W_R$ below $10^{13}\text{ GeV}$; $M_t(\mathrm{pole})\approx 171.6\pm 0.5\text{ GeV}$ at FCC-ee.
 \end{itemize}
+
+\section*{Statements and Declarations}
+\noindent\textbf{Funding:} This research received no external funding.\\
+\textbf{Data and Code Availability:} All Lean~4 proofs (\texttt{lean/GoldenCrystal/}, \texttt{lean/Palomar/}) and Python reproduction scripts are openly available at \url{https://github.com/Volk-Arch/Commit_Labs} and permanently archived on Zenodo (\url{https://doi.org/10.5281/zenodo.25250690}).\\
+\textbf{Conflicts of Interest:} The author declares no conflict of interest.\\
+\textbf{Use of Artificial Intelligence Tools:} Large language model assistants were used as coding and editing aids for proof structuring, script refactoring, and manuscript drafting. All formal theorems are machine-verified in Lean~4 (\texttt{0 sorry}, \texttt{0 axiom}), all numerical results are reproduced directly by the accompanying open-source code, and the author takes full responsibility for the content of this manuscript.
 
 \end{document}

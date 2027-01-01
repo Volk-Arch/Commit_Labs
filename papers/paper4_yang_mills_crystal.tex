@@ -1,4 +1,4 @@
-\documentclass[aps,prd,11pt,onecolumn,notitlepage,superscriptaddress,nofootinbib]{revtex4-2}
+\documentclass[aps,prd,11pt,onecolumn,notitlepage,superscriptaddress,nofootinbib,showkeys]{revtex4-2}
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,amsthm,booktabs,graphicx}
 \usepackage{hyperref}
@@ -14,17 +14,16 @@
 Machine-Verified Lean~4 Theorems, Unconditional Doeblin Contraction on Finite Causal Slices,\\
 Golden RG Reduction, and 3+1 $\mathrm{SU}(3)$ Monte Carlo Measurements}
 
-\author{Commit\_Labs Collaboration}
-\affiliation{Independent Research Program, Commit\_Labs}
-\date{December 2026}
+\author{Igor Kriusov}
+\email{kriusovia@gmail.com}
+\affiliation{Independent Researcher, Moscow, Russia}
+\date{\today}
 
 \begin{abstract}
-We investigate non-abelian $\mathrm{SU}(N_c)$ Yang--Mills gauge theory defined natively on the causal-diamond graph of the 10D golden quasicrystal $\mathbb{Z}[\tau]^{10}$ ($\tau=(1+\sqrt{5})/2$; Papers~I--III), combining formal machine-checked proofs in Lean~4 (zero external dependencies, zero \texttt{sorry}, zero \texttt{axiom}) with direct 3+1 Cabibbo--Marinari heatbath simulations of dynamical $\mathrm{SU}(3)$ fields. Our results strictly separate what is proved unconditionally on the discrete crystal from the remaining analytic continuum wall of the Jaffe--Witten Clay Millennium Problem on $\mathbb{R}^4$.
-
-On the formal side (\texttt{YangMillsGap.lean}, \texttt{GoldenRGAttack.lean}, \texttt{CrystalYangMills.lean}), we machine-verify: (i) exact local non-abelian gauge covariance $U'_\square = g_x U_\square g_x^{-1}$ and class-function invariance of the causal-diamond Wilson action; (ii) one-loop asymptotic freedom $3b_0 = 11N_c - 2N_f \ge 22 > 0$ for pure $\mathrm{SU}(N_c)$ ($N_c\ge 2$; $\mathrm{SU}(3)$ window $N_f \le 16$) in contrast to abelian QED ($N_c=0 \implies b_0<0$); (iii) an \emph{unconditional} Doeblin--Dobrushin transfer-matrix oscillation contraction theorem proving a strictly positive spectral mass gap $\Delta_\Sigma(\beta) \ge \ln(D/(D - Nm)) > 0$ on every finite causal slice $\Sigma \subset \mathbb{Z}[\tau]^{10}$ at \emph{every} finite coupling $\beta \ge 0$; (iv) genuine discrete Osterwalder--Schrader quadratic positivity ($\langle \Theta f, f\rangle_w = \sum_i w_i f_i^2 \ge 0$ for nonnegative spectral weights) together with the exact 2D Migdal--Kadanoff area-scaling bridge (\texttt{ym2d\_scaling\_bridge\_gap}, taking positive tension $\sigma_{\mathrm{phys}}>0$ as input); and (v) a constructive golden-RG reduction theorem proving exact cancellation of the coarsening factor $L^{K(\beta_0)}$ by dimensional transmutation, isolating the open 4D Clay wall into two explicit analytic lemmas.
-
-On the numerical 3+1 side (\texttt{ym\_massgap31.py}, \texttt{ym\_fss31.py}, \texttt{ym\_rg\_flow31.py}), we verify local $\mathrm{SU}(3)$ gauge invariance to $7.2\times 10^{-16}$, extract a strictly positive $0^{++}$ scalar glueball mass gap ($m_{0^{++}} \in [6.39, 10.34]$), and discover a crucial locality condition via finite-size scaling: including all non-local causal diamonds ($131$ diamonds/link) creates an artificial mean-field first-order jump ($\chi_P = 922.73$, $\times 8917$ jump), whereas restricting to local causal diamonds ($\mathrm{span} < 1.65$, $4.6$ diamonds/link---analogous to $6$ plaquettes/link on $\mathbb{Z}^4$) yields a clean smooth crossover ($\chi_{\max}=0.44$, hysteresis $|\Delta P|=0.0010$). Measuring fused 6-link double Wilson loops $W_2$ ($A=2$) against fundamental diamonds $W_1$ ($A=1$) across $\beta \in [0.40, 5.50]$ establishes a strictly positive MCRG flow $\Delta\beta(\beta) > 0$ at $9/9$ points with $\min\Delta\beta = +0.3926$ and $\sigma_{\mathrm{eff}}(\beta) > 0$ everywhere.
+We investigate non-abelian $\mathrm{SU}(N_c)$ Yang--Mills gauge theory defined natively on the causal-diamond graph of the 10D golden quasicrystal $\mathbb{Z}[\tau]^{10}$ ($\tau=(1+\sqrt{5})/2$; Papers~I--III), combining machine-checked Lean~4.37.1 proofs (zero external dependencies, zero \texttt{sorry}, zero \texttt{axiom}) with 3+1 Cabibbo--Marinari heatbath simulations of dynamical $\mathrm{SU}(3)$ fields, while strictly separating proved discrete results from the open continuum Clay Millennium Problem on $\mathbb{R}^4$. Formally (\texttt{YangMillsGap.lean}, \texttt{GoldenRGAttack.lean}, \texttt{CrystalYangMills.lean}), we machine-verify: (i) exact non-abelian causal-diamond Wilson gauge covariance and invariance; (ii) one-loop asymptotic freedom $3b_0 = 11N_c - 2N_f \ge 22 > 0$; (iii) an unconditional Doeblin--Dobrushin transfer-matrix contraction proving a strictly positive spectral mass gap $\Delta_\Sigma(\beta) > 0$ on every finite causal slice $\Sigma \subset \mathbb{Z}[\tau]^{10}$ at every finite coupling $\beta \ge 0$; (iv) discrete Osterwalder--Schrader quadratic positivity $\sum_i w_i f_i^2 \ge 0$ and the 2D Migdal--Kadanoff area-scaling bridge (given positive input tension $\sigma_{\mathrm{phys}} > 0$ and $0 < w_- < w_+$); and (v) a constructive golden-RG reduction isolating the 4D continuum wall into two explicit open analytic lemmas. Numerically in 3+1 $\mathrm{SU}(3)$ Monte Carlo, gauge invariance holds to $7.2\times 10^{-16}$, a $0^{++}$ scalar glueball gap ($m_{0^{++}} \in [6.39, 10.34]$) is extracted, and finite-size scaling shows that restricting to local diamonds ($\mathrm{span} < 1.65$, $4.6$ diamonds/link) eliminates a mean-field artifact ($\chi_P = 922.73$) to give a smooth crossover ($\chi_{\max}=0.44$, hysteresis $0.0010$) and $9/9$ strictly positive MCRG flow steps ($\min\Delta\beta = +0.3926$).
 \end{abstract}
+
+\keywords{Yang-Mills theory; mass gap; lattice gauge theory; causal sets; golden quasicrystal; Doeblin contraction; Monte Carlo renormalization group; Lean 4}
 
 \maketitle
 \tableofcontents
@@ -68,7 +67,7 @@ Consequently, every class function $\mathrm{tr}:G\to\mathbb{R}$ ($\mathrm{tr}(g 
 \end{theorem}
 
 \section{Machine-Verified Formal Proofs in Lean 4 (Zero \texttt{sorry}, Zero \texttt{axiom})}
-All formal proofs reside in \texttt{lean/GoldenCrystal/} (Lean~4.12.0, zero external dependencies, verified automatically by GitHub Actions). Three new modules---\texttt{YangMillsGap.lean}, \texttt{GoldenRGAttack.lean}, and \texttt{CrystalYangMills.lean}---compile cleanly with zero \texttt{sorry} and zero \texttt{axiom} (Table~\ref{tab:lean_ym}).
+All formal proofs reside in \texttt{lean/GoldenCrystal/} (Lean~4.37.1, zero external dependencies, verified automatically by GitHub Actions). Three new modules---\texttt{YangMillsGap.lean}, \texttt{GoldenRGAttack.lean}, and \texttt{CrystalYangMills.lean}---compile cleanly with zero \texttt{sorry} and zero \texttt{axiom} (Table~\ref{tab:lean_ym}).
 
 \subsection{Asymptotic Freedom and Contrast with Abelian QED}
 Writing the exact one-loop $\beta$-function numerator for $\mathrm{SU}(N_c)$ with $N_f$ Dirac flavors as $3b_0(N_c,N_f) = 11 N_c - 2 N_f$~\cite{GrossWilczek1973,Politzer1973}, \texttt{YangMillsGap.lean} proves:
@@ -124,7 +123,7 @@ m_{\mathrm{phys}}(k) \;\ge\; m_* \equiv m_{\mathrm{strong}}\,c_{\mathrm{AF}} \;>
 
 \begin{table}[t]
 \centering
-\caption{Machine-verified Yang--Mills theorems in \texttt{lean/GoldenCrystal/} (Lean~4.12.0, zero external packages, zero \texttt{sorry}, zero \texttt{axiom}).}
+\caption{Machine-verified Yang--Mills theorems in \texttt{lean/GoldenCrystal/} (Lean~4.37.1, zero external packages, zero \texttt{sorry}, zero \texttt{axiom}).}
 \label{tab:lean_ym}
 \begin{tabular}{lll}
 \hline\hline
@@ -232,12 +231,18 @@ Prove analytically that iterating block-spin / golden-RG decimation $a \mapsto \
 \section{Conclusions and Reproducibility}
 We have established a rigorous, zero-\texttt{sorry} formal and numerical foundation for $\mathrm{SU}(N_c)$ Yang--Mills theory on the 10D golden quasicrystal:
 \begin{itemize}
-\item \textbf{On the physical finite-grain crystal $\mathbb{Z}[\tau]^{10}$:} Local non-abelian gauge invariance, asymptotic freedom, and an \emph{unconditional} Doeblin--Dobrushin spectral mass gap $\Delta_\Sigma(\beta) > 0$ on every finite causal slice at every finite coupling $\beta \ge 0$ are machine-verified in Lean~4.12.0.
+\item \textbf{On the physical finite-grain crystal $\mathbb{Z}[\tau]^{10}$:} Local non-abelian gauge invariance, asymptotic freedom, and an \emph{unconditional} Doeblin--Dobrushin spectral mass gap $\Delta_\Sigma(\beta) > 0$ on every finite causal slice at every finite coupling $\beta \ge 0$ are machine-verified in Lean~4.37.1.
 \item \textbf{In 2D Yang--Mills scaling bridge:} Exact Migdal--Kadanoff area-scaling cancellation ($L^{2k}$) for an input physical string tension $\sigma_{\mathrm{phys}}>0$, together with strict two-channel spectral separation ($\lambda_1 < \lambda_0$ for $0 < w_- < w_+$) and genuine discrete quadratic OS positivity ($\sum_i w_i f_i^2 \ge 0$), is machine-verified in Lean~4 (\texttt{ym2d\_scaling\_bridge\_gap}, without claiming an analytic Haar-measure construction inside Lean).
 \item \textbf{In 3+1 $\mathrm{SU}(3)$ Monte Carlo:} Finite-size scaling uncovers that locality ($\mathrm{span}<1.65$, $4.6$ diamonds/link) is essential to eliminate a $\chi_P=922.7$ mean-field artifact; the local action exhibits a clean smooth crossover ($\chi_{\max}=0.44$, hysteresis $0.0010$), $9/9$ strictly positive MCRG steps ($\min\Delta\beta = +0.3926$), and a strictly positive $0^{++}$ glueball gap.
 \item \textbf{Toward the 4D Clay Millennium Problem:} The remaining continuum analytic wall is isolated cleanly in \texttt{GoldenRGAttack.lean} into Open Lemmas~1 and~2 without hidden assumptions or unproved claims.
 \end{itemize}
 All Lean~4 proofs (\texttt{lean/GoldenCrystal/}) and Python scripts (\texttt{ym\_massgap31.py}, \texttt{ym\_fss31.py}, \texttt{ym\_rg\_flow31.py}, \texttt{gen\_paper4\_figs.py}) are publicly reproducible and continuously verified via GitHub Actions.
+
+\section*{Statements and Declarations}
+\noindent\textbf{Funding:} This research received no external funding.\\
+\textbf{Data and Code Availability:} All Lean~4 proofs (\texttt{lean/GoldenCrystal/}) and Python Monte Carlo scripts are openly available at \url{https://github.com/Volk-Arch/Commit_Labs} and permanently archived on Zenodo (\url{https://doi.org/10.5281/zenodo.25250690}).\\
+\textbf{Conflicts of Interest:} The author declares no conflict of interest.\\
+\textbf{Use of Artificial Intelligence Tools:} Large language model assistants were used as coding and editing aids for proof structuring, script refactoring, and manuscript drafting. All formal theorems are independently machine-verified by the Lean~4 kernel (\texttt{0 sorry}, \texttt{0 axiom}), all numerical Monte Carlo results are reproduced directly by the accompanying open-source code, and the author takes full responsibility for the content of this manuscript.
 
 \bibliographystyle{apsrev4-2}
 \bibliography{references}

@@ -1,4 +1,4 @@
-\documentclass[aps,prd,11pt,onecolumn,notitlepage,superscriptaddress,nofootinbib]{revtex4-2}
+\documentclass[aps,prd,11pt,onecolumn,notitlepage,superscriptaddress,nofootinbib,showkeys]{revtex4-2}
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,booktabs,graphicx}
 \usepackage{hyperref}
@@ -7,13 +7,16 @@
 
 \title{Zero-Parameter Standard Model Couplings, Higgs Mass, Fermion Spectrum,\\and Direct 3+1 Crystal Hydrogen from a 10D Golden Quasicrystal}
 
-\author{Commit\_Labs Collaboration}
-\affiliation{Independent Research Program, Commit\_Labs}
-\date{December 2026}
+\author{Igor Kriusov}
+\email{kriusovia@gmail.com}
+\affiliation{Independent Researcher, Moscow, Russia}
+\date{\today}
 
 \begin{abstract}
 Starting strictly from the algebraic boundary geometry of the 10D golden quasicrystal established in Paper~I ($\rho_*=\tau^{-3}$, $\bar{a}_4/\ell_P=\pi\sqrt{2}$, $M_G=6.5135\times 10^{17}\text{ GeV}$, $\lambda_L=2/\tau$) with zero experimental gauge-coupling inputs, we derive the low-energy Standard Model couplings, the Higgs boson mass, the full fermion and neutrino mass spectrum, and the $1s$ ground-state energy of atomic hydrogen directly on a 3+1 causal crystal. Applying the flat-window boundary condition $\lambda_\Delta(M_{\mathrm{UV}})=0$ together with the geometric lepton-orbit Yukawa $y_M(M_{\mathrm{UV}})=\lambda_L=2/\tau$ to the Pati--Salam breaking multiplet $\Delta_R=(\mathbf{10},1,3)$—using strictly top-down crystal-only PS-D gauge trajectories from $M_{\mathrm{KK}}$ with zero low-energy coupling inputs—coupled one-loop renormalization group running generates $M_\Delta/M_X=0.788$ (band $0.664\text{--}0.908$ for trace coefficient $c_y\in[4,5]$, matching $\tau/2=0.809$). Running down through two-loop PS-D, two-loop SM, and four-loop QCD predicts $\alpha_s(M_Z)=0.1170$ ($-0.85\%$, theory band $\pm 0.0020$), $\Lambda_{\mathrm{QCD}}^{(3)}=0.376\text{ GeV}$ ($-4.5\%$), $\alpha_{\mathrm{em}}(0)^{-1}=137.27$ ($+0.17\%$), and $\sin^2\theta_W(M_Z)=0.23173$ ($+0.22\%$). The same flat-window condition $\lambda(M_{\mathrm{UV}})=0$ for the electroweak scalar with two-loop PS-D and three-loop NNLO SM running (with standard Buttazzo~\cite{Buttazzo2013} matching at $M_t$) gives $M_h=125.00\pm 0.3\text{ GeV}$ ($-0.20\%$). All nine charged fermions agree with PDG data to $1.45\%$ RMS on one scale, and type-I seesaw neutrinos give $m_{\nu_3}=0.0499\text{ eV}$ ($-0.40\%$, normal ordering, $\Sigma m_\nu\approx 59\text{ meV}$). Finally, bridging the $10^{24}$ Planck-to-Bohr hierarchy via $114.22$ exact golden decimation steps ($\tau^{114.22}\bar{a}_4=a_0$) and computing the pure order-resolvent operator $K^{-2}$ on the real 3+1 antichain \texttt{mir31} across six scales $L=1.2\text{--}3.5$, we demonstrate strictly monotonic continuum convergence to $E_{1s}(\mathrm{H})=-13.545\text{ eV}$ ($+0.39\%$ vs $-13.598\text{ eV}$).
 \end{abstract}
+
+\keywords{Standard Model gauge couplings; Pati-Salam unification; Higgs boson mass; fermion mass spectrum; atomic hydrogen; causal sets; golden quasicrystal}
 
 \maketitle
 \tableofcontents
@@ -107,6 +110,12 @@ Thus $E_{1s}$ uses strictly the crystal-derived $\alpha_{\mathrm{em}}(0)^{-1}=13
 
 \section{Falsifiable Predictions and Discarded Paths}
 Paper~II yields sharp experimental falsifiers: (i) normal neutrino mass ordering with $\Sigma m_\nu\approx 59\text{ meV}$ (JUNO, DESI~\cite{DESI2024}, Euclid); (ii) proton lifetime $\tau_p\sim 10^{43}\text{ yr}$ (no signal at Hyper-Kamiokande or DUNE); (iii) top pole mass $M_t(\mathrm{pole})\approx 171.6\pm 0.5\text{ GeV}$ at a future $e^+e^-$ threshold scan; and (iv) absence of TeV-scale $W_R$, leptoquarks, or electroweak WIMPs (which shift $\alpha_L^{-1}$ by $+12.7\%\text{--}14.7\%$). Earlier discarded routes include SM-only running without PS-D fields (which gave $\Lambda_{\mathrm{QCD}}\times 84$), rounded $\rho=0.24$ ($707\text{ ppm}$ error), and growing multi-electron atoms inside a Neumann box rather than on causal-order propagators.
+
+\section*{Statements and Declarations}
+\noindent\textbf{Funding:} This research received no external funding.\\
+\textbf{Data and Code Availability:} All Lean~4 proofs, Python code, and reproduction scripts (\texttt{reproduce\_paper.py}) are openly available at \url{https://github.com/Volk-Arch/Commit_Labs} and permanently archived on Zenodo (\url{https://doi.org/10.5281/zenodo.25250690}).\\
+\textbf{Conflicts of Interest:} The author declares no conflict of interest.\\
+\textbf{Use of Artificial Intelligence Tools:} Large language model assistants were used as coding and editing aids for script refactoring and manuscript drafting. All algebraic identities are machine-verified in Lean~4, all numerical results are reproduced directly by the accompanying open-source code, and the author takes full responsibility for the content of this manuscript.
 
 \bibliographystyle{apsrev4-2}
 \bibliography{references}
