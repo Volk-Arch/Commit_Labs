@@ -3,15 +3,20 @@ module
 public import GoldenCrystal.GoldenRing
 
 /-!
-# LorentzBoost: Exact discrete Lorentz symmetry on Z[τ]².
+# LorentzBoost: Exact discrete 1+1D Lorentz symmetry on Z[τ]².
 
-Proves exact discrete Lorentz invariance in both coordinate representations:
-1. **Physical golden boost `Λ_τ` (`cosh η₀ = τ`, `v/c = 1/√τ`)** on `(t, x) ∈ Z[τ]²`
+Proves exact discrete 1+1D Lorentz invariance in both coordinate representations:
+1. **Physical golden boost `Λ_τ` (`cosh η₀ = τ`, `v/c = 1/√τ ≈ 0.786`)** on `(t, x) ∈ Z[τ]²`
    with the crystal Minkowski form `Q(t, x) = τ t² - x²` (Paper I, Eq. (2)):
      `Λ_τ(t, x) = (τ t - x, -τ t + τ x)`,  `Λ_τ⁻¹(t, x) = (τ t + x, τ t + τ x)`.
    We prove `det(Λ_τ) = τ² - τ = 1`, exact bijection `Λ_τ⁻¹ ∘ Λ_τ = id`,
-   exact preservation of `Q(Λ_τ e) = Q(e)`, and exact preservation of the Euclidean
-   Galois shadow sphere `σ(Q(Λ_τ e)) = σ(Q(e))` (`τ⁻² + τ⁻¹ = 1`).
+   exact preservation of `Q(Λ_τ e) = Q(e)`, and exact preservation of the Galois
+   conjugate shadow form `σ(Q(Λ_τ e)) = σ(Q(e))` (`-σ(Q) = τ⁻¹ t̃² + x̃²`, an ellipse in
+   raw shadow coordinates `(t̃, x̃)` that becomes a Euclidean circle after rescaling
+   `t̃ ↦ τ⁻¹/² t̃`, with shadow rotation identity `τ⁻² + τ⁻¹ = 1`).
+   *Scope note:* this module formalizes the abelian 1+1D cyclic boost subgroup; the
+   non-abelian (3+1)D system of three axial boosts over `Z[τ]⁴` is formalized separately
+   in `lean/Palomar/`.
 2. **Light-cone boost `Λ_lc` (`cosh η = (τ + τ⁻¹)/2 = √5/2`, `v/c = 1/√5`)** on
    `(u, v) ∈ Z[τ]²` with `s² = u * v`: `(u, v) ↦ (τ u, τ⁻¹ v)`.
 -/
@@ -79,7 +84,8 @@ theorem goldenBoost_preserves_Q (e : Event11TX) :
     have _ := Int.mul_comm t2 x1; have _ := Int.mul_comm t2 x2
     omega
 
-/-- Theorem 1c: Exact preservation of the Euclidean Galois shadow sphere `σ(Q(Λ_τ e)) = σ(Q(e))`. -/
+/-- Theorem 1c: Exact preservation of the Galois shadow quadratic form `σ(Q(Λ_τ e)) = σ(Q(e))`
+    (`-σ(Q) = τ⁻¹ t̃² + x̃²`, Euclidean circle after rescaling `t̃ ↦ τ⁻¹/² t̃`). -/
 theorem goldenBoost_preserves_shadow_sphere (e : Event11TX) :
     conj (minkowskiQ (goldenBoost e)) = conj (minkowskiQ e) := by
   rw [goldenBoost_preserves_Q e]

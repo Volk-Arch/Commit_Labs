@@ -1,6 +1,6 @@
-# 10D Golden Crystal Quantum Computer (`goldlab/quantum/`)
+# Classical GPU/CPU Simulator of 10D Golden Crystal Quantum Circuits (`goldlab/quantum/`)
 
-> *English companion to `docs/КВАНТОВЫЙ-КОМПЬЮТЕР.md` · Verifier: `python goldlab/goldlab/scripts/quantum_computer31.py` (**20/20 OK**) · Studio tab: **⚛ Quantum PC** (`/#qc`).*
+> *Status: exploratory applied software prototype (classical CPU/GPU circuit simulator, NOT physical quantum hardware and separate from the core physics suite Papers I–IV). English companion to `docs/applied/quantum-computer.md` · Verifier: `python goldlab/goldlab/scripts/quantum_computer31.py` (**20/20 OK**) · Studio tab: **⚛ Quantum PC** (`/#qc`).*
 
 ## 1. 10D Causal Diamond Cell (`Z[τ]¹⁰`, $\rho^* = \tau^{-3}$)
 - On the $(t, x)$ plane of the canonical 10D crystal $\mathbb{Z}[\tau]^{10}$, two spacelike rails ($x_L = -1$, $x_R = +\tau$) coupled through a central line ($x_C = 0$) form an exact causal diamond: transitive reduction removes direct jumps, leaving strictly 4 edges — a pure polar `2→2` transfer operator $V = A B^\dagger$ with **zero shadow leakage** ($\le 1.3\times 10^{-15}$).

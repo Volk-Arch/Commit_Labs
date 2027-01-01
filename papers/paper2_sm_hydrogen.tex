@@ -5,7 +5,7 @@
 
 \begin{document}
 
-\title{Zero-Parameter Standard Model Couplings, Higgs Mass, Fermion Spectrum,\\and Direct 3+1 Crystal Hydrogen from a 10D Golden Quasicrystal}
+\title{Minimal-Ansatz Standard Model Couplings, Higgs Criticality, Fermion Spectrum,\\and Direct 3+1 Crystal Hydrogen from a 10D Golden Quasicrystal}
 
 \author{Igor Kriusov}
 \email{kriusovia@gmail.com}
@@ -24,7 +24,7 @@ Starting strictly from the algebraic boundary geometry of the 10D golden quasicr
 \section{Introduction}
 A central challenge for any discrete theory of quantum gravity is bridging the $\sim 10^{24}$ hierarchy between Planck-scale geometry and precision low-energy particle and atomic observables without introducing hidden fitting parameters. In Paper~I, we derived the exact algebraic boundary data of the 10D golden quasicrystal ($\mathbb{Z}[\tau]^4_{\mathrm{thick}}\times\mathbb{Z}[\tau]^6_{\mathrm{thin}}$): the golden density $\rho_*=\tau^{-3}=p(1-p)$ inside the $5917$-label plateau, the Planck unit $\bar{a}_4/\ell_P=\pi\sqrt{2}$ from turn counting, the mass grain $M_G = 2/(\sqrt{\pi}\,a_c) = 6.5135\times 10^{17}\text{ GeV}$, the three-generation hierarchy $5917\to 245\to 13\to 1$, the $\mathrm{SO}(10)\to\text{PS-D}\to\mathrm{SM}$ multiplet structure from five shadow bits, and the exact lepton orbit shift $\lambda_L=2/\tau$.
 
-In this paper (Paper~II), we run these zero-input geometric boundary conditions down to $M_Z$, the QCD scale $\Lambda_{\mathrm{QCD}}$, and the atomic Bohr radius $a_0$. Every table and figure is generated directly from live code (\texttt{reproduce\_paper.py}, \texttt{reproduce\_figures.py}). We explicitly address four critical referee tests: (i) whether low-energy residuals in $\alpha_{\mathrm{em}}^{-1}$, $\sin^2\theta_W$, $\alpha_s$, and $\Lambda_{\mathrm{QCD}}$ share a single scale/threshold origin; (ii) the theoretical one-loop uncertainty band of the radiative $\Delta_R$ threshold; (iii) monotonic continuum convergence of direct 3+1 crystal hydrogen on \texttt{mir31}; and (iv) honest separation between zero-parameter predictions and semi-derived mixing rules (CKM/PMNS).
+In this paper (Paper~II), we run these geometric boundary conditions down to $M_Z$, the QCD scale $\Lambda_{\mathrm{QCD}}$, and the atomic Bohr radius $a_0$ (with zero experimental gauge-coupling inputs and explicit documentation of all discrete/structural choices). Every table and figure is generated directly from live code (\texttt{reproduce\_paper.py}, \texttt{reproduce\_figures.py}). We explicitly address four critical referee tests: (i) whether low-energy residuals in $\alpha_{\mathrm{em}}^{-1}$, $\sin^2\theta_W$, $\alpha_s$, and $\Lambda_{\mathrm{QCD}}$ share a single scale/threshold origin; (ii) the theoretical one-loop uncertainty band of the radiative $\Delta_R$ threshold ($c_y\in[4,5]$); (iii) monotonic continuum convergence of direct 3+1 crystal hydrogen on \texttt{mir31}; and (iv) honest separation between minimal-ansatz outputs and semi-derived mixing rules (CKM/PMNS).
 
 \section{Gauge Couplings from $\rho_*=\tau^{-3}$ and the Radiative $\Delta_R$ Threshold}
 \subsection{Shadow-Window Kaluza--Klein Boundary Conditions and $d_{\mathrm{thick}}=4$ Selection}
@@ -40,7 +40,7 @@ where $C_2(\mathrm{SU}(N))/(12\pi)$ is the exact one-loop $\overline{\mathrm{DR}
 At $\rho_*=\tau^{-3}$, Eq.~\eqref{eq:ai4}--\eqref{eq:aiL} yield $y_2/x_2=1.260925$ versus the two-loop PS-D ratio $1.260945$---a $-16.4\text{ ppm}$ match.
 
 
-\subsection{Unified Origin of Residuals and Zero-Parameter Radiative $\Delta_R$ Mass}
+\subsection{Unified Origin of Residuals and Radiative $\Delta_R$ Mass (No Experimental Gauge Inputs)}
 Without threshold splitting ($M_\Delta=M_X$), running downward from $\rho_*=\tau^{-3}$ produces $\alpha_{\mathrm{em}}(0)^{-1}=136.63$ ($-0.30\%$), $\sin^2\theta_W=0.23096$ ($-0.11\%$), $\alpha_s(M_Z)=0.1203$ ($+1.91\%$), and $\Lambda_{\mathrm{QCD}}^{(3)}=0.436\text{ GeV}$ ($+10.7\%$). A direct perturbation test shifting $\bar{a}_4/\ell_P$ by $+0.19\%$ moves all four observables simultaneously onto experiment ($136.99$, $0.23130$, $0.1178$, $0.391$), proving that these four deviations stem from a \emph{single} threshold/scale effect rather than independent QCD errors.
 
 Crucially, we do not shift $\bar{a}_4/\ell_P=\pi\sqrt{2}$. Instead, we apply the same flat-window condition $\lambda_\Delta(M_{\mathrm{UV}})=0$ at $M_{\mathrm{UV}}=M_P/(\pi\sqrt{2})=2.748\times 10^{18}\text{ GeV}$ that determines the Higgs mass, together with the geometric lepton-orbit boundary value $y_M(M_{\mathrm{UV}})=\lambda_L=2/\tau=1.23607$ for the Majorana pair $\nu^c\nu^c\Delta_R$. Integrating the coupled one-loop PS-D RGEs with running $(g_4(\mu),g_R(\mu))$,
@@ -64,8 +64,8 @@ where the quoted uncertainties reflect the full one-loop $c_y\in[4.0,5.0]$ band 
 \input{generated/table_sm.tex}
 
 \section{Higgs Mass, Fermion Mass Ladder, and Seesaw Neutrinos}
-\subsection{Flat-Window Higgs Mass $M_h = 125.00\text{ GeV}$}
-Because shadow coordinates are uniformly distributed inside the spherical window, the electroweak scalar carries no bare quartic self-coupling at the UV cutoff: $\lambda(M_{\mathrm{UV}})=0$. Running downward with two-loop PS-D equations from $M_{\mathrm{UV}}$ to $M_{\mathrm{pair}}$ and three-loop NNLO Standard Model beta functions~\cite{Buttazzo2013} from $M_{\mathrm{pair}}$ to $M_t$ (using standard Buttazzo NNLO pole-matching inputs $M_t=172.57\text{ GeV}$, $\alpha_s=0.1180$ at $\mu=M_t$, so that this test specifically checks the crystal UV boundary $\lambda(M_{\mathrm{UV}})=0$ rather than replacing $M_t$ by a crystal input) yields the pole Higgs mass $M_h = 125.00 \pm 0.3\text{ GeV}$ (\texttt{higgs\_31}, live in \texttt{reproduce\_paper.py}), compared with the experimental $125.25\pm 0.17\text{ GeV}$~\cite{PDG2024}, completely resolving the earlier $+2.4\text{ GeV}$ single-step residual without new parameters.
+\subsection{Flat-Window Higgs Criticality Check $M_h = 125.00\text{ GeV}$}
+In standard Higgs-criticality analyses (Shaposhnikov--Wetterich; Buttazzo et al.~\cite{Buttazzo2013}), vanishing quartic self-coupling at a high UV scale ($\lambda(M_{\mathrm{UV}})=0$) already yields $M_h \approx 125\text{--}126\text{ GeV}$ once the experimental top-quark pole mass is supplied. Here the uniform spherical shadow window motivates the same UV boundary $\lambda(M_{\mathrm{UV}})=0$; running downward with two-loop PS-D equations from $M_{\mathrm{UV}}$ to $M_{\mathrm{pair}}$ and three-loop NNLO Standard Model beta functions~\cite{Buttazzo2013} from $M_{\mathrm{pair}}$ to $M_t$ (using standard Buttazzo NNLO pole-matching inputs $M_t=172.57\text{ GeV}$, $\alpha_s=0.1180$ at $\mu=M_t$) yields $M_h = 125.00 \pm 0.3\text{ GeV}$ (\texttt{higgs\_31}, live in \texttt{reproduce\_paper.py}) versus $125.25\pm 0.17\text{ GeV}$~\cite{PDG2024}. Thus this calculation tests consistency of the UV boundary $\lambda(M_{\mathrm{UV}})=0$ under PS-D+SM running rather than predicting $M_h$ independently of $M_t$.
 
 \subsection{Universal Fermion Ladder and Type-I Seesaw}
 Fermion masses arise as bivector turn frequencies on deep crystal copies. Each elementary bivector flips two planes and links two deep-copy events ($\tau^{-10}\times\tau^{-10}=\tau^{-20}$), yielding the universal step exponent
@@ -99,7 +99,7 @@ Linear extrapolation in $1/L\to 0$ gives $0.9865$ ($-13.289\text{ eV}$), while q
 \begin{equation}
 E_{1s}(\mathrm{H}) = -13.545\text{ eV} \quad (\text{experiment: } -13.598\text{ eV},\; +0.39\%).
 \end{equation}
-Thus $E_{1s}$ uses strictly the crystal-derived $\alpha_{\mathrm{em}}(0)^{-1}=137.27$ (never experimental $137.036$) and tests continuum convergence of the discrete $K^{-2}$ resolvent rather than providing an independent $\alpha_{\mathrm{em}}$ measurement. Multi-body states ($\mathrm{H}\ldots\mathrm{Ne}$, $10/10$ bound configurations $B>0$ in dimensionless lattice units $m_{\mathrm{lat}}=1$, plus the crystal-native $\mathrm{H}_2$ covalent curve $R_{\mathrm{eq}}=3.24$ crystal steps $\approx 2.59\,a_0$, $\Delta E=-0.1305\,m_{\mathrm{lat}}$; \texttt{periodic31}) and $\mathrm{SU}(3)$ color flux tubes are verified on the same unified causal engine \texttt{ExchangeWorld}, alongside the leading-order hadron ratio $R=\sigma(e^+e^-\to\text{hadrons})/\sigma(\mu^+\mu^-)=3\sum Q^2 = 2\to 10/3\to 11/3$.
+Thus $E_{1s}$ uses strictly the crystal-derived $\alpha_{\mathrm{em}}(0)^{-1}=137.27$ (never experimental $137.036$) and tests continuum convergence of the discrete $K^{-2}$ resolvent rather than providing an independent atomic prediction (indeed, $(137.27/137.036)^2 - 1 \approx +0.34\%$ accounts for nearly the entire $+0.39\%$ offset). Multi-body states ($\mathrm{H}\ldots\mathrm{Ne}$, $10/10$ bound configurations $B>0$ in dimensionless lattice units $m_{\mathrm{lat}}=1$, plus the crystal-native $\mathrm{H}_2$ covalent curve $R_{\mathrm{eq}}=3.24$ crystal steps $\approx 2.59\,a_0$, $\Delta E=-0.1305\,m_{\mathrm{lat}}$; \texttt{periodic31}) and $\mathrm{SU}(3)$ color flux tubes are verified on the same unified causal engine \texttt{ExchangeWorld}, alongside the leading-order hadron ratio $R=\sigma(e^+e^-\to\text{hadrons})/\sigma(\mu^+\mu^-)=3\sum Q^2 = 2\to 10/3\to 11/3$.
 
 \begin{figure}[t]
 \centering

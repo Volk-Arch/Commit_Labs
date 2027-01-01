@@ -266,17 +266,19 @@ structure PosMass where
   num_pos : 0 < num
   den_pos : 0 < den
 
-/-- Finite reflection-positive inner product `⟨Θf, f⟩_w = ∑_i w_i · f_i²` for a diagonalized
-    transfer-matrix / character spectral measure with weights `w : List Int`. -/
+/-- Weighted diagonal quadratic form `∑_i w_i · f_i²` for nonnegative spectral weights `w : List Int`.
+    Note: this is an elementary algebraic positivity helper, NOT a proof of Osterwalder–Schrader
+    reflection factorization for the Wilson action on an aperiodic quasicrystal (which lacks an
+    exact mirror hyperplane in general and remains open). -/
 def osInner : List Int → List Int → Int
   | [], _ => 0
   | _, [] => 0
   | w :: ws, f :: fs => w * (f * f) + osInner ws fs
 
-/-- **Theorem (Discrete Osterwalder–Schrader Quadratic Positivity):**
-    Whenever all spectral/Boltzmann weights are nonnegative (`∀ w ∈ weights, 0 ≤ w`),
-    the reflection inner product `⟨Θf, f⟩ = ∑_i w_i f_i²` is strictly nonnegative for EVERY
-    observable vector `f`. (Replaces any trivial `True` placeholder with a real proved property.) -/
+/-- **Elementary Algebraic Lemma (Weighted Quadratic Nonnegativity):**
+    Whenever all weights are nonnegative (`∀ w ∈ weights, 0 ≤ w`), the diagonal quadratic sum
+    `∑_i w_i f_i²` is nonnegative for every `f`. This checks consistency of nonnegative spectral
+    weights inside `ClayContinuumBridge`, without claiming a lattice OS-reflection proof on `Z[τ]¹⁰`. -/
 theorem os_inner_nonneg (weights : List Int) (hw : ∀ w ∈ weights, (0 : Int) ≤ w) :
     ∀ f : List Int, (0 : Int) ≤ osInner weights f := by
   induction weights with

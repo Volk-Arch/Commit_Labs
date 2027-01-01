@@ -140,21 +140,19 @@ theorem crystal_slice_unconditional_gap (N D m : Nat) (hN : 0 < N) (hm : 0 < m) 
    fun t ht => correlator_strictly_decays (doeblinTransferContraction N D m hN hm hNm_lt_D) osc hstep h_nontriv t ht⟩
 
 
-/-! ## Section 2: 2D Character-Expansion Scaling Identity & Discrete OS Positivity
+/-! ## Section 2: Elementary Algebraic Lemmas for 2D Area Scaling & Two-Channel Weights
 
-In 2D `SU(N_c)` Yang–Mills (`d = 2`), plaquette integrals factorize exactly in the character
-expansion (Migdal 1975; Witten 1991), with strictly positive character weights `c_0 > c_1 > 0`
-at any finite coupling `β > 0`.
+In 2D `SU(N_c)` Yang–Mills (`d = 2`), plaquette integrals factorize in the character expansion
+(Migdal 1975; Witten 1991).
 
-**Honest scope:** Here we formalize two concrete algebraic facts—never claiming an analytic
-Haar-measure construction inside Lean 4:
-1. From positive 2-channel character weights `w_plus > w_minus > 0`, the discrete transfer matrix
-   automatically has positive eigenvalues `λ_0 = w_plus + w_minus > λ_1 = w_plus - w_minus > 0`,
-   strictly positive lattice gap (`λ_1 < λ_0`), and genuine quadratic OS reflection positivity
-   `∀ f, 0 ≤ osInner [λ_0, λ_1] f`.
-2. Given a positive physical string tension `sigma_phys : PosMass` as input (external to the
-   algebraic core), Migdal–Kadanoff area scaling `σ_lat(k) = σ_phys · L^{-2k}` cancels `L^{2k}`
-   identically and instantiates `ClayContinuumBridge` with real quadratic OS positivity.
+**Honest scope:** The lemmas below are purely elementary algebraic bookkeeping—they do NOT
+formalize Haar integration on compact Lie groups, nor Osterwalder–Schrader reflection factorization
+of the Wilson action on an aperiodic quasicrystal:
+1. For positive 2-channel weights `0 < w_minus < w_plus`, `0 < w_plus - w_minus < w_plus + w_minus`
+   and the weighted diagonal sum `∑_i w_i f_i²` is nonnegative (`os_inner_nonneg`).
+2. Given a positive physical tension `sigma_phys : PosMass` as an external input, the factors
+   `L^{2k}` cancel algebraically in `sigma_phys * L^{2k} / L^{2k}`, instantiating the
+   `ClayContinuumBridge` record as a non-vacuous type-level sanity check.
 -/
 
 /-- Strict 2-channel transfer contraction when `0 < w_minus < w_plus`:
@@ -195,13 +193,13 @@ def ym2dScalingBridge (Nc : Nat) (hNc : Nc ≥ 2) (L : Nat) (hL : L ≥ 2)
     rw [hEq]
     exact Nat.le_refl _
 
-/-- **Theorem 3 (2D Scaling Identity + Strict 2-Channel Gap + Quadratic OS Positivity Bridge):**
-    Given `N_c ≥ 2`, `L ≥ 2`, strictly positive Boltzmann weights `0 < w_minus < w_plus`, and an input
-    physical string tension `sigma_phys > 0`, the Migdal–Kadanoff area-scaling bridge satisfies:
+/-- **Elementary Algebraic Sanity Check (2D Scaling Identity + Two-Channel Gap + Weighted Sum Positivity):**
+    Given `N_c ≥ 2`, `L ≥ 2`, strictly positive weights `0 < w_minus < w_plus`, and an external input
+    `sigma_phys > 0`, verifies:
     1. asymptotic freedom (`3 b_0 ≥ 22`),
-    2. strict two-channel spectral separation `0 < w_plus - w_minus < w_plus + w_minus` (requiring `0 < w_minus`),
-    3. genuine quadratic OS reflection positivity `∀ k f, 0 ≤ osInner [w_plus + w_minus, w_plus - w_minus] f`,
-    4. uniform positive gap floor across all decimation scales `k`. -/
+    2. strict two-channel separation `0 < w_plus - w_minus < w_plus + w_minus` (requiring `0 < w_minus`),
+    3. elementary weighted quadratic nonnegativity `∀ k f, 0 ≤ osInner [w_plus + w_minus, w_plus - w_minus] f`,
+    4. algebraic cancellation of `L^{2k}` across decimation scales `k`. -/
 theorem ym2d_scaling_bridge_gap (Nc : Nat) (hNc : Nc ≥ 2)
     (L : Nat) (hL : L ≥ 2) (sigma_phys : PosMass)
     (w_plus w_minus : Nat) (hminus_pos : 0 < w_minus) (hlt : w_minus < w_plus) :
